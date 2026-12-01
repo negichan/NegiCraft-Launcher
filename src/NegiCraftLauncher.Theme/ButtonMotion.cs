@@ -15,6 +15,12 @@ public static class ButtonMotion
         "Pressed", typeof(bool), typeof(ButtonMotion), new PropertyMetadata(false, Changed));
     public static readonly DependencyProperty HoveredProperty = DependencyProperty.RegisterAttached(
         "Hovered", typeof(bool), typeof(ButtonMotion), new PropertyMetadata(false, Changed));
+    public static readonly DependencyProperty HoverScaleProperty = DependencyProperty.RegisterAttached(
+        "HoverScale", typeof(bool), typeof(ButtonMotion),
+        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits, Changed));
+    public static readonly DependencyProperty PressScaleProperty = DependencyProperty.RegisterAttached(
+        "PressScale", typeof(bool), typeof(ButtonMotion),
+        new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.Inherits, Changed));
 
     public static bool GetEnabled(DependencyObject target) => (bool)target.GetValue(EnabledProperty);
     public static void SetEnabled(DependencyObject target, bool value) => target.SetValue(EnabledProperty, value);
@@ -22,6 +28,10 @@ public static class ButtonMotion
     public static void SetPressed(DependencyObject target, bool value) => target.SetValue(PressedProperty, value);
     public static bool GetHovered(DependencyObject target) => (bool)target.GetValue(HoveredProperty);
     public static void SetHovered(DependencyObject target, bool value) => target.SetValue(HoveredProperty, value);
+    public static bool GetHoverScale(DependencyObject target) => (bool)target.GetValue(HoverScaleProperty);
+    public static void SetHoverScale(DependencyObject target, bool value) => target.SetValue(HoverScaleProperty, value);
+    public static bool GetPressScale(DependencyObject target) => (bool)target.GetValue(PressScaleProperty);
+    public static void SetPressScale(DependencyObject target, bool value) => target.SetValue(PressScaleProperty, value);
 
     private static void Changed(DependencyObject target, DependencyPropertyChangedEventArgs args)
     {
@@ -66,10 +76,13 @@ public static class ButtonMotion
                 return;
             }
             var pressed = GetPressed(_target);
-            // 悬停只换底色，不再把控件放大/上提 —— 整行、整卡跟着缩放会让人以为点错了东西。
-            var scale = pressed ? 0.965 : 1;
-            var y = pressed ? 0.8 : 0;
-            var duration = pressed ? Motion.Press : Motion.Base;
+            var hovered = GetHovered(_target);
+            var pressScale = GetPressScale(_target);
+            var hoverScale = GetHoverScale(_target);
+            // 悬停默认只换底色不放大（HoverScale 默认为 False）；实例卡片/行关闭按压缩放（PressScale="False"）以免文字发糊。
+            var scale = (pressed && pressScale) ? 0.965 : (hovered && hoverScale) ? 1.012 : 1;
+            var y = (pressed && pressScale) ? 0.8 : (hovered && hoverScale) ? -0.5 : 0;
+            var duration = pressed ? Motion.Press : hovered ? Motion.Hover : Motion.Base;
             _scaleX = Retarget(_scaleX, _scale, ScaleTransform.ScaleXProperty, scale, duration);
             _scaleY = Retarget(_scaleY, _scale, ScaleTransform.ScaleYProperty, scale, duration);
             _offsetY = Retarget(_offsetY, _position, TranslateTransform.YProperty, y, duration);

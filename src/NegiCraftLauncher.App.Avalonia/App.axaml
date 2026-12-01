@@ -36,20 +36,20 @@
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector="Button.BtnPrimary">
-            <Setter Property="Background" Value="#fafafa"/>
-            <Setter Property="Foreground" Value="#18181b"/>
+            <Setter Property="Background" Value="{DynamicResource PrimaryBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundBrush}"/>
         </Style>
         <Style Selector="Button.BtnPrimary:pointerover">
             <Setter Property="Opacity" Value="0.9"/>
         </Style>
         <Style Selector="Button.BtnOutline">
-            <Setter Property="Background" Value="#111114"/>
-            <Setter Property="Foreground" Value="#fafafa"/>
-            <Setter Property="BorderBrush" Value="#26262b"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderLineBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
         </Style>
         <Style Selector="Button.BtnOutline:pointerover">
-            <Setter Property="Background" Value="#1c1c21"/>
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
         </Style>
     </Application.Styles>
 </Application>
