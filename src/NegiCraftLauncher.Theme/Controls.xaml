@@ -202,6 +202,8 @@
                             neg:ButtonMotion.Enabled="True"
                             neg:ButtonMotion.Pressed="{Binding IsPressed, RelativeSource={RelativeSource TemplatedParent}}"
                             neg:ButtonMotion.Hovered="{Binding IsMouseOver, RelativeSource={RelativeSource TemplatedParent}}"
+                            neg:ButtonMotion.HoverScale="{Binding Path=(neg:ButtonMotion.HoverScale), RelativeSource={RelativeSource TemplatedParent}}"
+                            neg:ButtonMotion.PressScale="{Binding Path=(neg:ButtonMotion.PressScale), RelativeSource={RelativeSource TemplatedParent}}"
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
@@ -320,15 +322,15 @@
 
     <!-- ============ SearchBox（专用搜索输入框，含搜索图标、占位符与一键清空按钮） ============ -->
     <Style x:Key="SearchBoxStyle" TargetType="{x:Type TextBox}">
-        <Setter Property="Background" Value="#111114" />
-        <Setter Property="Foreground" Value="#fafafa" />
-        <Setter Property="BorderBrush" Value="#26262b" />
+        <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderLineBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="21,0,24,0" />
         <Setter Property="Height" Value="32" />
         <Setter Property="MinHeight" Value="32" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="CaretBrush" Value="#fafafa" />
+        <Setter Property="CaretBrush" Value="{DynamicResource ForegroundBrush}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource RingBrush}" />
         <Setter Property="FontSize" Value="12.5" />
         <Setter Property="neg:Negi.CornerRadius" Value="8" />
@@ -390,11 +392,11 @@
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="BtnBorder" Property="Background" Value="#27272a" />
-                                                <Setter TargetName="IconPath" Property="Fill" Value="#fafafa" />
+                                                <Setter TargetName="BtnBorder" Property="Background" Value="{DynamicResource MutedBrush}" />
+                                                <Setter TargetName="IconPath" Property="Fill" Value="{DynamicResource ForegroundBrush}" />
                                             </Trigger>
                                             <Trigger Property="IsPressed" Value="True">
-                                                <Setter TargetName="BtnBorder" Property="Background" Value="#3f3f46" />
+                                                <Setter TargetName="BtnBorder" Property="Background" Value="{DynamicResource SeparatorBrush}" />
                                             </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
@@ -410,7 +412,7 @@
                         </Trigger>
                         <!-- 悬停态：边框微亮 -->
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Border" Property="BorderBrush" Value="#3f3f46" />
+                            <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource SeparatorBrush}" />
                         </Trigger>
                         <!-- 聚焦态：边框亮起（shadcn 风格） -->
                         <Trigger Property="IsKeyboardFocusWithin" Value="True">

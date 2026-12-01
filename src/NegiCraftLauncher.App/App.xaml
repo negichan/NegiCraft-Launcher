@@ -12,8 +12,7 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <!-- 设计 token + 自研控件样式。与 Avalonia 的 NegiCraftLauncher.Theme.Avalonia 视觉对齐，
-                     但源码是两份（XAML 没有共同编译器）。 -->
+                <!-- 设计 token + 自研控件样式。 -->
                 <ResourceDictionary Source="pack://application:,,,/NegiCraftLauncher.Theme;component/Theme.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
@@ -87,8 +86,8 @@
                 <Setter Property="VerticalContentAlignment" Value="Center" />
             </Style>
             <Style x:Key="BtnPrimaryStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource BtnStyle}">
-                <Setter Property="Background" Value="#fafafa" />
-                <Setter Property="Foreground" Value="#18181b" />
+                <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundBrush}" />
                 <Style.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
                         <Setter Property="Opacity" Value="0.9" />
@@ -96,19 +95,19 @@
                 </Style.Triggers>
             </Style>
             <Style x:Key="BtnOutlineStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource BtnStyle}">
-                <Setter Property="Background" Value="#111114" />
-                <Setter Property="Foreground" Value="#fafafa" />
-                <Setter Property="BorderBrush" Value="#26262b" />
+                <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderLineBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Style.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
-                        <Setter Property="Background" Value="#1c1c21" />
+                        <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
                     </Trigger>
                 </Style.Triggers>
             </Style>
             <Style x:Key="BtnSmPrimaryStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource BtnSmStyle}">
-                <Setter Property="Background" Value="#fafafa" />
-                <Setter Property="Foreground" Value="#18181b" />
+                <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundBrush}" />
                 <Style.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
                         <Setter Property="Opacity" Value="0.9" />
@@ -116,13 +115,13 @@
                 </Style.Triggers>
             </Style>
             <Style x:Key="BtnSmOutlineStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource BtnSmStyle}">
-                <Setter Property="Background" Value="#111114" />
-                <Setter Property="Foreground" Value="#fafafa" />
-                <Setter Property="BorderBrush" Value="#26262b" />
+                <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderLineBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Style.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
-                        <Setter Property="Background" Value="#1c1c21" />
+                        <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
                     </Trigger>
                 </Style.Triggers>
             </Style>

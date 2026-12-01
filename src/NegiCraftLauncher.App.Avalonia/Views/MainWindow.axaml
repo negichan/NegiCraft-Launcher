@@ -37,15 +37,15 @@
         <!-- One download-task row, shared by the popover and the settings 下载中心 list.
              Action buttons reach the window VM because the row's own type is DownloadTaskModel. -->
         <DataTemplate x:Key="DownloadRowTemplate" x:DataType="models:DownloadTaskModel">
-            <Border BorderBrush="#26262b" BorderThickness="0,0,0,1" Padding="12,10">
+            <Border BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1" Padding="12,10">
                 <StackPanel Spacing="8">
                     <Grid ColumnDefinitions="* Auto">
                         <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
                             <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13"
-                                       Foreground="#fafafa" TextTrimming="CharacterEllipsis"/>
+                                       Foreground="{DynamicResource ForegroundBrush}" TextTrimming="CharacterEllipsis"/>
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBlock Text="{Binding Status}" FontSize="12" Foreground="#a1a1aa"/>
-                                <TextBlock Text="{Binding PercentText}" FontSize="12" Foreground="#71717a"/>
+                                <TextBlock Text="{Binding Status}" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}"/>
+                                <TextBlock Text="{Binding PercentText}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
                             </StackPanel>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
@@ -64,8 +64,8 @@
                         </StackPanel>
                     </Grid>
                     <ProgressBar Value="{Binding Progress}" Maximum="100" Height="4"
-                                 CornerRadius="999" Foreground="#fafafa" Background="#26262b"/>
-                    <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="#71717a"
+                                 CornerRadius="999" Foreground="{DynamicResource ForegroundBrush}" Background="{DynamicResource BorderLineBrush}"/>
+                    <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"
                                TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
             </Border>
@@ -97,14 +97,14 @@
          Margin 60 = exactly the Shell's rect: the insetting is the spread's job. -->
     <Border x:Name="ShellShadowCaster"
             Margin="60"
-            Background="#09090b"
+            Background="{DynamicResource AppBackgroundBrush}"
             CornerRadius="22"
             IsHitTestVisible="False"
             BoxShadow="0 10 15 -3 #1A000000, 0 4 6 -4 #1A000000"/>
     <!-- Margin 60 = room for the shadow, which is painted outside this Border's rect. -->
     <Border x:Name="Shell"
             Margin="60"
-            Background="#09090b"
+            Background="{DynamicResource AppBackgroundBrush}"
             CornerRadius="22"
             ClipToBounds="True">
 
@@ -449,8 +449,8 @@
                         </Grid>
 
                         <!-- 第二层工具条：统一 32 高。它已经在窗口操作区下面，所以能一直铺到内容列右边缘。
-                             搜索框不再吃满整行 —— 右边那排（导入 / 添加目录 / 目录切换 / 视图切换）要地方。 -->
-                        <Grid Grid.Row="1" ColumnDefinitions="Auto Auto Auto Auto * Auto Auto Auto Auto Auto Auto" Height="32" Margin="0,0,0,16">
+                             搜索框不再吃满整行 —— 右边那排（导入 / 目录切换 / 视图切换 / 刷新）要地方。 -->
+                        <Grid Grid.Row="1" ColumnDefinitions="Auto Auto Auto Auto * Auto Auto Auto Auto Auto" Height="32" Margin="0,0,0,16">
                             <!-- 搜索框：统一定义在 Theme.Avalonia/Generated/Controls.g.axaml 中的 Classes="SearchBox"，
                                  内含 32 高度、8 圆角、左侧放大镜（防击穿）、右侧动态清空按钮。 -->
                             <TextBox Grid.Column="0" x:Name="SearchBox" Classes="SearchBox"
@@ -465,16 +465,16 @@
                                 <Grid ColumnDefinitions="* Auto">
                                     <TextBlock Grid.Column="0" Text="{Binding InstanceLoaderLabel}" FontSize="12.5" VerticalAlignment="Center"/>
                                     <materialIcons:MaterialIcon Grid.Column="1" Kind="ChevronDown" Width="13" Height="13"
-                                                                Foreground="#71717a" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                                                Foreground="{DynamicResource SubtleForegroundBrush}" VerticalAlignment="Center" Margin="8,0,0,0"/>
                                 </Grid>
                             </Button>
 
-                            <Border Grid.Column="2" Width="1" Height="18" Background="#26262b" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <Border Grid.Column="2" Width="1" Height="18" Background="{DynamicResource BorderLineBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
 
                             <!-- 排序：分段控件，容器与右下角那排视图切换同一套（muted 底 + 2 内边距 +
                                  选中那段卡底）。两颗都摆在容器里，字色不再和壁纸抢对比度。 -->
                             <Border Grid.Column="3" Height="32" Padding="2" CornerRadius="9" VerticalAlignment="Center"
-                                    Background="#27272a" BorderBrush="#26262b" BorderThickness="1">
+                                    Background="{DynamicResource MutedBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1">
                                 <StackPanel Orientation="Horizontal" Spacing="2">
                                     <Button Classes="SortTab" Content="最近游玩"
                                             Classes.On="{Binding InstanceSort, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='最近游玩'}"
@@ -489,41 +489,33 @@
                             <Button Grid.Column="5" Name="ImportPackBtn" Classes="BtnSm BtnOutline" Height="32"
                                     Margin="0,0,8,0" Command="{Binding BeginPackImportCommand}">
                                 <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                    <materialIcons:MaterialIcon Kind="PackageVariantClosed" Width="15" Height="15" Foreground="#a1a1aa" VerticalAlignment="Center"/>
+                                    <materialIcons:MaterialIcon Kind="PackageVariantClosed" Width="15" Height="15" Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center"/>
                                     <TextBlock Text="导入整合包" FontSize="12.5" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
 
-                            <Button Grid.Column="6" Name="AddFolderBtn" Classes="BtnSm BtnOutline" Height="32"
-                                    Margin="0,0,8,0" Command="{Binding BeginAddFolderCommand}">
-                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                    <materialIcons:MaterialIcon Kind="FolderPlusOutline" Width="15" Height="15" Foreground="#a1a1aa" VerticalAlignment="Center"/>
-                                    <TextBlock Text="添加文件夹" FontSize="12.5" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Button>
-
-                            <!-- 实例文件夹切换按钮：移到添加文件夹右侧，与其它按钮保持统一的 8 圆角与 32 高度 -->
-                            <Button Grid.Column="7" x:Name="FolderPillBtn" Classes="FolderPill"
+                            <!-- 实例文件夹切换按钮（添加文件夹入口收进它的下拉列表底部），与其它按钮保持统一的 8 圆角与 32 高度 -->
+                            <Button Grid.Column="6" x:Name="FolderPillBtn" Classes="FolderPill"
                                     Height="32" Margin="0,0,8,0"
                                     Classes.On="{Binding IsFolderPopOpen}"
                                     Command="{Binding ToggleFolderPopCommand}"
                                     ToolTip.Tip="切换游戏目录">
                                 <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                    <materialIcons:MaterialIcon Kind="FolderOutline" Width="15" Height="15" Foreground="#a1a1aa" VerticalAlignment="Center"/>
-                                    <TextBlock Text="{Binding ActiveFolderName}" FontSize="12.5" Foreground="#fafafa"
+                                    <materialIcons:MaterialIcon Kind="FolderOutline" Width="15" Height="15" Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding ActiveFolderName}" FontSize="12.5" Foreground="{DynamicResource ForegroundBrush}"
                                                MaxWidth="180" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                    <materialIcons:MaterialIcon Kind="ChevronDown" Width="13" Height="13" Foreground="#71717a" VerticalAlignment="Center"
+                                    <materialIcons:MaterialIcon Kind="ChevronDown" Width="13" Height="13" Foreground="{DynamicResource SubtleForegroundBrush}" VerticalAlignment="Center"
                                                                 IsVisible="{Binding !IsFolderPopOpen}"/>
-                                    <materialIcons:MaterialIcon Kind="ChevronUp" Width="13" Height="13" Foreground="#71717a" VerticalAlignment="Center"
+                                    <materialIcons:MaterialIcon Kind="ChevronUp" Width="13" Height="13" Foreground="{DynamicResource SubtleForegroundBrush}" VerticalAlignment="Center"
                                                                 IsVisible="{Binding IsFolderPopOpen}"/>
                                 </StackPanel>
                             </Button>
 
-                            <Border Grid.Column="8" Width="1" Height="18" Background="#26262b" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <Border Grid.Column="7" Width="1" Height="18" Background="{DynamicResource BorderLineBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
 
                             <!-- 视图切换：网格 / 列表。选中那颗是卡底，容器是 muted 底，两层分得开。 -->
-                            <Border Grid.Column="9" Height="32" Padding="2" CornerRadius="9" VerticalAlignment="Center"
-                                    Background="#27272a" BorderBrush="#26262b" BorderThickness="1">
+                            <Border Grid.Column="8" Height="32" Padding="2" CornerRadius="9" VerticalAlignment="Center"
+                                    Background="{DynamicResource MutedBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1">
                                 <StackPanel Orientation="Horizontal" Spacing="2">
                                     <Button Classes="ViewBtn" ToolTip.Tip="卡片网格"
                                             Classes.On="{Binding IsGridView}"
@@ -541,7 +533,7 @@
                             </Border>
 
                             <!-- 刷新：外部装的版本不用等游戏退出或切目录才冒出来。 -->
-                            <Button Grid.Column="10" Classes="BtnSm BtnOutline" Height="32" Margin="8,0,0,0"
+                            <Button Grid.Column="9" Classes="BtnSm BtnOutline" Width="32" Height="32" Padding="0" CornerRadius="8" Margin="8,0,0,0"
                                     Command="{Binding RefreshInstancesListCommand}" ToolTip.Tip="刷新实例列表">
                                 <materialIcons:MaterialIcon Kind="Refresh" Width="14" Height="14"/>
                             </Button>
@@ -598,7 +590,7 @@
                                                                       Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ExportInstanceCommand}"
                                                                       CommandParameter="{Binding .}"/>
                                                             <Separator/>
-                                                            <MenuItem Header="删除" Foreground="#f87171"
+                                                            <MenuItem Header="删除" Foreground="{DynamicResource DangerTextBrush}"
                                                                       Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeleteInstanceCommand}"
                                                                       CommandParameter="{Binding .}"/>
                                                         </ContextMenu>
@@ -613,14 +605,9 @@
                                                                        RenderOptions.BitmapInterpolationMode="HighQuality"/>
                                                             </Border>
                                                             <StackPanel Grid.Column="1" VerticalAlignment="Top" Spacing="7" Margin="12,0,4,0">
-                                                                <!-- 名字自己截断；「当前」不再挂胶囊，整张卡的底色就是那个意思。
-                                                                     MaxWidth 是"名字长到多长才开始截"的上限 —— 横排 StackPanel
-                                                                     给孩子的可用宽度是无限的，不封顶的话长名字会把卡撑破。
-                                                                     HorizontalAlignment 必须显式 Left：Stretch + MaxWidth 会把
-                                                                     夹小的元素在槽位里居中，名字就会比下面那排 tag 右移。 -->
+                                                                <!-- 名字自己截断，吃满中间列可用宽度再省略；「当前」不再挂胶囊，整张卡的底色就是那个意思。 -->
                                                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14"
-                                                                           MaxWidth="170" HorizontalAlignment="Left"
-                                                                           Foreground="#fafafa" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                                           Foreground="{DynamicResource ForegroundBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                                                                 <!-- tag 行：版本 Auto（封顶 88）、加载器吃剩余宽度；超长都走省略号，悬停看完整文本。 -->
                                                                 <Grid Margin="0,0,4,0">
                                                                     <Grid.ColumnDefinitions>
@@ -641,7 +628,7 @@
                                                             </StackPanel>
                                                             <Button Grid.Column="2" Classes="IconBtn" Width="28" Height="28"
                                                                     VerticalAlignment="Top" ToolTip.Tip="更多" Click="OnRowMoreClick">
-                                                                <materialIcons:MaterialIcon Kind="DotsHorizontal" Width="16" Height="16" Foreground="#a1a1aa"/>
+                                                                <materialIcons:MaterialIcon Kind="DotsHorizontal" Width="16" Height="16" Foreground="{DynamicResource MutedForegroundBrush}"/>
                                                             </Button>
                                                         </Grid>
 
@@ -649,11 +636,11 @@
                                                              「启动」二字，其余保持纯图标；游戏运行中压灰。 -->
                                                         <Grid Grid.Row="1" ColumnDefinitions="* Auto Auto">
                                                             <TextBlock Grid.Column="0" Text="{Binding LastPlayedText}" FontSize="12"
-                                                                       Foreground="#a1a1aa" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                                       Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                                             <Button Grid.Column="1" Classes="IconBtn" Width="28" Height="28" Margin="0,0,6,0" ToolTip.Tip="实例配置"
                                                                     Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenInstanceConfigCommand}"
                                                                     CommandParameter="{Binding .}">
-                                                                <materialIcons:MaterialIcon Kind="CogOutline" Width="16" Height="16" Foreground="#a1a1aa"/>
+                                                                <materialIcons:MaterialIcon Kind="CogOutline" Width="16" Height="16" Foreground="{DynamicResource MutedForegroundBrush}"/>
                                                             </Button>
                                                             <Button Grid.Column="2" Classes="CardPlay" Classes.Current="{Binding IsCurrent}" ToolTip.Tip="启动"
                                                                     IsEnabled="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CanQuickLaunch}"
@@ -718,7 +705,7 @@
                                                                       Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ExportInstanceCommand}"
                                                                       CommandParameter="{Binding .}"/>
                                                             <Separator/>
-                                                            <MenuItem Header="删除" Foreground="#f87171"
+                                                            <MenuItem Header="删除" Foreground="{DynamicResource DangerTextBrush}"
                                                                       Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeleteInstanceCommand}"
                                                                       CommandParameter="{Binding .}"/>
                                                         </ContextMenu>
@@ -726,7 +713,7 @@
 
                                                     <Grid>
                                                         <!-- 当前行左侧的指示条：贴到行的左沿（负边距探出内边距）。 -->
-                                                        <Border Width="3" CornerRadius="1.5" Background="#fafafa"
+                                                        <Border Width="3" CornerRadius="1.5" Background="{DynamicResource ForegroundBrush}"
                                                                 HorizontalAlignment="Left" VerticalAlignment="Stretch"
                                                                 Margin="-14,7,0,7"
                                                                 IsVisible="{Binding IsCurrent}"/>
@@ -739,7 +726,7 @@
                                                         <!-- 名字列对齐稿子 .main-info：14 的左边距＝ .inst-row 的 flex gap，300 是列宽本身
                                                              （稿子 .block(36) + gap(14) + .main-info(300) + gap(14) + .tags(290)）。 -->
                                                         <TextBlock Grid.Column="1" Text="{Binding Name}" Width="300" Margin="14,0,0,0"
-                                                                   FontSize="13.5" FontWeight="SemiBold" Foreground="#fafafa"
+                                                                   FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}"
                                                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
 
                                                         <!-- tag 自己成列（稿子 .inst-row .tags{width:290px;flex:0 0 290px}、左对齐），
@@ -773,14 +760,14 @@
                                                         </Grid>
 
                                                         <TextBlock Grid.Column="3" Text="{Binding LastPlayedText}" FontSize="12"
-                                                                   Foreground="#a1a1aa" Margin="12,0,12,0" HorizontalAlignment="Right"
+                                                                   Foreground="{DynamicResource MutedForegroundBrush}" Margin="12,0,12,0" HorizontalAlignment="Right"
                                                                    VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
 
                                                         <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                                                             <Button Classes="IconBtn" Width="28" Height="28" ToolTip.Tip="实例配置"
                                                                     Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenInstanceConfigCommand}"
                                                                     CommandParameter="{Binding .}">
-                                                                <materialIcons:MaterialIcon Kind="CogOutline" Width="16" Height="16" Foreground="#a1a1aa"/>
+                                                                <materialIcons:MaterialIcon Kind="CogOutline" Width="16" Height="16" Foreground="{DynamicResource MutedForegroundBrush}"/>
                                                             </Button>
                                                             <Button Classes="CardPlay" Classes.Current="{Binding IsCurrent}" ToolTip.Tip="启动"
                                                                     IsEnabled="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CanQuickLaunch}"
@@ -796,7 +783,7 @@
                                                             </Button>
                                                             <Button Classes="IconBtn" Width="28" Height="28"
                                                                     ToolTip.Tip="更多" Click="OnRowMoreClick">
-                                                                <materialIcons:MaterialIcon Kind="DotsHorizontal" Width="16" Height="16" Foreground="#a1a1aa"/>
+                                                                <materialIcons:MaterialIcon Kind="DotsHorizontal" Width="16" Height="16" Foreground="{DynamicResource MutedForegroundBrush}"/>
                                                             </Button>
                                                         </StackPanel>
                                                     </Grid>
@@ -814,7 +801,7 @@
                             <StackPanel IsVisible="{Binding !HasInstances}"
                                         HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
                                 <materialIcons:MaterialIcon Kind="LayersOutline" Width="36" Height="36"
-                                                            Foreground="#3f3f46" HorizontalAlignment="Center"/>
+                                                            Foreground="{DynamicResource SeparatorBrush}" HorizontalAlignment="Center"/>
                                 <TextBlock Text="还没有实例" FontSize="14" Foreground="#a1a1aa" HorizontalAlignment="Center"/>
                                 <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
                                     <Button Classes="BtnSm BtnPrimary" Command="{Binding BeginPackImportCommand}">
@@ -825,7 +812,7 @@
                                     </Button>
                                     <Button Classes="BtnSm BtnOutline" Command="{Binding NewInstanceCommand}">
                                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                            <materialIcons:MaterialIcon Kind="Download" Width="15" Height="15" Foreground="#fafafa" VerticalAlignment="Center"/>
+                                            <materialIcons:MaterialIcon Kind="Download" Width="15" Height="15" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center"/>
                                             <TextBlock Text="安装新版本" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </Button>
@@ -851,8 +838,8 @@
                             <Border Classes="FabPill" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                     Margin="0,0,24,24" ZIndex="40" IsVisible="{Binding HasInstances}">
                                 <Button Classes="Fab" Command="{Binding NewInstanceCommand}">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <materialIcons:MaterialIcon Kind="Plus" Width="16" Height="16"/>
+                                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <materialIcons:MaterialIcon Kind="Plus" Width="16" Height="16" VerticalAlignment="Center"/>
                                         <TextBlock Text="新建" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
@@ -909,7 +896,7 @@
                              侧栏自己有 #0c0c0e 的底和圆角，再压一根线就是多出来的一道框。 -->
                         <Grid Grid.Row="1" ColumnDefinitions="180 24 *">
                             <!-- Left Tab Nav -->
-                            <Border Grid.Column="0" Background="#0c0c0e" CornerRadius="12" Padding="8,10" VerticalAlignment="Stretch">
+                            <Border Grid.Column="0" Background="{DynamicResource SubPanelBrush}" CornerRadius="12" Padding="8,10" VerticalAlignment="Stretch">
                                 <StackPanel Spacing="4">
                                     <!-- 概览 -->
                                     <Button Classes="InstNavBtn"
@@ -1004,10 +991,10 @@
                                               IsVisible="{Binding ConfigTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='概览'}">
                                     <StackPanel Spacing="16" Margin="0,0,10,0">
                                         <!-- 头部：图标 / 名称 / 元信息 / 换图标 -->
-                                        <Border Background="#18181b" BorderBrush="#26262b" BorderThickness="1" CornerRadius="12" Padding="16,14">
+                                        <Border Background="{DynamicResource ControlSurfaceBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="12" Padding="16,14">
                                             <Grid ColumnDefinitions="Auto * Auto">
                                                 <Border Grid.Column="0" Width="56" Height="56" CornerRadius="12" ClipToBounds="True"
-                                                        Background="#111114" VerticalAlignment="Top">
+                                                        Background="{DynamicResource CardBackgroundBrush}" VerticalAlignment="Top">
                                                     <Image Source="{Binding EditingInstance.IconBitmap, Converter={StaticResource PixelsToBitmap}}"
                                                            Width="56" Height="56" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                                                 </Border>
@@ -1016,12 +1003,12 @@
                                                     <TextBox Width="280" Height="32" MinHeight="0"
                                                              Text="{Binding ConfigInstName, Mode=TwoWay, Delay=500}"
                                                              ToolTip.Tip="{Binding ConfigInstName}"
-                                                             Background="#111114" BorderBrush="#26262b" BorderThickness="1"
-                                                             CornerRadius="8" Foreground="#fafafa" Padding="10,0" FontSize="12.5"
+                                                             Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
+                                                             CornerRadius="8" Foreground="{DynamicResource ForegroundBrush}" Padding="10,0" FontSize="12.5"
                                                              VerticalAlignment="Center"/>
                                                     <TextBlock Text="{Binding EditingInstance.MetaText, FallbackValue=''}" FontSize="12"
-                                                               Foreground="#a1a1aa" TextTrimming="CharacterEllipsis"/>
-                                                    <TextBlock Text="{Binding EditingGameDirectory}" FontSize="11.5" Foreground="#52525b"
+                                                               Foreground="{DynamicResource MutedForegroundBrush}" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding EditingGameDirectory}" FontSize="11.5" Foreground="{DynamicResource RingBrush}"
                                                                FontFamily="Consolas" TextTrimming="CharacterEllipsis"
                                                                ToolTip.Tip="{Binding EditingGameDirectory}"/>
                                                 </StackPanel>
@@ -1029,56 +1016,56 @@
                                                     <Button x:Name="IconPickerAnchor" Classes="IconBtn" Width="28" Height="28"
                                                             ToolTip.Tip="换图标（标志 / 方块）"
                                                             Command="{Binding OpenIconPickerCommand}">
-                                                        <materialIcons:MaterialIcon Kind="Pencil" Width="15" Height="15" Foreground="#a1a1aa"/>
+                                                        <materialIcons:MaterialIcon Kind="Pencil" Width="15" Height="15" Foreground="{DynamicResource MutedForegroundBrush}"/>
                                                     </Button>
                                                     <!-- 重置：只在有自定义图标时出现，清掉之后图标回到「跟着加载器走」。 -->
                                                     <Button Classes="IconBtn" Width="28" Height="28" ToolTip.Tip="重置图标"
                                                             Command="{Binding ResetInstanceIconCommand}"
                                                             IsVisible="{Binding HasCustomIcon}">
-                                                        <materialIcons:MaterialIcon Kind="Restore" Width="15" Height="15" Foreground="#a1a1aa"/>
+                                                        <materialIcons:MaterialIcon Kind="Restore" Width="15" Height="15" Foreground="{DynamicResource MutedForegroundBrush}"/>
                                                     </Button>
                                                 </StackPanel>
                                             </Grid>
                                         </Border>
 
                                         <!-- 统计卡：六格。占用空间是后台慢慢扫出来的，先占着「统计中…」。 -->
-                                        <Border Background="#18181b" BorderBrush="#26262b" BorderThickness="1" CornerRadius="12" Padding="16,12">
+                                        <Border Background="{DynamicResource ControlSurfaceBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="12" Padding="16,12">
                                             <Grid ColumnDefinitions="* * *" RowDefinitions="Auto Auto">
                                                 <StackPanel Grid.Row="0" Grid.Column="0" Spacing="3" Margin="0,2,0,12">
-                                                    <TextBlock Text="最近游玩" FontSize="11.5" Foreground="#71717a"/>
-                                                    <TextBlock Text="{Binding EditingInstance.LastPlayedText, FallbackValue='—'}" FontSize="13" Foreground="#fafafa"/>
+                                                    <TextBlock Text="最近游玩" FontSize="11.5" Foreground="{DynamicResource SubtleForegroundBrush}"/>
+                                                    <TextBlock Text="{Binding EditingInstance.LastPlayedText, FallbackValue='—'}" FontSize="13" Foreground="{DynamicResource ForegroundBrush}"/>
                                                 </StackPanel>
                                                 <StackPanel Grid.Row="0" Grid.Column="1" Spacing="3" Margin="0,2,0,12">
-                                                    <TextBlock Text="创建于" FontSize="11.5" Foreground="#71717a"/>
-                                                    <TextBlock Text="{Binding InstanceCreatedText}" FontSize="13" Foreground="#fafafa"/>
+                                                    <TextBlock Text="创建于" FontSize="11.5" Foreground="{DynamicResource SubtleForegroundBrush}"/>
+                                                    <TextBlock Text="{Binding InstanceCreatedText}" FontSize="13" Foreground="{DynamicResource ForegroundBrush}"/>
                                                 </StackPanel>
                                                 <StackPanel Grid.Row="0" Grid.Column="2" Spacing="3" Margin="0,2,0,12">
-                                                    <TextBlock Text="占用空间" FontSize="11.5" Foreground="#71717a"/>
-                                                    <TextBlock Text="{Binding InstanceFolderSizeText}" FontSize="13" Foreground="#fafafa"/>
+                                                    <TextBlock Text="占用空间" FontSize="11.5" Foreground="{DynamicResource SubtleForegroundBrush}"/>
+                                                    <TextBlock Text="{Binding InstanceFolderSizeText}" FontSize="13" Foreground="{DynamicResource ForegroundBrush}"/>
                                                 </StackPanel>
                                                 <StackPanel Grid.Row="1" Grid.Column="0" Spacing="3">
-                                                    <TextBlock Text="模组" FontSize="11.5" Foreground="#71717a"/>
-                                                    <TextBlock Text="{Binding EditingModCountText}" FontSize="13" Foreground="#fafafa"/>
+                                                    <TextBlock Text="模组" FontSize="11.5" Foreground="{DynamicResource SubtleForegroundBrush}"/>
+                                                    <TextBlock Text="{Binding EditingModCountText}" FontSize="13" Foreground="{DynamicResource ForegroundBrush}"/>
                                                 </StackPanel>
                                                 <StackPanel Grid.Row="1" Grid.Column="1" Spacing="3">
-                                                    <TextBlock Text="资源包" FontSize="11.5" Foreground="#71717a"/>
-                                                    <TextBlock Text="{Binding EditingResourcePackCountText}" FontSize="13" Foreground="#fafafa"/>
+                                                    <TextBlock Text="资源包" FontSize="11.5" Foreground="{DynamicResource SubtleForegroundBrush}"/>
+                                                    <TextBlock Text="{Binding EditingResourcePackCountText}" FontSize="13" Foreground="{DynamicResource ForegroundBrush}"/>
                                                 </StackPanel>
                                                 <StackPanel Grid.Row="1" Grid.Column="2" Spacing="3">
-                                                    <TextBlock Text="存档" FontSize="11.5" Foreground="#71717a"/>
-                                                    <TextBlock Text="{Binding EditingWorldCountText}" FontSize="13" Foreground="#fafafa"/>
+                                                    <TextBlock Text="存档" FontSize="11.5" Foreground="{DynamicResource SubtleForegroundBrush}"/>
+                                                    <TextBlock Text="{Binding EditingWorldCountText}" FontSize="13" Foreground="{DynamicResource ForegroundBrush}"/>
                                                 </StackPanel>
                                             </Grid>
                                         </Border>
 
                                         <!-- 快捷操作 -->
-                                        <Border Background="#18181b" BorderBrush="#26262b" BorderThickness="1" CornerRadius="12" Padding="16,0">
+                                        <Border Background="{DynamicResource ControlSurfaceBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="12" Padding="16,0">
                                             <StackPanel>
-                                                <Border Height="54" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                                                <Border Height="54" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                                     <Grid ColumnDefinitions="* Auto">
                                                         <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                            <TextBlock Text="打开实例文件夹" FontWeight="Medium" Foreground="#fafafa" FontSize="13"/>
-                                                            <TextBlock Text="{Binding EditingGameDirectory}" FontSize="12" Foreground="#71717a"
+                                                            <TextBlock Text="打开实例文件夹" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13"/>
+                                                            <TextBlock Text="{Binding EditingGameDirectory}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"
                                                                        TextTrimming="CharacterEllipsis" FontFamily="Consolas"/>
                                                         </StackPanel>
                                                         <Button Grid.Column="1" Classes="BtnSm BtnOutline"
@@ -1093,8 +1080,8 @@
                                                 <Border Height="54">
                                                     <Grid ColumnDefinitions="* Auto">
                                                         <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                            <TextBlock Text="导出整合包" FontWeight="Medium" Foreground="#fafafa" FontSize="13"/>
-                                                            <TextBlock Text="打包模组与配置，不含存档；可分享或重新导入" FontSize="12" Foreground="#71717a"/>
+                                                            <TextBlock Text="导出整合包" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13"/>
+                                                            <TextBlock Text="打包模组与配置，不含存档；可分享或重新导入" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
                                                         </StackPanel>
                                                         <Button Grid.Column="1" Classes="BtnSm BtnOutline"
                                                                 Command="{Binding ExportInstanceCommand}" CommandParameter="{Binding EditingInstance}">
@@ -1109,12 +1096,12 @@
                                         </Border>
 
                                         <!-- 危险区 -->
-                                        <Border Background="#18181b" BorderBrush="#26262b" BorderThickness="1" CornerRadius="12" Padding="16,0">
+                                        <Border Background="{DynamicResource ControlSurfaceBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="12" Padding="16,0">
                                             <Border Height="54">
                                                 <Grid ColumnDefinitions="* Auto">
                                                     <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                        <TextBlock Text="删除实例" FontWeight="Medium" Foreground="#fafafa" FontSize="13"/>
-                                                        <TextBlock Text="版本文件夹会移入回收站" FontSize="12" Foreground="#f87171"/>
+                                                        <TextBlock Text="删除实例" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13"/>
+                                                        <TextBlock Text="版本文件夹会移入回收站" FontSize="12" Foreground="{DynamicResource DangerTextBrush}"/>
                                                     </StackPanel>
                                                     <Button Grid.Column="1" Classes="BtnSm Danger" Content="删除"
                                                             Command="{Binding DeleteEditingInstanceCommand}"/>
@@ -1128,32 +1115,32 @@
                                 <ScrollViewer VerticalScrollBarVisibility="Auto"
                                               IsVisible="{Binding ConfigTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='设置'}">
                                     <StackPanel Spacing="16" Margin="0,0,10,0">
-                                        <Border Background="#18181b" BorderBrush="#26262b" BorderThickness="1" CornerRadius="12" Padding="16,0">
+                                        <Border Background="{DynamicResource ControlSurfaceBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="12" Padding="16,0">
                                             <StackPanel>
-                                                <Border Height="54" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                                                <Border Height="54" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                                     <Grid ColumnDefinitions="* Auto">
                                                         <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                            <TextBlock Text="版本隔离" FontWeight="Medium" Foreground="#fafafa" FontSize="13"/>
-                                                            <TextBlock Text="存档与模组独立存放（推荐）；切换时已有文件不会移动" FontSize="12" Foreground="#71717a"/>
+                                                            <TextBlock Text="版本隔离" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13"/>
+                                                            <TextBlock Text="存档与模组独立存放（推荐）；切换时已有文件不会移动" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
                                                         </StackPanel>
                                                         <CheckBox Grid.Column="1" Classes="Tick" IsChecked="{Binding ConfigInstIsolated}"/>
                                                     </Grid>
                                                 </Border>
-                                                <Border Height="54" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                                                <Border Height="54" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                                     <Grid ColumnDefinitions="* Auto">
                                                         <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                            <TextBlock Text="独立 Java 运行时" FontWeight="Medium" Foreground="#fafafa" FontSize="13"/>
-                                                            <TextBlock Text="关闭后使用全局 Java 设置" FontSize="12" Foreground="#71717a"/>
+                                                            <TextBlock Text="独立 Java 运行时" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13"/>
+                                                            <TextBlock Text="关闭后使用全局 Java 设置" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
                                                         </StackPanel>
                                                         <CheckBox Grid.Column="1" Classes="Tick" IsChecked="{Binding ConfigInstCustomJava}"/>
                                                     </Grid>
                                                 </Border>
-                                                <Border MinHeight="54" Padding="0,10" BorderBrush="#26262b" BorderThickness="0,0,0,1"
+                                                <Border MinHeight="54" Padding="0,10" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1"
                                                         IsVisible="{Binding ConfigInstCustomJava}">
                                                     <Grid ColumnDefinitions="* Auto">
                                                         <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                            <TextBlock Text="运行时版本" FontWeight="Medium" Foreground="#fafafa" FontSize="13"/>
-                                                            <TextBlock Text="{Binding ConfigInstJavaLabel}" FontSize="12" Foreground="#71717a" TextTrimming="CharacterEllipsis"/>
+                                                            <TextBlock Text="运行时版本" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13"/>
+                                                            <TextBlock Text="{Binding ConfigInstJavaLabel}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}" TextTrimming="CharacterEllipsis"/>
                                                         </StackPanel>
                                                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                                             <Button Classes="BtnSm BtnOutline" Width="160"
@@ -1161,7 +1148,7 @@
                                                                     Command="{Binding ToggleInstJavaChooserCommand}">
                                                                 <Grid ColumnDefinitions="* Auto">
                                                                     <TextBlock Grid.Column="0" Text="选择…" VerticalAlignment="Center" FontSize="12"/>
-                                                                    <materialIcons:MaterialIcon Grid.Column="1" Kind="ChevronDown" Width="14" Height="14" Foreground="#71717a"/>
+                                                                    <materialIcons:MaterialIcon Grid.Column="1" Kind="ChevronDown" Width="14" Height="14" Foreground="{DynamicResource SubtleForegroundBrush}"/>
                                                                 </Grid>
                                                             </Button>
                                                             <Button Classes="BtnSm BtnOutline" Click="OnPickInstJavaClick" ToolTip.Tip="浏览自定义路径">
@@ -1173,7 +1160,7 @@
                                                         </StackPanel>
                                                     </Grid>
                                                 </Border>
-                                                <Border BorderBrush="#26262b" BorderThickness="1" CornerRadius="10" Background="#111114" Padding="4"
+                                                <Border BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="10" Background="{DynamicResource CardBackgroundBrush}" Padding="4"
                                                         Margin="0,8,0,8" IsVisible="{Binding IsInstJavaChooserOpen}">
                                                     <ItemsControl ItemsSource="{Binding InstJavaOptions}">
                                                         <ItemsControl.ItemTemplate>
@@ -1182,58 +1169,58 @@
                                                                         Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectInstJavaCommand}"
                                                                         CommandParameter="{Binding .}">
                                                                     <Grid ColumnDefinitions="* Auto">
-                                                                        <TextBlock Text="{Binding Label}" FontSize="13" Foreground="#fafafa"
+                                                                        <TextBlock Text="{Binding Label}" FontSize="13" Foreground="{DynamicResource ForegroundBrush}"
                                                                                    VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                                                         <materialIcons:MaterialIcon Grid.Column="1" Kind="Check" Width="14" Height="14"
-                                                                                                    Foreground="#fafafa" IsVisible="{Binding IsSelected}"/>
+                                                                                                    Foreground="{DynamicResource ForegroundBrush}" IsVisible="{Binding IsSelected}"/>
                                                                     </Grid>
                                                                 </Button>
                                                             </DataTemplate>
                                                         </ItemsControl.ItemTemplate>
                                                     </ItemsControl>
                                                 </Border>
-                                                <Border Height="54" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                                                <Border Height="54" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                                     <Grid ColumnDefinitions="* Auto">
                                                         <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                            <TextBlock Text="JVM 附加启动参数" FontWeight="Medium" Foreground="#fafafa" FontSize="13"/>
-                                                            <TextBlock Text="以空格分隔，逐条传给游戏进程" FontSize="12" Foreground="#71717a"/>
+                                                            <TextBlock Text="JVM 附加启动参数" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13"/>
+                                                            <TextBlock Text="以空格分隔，逐条传给游戏进程" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
                                                         </StackPanel>
                                                         <TextBox Grid.Column="1" Width="220" Height="32" VerticalAlignment="Center"
-                                                                 CornerRadius="8" Background="#111114" BorderBrush="#26262b"
+                                                                 CornerRadius="8" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}"
                                                                  PlaceholderText="-XX:+UseG1GC" FontSize="12"
                                                                  Text="{Binding ConfigInstExtraJvmArgs, Mode=TwoWay, Delay=500}"/>
                                                     </Grid>
                                                 </Border>
-                                                <Border Height="54" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                                                <Border Height="54" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                                     <Grid ColumnDefinitions="* Auto">
                                                         <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                            <TextBlock Text="独立最大内存" FontWeight="Medium" Foreground="#fafafa" FontSize="13"/>
+                                                            <TextBlock Text="独立最大内存" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13"/>
                                                             <TextBlock Text="{Binding GlobalMemoryGbSummary, StringFormat='关闭后使用全局设置（当前 {0}）'}"
-                                                                       FontSize="12" Foreground="#71717a"/>
+                                                                       FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
                                                         </StackPanel>
                                                         <CheckBox Grid.Column="1" Classes="Tick" IsChecked="{Binding ConfigInstCustomMemory}"/>
                                                     </Grid>
                                                 </Border>
-                                                <Border Height="54" BorderBrush="#26262b" BorderThickness="0,0,0,1"
+                                                <Border Height="54" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1"
                                                         IsVisible="{Binding ConfigInstCustomMemory}">
                                                     <Grid ColumnDefinitions="* Auto">
-                                                        <TextBlock Text="分配给这个实例" FontWeight="Medium" Foreground="#fafafa" FontSize="13" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="分配给这个实例" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13" VerticalAlignment="Center"/>
                                                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                                                             <!-- 拖动期间数字跟着滑条走（#名字），落盘等拇指停下（Delay），
                                                                  不然一寸一寸写盘、字还滞后。上限按物理内存封顶。 -->
                                                             <Slider x:Name="InstMemSlider" Value="{Binding ConfigInstMemoryGb, Delay=300}"
                                                                     Minimum="1" Maximum="{Binding MemorySliderMax}" Width="180"/>
                                                             <TextBlock Text="{Binding #InstMemSlider.Value, StringFormat='{}{0} GB'}"
-                                                                       Width="48" TextAlignment="Right" Foreground="#fafafa" FontWeight="Medium" FontSize="13"/>
+                                                                       Width="48" TextAlignment="Right" Foreground="{DynamicResource ForegroundBrush}" FontWeight="Medium" FontSize="13"/>
                                                         </StackPanel>
                                                     </Grid>
                                                 </Border>
                                                 <Border Height="54">
                                                     <Grid ColumnDefinitions="* Auto">
                                                         <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                            <TextBlock Text="内存预分配 (Xms)" FontWeight="Medium" Foreground="#fafafa" FontSize="13"/>
+                                                            <TextBlock Text="内存预分配 (Xms)" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13"/>
                                                             <TextBlock Text="启动时即占满最大内存，可减少 GC 碎片"
-                                                                       FontSize="12" Foreground="#71717a"/>
+                                                                       FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
                                                         </StackPanel>
                                                         <CheckBox Grid.Column="1" Classes="Tick" IsChecked="{Binding ConfigInstPreallocate}"/>
                                                     </Grid>
@@ -1260,7 +1247,7 @@
                                        IsLightDismissEnabled="True"
                                        pop:PopupMotion.Enable="True" pop:PopupMotion.Origin="TopRight"
                                        IsOpen="{Binding IsIconPickerOpen, Mode=TwoWay}">
-                                    <Border Width="316" Background="#18181b" BorderBrush="#26262b" BorderThickness="1"
+                                    <Border Width="316" Background="{DynamicResource ControlSurfaceBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                                             CornerRadius="12" Padding="10,8">
                                         <ItemsControl ItemsSource="{Binding IconPresets}">
                                             <ItemsControl.ItemsPanel>
@@ -1292,7 +1279,7 @@
                                         <TextBox Grid.Column="0" Classes="SearchBox" Width="200"
                                                  PlaceholderText="搜索模组..."
                                                  Text="{Binding ModSearch, Mode=TwoWay}"/>
-                                        <TextBlock Grid.Column="1" Text="{Binding EditingModCountText}" FontSize="12.5" Foreground="#a1a1aa"
+                                        <TextBlock Grid.Column="1" Text="{Binding EditingModCountText}" FontSize="12.5" Foreground="{DynamicResource MutedForegroundBrush}"
                                                    VerticalAlignment="Center" Margin="12,0,0,0"/>
                                         <Button Grid.Column="2" Classes="BtnSm BtnOutline" Height="32" Margin="0,0,8,0"
                                                 Command="{Binding EnableAllModsCommand}" ToolTip.Tip="一键启用全部模组">
@@ -1332,12 +1319,12 @@
                                     <Grid Grid.Row="1">
                                         <!-- Empty State -->
                                         <Border IsVisible="{Binding !HasFilteredEditingMods}"
-                                                Background="#111114" BorderBrush="#26262b" BorderThickness="1" CornerRadius="14"
+                                                Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="14"
                                                 Padding="40,32" HorizontalAlignment="Center" VerticalAlignment="Center">
                                             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
-                                                <materialIcons:MaterialIcon Kind="CubeOutline" Width="38" Height="38" Foreground="#52525b" HorizontalAlignment="Center"/>
-                                                <TextBlock Text="暂无模组" FontSize="14" FontWeight="SemiBold" Foreground="#fafafa" HorizontalAlignment="Center"/>
-                                                <TextBlock Text="可直接把 .jar 放进 mods 文件夹" FontSize="12" Foreground="#a1a1aa" HorizontalAlignment="Center"/>
+                                                <materialIcons:MaterialIcon Kind="CubeOutline" Width="38" Height="38" Foreground="{DynamicResource RingBrush}" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="暂无模组" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="可直接把 .jar 放进 mods 文件夹" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}" HorizontalAlignment="Center"/>
                                             </StackPanel>
                                         </Border>
 
@@ -1345,7 +1332,7 @@
                                             <ItemsControl ItemsSource="{Binding FilteredEditingMods}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
-                                                        <Border Background="#18181b" BorderBrush="#26262b" BorderThickness="1" CornerRadius="10"
+                                                        <Border Background="{DynamicResource ControlSurfaceBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="10"
                                                                 Padding="12,8" Margin="0,0,0,6">
                                                             <Grid ColumnDefinitions="Auto * Auto Auto Auto">
                                                                 <CheckBox Grid.Column="0" Classes="Tick" IsChecked="{Binding IsEnabled, Mode=OneWay}"
@@ -1355,22 +1342,22 @@
                                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                                                         <TextBlock Text="{Binding DisplayName}" FontSize="13" FontWeight="Medium"
-                                                                                   Foreground="#fafafa" TextTrimming="CharacterEllipsis"/>
+                                                                                   Foreground="{DynamicResource ForegroundBrush}" TextTrimming="CharacterEllipsis"/>
                                                                         <Border Classes="TagPill" Padding="6,1" VerticalAlignment="Center"
                                                                                 IsVisible="{Binding HasModVersion}">
                                                                             <TextBlock Text="{Binding ModVersionText}" Classes="TagText"/>
                                                                         </Border>
                                                                     </StackPanel>
-                                                                    <TextBlock Text="{Binding FileName}" FontSize="11" Foreground="#52525b" TextTrimming="CharacterEllipsis"/>
+                                                                    <TextBlock Text="{Binding FileName}" FontSize="11" Foreground="{DynamicResource RingBrush}" TextTrimming="CharacterEllipsis"/>
                                                                 </StackPanel>
-                                                                <TextBlock Grid.Column="2" Text="{Binding FileSizeText}" FontSize="12" Foreground="#71717a"
+                                                                <TextBlock Grid.Column="2" Text="{Binding FileSizeText}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"
                                                                            VerticalAlignment="Center" Margin="14,0"/>
-                                                                <TextBlock Grid.Column="3" Text="{Binding ModifiedTimeText}" FontSize="11.5" Foreground="#52525b"
+                                                                <TextBlock Grid.Column="3" Text="{Binding ModifiedTimeText}" FontSize="11.5" Foreground="{DynamicResource RingBrush}"
                                                                            VerticalAlignment="Center" Margin="0,0,14,0"/>
                                                                 <Button Grid.Column="4" Classes="IconBtn" Width="28" Height="28"
                                                                         Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeleteModCommand}"
                                                                         CommandParameter="{Binding .}" ToolTip.Tip="删除模组">
-                                                                    <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="14" Height="14" Foreground="#f87171"/>
+                                                                    <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="14" Height="14" Foreground="{DynamicResource DangerTextBrush}"/>
                                                                 </Button>
                                                             </Grid>
                                                         </Border>
@@ -1386,8 +1373,8 @@
                                       IsVisible="{Binding ConfigTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='资源包'}">
                                     <Grid Grid.Row="0" ColumnDefinitions="* Auto Auto Auto" Height="32" Margin="0,0,0,12">
                                         <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                            <TextBlock Text="已安装资源包" FontSize="14" FontWeight="SemiBold" Foreground="#fafafa" VerticalAlignment="Center"/>
-                                            <TextBlock Text="{Binding EditingResourcePackCountText}" FontSize="12.5" Foreground="#71717a" VerticalAlignment="Center"/>
+                                            <TextBlock Text="已安装资源包" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding EditingResourcePackCountText}" FontSize="12.5" Foreground="{DynamicResource SubtleForegroundBrush}" VerticalAlignment="Center"/>
                                         </StackPanel>
                                         <Button Grid.Column="1" Classes="BtnSm BtnOutline" Height="32" Margin="0,0,8,0"
                                                 Command="{Binding AddResourcePackFileCommand}">
@@ -1412,12 +1399,12 @@
                                     <Grid Grid.Row="1">
                                         <!-- Empty State -->
                                         <Border IsVisible="{Binding !HasEditingResourcePacks}"
-                                                Background="#111114" BorderBrush="#26262b" BorderThickness="1" CornerRadius="14"
+                                                Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="14"
                                                 Padding="40,32" HorizontalAlignment="Center" VerticalAlignment="Center">
                                             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
-                                                <materialIcons:MaterialIcon Kind="PaletteOutline" Width="38" Height="38" Foreground="#52525b" HorizontalAlignment="Center"/>
-                                                <TextBlock Text="暂无资源包" FontSize="14" FontWeight="SemiBold" Foreground="#fafafa" HorizontalAlignment="Center"/>
-                                                <TextBlock Text="可直接把材质包放进 resourcepacks 文件夹" FontSize="12" Foreground="#a1a1aa" HorizontalAlignment="Center"/>
+                                                <materialIcons:MaterialIcon Kind="PaletteOutline" Width="38" Height="38" Foreground="{DynamicResource RingBrush}" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="暂无资源包" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="可直接把材质包放进 resourcepacks 文件夹" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}" HorizontalAlignment="Center"/>
                                             </StackPanel>
                                         </Border>
 
@@ -1425,21 +1412,21 @@
                                             <ItemsControl ItemsSource="{Binding EditingResourcePacks}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
-                                                        <Border Background="#18181b" BorderBrush="#26262b" BorderThickness="1" CornerRadius="10"
+                                                        <Border Background="{DynamicResource ControlSurfaceBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="10"
                                                                 Padding="14,10" Margin="0,0,0,6">
                                                             <Grid ColumnDefinitions="Auto * Auto Auto Auto">
                                                                 <materialIcons:MaterialIcon Grid.Column="0" Kind="PaletteOutline" Width="18" Height="18"
-                                                                                            Foreground="#a1a1aa" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                                                                            Foreground="{DynamicResource MutedForegroundBrush}" Margin="0,0,12,0" VerticalAlignment="Center"/>
                                                                 <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13" FontWeight="Medium"
-                                                                           Foreground="#fafafa" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                                                <TextBlock Grid.Column="2" Text="{Binding SizeText}" FontSize="12" Foreground="#71717a"
+                                                                           Foreground="{DynamicResource ForegroundBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                                <TextBlock Grid.Column="2" Text="{Binding SizeText}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"
                                                                            VerticalAlignment="Center" Margin="14,0"/>
-                                                                <TextBlock Grid.Column="3" Text="{Binding ModifiedTimeText}" FontSize="11.5" Foreground="#52525b"
+                                                                <TextBlock Grid.Column="3" Text="{Binding ModifiedTimeText}" FontSize="11.5" Foreground="{DynamicResource RingBrush}"
                                                                            VerticalAlignment="Center" Margin="0,0,14,0"/>
                                                                 <Button Grid.Column="4" Classes="IconBtn" Width="28" Height="28"
                                                                         Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeleteResourcePackCommand}"
                                                                         CommandParameter="{Binding .}" ToolTip.Tip="删除资源包">
-                                                                    <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="14" Height="14" Foreground="#f87171"/>
+                                                                    <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="14" Height="14" Foreground="{DynamicResource DangerTextBrush}"/>
                                                                 </Button>
                                                             </Grid>
                                                         </Border>
@@ -1455,8 +1442,8 @@
                                       IsVisible="{Binding ConfigTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='世界'}">
                                     <Grid Grid.Row="0" ColumnDefinitions="* Auto Auto" Height="32" Margin="0,0,0,12">
                                         <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                            <TextBlock Text="世界存档" FontSize="14" FontWeight="SemiBold" Foreground="#fafafa" VerticalAlignment="Center"/>
-                                            <TextBlock Text="{Binding EditingWorldCountText}" FontSize="12.5" Foreground="#71717a" VerticalAlignment="Center"/>
+                                            <TextBlock Text="世界存档" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding EditingWorldCountText}" FontSize="12.5" Foreground="{DynamicResource SubtleForegroundBrush}" VerticalAlignment="Center"/>
                                         </StackPanel>
                                         <Button Grid.Column="1" Classes="BtnSm BtnOutline" Height="32" Margin="0,0,8,0"
                                                 Command="{Binding OpenEditingSavesCommand}">
@@ -1474,12 +1461,12 @@
                                     <Grid Grid.Row="1">
                                         <!-- Empty State -->
                                         <Border IsVisible="{Binding !HasEditingWorlds}"
-                                                Background="#111114" BorderBrush="#26262b" BorderThickness="1" CornerRadius="14"
+                                                Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="14"
                                                 Padding="40,32" HorizontalAlignment="Center" VerticalAlignment="Center">
                                             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
-                                                <materialIcons:MaterialIcon Kind="Earth" Width="38" Height="38" Foreground="#52525b" HorizontalAlignment="Center"/>
-                                                <TextBlock Text="暂无世界存档" FontSize="14" FontWeight="SemiBold" Foreground="#fafafa" HorizontalAlignment="Center"/>
-                                                <TextBlock Text="进游戏创建一个，或把存档解压到 saves 文件夹" FontSize="12" Foreground="#a1a1aa" HorizontalAlignment="Center"/>
+                                                <materialIcons:MaterialIcon Kind="Earth" Width="38" Height="38" Foreground="{DynamicResource RingBrush}" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="暂无世界存档" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="进游戏创建一个，或把存档解压到 saves 文件夹" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}" HorizontalAlignment="Center"/>
                                             </StackPanel>
                                         </Border>
 
@@ -1487,14 +1474,14 @@
                                             <ItemsControl ItemsSource="{Binding EditingWorlds}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
-                                                        <Border Background="#18181b" BorderBrush="#26262b" BorderThickness="1" CornerRadius="10"
+                                                        <Border Background="{DynamicResource ControlSurfaceBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="10"
                                                                 Padding="14,10" Margin="0,0,0,6">
                                                             <Grid ColumnDefinitions="Auto * Auto Auto Auto">
                                                                 <materialIcons:MaterialIcon Grid.Column="0" Kind="Earth" Width="18" Height="18"
-                                                                                            Foreground="#a1a1aa" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                                                                            Foreground="{DynamicResource MutedForegroundBrush}" Margin="0,0,12,0" VerticalAlignment="Center"/>
                                                                 <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13" FontWeight="Medium"
-                                                                           Foreground="#fafafa" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                                                <TextBlock Grid.Column="2" Text="{Binding LastPlayedText, StringFormat='保存于 {0}'}" FontSize="12" Foreground="#71717a"
+                                                                           Foreground="{DynamicResource ForegroundBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                                <TextBlock Grid.Column="2" Text="{Binding LastPlayedText, StringFormat='保存于 {0}'}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"
                                                                            VerticalAlignment="Center" Margin="14,0"/>
                                                                 <Button Grid.Column="3" Classes="BtnSm BtnOutline" Height="28" Margin="0,0,8,0"
                                                                         Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenWorldFolderCommand}"
@@ -1507,7 +1494,7 @@
                                                                 <Button Grid.Column="4" Classes="IconBtn" Width="28" Height="28"
                                                                         Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeleteWorldCommand}"
                                                                         CommandParameter="{Binding .}" ToolTip.Tip="删除世界存档">
-                                                                    <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="14" Height="14" Foreground="#f87171"/>
+                                                                    <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="14" Height="14" Foreground="{DynamicResource DangerTextBrush}"/>
                                                                 </Button>
                                                             </Grid>
                                                         </Border>
@@ -1522,13 +1509,13 @@
                                 <ScrollViewer VerticalScrollBarVisibility="Auto"
                                               IsVisible="{Binding ConfigTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='目录'}">
                                     <StackPanel Spacing="16" Margin="0,0,10,0">
-                                        <Border Background="#18181b" BorderBrush="#26262b" BorderThickness="1" CornerRadius="12" Padding="16,0">
+                                        <Border Background="{DynamicResource ControlSurfaceBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="12" Padding="16,0">
                                             <StackPanel>
-                                                <Border Height="54" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                                                <Border Height="54" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                                     <Grid ColumnDefinitions="* Auto">
                                                         <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                            <TextBlock Text="实例文件夹" FontWeight="Medium" Foreground="#fafafa" FontSize="13"/>
-                                                            <TextBlock Text="{Binding EditingGameDirectory}" FontSize="12" Foreground="#71717a"
+                                                            <TextBlock Text="实例文件夹" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13"/>
+                                                            <TextBlock Text="{Binding EditingGameDirectory}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"
                                                                        TextTrimming="CharacterEllipsis" FontFamily="Consolas"/>
                                                         </StackPanel>
                                                         <Button Grid.Column="1" Classes="BtnSm BtnOutline"
@@ -1540,11 +1527,11 @@
                                                         </Button>
                                                     </Grid>
                                                 </Border>
-                                                <Border Height="54" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                                                <Border Height="54" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                                     <Grid ColumnDefinitions="* Auto">
                                                         <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                            <TextBlock Text="存档 (saves)" FontWeight="Medium" Foreground="#fafafa" FontSize="13"/>
-                                                            <TextBlock Text="{Binding EditingSavesDirectory}" FontSize="12" Foreground="#71717a"
+                                                            <TextBlock Text="存档 (saves)" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13"/>
+                                                            <TextBlock Text="{Binding EditingSavesDirectory}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"
                                                                        TextTrimming="CharacterEllipsis" FontFamily="Consolas"/>
                                                         </StackPanel>
                                                         <Button Grid.Column="1" Classes="BtnSm BtnOutline"
@@ -1556,11 +1543,11 @@
                                                         </Button>
                                                     </Grid>
                                                 </Border>
-                                                <Border Height="54" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                                                <Border Height="54" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                                     <Grid ColumnDefinitions="* Auto">
                                                         <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                            <TextBlock Text="模组 (mods)" FontWeight="Medium" Foreground="#fafafa" FontSize="13"/>
-                                                            <TextBlock Text="{Binding EditingModsDirectory}" FontSize="12" Foreground="#71717a"
+                                                            <TextBlock Text="模组 (mods)" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13"/>
+                                                            <TextBlock Text="{Binding EditingModsDirectory}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"
                                                                        TextTrimming="CharacterEllipsis" FontFamily="Consolas"/>
                                                         </StackPanel>
                                                         <Button Grid.Column="1" Classes="BtnSm BtnOutline"
@@ -1575,8 +1562,8 @@
                                                 <Border Height="54">
                                                     <Grid ColumnDefinitions="* Auto">
                                                         <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                            <TextBlock Text="资源包 (resourcepacks)" FontWeight="Medium" Foreground="#fafafa" FontSize="13"/>
-                                                            <TextBlock Text="{Binding EditingResourcePacksDirectory}" FontSize="12" Foreground="#71717a"
+                                                            <TextBlock Text="资源包 (resourcepacks)" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13"/>
+                                                            <TextBlock Text="{Binding EditingResourcePacksDirectory}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"
                                                                        TextTrimming="CharacterEllipsis" FontFamily="Consolas"/>
                                                         </StackPanel>
                                                         <Button Grid.Column="1" Classes="BtnSm BtnOutline"
@@ -1606,7 +1593,7 @@
                         <Grid Grid.Row="0" ColumnDefinitions="Auto Auto * Auto Auto" Height="36" Margin="0,0,84,16">
                             <TextBlock Grid.Column="0" Text="下载" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="#fafafa" Margin="0,0,8,0"/>
                             <!-- .tabs: 游戏, 模组, 整合包, 资源包, 光影 -->
-                            <Border Grid.Column="1" Background="#1c1c21" CornerRadius="10" Padding="3">
+                            <Border Grid.Column="1" Background="{DynamicResource AccentBrush}" CornerRadius="10" Padding="3">
                                 <StackPanel Orientation="Horizontal" Spacing="2">
                                     <Button Classes="SegmentBtn" Content="游戏"
                                             Classes.On="{Binding CurrentResCategory, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='game'}"
@@ -1639,12 +1626,12 @@
 
                         <!-- .list -->
                         <ScrollViewer Grid.Row="1" IsVisible="{Binding HasResources}">
-                            <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1" CornerRadius="14" ClipToBounds="True" VerticalAlignment="Top">
+                            <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="14" ClipToBounds="True" VerticalAlignment="Top">
                                 <ItemsControl ItemsSource="{Binding FilteredResources}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="models:ResourceModel">
                                             <!-- .list-item -->
-                                            <Border BorderBrush="#26262b" BorderThickness="0,0,0,1" Padding="16,12">
+                                            <Border BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1" Padding="16,12">
                                                 <Grid ColumnDefinitions="Auto * Auto Auto">
                                                     <!-- 36x36 Pixel Icon -->
                                                     <Border Grid.Column="0" Width="36" Height="36" CornerRadius="8" ClipToBounds="True" Margin="0,0,14,0">
@@ -1655,13 +1642,13 @@
 
                                                     <!-- .grow: b + desc -->
                                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                                        <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13" Foreground="#fafafa"/>
-                                                        <TextBlock Text="{Binding Desc}" FontSize="12" Foreground="#a1a1aa" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource ForegroundBrush}"/>
+                                                        <TextBlock Text="{Binding Desc}" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}" TextTrimming="CharacterEllipsis"/>
                                                     </StackPanel>
 
                                                     <!-- .stat -->
                                                     <TextBlock Grid.Column="2" Text="{Binding Stat}"
-                                                               FontSize="12" Foreground="#a1a1aa"
+                                                               FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}"
                                                                VerticalAlignment="Center" Margin="16,0"/>
 
                                                     <!-- .btn .btn-outline .btn-sm -->
@@ -1681,7 +1668,7 @@
                         <StackPanel Grid.Row="1" IsVisible="{Binding !HasResources}"
                                     HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
                             <ProgressBar IsIndeterminate="True" Width="120" Height="4" CornerRadius="999"
-                                         Foreground="#fafafa" Background="#26262b"
+                                         Foreground="{DynamicResource ForegroundBrush}" Background="{DynamicResource BorderLineBrush}"
                                          HorizontalAlignment="Center"
                                          IsVisible="{Binding IsLoadingResources}"/>
                             <TextBlock Text="{Binding ResourceEmptyText}" FontSize="13" Foreground="#a1a1aa"
@@ -1730,53 +1717,53 @@
                             <Panel x:Name="SettingsCardsPanel" Grid.Column="2" VerticalAlignment="Top">
 
                                 <!-- 游戏 -->
-                                <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1" CornerRadius="14" Padding="18,0"
+                                <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="14" Padding="18,0"
                                         IsVisible="{Binding CurrentSettingsTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='游戏'}">
                                     <StackPanel>
-                                        <Border Height="58" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                                        <Border Height="58" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                             <Grid ColumnDefinitions="* Auto">
                                                 <StackPanel VerticalAlignment="Center" Spacing="2">
-                                                    <TextBlock Text="最大内存" FontWeight="Medium" Foreground="#fafafa"/>
+                                                    <TextBlock Text="最大内存" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
                                                     <TextBlock Text="分配给游戏的堆内存，建议不超过物理内存的一半。"
-                                                               FontSize="12" Foreground="#71717a"/>
+                                                               FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" Width="280" VerticalAlignment="Center">
                                                     <Slider Value="{Binding MaxMemoryGb}" Minimum="1" Maximum="32" Width="210"/>
                                                     <TextBlock Text="{Binding MaxMemoryGb, StringFormat='{}{0} GB'}"
                                                                Width="48" TextAlignment="Right" VerticalAlignment="Center"
-                                                               Foreground="#fafafa"/>
+                                                               Foreground="{DynamicResource ForegroundBrush}"/>
                                                 </StackPanel>
                                             </Grid>
                                         </Border>
 
-                                        <Border Height="58" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                                        <Border Height="58" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                             <Grid ColumnDefinitions="* Auto">
                                                 <StackPanel VerticalAlignment="Center" Spacing="2">
-                                                    <TextBlock Text="版本隔离" FontWeight="Medium" Foreground="#fafafa"/>
+                                                    <TextBlock Text="版本隔离" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
                                                     <TextBlock Text="每个实例有独立的存档、Mod 和配置文件。"
-                                                               FontSize="12" Foreground="#71717a"/>
+                                                               FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
                                                 </StackPanel>
                                                 <ToggleSwitch Grid.Column="1" IsChecked="{Binding VersionIsolation}" OnContent="" OffContent=""/>
                                             </Grid>
                                         </Border>
 
-                                        <Border Height="58" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                                        <Border Height="58" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                             <Grid ColumnDefinitions="* Auto">
                                                 <StackPanel VerticalAlignment="Center" Spacing="2">
-                                                    <TextBlock Text="启动后隐藏启动器" FontWeight="Medium" Foreground="#fafafa"/>
-                                                    <TextBlock Text="游戏退出后会自动恢复。" FontSize="12" Foreground="#71717a"/>
+                                                    <TextBlock Text="启动后隐藏启动器" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
+                                                    <TextBlock Text="游戏退出后会自动恢复。" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
                                                 </StackPanel>
                                                 <ToggleSwitch Grid.Column="1" IsChecked="{Binding HideOnLaunch}" OnContent="" OffContent=""/>
                                             </Grid>
                                         </Border>
 
-                                        <Border Height="58" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                                        <Border Height="58" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                             <Grid ColumnDefinitions="* Auto">
                                                 <StackPanel VerticalAlignment="Center" Spacing="2">
-                                                    <TextBlock Text="关闭窗口时" FontWeight="Medium" Foreground="#fafafa"/>
-                                                    <TextBlock Text="点 ✕ 或按 Alt+F4 的时候走哪条路。" FontSize="12" Foreground="#71717a"/>
+                                                    <TextBlock Text="关闭窗口时" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
+                                                    <TextBlock Text="点 ✕ 或按 Alt+F4 的时候走哪条路。" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
                                                 </StackPanel>
-                                                <Border Grid.Column="1" Background="#1c1c21" CornerRadius="10" Padding="3" VerticalAlignment="Center">
+                                                <Border Grid.Column="1" Background="{DynamicResource AccentBrush}" CornerRadius="10" Padding="3" VerticalAlignment="Center">
                                                     <StackPanel Orientation="Horizontal" Spacing="2">
                                                         <Button Classes="SegmentBtn" Content="每次询问"
                                                                 Classes.On="{Binding CloseWindowBehavior, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='ask'}"
@@ -1795,8 +1782,8 @@
                                         <Border Height="58">
                                             <Grid ColumnDefinitions="* Auto">
                                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                    <TextBlock Text="游戏目录" FontWeight="Medium" Foreground="#fafafa"/>
-                                                    <TextBlock Text="{Binding GameRoot}" FontSize="12" Foreground="#71717a"
+                                                    <TextBlock Text="游戏目录" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
+                                                    <TextBlock Text="{Binding GameRoot}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"
                                                                TextTrimming="CharacterEllipsis"/>
                                                 </StackPanel>
                                                 <Button Grid.Column="1" Classes="BtnSm BtnOutline" VerticalAlignment="Center"
@@ -1812,14 +1799,14 @@
                                 </Border>
 
                                 <!-- Java -->
-                                <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1" CornerRadius="14" Padding="18,0"
+                                <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="14" Padding="18,0"
                                         IsVisible="{Binding CurrentSettingsTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='Java'}">
                                     <StackPanel>
-                                        <Border Height="58" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                                        <Border Height="58" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                             <Grid ColumnDefinitions="* Auto">
                                                 <StackPanel VerticalAlignment="Center" Spacing="2">
-                                                    <TextBlock Text="Java 运行时" FontWeight="Medium" Foreground="#fafafa"/>
-                                                    <TextBlock Text="自动模式会按版本要求挑选合适的 Java。" FontSize="12" Foreground="#71717a"/>
+                                                    <TextBlock Text="Java 运行时" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
+                                                    <TextBlock Text="自动模式会按版本要求挑选合适的 Java。" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
                                                 </StackPanel>
                                                 <Button Grid.Column="1" Classes="BtnSm BtnOutline" Width="240"
                                                         HorizontalContentAlignment="Stretch"
@@ -1828,7 +1815,7 @@
                                                         <TextBlock Text="{Binding JavaLabel}" VerticalAlignment="Center"
                                                                    TextTrimming="CharacterEllipsis"/>
                                                         <materialIcons:MaterialIcon Grid.Column="1" Kind="ChevronDown"
-                                                                                    Width="14" Height="14" Foreground="#71717a"/>
+                                                                                    Width="14" Height="14" Foreground="{DynamicResource SubtleForegroundBrush}"/>
                                                     </Grid>
                                                 </Button>
                                             </Grid>
@@ -1843,10 +1830,10 @@
                                                                     Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectJavaCommand}"
                                                                     CommandParameter="{Binding .}">
                                                                 <Grid ColumnDefinitions="* Auto">
-                                                                    <TextBlock Text="{Binding Label}" FontSize="13" Foreground="#fafafa"
+                                                                    <TextBlock Text="{Binding Label}" FontSize="13" Foreground="{DynamicResource ForegroundBrush}"
                                                                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                                                     <materialIcons:MaterialIcon Grid.Column="1" Kind="Check" Width="16" Height="16"
-                                                                                                Foreground="#fafafa" IsVisible="{Binding IsSelected}"/>
+                                                                                                Foreground="{DynamicResource ForegroundBrush}" IsVisible="{Binding IsSelected}"/>
                                                                 </Grid>
                                                             </Button>
                                                         </DataTemplate>
@@ -1856,8 +1843,8 @@
                                                 <Button Classes="MenuItem" Click="OnPickJavaClick">
                                                     <StackPanel Orientation="Horizontal" Spacing="10">
                                                         <materialIcons:MaterialIcon Kind="FolderSearchOutline" Width="18" Height="18"
-                                                                                    Foreground="#a1a1aa" Margin="7,0"/>
-                                                        <TextBlock Text="浏览 javaw.exe…" FontSize="13" Foreground="#fafafa" VerticalAlignment="Center"/>
+                                                                                    Foreground="{DynamicResource MutedForegroundBrush}" Margin="7,0"/>
+                                                        <TextBlock Text="浏览 javaw.exe…" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center"/>
                                                     </StackPanel>
                                                 </Button>
                                             </StackPanel>
@@ -1865,20 +1852,20 @@
 
                                         <Border Height="58">
                                             <TextBlock Text="缺少合适的 Java 时，启动会失败并提示需要的版本。"
-                                                       FontSize="12" Foreground="#71717a" VerticalAlignment="Center"
+                                                       FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}" VerticalAlignment="Center"
                                                        TextWrapping="Wrap"/>
                                         </Border>
                                     </StackPanel>
                                 </Border>
 
                                 <!-- 下载 -->
-                                <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1" CornerRadius="14" Padding="18,0"
+                                <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="14" Padding="18,0"
                                         IsVisible="{Binding CurrentSettingsTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='下载'}">
                                     <StackPanel>
-                                        <Border Height="58" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                                        <Border Height="58" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                             <Grid ColumnDefinitions="* Auto">
-                                                <TextBlock Text="下载源" FontWeight="Medium" VerticalAlignment="Center" Foreground="#fafafa"/>
-                                                <Border Grid.Column="1" Background="#1c1c21" CornerRadius="10" Padding="3">
+                                                <TextBlock Text="下载源" FontWeight="Medium" VerticalAlignment="Center" Foreground="{DynamicResource ForegroundBrush}"/>
+                                                <Border Grid.Column="1" Background="{DynamicResource AccentBrush}" CornerRadius="10" Padding="3">
                                                     <StackPanel Orientation="Horizontal" Spacing="2">
                                                         <Button Classes="SegmentBtn" Content="官方"
                                                                 Classes.On="{Binding DownloadSource, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='官方'}"
@@ -1896,27 +1883,27 @@
 
                                         <!-- BMCLAPI's terms require the sponsor to be credited wherever the mirror is
                                              offered, so the line stays put no matter which source is selected. -->
-                                        <Border Padding="0,14" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                                        <Border Padding="0,14" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                             <StackPanel Spacing="6">
-                                                <TextBlock Text="{Binding SourceHint}" FontSize="12" Foreground="#71717a"
+                                                <TextBlock Text="{Binding SourceHint}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"
                                                            TextWrapping="Wrap"/>
                                                 <TextBlock Text="BMCLAPI 由 bangbang93 赞助提供。" FontSize="12"
-                                                           Foreground="#71717a" TextWrapping="Wrap"/>
+                                                           Foreground="{DynamicResource SubtleForegroundBrush}" TextWrapping="Wrap"/>
                                             </StackPanel>
                                         </Border>
 
-                                        <Border Height="58" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                                        <Border Height="58" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                             <Grid ColumnDefinitions="* Auto">
                                                 <StackPanel VerticalAlignment="Center" Spacing="2">
-                                                    <TextBlock Text="下载线程" FontWeight="Medium" Foreground="#fafafa"/>
+                                                    <TextBlock Text="下载线程" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
                                                     <TextBlock Text="同时下载的连接数，大文件会拆成多段并行。"
-                                                               FontSize="12" Foreground="#71717a"/>
+                                                               FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" Width="280" VerticalAlignment="Center">
                                                     <Slider Value="{Binding DownloadThreads}" Minimum="1" Maximum="64" Width="210"/>
                                                     <TextBlock Text="{Binding DownloadThreads, StringFormat='{}{0}'}"
                                                                Width="48" TextAlignment="Right" VerticalAlignment="Center"
-                                                               Foreground="#fafafa"/>
+                                                               Foreground="{DynamicResource ForegroundBrush}"/>
                                                 </StackPanel>
                                             </Grid>
                                         </Border>
@@ -1924,12 +1911,12 @@
                                         <Border Padding="0,16,0,18">
                                             <StackPanel Spacing="10">
                                                 <Grid ColumnDefinitions="* Auto">
-                                                    <TextBlock Text="下载中心" FontWeight="Medium" Foreground="#fafafa"
+                                                    <TextBlock Text="下载中心" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"
                                                                VerticalAlignment="Center"/>
                                                     <Button Grid.Column="1" Classes="BtnSm BtnOutline" Content="清除已完成"
                                                             Command="{Binding ClearDownloadsCommand}"/>
                                                 </Grid>
-                                                <Border BorderBrush="#26262b" BorderThickness="1" CornerRadius="10"
+                                                <Border BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="10"
                                                         ClipToBounds="True" IsVisible="{Binding HasDownloads}">
                                                     <ScrollViewer MaxHeight="320">
                                                         <ItemsControl ItemsSource="{Binding Downloads}"
@@ -1937,7 +1924,7 @@
                                                     </ScrollViewer>
                                                 </Border>
                                                 <TextBlock Text="暂无下载任务" IsVisible="{Binding !HasDownloads}"
-                                                           FontSize="13" Foreground="#71717a"
+                                                           FontSize="13" Foreground="{DynamicResource SubtleForegroundBrush}"
                                                            HorizontalAlignment="Center" Margin="0,16"/>
                                             </StackPanel>
                                         </Border>
@@ -1945,20 +1932,20 @@
                                 </Border>
 
                                 <!-- 地区 -->
-                                <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1" CornerRadius="14" Padding="18,0"
+                                <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="14" Padding="18,0"
                                         IsVisible="{Binding CurrentSettingsTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='地区'}">
                                     <StackPanel>
-                                        <Border Height="58" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                                        <Border Height="58" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                             <Grid ColumnDefinitions="* Auto">
                                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                    <TextBlock Text="所在地区" FontWeight="Medium" Foreground="#fafafa"/>
-                                                    <TextBlock Text="{Binding RegionHint}" FontSize="12" Foreground="#71717a"
+                                                    <TextBlock Text="所在地区" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
+                                                    <TextBlock Text="{Binding RegionHint}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"
                                                                TextWrapping="Wrap"/>
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10"
                                                             VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding RegionLabel}" FontSize="14" FontWeight="Medium"
-                                                               Foreground="#fafafa" VerticalAlignment="Center"/>
+                                                               Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center"/>
                                                     <Button Classes="BtnSm BtnOutline" Content="重新检测"
                                                             Command="{Binding RefreshRegionCommand}"/>
                                                 </StackPanel>
@@ -1967,8 +1954,8 @@
 
                                         <Border Padding="0,14,0,16">
                                             <StackPanel VerticalAlignment="Center" Spacing="2">
-                                                <TextBlock Text="为什么需要它" FontWeight="Medium" Foreground="#fafafa"/>
-                                                <TextBlock FontSize="12" Foreground="#71717a" TextWrapping="Wrap"
+                                                <TextBlock Text="为什么需要它" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
+                                                <TextBlock FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}" TextWrapping="Wrap"
                                                            Text="不同国家和地区对内容分发、镜像与在线服务的要求不一样，启动器按这一项决定某些内容给不给、从哪拿。判断只看出口 IP 的注册地：不读设备信息、不做定位，也不会上报给任何人。"/>
                                             </StackPanel>
                                         </Border>
@@ -1976,27 +1963,15 @@
                                 </Border>
 
                                 <!-- 外观 -->
-                                <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1" CornerRadius="14" Padding="18,0"
+                                <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="14" Padding="18,0"
                                         IsVisible="{Binding CurrentSettingsTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='外观'}">
                                     <StackPanel>
-                                        <Border Height="58" BorderBrush="#26262b" BorderThickness="0,0,0,1">
-                                            <Grid ColumnDefinitions="* Auto">
-                                                <TextBlock Text="主题" FontWeight="Medium" VerticalAlignment="Center" Foreground="#fafafa"/>
-                                                <Button Grid.Column="1" Classes="BtnSm BtnOutline" Command="{Binding ToggleThemeCommand}">
-                                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                                        <materialIcons:MaterialIcon Kind="WeatherSunny" Width="14" Height="14"/>
-                                                        <TextBlock Text="切换深浅色" VerticalAlignment="Center"/>
-                                                    </StackPanel>
-                                                </Button>
-                                            </Grid>
-                                        </Border>
-
-                                        <Border Height="58" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                                        <Border Height="58" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                             <Grid ColumnDefinitions="* Auto">
                                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                    <TextBlock Text="界面动画" FontWeight="Medium" Foreground="#fafafa"/>
+                                                    <TextBlock Text="界面动画" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
                                                     <TextBlock Text="页面切换、浮层开合这类过渡。"
-                                                               FontSize="12" Foreground="#71717a" TextWrapping="Wrap"/>
+                                                               FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}" TextWrapping="Wrap"/>
                                                 </StackPanel>
                                                 <Button Grid.Column="1" Classes="BtnSm BtnOutline"
                                                         Command="{Binding CycleMotionPreferenceCommand}">
@@ -2008,12 +1983,12 @@
                                             </Grid>
                                         </Border>
 
-                                        <Border Height="58" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                                        <Border Height="58" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                             <Grid ColumnDefinitions="* Auto">
                                                 <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                    <TextBlock Text="首页 3D 模型" FontWeight="Medium" Foreground="#fafafa"/>
+                                                    <TextBlock Text="首页 3D 模型" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
                                                     <TextBlock Text="左键拖它的位置（会记住），右键转角度。关掉它会把拖过的位置一起清掉，重开回到默认站位。"
-                                                               FontSize="12" Foreground="#71717a" TextWrapping="Wrap"/>
+                                                               FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}" TextWrapping="Wrap"/>
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                                     <!-- 只清位置、不动开关：拖乱了想回原点，不该顺手把模型也关掉 -->
@@ -2027,11 +2002,11 @@
 
                                         <Border Height="58">
                                             <Grid ColumnDefinitions="* Auto">
-                                                <TextBlock Text="背景图片" FontWeight="Medium" VerticalAlignment="Center" Foreground="#fafafa"/>
+                                                <TextBlock Text="背景图片" FontWeight="Medium" VerticalAlignment="Center" Foreground="{DynamicResource ForegroundBrush}"/>
                                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                                     <!-- current background, so the picked image is identifiable at a glance -->
                                                     <Border Width="52" Height="34" CornerRadius="8" ClipToBounds="True"
-                                                            BorderBrush="#26262b" BorderThickness="1"
+                                                            BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                                                             IsVisible="{Binding IsCustomBackground}">
                                                         <Panel>
                                                             <Image Source="{Binding BgCustomArt, Converter={StaticResource PixelsToBitmap}}" Stretch="UniformToFill"/>
@@ -2063,18 +2038,18 @@
                                 </Border>
 
                                 <!-- 关于 -->
-                                <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1" CornerRadius="14" Padding="18,18"
+                                <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="14" Padding="18,18"
                                         IsVisible="{Binding CurrentSettingsTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='关于'}">
                                     <StackPanel Spacing="14">
                                         <StackPanel Orientation="Horizontal" Spacing="12">
                                             <Image Source="avares://NegiCraftLauncher.Avalonia/Assets/app.png" Width="40" Height="40"/>
                                             <StackPanel VerticalAlignment="Center" Spacing="2">
-                                                <TextBlock Text="NegiCraft Launcher" FontSize="16" FontWeight="SemiBold" Foreground="#fafafa"/>
+                                                <TextBlock Text="NegiCraft Launcher" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}"/>
                                                 <TextBlock Text="{Binding LauncherVersion, StringFormat='版本 {0}'}"
-                                                           FontSize="12" Foreground="#a1a1aa"/>
+                                                           FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}"/>
                                             </StackPanel>
                                         </StackPanel>
-                                        <TextBlock FontSize="12" Foreground="#71717a" TextWrapping="Wrap" LineHeight="20"
+                                        <TextBlock FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}" TextWrapping="Wrap" LineHeight="20"
                                                    Text="本项目与 Mojang Studios 及 Microsoft 无关联。Minecraft 是 Mojang Studios 的商标。"/>
                                     </StackPanel>
                                 </Border>
@@ -2098,7 +2073,7 @@
             <!-- #accPop: left: 84px; bottom: 12px; width: 280px; -->
             <Border HorizontalAlignment="Left" VerticalAlignment="Bottom"
                     Margin="84,0,0,12" Width="280"
-                    Background="#111114" BorderBrush="#26262b" BorderThickness="1"
+                    Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                     CornerRadius="14" Padding="6"
                     BoxShadow="0 30 80 -20 #EE000000"
                     Classes="Popover"
@@ -2128,11 +2103,11 @@
                                                     <Image Source="{Binding AvatarBitmap, Converter={StaticResource PixelsToBitmap}}" Width="30" Height="30" RenderOptions.BitmapInterpolationMode="None"/>
                                                 </Border>
                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13" Foreground="#fafafa" TextTrimming="CharacterEllipsis"/>
-                                                    <TextBlock Text="{Binding Type}" FontSize="12" Foreground="#a1a1aa"/>
+                                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding Type}" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}"/>
                                                 </StackPanel>
                                                 <!-- Checkmark if active -->
-                                                <materialIcons:MaterialIcon Grid.Column="2" Kind="Check" Width="16" Height="16" Foreground="#fafafa"
+                                                <materialIcons:MaterialIcon Grid.Column="2" Kind="Check" Width="16" Height="16" Foreground="{DynamicResource ForegroundBrush}"
                                                                             IsVisible="{Binding IsCurrent}" Margin="0,0,4,0"/>
                                             </Grid>
                                         </Button>
@@ -2141,7 +2116,7 @@
                                                 ToolTip.Tip="删除账户"
                                                 Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RemoveAccountCommand}"
                                                 CommandParameter="{Binding .}">
-                                            <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="15" Height="15" Foreground="#71717a"/>
+                                            <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="15" Height="15" Foreground="{DynamicResource SubtleForegroundBrush}"/>
                                         </Button>
                                     </Grid>
                                 </DataTemplate>
@@ -2150,20 +2125,20 @@
                     </ScrollViewer>
 
                     <!-- Separator -->
-                    <Rectangle Height="1" Fill="#26262b" Margin="0,6" IsVisible="{Binding HasAccounts}"/>
+                    <Rectangle Height="1" Fill="{DynamicResource BorderLineBrush}" Margin="0,6" IsVisible="{Binding HasAccounts}"/>
 
                     <Button Classes="MenuItem" Command="{Binding AddOfflineAccountCommand}">
                         <StackPanel Orientation="Horizontal" Spacing="10">
-                            <materialIcons:MaterialIcon Kind="AccountPlusOutline" Width="18" Height="18" Foreground="#a1a1aa" Margin="7,0"/>
-                            <TextBlock Text="添加离线账户" FontSize="13" Foreground="#fafafa" VerticalAlignment="Center"/>
+                            <materialIcons:MaterialIcon Kind="AccountPlusOutline" Width="18" Height="18" Foreground="{DynamicResource MutedForegroundBrush}" Margin="7,0"/>
+                            <TextBlock Text="添加离线账户" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
 
                     <!-- Reserved until an Azure application id is available; the command explains why -->
                     <Button Classes="MenuItem" Command="{Binding AddMicrosoftAccountCommand}">
                         <StackPanel Orientation="Horizontal" Spacing="10">
-                            <materialIcons:MaterialIcon Kind="Microsoft" Width="18" Height="18" Foreground="#a1a1aa" Margin="7,0"/>
-                            <TextBlock Text="添加微软账户" FontSize="13" Foreground="#71717a" VerticalAlignment="Center"/>
+                            <materialIcons:MaterialIcon Kind="Microsoft" Width="18" Height="18" Foreground="{DynamicResource MutedForegroundBrush}" Margin="7,0"/>
+                            <TextBlock Text="添加微软账户" FontSize="13" Foreground="{DynamicResource SubtleForegroundBrush}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                 </StackPanel>
@@ -2172,7 +2147,7 @@
             <!-- #instPop: exactly 8px above dock (bottom: 100px), width: 380px (1:1 with Image 2) -->
             <Border HorizontalAlignment="Right" VerticalAlignment="Bottom"
                     Margin="0,0,20,100" Width="380"
-                    Background="#111114" BorderBrush="#26262b" BorderThickness="1"
+                    Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                     CornerRadius="14" Padding="6"
                     BoxShadow="0 30 80 -20 #EE000000"
                     Classes="Popover"
@@ -2195,11 +2170,11 @@
                                                 <Image Source="{Binding IconBitmap, Converter={StaticResource PixelsToBitmap}}" Width="32" Height="32" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                                             </Border>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13" Foreground="#fafafa"/>
-                                                <TextBlock Text="{Binding MetaText}" FontSize="12" Foreground="#a1a1aa"/>
+                                                <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource ForegroundBrush}"/>
+                                                <TextBlock Text="{Binding MetaText}" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}"/>
                                             </StackPanel>
                                             <!-- Checkmark if active (matching Image 2) -->
-                                            <materialIcons:MaterialIcon Grid.Column="2" Kind="Check" Width="16" Height="16" Foreground="#fafafa"
+                                            <materialIcons:MaterialIcon Grid.Column="2" Kind="Check" Width="16" Height="16" Foreground="{DynamicResource ForegroundBrush}"
                                                                        IsVisible="{Binding IsCurrent}"/>
                                         </Grid>
                                     </Button>
@@ -2208,12 +2183,12 @@
                         </ItemsControl>
                     </ScrollViewer>
 
-                    <Rectangle Height="1" Fill="#26262b" Margin="0,6" IsVisible="{Binding HasInstances}"/>
+                    <Rectangle Height="1" Fill="{DynamicResource BorderLineBrush}" Margin="0,6" IsVisible="{Binding HasInstances}"/>
 
                     <Button Classes="MenuItem" Command="{Binding NewInstanceCommand}">
                         <StackPanel Orientation="Horizontal" Spacing="10">
-                            <materialIcons:MaterialIcon Kind="Plus" Width="18" Height="18" Foreground="#a1a1aa" Margin="7,0"/>
-                            <TextBlock Text="安装新版本" FontSize="13" Foreground="#fafafa" VerticalAlignment="Center"/>
+                            <materialIcons:MaterialIcon Kind="Plus" Width="18" Height="18" Foreground="{DynamicResource MutedForegroundBrush}" Margin="7,0"/>
+                            <TextBlock Text="安装新版本" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                 </StackPanel>
@@ -2228,7 +2203,7 @@
                  和稿子里 `p.style.left=r.left; p.style.top=r.bottom+6` 同一条规则；Margin 只兜底。 -->
             <Border x:Name="LoaderPop" HorizontalAlignment="Left" VerticalAlignment="Top"
                     Margin="0,102,0,0" Width="208"
-                    Background="#111114" BorderBrush="#26262b" BorderThickness="1"
+                    Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                     CornerRadius="14" Padding="6"
                     BoxShadow="0 30 80 -20 #EE000000"
                     Classes="Popover"
@@ -2247,8 +2222,8 @@
                                         Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectInstanceLoaderCommand}"
                                         CommandParameter="{Binding Name}">
                                     <Grid ColumnDefinitions="* Auto">
-                                        <TextBlock Grid.Column="0" Text="{Binding Label}" FontSize="13" Foreground="#fafafa" VerticalAlignment="Center"/>
-                                        <materialIcons:MaterialIcon Grid.Column="1" Kind="Check" Width="16" Height="16" Foreground="#fafafa"
+                                        <TextBlock Grid.Column="0" Text="{Binding Label}" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center"/>
+                                        <materialIcons:MaterialIcon Grid.Column="1" Kind="Check" Width="16" Height="16" Foreground="{DynamicResource ForegroundBrush}"
                                                                     VerticalAlignment="Center" IsVisible="{Binding IsSelected}"/>
                                     </Grid>
                                 </Button>
@@ -2268,7 +2243,7 @@
                  下面的 Margin 只在 Pin 量不到时兜底。 -->
             <Border x:Name="FolderPop" HorizontalAlignment="Left" VerticalAlignment="Top"
                     Margin="0,102,0,0" Width="300"
-                    Background="#111114" BorderBrush="#26262b" BorderThickness="1"
+                    Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                     CornerRadius="12" Padding="4"
                     BoxShadow="0 30 80 -20 #EE000000"
                     Classes="Popover"
@@ -2279,6 +2254,7 @@
                     pop:Pop.IsOpen="{Binding IsFolderPopOpen}"
                     Classes.Open="{Binding IsFolderPopOpen}"
                     ZIndex="50">
+                <StackPanel Spacing="2">
                 <ScrollViewer MaxHeight="280" HorizontalScrollBarVisibility="Disabled">
                     <!-- 稿子 .folder-pop-list{gap:2px}：行与行之间留缝，选中/hover 的底色
                          才不会连成一整块看不出边界。 -->
@@ -2305,7 +2281,7 @@
                                             <MenuItem Header="复制路径" Click="OnCopyFolderPath"/>
                                             <!-- 官方启动器目录由启动器托管，不给移除入口（Settings 层还有一道守卫）。 -->
                                             <Separator IsVisible="{Binding !IsOfficial}"/>
-                                            <MenuItem Header="移除此目录" Foreground="#f87171"
+                                            <MenuItem Header="移除此目录" Foreground="{DynamicResource DangerTextBrush}"
                                                       IsVisible="{Binding !IsOfficial}"
                                                       Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RemoveFolderCommand}"
                                                       CommandParameter="{Binding Path}"/>
@@ -2314,11 +2290,11 @@
 
                                     <Grid ColumnDefinitions="Auto * Auto">
                                         <materialIcons:MaterialIcon Grid.Column="0" Kind="FolderOutline" Width="16" Height="16"
-                                                                    Foreground="#a1a1aa" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                                                    Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                         <!-- 名字与路径之间的间距靠行高给（稿子 .folder-pop-item .grow 的 line-height:1.25），不另加 Spacing。 -->
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                             <StackPanel Orientation="Horizontal" Spacing="6">
-                                                <TextBlock Text="{Binding Name}" FontSize="13" Foreground="#fafafa"
+                                                <TextBlock Text="{Binding Name}" FontSize="13" Foreground="{DynamicResource ForegroundBrush}"
                                                            TextTrimming="CharacterEllipsis" MaxWidth="170" VerticalAlignment="Center"
                                                            Classes.isCur="{Binding IsCurrent}">
                                                     <!-- 稿子 .folder-pop-item b{font-weight:500}，选中那条 .on b{600}。
@@ -2336,17 +2312,17 @@
                                                 <!-- 「默认」是 .badge 那一套：透明底 + 1px 描边，行内覆写 height 16 / 字号 10 / padding 0 5。
                                                      实心块会比旁边的目录名更抢眼，而它只是个状态。 -->
                                                 <Border Height="16" Padding="5,0" CornerRadius="8"
-                                                        BorderBrush="#26262b" BorderThickness="1"
+                                                        BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                                                         VerticalAlignment="Center"
                                                         IsVisible="{Binding IsDefault}">
-                                                    <TextBlock Text="默认" FontSize="10" Foreground="#a1a1aa" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="默认" FontSize="10" Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center"/>
                                                 </Border>
                                             </StackPanel>
                                             <!-- 目录不在了要说清楚：路径念一遍不如这一句有用（拔了移动硬盘不是 bug）。 -->
-                                            <TextBlock Text="{Binding Path}" FontSize="11" Foreground="#71717a"
+                                            <TextBlock Text="{Binding Path}" FontSize="11" Foreground="{DynamicResource SubtleForegroundBrush}"
                                                        TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                                        IsVisible="{Binding Exists}"/>
-                                            <TextBlock Text="这个目录已经不在了" FontSize="11" Foreground="#f87171"
+                                            <TextBlock Text="这个目录已经不在了" FontSize="11" Foreground="{DynamicResource DangerTextBrush}"
                                                        VerticalAlignment="Center"
                                                        IsVisible="{Binding !Exists}"/>
                                         </StackPanel>
@@ -2356,7 +2332,7 @@
                                         <Button Grid.Column="2" Classes="RowMore" Width="24" Height="24"
                                                 Classes.RowOver="{Binding $parent[Button].IsPointerOver}"
                                                 VerticalAlignment="Center" ToolTip.Tip="目录设置" Click="OnRowMoreClick">
-                                            <materialIcons:MaterialIcon Kind="DotsHorizontal" Width="13" Height="13" Foreground="#a1a1aa"/>
+                                            <materialIcons:MaterialIcon Kind="DotsHorizontal" Width="13" Height="13" Foreground="{DynamicResource MutedForegroundBrush}"/>
                                         </Button>
                                     </Grid>
                                 </Button>
@@ -2364,6 +2340,14 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ScrollViewer>
+                <Border Height="1" Background="{DynamicResource BorderLineBrush}" Margin="4,2"/>
+                <Button Classes="FolderRow" Command="{Binding BeginAddFolderCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <materialIcons:MaterialIcon Kind="FolderPlusOutline" Width="16" Height="16" Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center"/>
+                        <TextBlock Text="添加游戏文件夹" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                </StackPanel>
             </Border>
 
             <!-- ========================================== -->
@@ -2372,7 +2356,7 @@
             <!-- ========================================== -->
             <Border HorizontalAlignment="Right" VerticalAlignment="Top"
                     Margin="0,64,112,0" Width="440"
-                    Background="#111114" BorderBrush="#26262b" BorderThickness="1"
+                    Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                     CornerRadius="14" Padding="4" ClipToBounds="True"
                     BoxShadow="0 30 80 -20 #EE000000"
                     Classes="Popover"
@@ -2384,7 +2368,7 @@
                 <Grid RowDefinitions="Auto *">
                     <Grid Grid.Row="0" ColumnDefinitions="* Auto" Margin="10,8,10,10">
                         <TextBlock Grid.Column="0" Text="下载任务" FontWeight="SemiBold" FontSize="13"
-                                   Foreground="#fafafa" VerticalAlignment="Center"/>
+                                   Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center"/>
                         <Button Grid.Column="1" Classes="BtnSm BtnOutline" Content="清除已完成"
                                 Command="{Binding ClearDownloadsCommand}"/>
                     </Grid>
@@ -2395,7 +2379,7 @@
                     </ScrollViewer>
 
                     <TextBlock Grid.Row="1" Text="暂无下载任务" IsVisible="{Binding !HasDownloads}"
-                               FontSize="13" Foreground="#a1a1aa"
+                               FontSize="13" Foreground="{DynamicResource MutedForegroundBrush}"
                                HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,28"/>
                 </Grid>
             </Border>
@@ -2422,7 +2406,7 @@
 
             <Border x:Name="BgHintPill" ZIndex="45" Cursor="SizeAll"
                     HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,50,0,0"
-                    Background="#E6111114" BorderBrush="#26262b" BorderThickness="1"
+                    Background="{DynamicResource FloatingCardBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                     CornerRadius="15" Padding="11,0" Height="30"
                     BoxShadow="0 20 50 -20 #DE000000"
                     PointerPressed="OnHintPillPressed"
@@ -2432,8 +2416,8 @@
                     IsVisible="{Binding IsFramingVisible}">
                 <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
                     <materialIcons:MaterialIcon Kind="ImageFrame" Width="13" Height="13"
-                                                Foreground="#a1a1aa" VerticalAlignment="Center"/>
-                    <TextBlock Text="背景预览" FontSize="12" Foreground="#d4d4d8" VerticalAlignment="Center"/>
+                                                Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="背景预览" FontSize="12" Foreground="{DynamicResource SecondaryForegroundBrush}" VerticalAlignment="Center"/>
                 </StackPanel>
             </Border>
 
@@ -2452,8 +2436,8 @@
                 <Canvas>
                     <!-- 描边画的是"整张画面"的边界：图片有缩略图时贴着图边几乎看不见，
                          而视频没有缓冲可画，全靠这条线才看得出"只看到中间这块"。 -->
-                    <Rectangle x:Name="BgShotImage" Stroke="#3f3f46" StrokeThickness="1"/>
-                    <Rectangle x:Name="BgShotView" Stroke="#fafafa" StrokeThickness="1.5"
+                    <Rectangle x:Name="BgShotImage" Stroke="{DynamicResource SeparatorBrush}" StrokeThickness="1"/>
+                    <Rectangle x:Name="BgShotView" Stroke="{DynamicResource ForegroundBrush}" StrokeThickness="1.5"
                                RadiusX="3" RadiusY="3"/>
                 </Canvas>
             </Border>
@@ -2461,12 +2445,12 @@
             <!-- 操作说明：窗口最下面。左右分别是停靠栏和进度卡，居中这条正好落在它们中间。 -->
             <Border ZIndex="45"
                     HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,20"
-                    Background="#E6111114" BorderBrush="#26262b" BorderThickness="1"
+                    Background="{DynamicResource FloatingCardBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                     CornerRadius="15" Padding="12,0" Height="30"
                     BoxShadow="0 20 50 -20 #DE000000"
                     IsVisible="{Binding IsFramingVisible}">
                 <TextBlock Text="在背景上按住拖动即可平移，滚轮缩放"
-                           FontSize="12" Foreground="#d4d4d8" VerticalAlignment="Center"/>
+                           FontSize="12" Foreground="{DynamicResource SecondaryForegroundBrush}" VerticalAlignment="Center"/>
             </Border>
 
             <!-- ========================================== -->
@@ -2476,7 +2460,7 @@
                  where nothing else lives instead of colliding with it. -->
             <Border HorizontalAlignment="Center" VerticalAlignment="Top"
                     Margin="0,20,0,0" MaxWidth="520"
-                    Background="#F2111114" BorderBrush="#26262b" BorderThickness="1"
+                    Background="{DynamicResource TuningCardBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                     CornerRadius="12" Padding="14,10"
                     BoxShadow="0 20 50 -16 #DD000000"
                     Classes="Popover"
@@ -2486,8 +2470,8 @@
                     ZIndex="65">
                 <Grid ColumnDefinitions="Auto * Auto">
                     <materialIcons:MaterialIcon Grid.Column="0" Kind="InformationOutline" Width="16" Height="16"
-                                                Foreground="#a1a1aa" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                    <TextBlock Grid.Column="1" Text="{Binding BannerText}" FontSize="13" Foreground="#fafafa"
+                                                Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <TextBlock Grid.Column="1" Text="{Binding BannerText}" FontSize="13" Foreground="{DynamicResource ForegroundBrush}"
                                VerticalAlignment="Center" TextWrapping="Wrap"/>
                     <Button Grid.Column="2" Classes="WinCtrl" Width="22" Height="22" CornerRadius="6"
                             Margin="10,0,0,0" VerticalAlignment="Center"
@@ -2501,12 +2485,12 @@
             <!-- 10. DIALOG (in-window prompt / confirm)    -->
             <!-- ========================================== -->
             <Panel ZIndex="70">
-                <Border Background="#A6000000" IsVisible="{Binding IsDialogOpen}"
+                <Border Background="{DynamicResource ModalScrimBrush}" IsVisible="{Binding IsDialogOpen}"
                         PointerPressed="OnDialogBackdropPointerPressed"/>
 
                 <Border HorizontalAlignment="Center" VerticalAlignment="Center"
                         Width="400"
-                        Background="#111114" BorderBrush="#26262b" BorderThickness="1"
+                        Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                         CornerRadius="16" Padding="22,20"
                         BoxShadow="0 30 80 -20 #EE000000"
                         Classes="Popover"
@@ -2514,9 +2498,9 @@
                         pop:Pop.IsOpen="{Binding IsDialogOpen}"
                         Classes.Open="{Binding IsDialogOpen}">
                     <StackPanel Spacing="14">
-                        <TextBlock Text="{Binding DialogTitle}" FontSize="16" FontWeight="SemiBold" Foreground="#fafafa"/>
+                        <TextBlock Text="{Binding DialogTitle}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}"/>
 
-                        <TextBlock Text="{Binding DialogMessage}" FontSize="13" Foreground="#a1a1aa"
+                        <TextBlock Text="{Binding DialogMessage}" FontSize="13" Foreground="{DynamicResource MutedForegroundBrush}"
                                    TextWrapping="Wrap" LineHeight="20"
                                    IsVisible="{Binding HasDialogMessage}"/>
 
@@ -2524,8 +2508,8 @@
                                  Text="{Binding DialogInput, Mode=TwoWay}"
                                  PlaceholderText="{Binding DialogPlaceholder}"
                                  IsVisible="{Binding DialogHasInput}"
-                                 Background="#1c1c21" BorderBrush="#26262b" BorderThickness="1"
-                                 CornerRadius="10" Foreground="#fafafa"
+                                 Background="{DynamicResource AccentBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
+                                 CornerRadius="10" Foreground="{DynamicResource ForegroundBrush}"
                                  KeyDown="OnDialogInputKeyDown"/>
 
                         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
@@ -2542,10 +2526,10 @@
             <!-- ========================================== -->
             <!-- 导入的进度同时进右下角的任务列表：这份活和装一个版本是同一量级，不该只在这张对话框里可见。 -->
             <Panel ZIndex="72" IsVisible="{Binding IsPackImportOpen}">
-                <Border Background="#A6000000" PointerPressed="OnPackBackdropPointerPressed"/>
+                <Border Background="{DynamicResource ModalScrimBrush}" PointerPressed="OnPackBackdropPointerPressed"/>
 
                 <Border HorizontalAlignment="Center" VerticalAlignment="Center" Width="480"
-                        Background="#111114" BorderBrush="#26262b" BorderThickness="1"
+                        Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                         CornerRadius="16" Padding="24,18"
                         BoxShadow="0 30 80 -20 #EE000000"
                         Classes="Popover"
@@ -2555,11 +2539,11 @@
                     <StackPanel Spacing="14">
                         <Grid ColumnDefinitions="Auto * Auto">
                             <materialIcons:MaterialIcon Grid.Column="0" Kind="PackageVariantClosed" Width="22" Height="22"
-                                                        Foreground="#fafafa" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                                        Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center" Margin="0,0,12,0"/>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                <TextBlock Text="导入整合包" FontSize="16" FontWeight="SemiBold" Foreground="#fafafa"/>
+                                <TextBlock Text="导入整合包" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}"/>
                                 <TextBlock Text="支持 Modrinth、CurseForge 与 MultiMC / Prism 整合包"
-                                           FontSize="12" Foreground="#a1a1aa" TextWrapping="Wrap"/>
+                                           FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}" TextWrapping="Wrap"/>
                             </StackPanel>
                             <Button Grid.Column="2" Classes="WinCtrl" Width="26" Height="26" CornerRadius="7"
                                     VerticalAlignment="Top"
@@ -2578,17 +2562,17 @@
                                        StrokeDashArray="5,4" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
                             <StackPanel Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <materialIcons:MaterialIcon Kind="PackageVariantClosed" Width="26" Height="26"
-                                                            Foreground="#a1a1aa" HorizontalAlignment="Center"/>
+                                                            Foreground="{DynamicResource MutedForegroundBrush}" HorizontalAlignment="Center"/>
                                 <TextBlock Text="{Binding PackDropTitle}"
-                                           FontSize="13.5" FontWeight="SemiBold" Foreground="#fafafa"
+                                           FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}"
                                            HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="380"/>
                                 <TextBlock Text="支持 .mrpack / .zip" FontSize="12"
-                                           Foreground="#71717a" HorizontalAlignment="Center"/>
+                                           Foreground="{DynamicResource SubtleForegroundBrush}" HorizontalAlignment="Center"/>
                             </StackPanel>
                         </Panel>
 
                         <StackPanel Spacing="6">
-                            <TextBlock Text="安装到" FontSize="13" FontWeight="Medium" Foreground="#fafafa"/>
+                            <TextBlock Text="安装到" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
                             <!-- 目录不多，一排 chip 比下拉少一层弹窗；只有一个目录时也照样摆，看得见落到哪。 -->
                             <ItemsControl ItemsSource="{Binding Folders}">
                                 <ItemsControl.ItemsPanel>
@@ -2610,18 +2594,18 @@
                         </StackPanel>
 
                         <StackPanel Spacing="6">
-                            <TextBlock Text="实例名称" FontSize="13" FontWeight="Medium" Foreground="#fafafa"/>
-                            <TextBox CornerRadius="8" Background="#1c1c21" BorderBrush="#26262b"
+                            <TextBlock Text="实例名称" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
+                            <TextBox CornerRadius="8" Background="{DynamicResource AccentBrush}" BorderBrush="{DynamicResource BorderLineBrush}"
                                      PlaceholderText="留空则使用压缩包名称" Text="{Binding PackInstanceName, Mode=TwoWay}"/>
                         </StackPanel>
 
                         <StackPanel Spacing="6" IsVisible="{Binding IsPackImportBusy}">
                             <Grid ColumnDefinitions="* Auto">
-                                <TextBlock Grid.Column="0" Text="{Binding PackStageText}" FontSize="12" Foreground="#a1a1aa"/>
-                                <TextBlock Grid.Column="1" Text="{Binding PackProgressText}" FontSize="12" Foreground="#a1a1aa"/>
+                                <TextBlock Grid.Column="0" Text="{Binding PackStageText}" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding PackProgressText}" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}"/>
                             </Grid>
                             <ProgressBar Value="{Binding PackProgressValue}" Maximum="100" Height="4"
-                                         CornerRadius="2" Foreground="#fafafa" Background="#407f7f7f"/>
+                                         CornerRadius="2" Foreground="{DynamicResource ForegroundBrush}" Background="#407f7f7f"/>
                         </StackPanel>
 
                         <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,4,0,0">
@@ -2637,10 +2621,10 @@
 
             <!-- 添加已有目录：关联本地现成的 .minecraft，让它进目录列表。这里只登记，不动盘上的东西。 -->
             <Panel ZIndex="72" IsVisible="{Binding IsAddFolderOpen}">
-                <Border Background="#A6000000" PointerPressed="OnAddFolderBackdropPointerPressed"/>
+                <Border Background="{DynamicResource ModalScrimBrush}" PointerPressed="OnAddFolderBackdropPointerPressed"/>
 
                 <Border HorizontalAlignment="Center" VerticalAlignment="Center" Width="480"
-                        Background="#111114" BorderBrush="#26262b" BorderThickness="1"
+                        Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                         CornerRadius="16" Padding="24,18"
                         BoxShadow="0 30 80 -20 #EE000000"
                         Classes="Popover"
@@ -2650,11 +2634,11 @@
                     <StackPanel Spacing="14">
                         <Grid ColumnDefinitions="Auto * Auto">
                             <materialIcons:MaterialIcon Grid.Column="0" Kind="FolderPlusOutline" Width="22" Height="22"
-                                                        Foreground="#fafafa" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                                        Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center" Margin="0,0,12,0"/>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                <TextBlock Text="添加已有目录" FontSize="16" FontWeight="SemiBold" Foreground="#fafafa"/>
+                                <TextBlock Text="添加已有目录" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}"/>
                                 <TextBlock Text="添加一个已有的 .minecraft 目录"
-                                           FontSize="12" Foreground="#a1a1aa"/>
+                                           FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}"/>
                             </StackPanel>
                             <Button Grid.Column="2" Classes="WinCtrl" Width="26" Height="26" CornerRadius="7"
                                     VerticalAlignment="Top"
@@ -2664,9 +2648,9 @@
                         </Grid>
 
                         <StackPanel Spacing="6">
-                            <TextBlock Text="文件夹路径" FontSize="13" FontWeight="Medium" Foreground="#fafafa"/>
+                            <TextBlock Text="文件夹路径" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
                             <Grid ColumnDefinitions="* Auto">
-                                <TextBox Grid.Column="0" CornerRadius="8" Background="#1c1c21" BorderBrush="#26262b"
+                                <TextBox Grid.Column="0" CornerRadius="8" Background="{DynamicResource AccentBrush}" BorderBrush="{DynamicResource BorderLineBrush}"
                                          PlaceholderText="例如 D:\Minecraft\mod client\.minecraft"
                                          Text="{Binding NewFolderPath, Mode=TwoWay}"
                                          VerticalAlignment="Stretch"/>
@@ -2676,13 +2660,13 @@
                         </StackPanel>
 
                         <StackPanel Spacing="6">
-                            <TextBlock Text="名称" FontSize="13" FontWeight="Medium" Foreground="#fafafa"/>
-                            <TextBox CornerRadius="8" Background="#1c1c21" BorderBrush="#26262b"
+                            <TextBlock Text="名称" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
+                            <TextBox CornerRadius="8" Background="{DynamicResource AccentBrush}" BorderBrush="{DynamicResource BorderLineBrush}"
                                      PlaceholderText="留空则使用文件夹名" Text="{Binding NewFolderName, Mode=TwoWay}"/>
                         </StackPanel>
 
                         <!-- 这句是真校验：路径存不存在、有没有重复、versions 里几个实例。 -->
-                        <Border CornerRadius="8" Background="#1c1c21" BorderBrush="#26262b" BorderThickness="1" Padding="10,8">
+                        <Border CornerRadius="8" Background="{DynamicResource AccentBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" Padding="10,8">
                             <Grid ColumnDefinitions="Auto *">
                                 <materialIcons:MaterialIcon Grid.Column="0" Kind="CheckCircleOutline" Width="15" Height="15"
                                                             Foreground="#4ade80" VerticalAlignment="Center" Margin="0,0,8,0"
@@ -2691,7 +2675,7 @@
                                                             Foreground="#fbbf24" VerticalAlignment="Center" Margin="0,0,8,0"
                                                             IsVisible="{Binding !NewFolderLooksValid}"/>
                                 <TextBlock Grid.Column="1" Text="{Binding NewFolderScanHint}" FontSize="12"
-                                           Foreground="#d4d4d8" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                           Foreground="{DynamicResource SecondaryForegroundBrush}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                             </Grid>
                         </Border>
 
@@ -2730,11 +2714,11 @@
             <!-- 只有设置里「关闭窗口时 = 每次询问」才会走到这里。三个出口：托盘 / 退出 / 取消；
                  勾了「不再询问」就把这次选的那条写回设置，以后不再弹（设置里随时能改回来）。 -->
             <Panel ZIndex="74" IsVisible="{Binding IsClosePromptOpen}">
-                <Border Background="#A6000000"
+                <Border Background="{DynamicResource ModalScrimBrush}"
                         PointerPressed="OnClosePromptBackdropPointerPressed"/>
 
                 <Border HorizontalAlignment="Center" VerticalAlignment="Center" Width="420"
-                        Background="#111114" BorderBrush="#26262b" BorderThickness="1"
+                        Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                         CornerRadius="16" Padding="22,20"
                         BoxShadow="0 30 80 -20 #EE000000"
                         Classes="Popover"
@@ -2743,14 +2727,14 @@
                         Classes.Open="{Binding IsClosePromptOpen}">
                     <StackPanel Spacing="14">
                         <StackPanel Spacing="4">
-                            <TextBlock Text="关闭启动器" FontSize="16" FontWeight="SemiBold" Foreground="#fafafa"/>
+                            <TextBlock Text="关闭启动器" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}"/>
                             <TextBlock Text="收进托盘后，点托盘图标就能再把启动器唤出来；直接退出会连同桌宠一起结束。"
-                                       FontSize="13" Foreground="#a1a1aa" TextWrapping="Wrap" LineHeight="20"/>
+                                       FontSize="13" Foreground="{DynamicResource MutedForegroundBrush}" TextWrapping="Wrap" LineHeight="20"/>
                         </StackPanel>
 
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <CheckBox Classes="Tick" IsChecked="{Binding ClosePromptRemember}"/>
-                            <TextBlock Text="不再询问" FontSize="13" Foreground="#a1a1aa" VerticalAlignment="Center"/>
+                            <TextBlock Text="不再询问" FontSize="13" Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center"/>
                         </StackPanel>
 
                         <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">

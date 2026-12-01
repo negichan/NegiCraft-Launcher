@@ -177,7 +177,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _launcher = new Launcher();
         _launcher.Initialize();
 
-        _bgArt = PixelArt.CreateBackground(_launcher.Settings.IsDark);
+        _bgArt = PixelArt.CreateBackground(dark: true);
 
         ApplySettingsToUi(_launcher.Settings);
         RefreshAccounts();
@@ -856,7 +856,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void ResetBackground()
     {
-        BgArt = PixelArt.CreateBackground(IsDark);
+        BgArt = PixelArt.CreateBackground(dark: true);
         VideoBackgroundPath = null;
         // 复位到"静音"就是音量 0；顺手把"上一次非 0"记回 100，免得点喇叭又回到某个陈年刻度。
         _lastAudibleVolume = 100;
@@ -4479,13 +4479,8 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void ToggleTheme()
     {
-        IsDark = !IsDark;
+        IsDark = true;
         ApplyTheme();
-        if (!IsCustomBackground)
-        {
-            BgArt = PixelArt.CreateBackground(IsDark);
-        }
-
         PersistSettings();
     }
 
@@ -4611,7 +4606,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 SourceKind.Bmclapi => "BMCLAPI",
                 _ => "自动",
             };
-            IsDark = settings.IsDark;
+            IsDark = true;
             PerformanceMode = settings.PerformanceMode;
             MotionPreference = MotionPreferenceExtensions.Parse(settings.MotionPreference);
 

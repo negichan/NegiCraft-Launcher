@@ -236,6 +236,7 @@ public partial class MainWindow
             UpdateTrayMenu();
         };
         _petWindow.Show();
+        _petWindow.PlaceAtDefaultCorner();
         if (_vm != null)
         {
             _vm.IsPetActive = true;
@@ -301,21 +302,6 @@ public partial class MainWindow
 
     private void OnOpenPetRequested() => OpenPetWindow();
 
-    /// <summary>
-    /// 深浅色切换。<b>这里刻意什么都不做</b> —— 不是没写完，是 Avalonia 那边本来也没有浅色。
-    ///
-    /// <para>查过：<c>design/mockup.html</c> 里<b>根本没有</b> <c>:root[data-theme="light"]</c>
-    /// 这段，设计稿就是纯深色的；<c>Theme/Tokens.axaml</c> 是平铺字典、没有
-    /// <c>ThemeDictionaries</c> 的 Light 变体，而 App 里又没挂 FluentTheme。
-    /// 所以 Avalonia 侧 <c>ApplyTheme</c> 那句 <c>RequestedThemeVariant = Light</c>
-    /// 实际是个 <b>no-op</b>，唯一看得见的副作用是 VM 里
-    /// <c>BgArt = PixelArt.CreateBackground(IsDark)</c> 换了背景像素画。</para>
-    ///
-    /// <para>那份背景图是 VM 属性、走绑定，切主题时自己就刷新了，WPF 侧不需要额外动作。
-    /// 真要补浅色调色板，得先在设计稿里定一套 light token，两个平台一起加 ——
-    /// 单给 WPF 加会直接破坏两边的像素级一致性。</para>
-    /// </summary>
-    private void OnThemeChanged(bool dark) =>
-        Console.WriteLine($"[Theme] 切到{(dark ? "深色" : "浅色")}：调色板只有深色一套（与 Avalonia 一致），仅背景像素画随 VM 绑定刷新。");
+    private void OnThemeChanged(bool dark) => InvalidateWindowButtonTone();
 
 }

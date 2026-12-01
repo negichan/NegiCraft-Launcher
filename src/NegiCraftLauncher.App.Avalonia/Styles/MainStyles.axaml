@@ -41,7 +41,7 @@
             <Setter Property="Opacity" Value="1.0"/>
         </Style>
         <!-- 排在 :pointerover 之后：选中态要压过 hover。Opacity 必须显式写回 1，
-             不然基态那 0.75 会把整块白底压成半透明。 -->
+             不然基态那 0.75 会把整块底压成半透明。 -->
         <Style Selector="Button.NavBtn.Active">
             <Setter Property="Background" Value="#fafafa"/>
             <Setter Property="Foreground" Value="#18181b"/>
@@ -53,7 +53,7 @@
             <Setter Property="Opacity" Value="1.0"/>
         </Style>
 
-        <!-- Sidebar 玻璃背板 -->
+        <!-- Sidebar 玻璃背板（保持深色毛玻璃，不随浅色主题变白） -->
         <Style Selector="Border.Sidebar">
             <Setter Property="Background" Value="#8C0E0E12"/>
             <!-- ⚠️ WPF 侧这条用的是等效色 #45555555，不是这里的 #17FFFFFF：
@@ -107,7 +107,7 @@
             </Setter>
         </Style>
         <Style Selector="Button.InstSelect:pointerover">
-            <Setter Property="Background" Value="#297F7F7F"/>
+            <Setter Property="Background" Value="{DynamicResource InstSelectHoverBrush}"/>
             <Setter Property="RenderTransform" Value="scale(1.02)"/>
         </Style>
 
@@ -146,8 +146,8 @@
                  （左 14 右 12 上 13 下 12），中间那 10 写在卡里的行间距上。 -->
             <Setter Property="Padding" Value="14,13,12,12"/>
             <Setter Property="CornerRadius" Value="14"/>
-            <Setter Property="Background" Value="#111114"/>
-            <Setter Property="BorderBrush" Value="#26262b"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderLineBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="FocusAdorner" Value="{x:Null}"/>
@@ -158,7 +158,7 @@
             <Setter Property="VerticalContentAlignment" Value="Stretch"/>
         </Style>
         <Style Selector="Button.InstCard:pointerover">
-            <Setter Property="BorderBrush" Value="#52525b"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource RingBrush}"/>
         </Style>
         <!-- 当前实例不再靠一颗「当前」胶囊表示，整张卡的底色就是那个意思（稿子改的）：
              muted 底 + 半透明白描边，白描边压在 #27272a 上比 #fafafa 那圈柔和，
@@ -166,11 +166,11 @@
              ⚠️ .Current 必须排在 :pointerover 之后：Avalonia 的样式按书写顺序决胜，
              默认的 :pointerover 与 .Current 同权重，后写的才压得住。 -->
         <Style Selector="Button.InstCard.Current">
-            <Setter Property="Background" Value="#27272a"/>
-            <Setter Property="BorderBrush" Value="#24FFFFFF"/>
+            <Setter Property="Background" Value="{DynamicResource MutedBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CurrentCardBorderBrush}"/>
         </Style>
         <Style Selector="Button.InstCard.Current:pointerover">
-            <Setter Property="BorderBrush" Value="#3DFFFFFF"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CurrentCardBorderHoverBrush}"/>
         </Style>
 
         <!-- 列表模式的一行：54 高、圆角 12，一整行可点（点=设为当前），右侧三颗图标按钮各有自己的事。
@@ -179,8 +179,8 @@
             <Setter Property="Height" Value="54"/>
             <Setter Property="Padding" Value="14,0"/>
             <Setter Property="CornerRadius" Value="12"/>
-            <Setter Property="Background" Value="#111114"/>
-            <Setter Property="BorderBrush" Value="#26262b"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderLineBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="FocusAdorner" Value="{x:Null}"/>
@@ -189,15 +189,15 @@
             <Setter Property="VerticalContentAlignment" Value="Stretch"/>
         </Style>
         <Style Selector="Button.InstRow:pointerover">
-            <Setter Property="Background" Value="#1c1c21"/>
-            <Setter Property="BorderBrush" Value="#52525b"/>
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource RingBrush}"/>
         </Style>
         <Style Selector="Button.InstRow.Current">
-            <Setter Property="Background" Value="#27272a"/>
-            <Setter Property="BorderBrush" Value="#24FFFFFF"/>
+            <Setter Property="Background" Value="{DynamicResource MutedBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CurrentCardBorderBrush}"/>
         </Style>
         <Style Selector="Button.InstRow.Current:pointerover">
-            <Setter Property="BorderBrush" Value="#3DFFFFFF"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CurrentCardBorderHoverBrush}"/>
         </Style>
 
         <!-- Segmented Tab Button: 28px height, 7px radius -->
@@ -206,7 +206,7 @@
             <Setter Property="Padding" Value="12,0"/>
             <Setter Property="CornerRadius" Value="7"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#a1a1aa"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="Medium"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -215,14 +215,14 @@
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector="Button.SegmentBtn:pointerover">
-            <Setter Property="Foreground" Value="#fafafa"/>
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
         </Style>
         <Style Selector="Button.SegmentBtn.On">
-            <Setter Property="Background" Value="#111114"/>
-            <Setter Property="Foreground" Value="#fafafa"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
         </Style>
 
-        <!-- Setting Nav Button -->
+        <!-- Setting Nav Button（直接浮在壁纸上，保持亮字不随浅色卡片变暗） -->
         <Style Selector="Button.SetNavBtn">
             <Setter Property="Height" Value="34"/>
             <Setter Property="Padding" Value="12,0"/>
@@ -251,7 +251,7 @@
             <Setter Property="Padding" Value="12,0"/>
             <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#a1a1aa"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="Medium"/>
             <Setter Property="HorizontalContentAlignment" Value="Left"/>
@@ -263,12 +263,12 @@
             <Setter Property="FocusAdorner" Value="{x:Null}"/>
         </Style>
         <Style Selector="Button.InstNavBtn:pointerover">
-            <Setter Property="Background" Value="#1c1c21"/>
-            <Setter Property="Foreground" Value="#fafafa"/>
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
         </Style>
         <Style Selector="Button.InstNavBtn.On">
-            <Setter Property="Background" Value="#27272a"/>
-            <Setter Property="Foreground" Value="#fafafa"/>
+            <Setter Property="Background" Value="{DynamicResource MutedBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
 
@@ -283,7 +283,7 @@
             <Setter Property="BorderThickness" Value="0"/>
         </Style>
         <Style Selector="Button.MenuItem:pointerover">
-            <Setter Property="Background" Value="#1c1c21"/>
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
         </Style>
 
         <!-- Icon Button (small action button) -->
@@ -299,10 +299,10 @@
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector="Button.IconBtn:pointerover">
-            <Setter Property="Background" Value="#27272a"/>
+            <Setter Property="Background" Value="{DynamicResource MutedBrush}"/>
         </Style>
         <Style Selector="Button.IconBtn.Danger:pointerover">
-            <Setter Property="Background" Value="#3f1218"/>
+            <Setter Property="Background" Value="{DynamicResource DangerSurfaceBrush}"/>
         </Style>
 
         <!-- 「实例图标」那排预设方块：每块一个 38x38 的槽（+4 间距 = 步进 42）。
@@ -327,12 +327,12 @@
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector="Button.IconTile:pointerover">
-            <Setter Property="Background" Value="#111114"/>
-            <Setter Property="BorderBrush" Value="#3f3f46"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SeparatorBrush}"/>
         </Style>
         <Style Selector="Button.IconTile.On">
-            <Setter Property="Background" Value="#111114"/>
-            <Setter Property="BorderBrush" Value="#a1a1aa"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource MutedForegroundBrush}"/>
         </Style>
 
         <!-- 实例卡上的 tag（版本 / 加载器 / 模组数）。稿子改成了"有底的胶囊"：
@@ -344,33 +344,33 @@
             <Setter Property="Height" Value="22"/>
             <Setter Property="Padding" Value="8,0"/>
             <Setter Property="CornerRadius" Value="6"/>
-            <Setter Property="Background" Value="#0DFFFFFF"/>
-            <Setter Property="BorderBrush" Value="#1AFFFFFF"/>
+            <Setter Property="Background" Value="{DynamicResource TagPillBgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource TagPillBorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style Selector="Border.TagPill.Current">
-            <Setter Property="Background" Value="#1FFFFFFF"/>
-            <Setter Property="BorderBrush" Value="#38FFFFFF"/>
+            <Setter Property="Background" Value="{DynamicResource TagPillCurrentBgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource TagPillCurrentBorderBrush}"/>
         </Style>
         <Style Selector="TextBlock.TagText">
             <!-- 稿子 .inst .badge{font-size:11.5px} -->
             <Setter Property="FontSize" Value="11.5"/>
-            <Setter Property="Foreground" Value="#a1a1aa"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style Selector="TextBlock.TagText.Current">
-            <Setter Property="Foreground" Value="#fafafa"/>
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
         </Style>
         <!-- 模组那颗 tag 里的小方块图标。WPF 是把兄弟 TextBlock 的 Foreground 借过来
              （`{Binding Foreground, RelativeSource={RelativeSource AncestorType=TextBlock}}`）；
              MaterialIcon 的祖先链上没有带前景的元素 —— 于是把同一对颜色改写成类，
              判据还是那个 IsCurrent。 -->
         <Style Selector="materialIcons|MaterialIcon.TagIcon">
-            <Setter Property="Foreground" Value="#a1a1aa"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}"/>
         </Style>
         <Style Selector="materialIcons|MaterialIcon.TagIcon.Current">
-            <Setter Property="Foreground" Value="#fafafa"/>
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
         </Style>
 
         <!-- 工具条上的 chip（排序）。选中态刻意用"卡底 + 描边"而不是只换字色：
@@ -383,7 +383,7 @@
                  rx=26 / ry=11 的**真椭圆**。所以凡是要药丸形的都得按各自高度写死半径。 -->
             <Setter Property="CornerRadius" Value="13"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#a1a1aa"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="FontSize" Value="12"/>
@@ -394,12 +394,12 @@
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector="Button.Chip:pointerover">
-            <Setter Property="Foreground" Value="#fafafa"/>
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
         </Style>
         <Style Selector="Button.Chip.On">
-            <Setter Property="Background" Value="#111114"/>
-            <Setter Property="BorderBrush" Value="#26262b"/>
-            <Setter Property="Foreground" Value="#fafafa"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderLineBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
         </Style>
 
         <!-- 摆在卡片底（#111114）上的 chip：Chip 的选中态是"卡底 + 描边"，
@@ -409,7 +409,7 @@
             <Setter Property="Padding" Value="10,0"/>
             <Setter Property="CornerRadius" Value="13"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#a1a1aa"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="FontSize" Value="12"/>
@@ -420,12 +420,12 @@
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector="Button.PickChip:pointerover">
-            <Setter Property="Foreground" Value="#fafafa"/>
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
         </Style>
         <Style Selector="Button.PickChip.On">
-            <Setter Property="Background" Value="#27272a"/>
-            <Setter Property="BorderBrush" Value="#3f3f46"/>
-            <Setter Property="Foreground" Value="#fafafa"/>
+            <Setter Property="Background" Value="{DynamicResource MutedBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SeparatorBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
         </Style>
 
         <!-- 卡片底行那颗「启动」：当前实例是主色实心，其余是灰图标暗底按钮。
@@ -436,24 +436,24 @@
             <Setter Property="Padding" Value="0"/>
             <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="BorderBrush" Value="#27272a"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource MutedBrush}"/>
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="FocusAdorner" Value="{x:Null}"/>
-            <Setter Property="Background" Value="#18181b"/>
-            <Setter Property="Foreground" Value="#a1a1aa"/>
+            <Setter Property="Background" Value="{DynamicResource ControlSurfaceBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector="Button.CardPlay:pointerover">
-            <Setter Property="Background" Value="#27272a"/>
-            <Setter Property="BorderBrush" Value="#3f3f46"/>
-            <Setter Property="Foreground" Value="#fafafa"/>
+            <Setter Property="Background" Value="{DynamicResource MutedBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SeparatorBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
         </Style>
         <Style Selector="Button.CardPlay.Current">
-            <Setter Property="Background" Value="#fafafa"/>
-            <Setter Property="Foreground" Value="#18181b"/>
+            <Setter Property="Background" Value="{DynamicResource PrimaryBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundBrush}"/>
             <Setter Property="BorderThickness" Value="0"/>
             <!-- 当前实例的启动钮展开成「▶ 启动」：只有主操作配得上文字，
                  其余实例保持 32 的纯图标紧凑态。 -->
@@ -461,7 +461,7 @@
             <Setter Property="Padding" Value="12,0"/>
         </Style>
         <Style Selector="Button.CardPlay.Current:pointerover">
-            <Setter Property="Background" Value="#e4e4e7"/>
+            <Setter Property="Background" Value="{DynamicResource PrimaryHoverBrush}"/>
             <Setter Property="BorderThickness" Value="0"/>
         </Style>
 
@@ -471,24 +471,24 @@
             <Setter Property="Height" Value="32"/>
             <Setter Property="Padding" Value="10,0,8,0"/>
             <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Background" Value="#111114"/>
-            <Setter Property="BorderBrush" Value="#26262b"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderLineBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="FocusAdorner" Value="{x:Null}"/>
-            <Setter Property="Foreground" Value="#fafafa"/>
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
             <Setter Property="FontSize" Value="12.5"/>
             <Setter Property="FontWeight" Value="Medium"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style Selector="Button.FolderPill:pointerover">
-            <Setter Property="Background" Value="#1c1c21"/>
-            <Setter Property="BorderBrush" Value="#52525b"/>
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource RingBrush}"/>
         </Style>
         <Style Selector="Button.FolderPill.On">
-            <Setter Property="Background" Value="#1c1c21"/>
-            <Setter Property="BorderBrush" Value="#52525b"/>
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource RingBrush}"/>
         </Style>
 
         <!-- 目录浮层里的一行。选中态用 muted（#27272a）而不是 accent：dark 下 accent 与 hover
@@ -506,10 +506,10 @@
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
         </Style>
         <Style Selector="Button.FolderRow:pointerover">
-            <Setter Property="Background" Value="#1c1c21"/>
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
         </Style>
         <Style Selector="Button.FolderRow.On">
-            <Setter Property="Background" Value="#27272a"/>
+            <Setter Property="Background" Value="{DynamicResource MutedBrush}"/>
         </Style>
 
         <!-- 目录行那颗只在 hover 时才露出来的「⋯」。Opacity 走类而不是样式触发器：
@@ -534,7 +534,7 @@
             <Setter Property="Opacity" Value="0.75"/>
         </Style>
         <Style Selector="Button.RowMore.RowOver:pointerover, Button.RowMore:pointerover">
-            <Setter Property="Background" Value="#27272a"/>
+            <Setter Property="Background" Value="{DynamicResource MutedBrush}"/>
         </Style>
 
         <!-- 视图切换那对小方钮（网格 / 列表）。选中态是"卡底 + 字亮"，
@@ -554,10 +554,10 @@
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector="Button.ViewBtn:pointerover">
-            <Setter Property="Background" Value="#1c1c21"/>
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
         </Style>
         <Style Selector="Button.ViewBtn.On">
-            <Setter Property="Background" Value="#111114"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
         </Style>
 
         <!-- 排序那两项：分段控件里的一段，和右下角「网格 / 列表」同一套语言（容器 muted、
@@ -572,7 +572,7 @@
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="FocusAdorner" Value="{x:Null}"/>
-            <Setter Property="Foreground" Value="#a1a1aa"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}"/>
             <Setter Property="FontSize" Value="12.5"/>
             <Setter Property="FontWeight" Value="Medium"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -581,22 +581,22 @@
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector="Button.SortTab:pointerover">
-            <Setter Property="Foreground" Value="#fafafa"/>
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
         </Style>
         <Style Selector="Button.SortTab.On">
-            <Setter Property="Background" Value="#111114"/>
-            <Setter Property="Foreground" Value="#fafafa"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
         </Style>
 
         <!-- 危险动作的文字按钮（配置弹窗里的「删除实例」）。描边和字都往红上偏一档，
              但不做实心红 —— 实心红在一堆中性按钮里太吵，反而降低点击的谨慎度。 -->
         <Style Selector="Button.BtnSm.Danger">
-            <Setter Property="Foreground" Value="#f87171"/>
-            <Setter Property="BorderBrush" Value="#3f1218"/>
+            <Setter Property="Foreground" Value="{DynamicResource DangerTextBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DangerSurfaceBrush}"/>
         </Style>
         <Style Selector="Button.BtnSm.Danger:pointerover">
-            <Setter Property="Background" Value="#3f1218"/>
-            <Setter Property="BorderBrush" Value="#5b1a22"/>
+            <Setter Property="Background" Value="{DynamicResource DangerSurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DangerBorderHoverBrush}"/>
         </Style>
 
         <!-- 实心红的动作键（关闭询问窗里的「直接退出」）。和上面那条分开的理由相反：
@@ -621,9 +621,9 @@
                 <ControlTemplate>
                     <Grid Background="Transparent" Width="16" Height="16">
                         <Border Name="Box" CornerRadius="5"
-                                Background="#1c1c21" BorderBrush="#26262b" BorderThickness="1">
+                                Background="{DynamicResource AccentBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1">
                             <materialIcons:MaterialIcon Name="Tick" Kind="Check" Width="12" Height="12"
-                                                        Foreground="#18181b" IsVisible="False"
+                                                        Foreground="{DynamicResource PrimaryForegroundBrush}" IsVisible="False"
                                                         HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                     </Grid>
@@ -631,15 +631,15 @@
             </Setter>
         </Style>
         <Style Selector="CheckBox.Tick:checked /template/ Border#Box">
-            <Setter Property="Background" Value="#fafafa"/>
-            <Setter Property="BorderBrush" Value="#fafafa"/>
+            <Setter Property="Background" Value="{DynamicResource PrimaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
         </Style>
         <Style Selector="CheckBox.Tick:checked /template/ materialIcons|MaterialIcon#Tick">
             <Setter Property="IsVisible" Value="True"/>
         </Style>
         <!-- 勾选态已经是实心白，hover 再描一圈灰就脏了，所以只管未勾选的那半。 -->
         <Style Selector="CheckBox.Tick:pointerover:not(:checked) /template/ Border#Box">
-            <Setter Property="BorderBrush" Value="#52525b"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource RingBrush}"/>
         </Style>
 
         <!-- 配置弹窗左侧的 tab。和设置页那条 SetNavBtn 分开写：
@@ -651,7 +651,7 @@
             <Setter Property="Padding" Value="12,0"/>
             <Setter Property="CornerRadius" Value="9"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#a1a1aa"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="Medium"/>
@@ -661,14 +661,14 @@
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector="Button.CfgNavBtn:pointerover">
-            <Setter Property="Background" Value="#1c1c21"/>
-            <Setter Property="Foreground" Value="#fafafa"/>
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
         </Style>
         <Style Selector="Button.CfgNavBtn.On">
             <!-- 选中那格与右侧内容同底（#111114），看起来像从轨道里"通"进了内容区 —— 稿子就是这么画的。
                  这里不用 muted：整张弹窗的底色就是 muted 那一档，再亮一档反而糊不出层次。 -->
-            <Setter Property="Background" Value="#111114"/>
-            <Setter Property="Foreground" Value="#fafafa"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
 
@@ -677,7 +677,7 @@
              Border 的属性）—— 所以药丸的底色和投影交给外面那层 Border，按钮自己透明，
              hover 时用圆角底色盖住它，观感和设计稿那条 opacity:.9 一致。和首页停靠卡同一套写法。 -->
         <Style Selector="Border.FabPill">
-            <Setter Property="Background" Value="#fafafa"/>
+            <Setter Property="Background" Value="{DynamicResource PrimaryBrush}"/>
             <!-- 半高（36 的那一半） -->
             <Setter Property="CornerRadius" Value="18"/>
             <Setter Property="BoxShadow" Value="0 10 30 -12 #B0000000"/>
@@ -687,7 +687,7 @@
             <Setter Property="Padding" Value="14,0"/>
             <Setter Property="CornerRadius" Value="18"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#18181b"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundBrush}"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -698,17 +698,17 @@
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector="Button.Fab:pointerover">
-            <Setter Property="Background" Value="#e4e4e7"/>
+            <Setter Property="Background" Value="{DynamicResource PrimaryHoverBrush}"/>
         </Style>
 
         <!-- 导入整合包那张拖拽区的虚线圈。和 WPF 同一个理由：只有 Shape 有 StrokeDashArray，
              Border 画不出虚线，所以这格用 Rectangle。描边色写在样式里，
              hover 那条挂在祖先 Panel 上（稿子是整格亮，不是只亮线本身）。 -->
         <Style Selector="Rectangle.DropRing">
-            <Setter Property="Stroke" Value="#26262b"/>
+            <Setter Property="Stroke" Value="{DynamicResource BorderLineBrush}"/>
         </Style>
         <Style Selector="Panel.DropZone:pointerover Rectangle.DropRing">
-            <Setter Property="Stroke" Value="#52525b"/>
+            <Setter Property="Stroke" Value="{DynamicResource RingBrush}"/>
         </Style>
 
         <!-- 页面入场过渡**不在这里**了：XAML 样式读不到"上一页是谁"，

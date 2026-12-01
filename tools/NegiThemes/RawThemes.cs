@@ -118,13 +118,13 @@ internal static class RawThemes
                 <Setter Property="IsVisible" Value="False" />
             </Style>
             <Style Selector="^ /template/ Button#PART_ClearButton:pointerover">
-                <Setter Property="Background" Value="#27272a" />
+                <Setter Property="Background" Value="{DynamicResource MutedBrush}" />
             </Style>
             <Style Selector="^ /template/ Button#PART_ClearButton:pointerover Path#PART_ClearIcon">
-                <Setter Property="Fill" Value="#fafafa" />
+                <Setter Property="Fill" Value="{DynamicResource ForegroundBrush}" />
             </Style>
             <Style Selector="^ /template/ Button#PART_ClearButton:pressed">
-                <Setter Property="Background" Value="#3f3f46" />
+                <Setter Property="Background" Value="{DynamicResource SeparatorBrush}" />
             </Style>
             <Style Selector="^.SearchBox /template/ Path#PART_SearchIcon">
                 <Setter Property="IsVisible" Value="True" />
@@ -139,14 +139,14 @@ internal static class RawThemes
                 <Setter Property="Height" Value="32" />
                 <Setter Property="MinHeight" Value="32" />
                 <Setter Property="CornerRadius" Value="8" />
-                <Setter Property="Background" Value="#111114" />
-                <Setter Property="BorderBrush" Value="#26262b" />
+                <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderLineBrush}" />
                 <Setter Property="FontSize" Value="12.5" />
                 <Setter Property="Padding" Value="6,0,6,0" />
                 <Setter Property="VerticalContentAlignment" Value="Center" />
             </Style>
             <Style Selector="^.SearchBox:pointerover /template/ Border#Border">
-                <Setter Property="BorderBrush" Value="#3f3f46" />
+                <Setter Property="BorderBrush" Value="{DynamicResource SeparatorBrush}" />
             </Style>
             <Style Selector="^.SearchBox:focus /template/ Border#Border">
                 <Setter Property="BorderBrush" Value="{DynamicResource RingBrush}" />
