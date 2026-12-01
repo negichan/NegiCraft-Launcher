@@ -210,7 +210,7 @@
         <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#297F7F7F" />
+                <Setter Property="Background" Value="{DynamicResource InstSelectHoverBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -280,7 +280,7 @@
         <!-- 未过那半必须是**看得见**的一条。先后试过 MutedBrush（文字用的灰）和 26% 白，
              在 #111114 的底上都几乎隐形 —— 35% 的截图里上半段整条消失，看着像只有下半截。
              用描边同款 #26262b：刚好读得出"还有轨道"，又不跟实心抢戏。 -->
-        <Setter Property="Background" Value="#26262b" />
+        <Setter Property="Background" Value="{DynamicResource BorderLineBrush}" />
     </Style>
     <Style x:Key="VolumeThumbStyle" TargetType="{x:Type Thumb}">
         <Setter Property="Width" Value="15" />
@@ -295,7 +295,7 @@
                          比浮层底浅，钮看着像戴了个灰环。 -->
                     <Ellipse Width="13" Height="13"
                              Fill="{DynamicResource PrimaryBrush}"
-                             Stroke="#111114"
+                             Stroke="{DynamicResource CardBackgroundBrush}"
                              StrokeThickness="3" />
                 </ControlTemplate>
             </Setter.Value>
@@ -339,8 +339,8 @@
              （左 14 右 12 上 13 下 12），中间那 10 写在卡里的行间距上。 -->
         <Setter Property="Padding" Value="14,13,12,12" />
         <Setter Property="neg:Negi.CornerRadius" Value="14" />
-        <Setter Property="Background" Value="#111114" />
-        <Setter Property="BorderBrush" Value="#26262b" />
+        <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderLineBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -349,23 +349,23 @@
         <!-- 纵向也是 Stretch：UniformGrid 把格子拉成等高，卡片内容得跟着填满，
              底行那句「最近游玩」才贴得到卡底。 -->
         <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="neg:ButtonMotion.PressScale" Value="False" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="BorderBrush" Value="#52525b" />
+                <Setter Property="BorderBrush" Value="{DynamicResource RingBrush}" />
             </Trigger>
-            <!-- 当前实例不再靠一颗「当前」胶囊表示，整张卡的底色就是那个意思（稿子改的）：
-                 muted 底 + 半透明白描边，白描边压在 #27272a 上比 #fafafa 那圈柔和，
-                 也不会和右下角那颗实心启动键抢焦点。 -->
+            <!-- 反色选中卡：白底黑字 + 黑底白字启动键（浅色模式则反向为深底白字） -->
             <Trigger Property="neg:Negi.Current" Value="True">
-                <Setter Property="Background" Value="#27272a" />
-                <Setter Property="BorderBrush" Value="#24FFFFFF" />
+                <Setter Property="Background" Value="{DynamicResource InstCurrentBgBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource InstCurrentBorderBrush}" />
             </Trigger>
             <MultiTrigger>
                 <MultiTrigger.Conditions>
                     <Condition Property="neg:Negi.Current" Value="True" />
                     <Condition Property="IsMouseOver" Value="True" />
                 </MultiTrigger.Conditions>
-                <Setter Property="BorderBrush" Value="#3DFFFFFF" />
+                <Setter Property="Background" Value="{DynamicResource InstCurrentHoverBgBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource InstCurrentBorderBrush}" />
             </MultiTrigger>
         </Style.Triggers>
     </Style>
@@ -376,7 +376,7 @@
         <Setter Property="Padding" Value="12,0" />
         <Setter Property="neg:Negi.CornerRadius" Value="7" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="#a1a1aa" />
+        <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="Cursor" Value="Hand" />
@@ -385,16 +385,16 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Foreground" Value="#fafafa" />
+                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
-                <Setter Property="Background" Value="#111114" />
-                <Setter Property="Foreground" Value="#fafafa" />
+                <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>
 
-    <!-- 设置页左侧导航 -->
+    <!-- 设置页左侧导航（直接浮在壁纸上，保持深底亮字不随浅色卡片变暗） -->
     <Style x:Key="SetNavBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Height" Value="42" />
         <Setter Property="Padding" Value="12,0" />
@@ -425,7 +425,7 @@
         <Setter Property="Padding" Value="12,0" />
         <Setter Property="neg:Negi.CornerRadius" Value="8" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="#a1a1aa" />
+        <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="HorizontalContentAlignment" Value="Left" />
@@ -437,12 +437,12 @@
         <Setter Property="Focusable" Value="False" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#1c1c21" />
-                <Setter Property="Foreground" Value="#fafafa" />
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
-                <Setter Property="Background" Value="#27272a" />
-                <Setter Property="Foreground" Value="#fafafa" />
+                <Setter Property="Background" Value="{DynamicResource MutedBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
                 <Setter Property="FontWeight" Value="SemiBold" />
             </Trigger>
         </Style.Triggers>
@@ -459,7 +459,7 @@
         <Setter Property="BorderThickness" Value="0" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#1c1c21" />
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -477,14 +477,62 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#27272a" />
+                <Setter Property="Background" Value="{DynamicResource MutedBrush}" />
             </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="InstCardIconBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource IconBtnStyle}">
+        <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
+        <Style.Triggers>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding IsCurrent}" Value="False" />
+                    <Condition Binding="{Binding RelativeSource={RelativeSource Self}, Path=IsMouseOver}" Value="True" />
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Background" Value="{DynamicResource MutedBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+            </MultiDataTrigger>
+            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource InstCurrentMutedBrush}" />
+            </DataTrigger>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding IsCurrent}" Value="True" />
+                    <Condition Binding="{Binding RelativeSource={RelativeSource Self}, Path=IsMouseOver}" Value="True" />
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Background" Value="{DynamicResource InstCurrentIconBtnHoverBgBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource InstCurrentIconBtnHoverFgBrush}" />
+            </MultiDataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="InstIconWrapStyle" TargetType="{x:Type Border}">
+        <Setter Property="Background" Value="#0AFFFFFF" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                <Setter Property="Background" Value="{DynamicResource InstCurrentIconWrapBgBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="InstNameTextStyle" TargetType="{x:Type TextBlock}">
+        <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource InstCurrentNameBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="InstMutedTextStyle" TargetType="{x:Type TextBlock}">
+        <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource InstCurrentMutedBrush}" />
+            </DataTrigger>
         </Style.Triggers>
     </Style>
     <Style x:Key="IconBtnDangerStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource IconBtnStyle}">
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#3f1218" />
+                <Setter Property="Background" Value="{DynamicResource DangerSurfaceBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -508,12 +556,12 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#111114" />
-                <Setter Property="BorderBrush" Value="#3f3f46" />
+                <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource SeparatorBrush}" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
-                <Setter Property="Background" Value="#111114" />
-                <Setter Property="BorderBrush" Value="#a1a1aa" />
+                <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource MutedForegroundBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -525,35 +573,35 @@
         <Setter Property="Height" Value="22" />
         <Setter Property="Padding" Value="8,0" />
         <Setter Property="CornerRadius" Value="6" />
-        <Setter Property="Background" Value="#0DFFFFFF" />
-        <Setter Property="BorderBrush" Value="#1AFFFFFF" />
+        <Setter Property="Background" Value="{DynamicResource TagPillBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource TagPillBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Style.Triggers>
             <DataTrigger Binding="{Binding IsCurrent}" Value="True">
-                <Setter Property="Background" Value="#1FFFFFFF" />
-                <Setter Property="BorderBrush" Value="#38FFFFFF" />
+                <Setter Property="Background" Value="{DynamicResource InstCurrentTagBgBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource InstCurrentTagBorderBrush}" />
             </DataTrigger>
         </Style.Triggers>
     </Style>
     <Style x:Key="TagTextStyle" TargetType="{x:Type TextBlock}">
         <!-- 稿子 .inst .badge{font-size:11.5px} -->
         <Setter Property="FontSize" Value="11.5" />
-        <Setter Property="Foreground" Value="#a1a1aa" />
+        <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Style.Triggers>
             <DataTrigger Binding="{Binding IsCurrent}" Value="True">
-                <Setter Property="Foreground" Value="#fafafa" />
+                <Setter Property="Foreground" Value="{DynamicResource InstCurrentTagFgBrush}" />
             </DataTrigger>
         </Style.Triggers>
     </Style>
     <!-- 模组 tag 里的小方块：图标和文字是兄弟，没有 TextBlock 祖先可借前景色，
          所以单独挂一份与 TagText 同规则的样式。 -->
     <Style x:Key="TagIconStyle" TargetType="{x:Type materialIcons:MaterialIcon}">
-        <Setter Property="Foreground" Value="#a1a1aa" />
+        <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
         <Style.Triggers>
             <DataTrigger Binding="{Binding IsCurrent}" Value="True">
-                <Setter Property="Foreground" Value="#fafafa" />
+                <Setter Property="Foreground" Value="{DynamicResource InstCurrentTagFgBrush}" />
             </DataTrigger>
         </Style.Triggers>
     </Style>
@@ -568,7 +616,7 @@
              rx=26 / ry=11 的**真椭圆**。所以凡是要药丸形的都得按各自高度写死半径。 -->
         <Setter Property="neg:Negi.CornerRadius" Value="13" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="#a1a1aa" />
+        <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="FontSize" Value="12" />
@@ -577,12 +625,12 @@
         <Setter Property="VerticalAlignment" Value="Center" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Foreground" Value="#fafafa" />
+                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
-                <Setter Property="Background" Value="#111114" />
-                <Setter Property="BorderBrush" Value="#26262b" />
-                <Setter Property="Foreground" Value="#fafafa" />
+                <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderLineBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -598,7 +646,7 @@
         <Setter Property="neg:Negi.CornerRadius" Value="7" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Foreground" Value="#a1a1aa" />
+        <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
         <Setter Property="FontSize" Value="12.5" />
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="Cursor" Value="Hand" />
@@ -607,11 +655,11 @@
         <Setter Property="VerticalAlignment" Value="Center" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Foreground" Value="#fafafa" />
+                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
-                <Setter Property="Background" Value="#111114" />
-                <Setter Property="Foreground" Value="#fafafa" />
+                <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -621,12 +669,12 @@
     <Style x:Key="PickChipStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource ChipStyle}">
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Foreground" Value="#fafafa" />
+                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
-                <Setter Property="Background" Value="#27272a" />
-                <Setter Property="BorderBrush" Value="#3f3f46" />
-                <Setter Property="Foreground" Value="#fafafa" />
+                <Setter Property="Background" Value="{DynamicResource MutedBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource SeparatorBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -634,12 +682,12 @@
     <!-- 危险动作的文字按钮（配置弹窗里的「删除实例」）。描边和字都往红上偏一档，
          但不做实心红 —— 实心红在一堆中性按钮里太吵，反而降低点击的谨慎度。 -->
     <Style x:Key="BtnSmDangerStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource BtnSmOutlineStyle}">
-        <Setter Property="Foreground" Value="#f87171" />
-        <Setter Property="BorderBrush" Value="#3f1218" />
+        <Setter Property="Foreground" Value="{DynamicResource DangerTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource DangerSurfaceBrush}" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#3f1218" />
-                <Setter Property="BorderBrush" Value="#5b1a22" />
+                <Setter Property="Background" Value="{DynamicResource DangerSurfaceBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource DangerBorderHoverBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -667,16 +715,16 @@
                 <ControlTemplate TargetType="{x:Type CheckBox}">
                     <Grid Background="Transparent">
                         <Border x:Name="Box" Width="16" Height="16" CornerRadius="5"
-                                Background="#1c1c21" BorderBrush="#26262b" BorderThickness="1">
+                                Background="{DynamicResource AccentBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1">
                             <materialIcons:MaterialIcon x:Name="Tick" Kind="Check" Width="12" Height="12"
-                                                        Foreground="#18181b" Visibility="Collapsed"
+                                                        Foreground="{DynamicResource PrimaryForegroundBrush}" Visibility="Collapsed"
                                                         HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Box" Property="Background" Value="#fafafa" />
-                            <Setter TargetName="Box" Property="BorderBrush" Value="#fafafa" />
+                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource PrimaryBrush}" />
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
                             <Setter TargetName="Tick" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <!-- 勾选态已经是实心白，hover 再描一圈灰就脏了，所以只管未勾选的那半。 -->
@@ -685,7 +733,7 @@
                                 <Condition Property="IsChecked" Value="False" />
                                 <Condition Property="IsMouseOver" Value="True" />
                             </MultiTrigger.Conditions>
-                            <Setter TargetName="Box" Property="BorderBrush" Value="#52525b" />
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource RingBrush}" />
                         </MultiTrigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.5" />
@@ -705,7 +753,7 @@
         <Setter Property="Padding" Value="12,0" />
         <Setter Property="neg:Negi.CornerRadius" Value="9" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="#a1a1aa" />
+        <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="Medium" />
@@ -714,23 +762,22 @@
         <Setter Property="HorizontalContentAlignment" Value="Left" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#1c1c21" />
-                <Setter Property="Foreground" Value="#fafafa" />
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
                 <!-- 选中那格与右侧内容同底（#111114），看起来像从轨道里"通"进了内容区 —— 稿子就是这么画的。
                      这里不用 muted：整张弹窗的底色就是 muted 那一档，再亮一档反而糊不出层次。 -->
-                <Setter Property="Background" Value="#111114" />
-                <Setter Property="Foreground" Value="#fafafa" />
+                <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
                 <Setter Property="FontWeight" Value="SemiBold" />
             </Trigger>
         </Style.Triggers>
     </Style>
 
     <!-- 右下角悬浮「新建」：高 36、半圆角 18、紧凑现代药丸设计。
-         刻意不挂 Effect：稿子那条 float 阴影变量带 spread -12，而 DropShadowEffect 没有 spread ⇒
-         等于拿整颗药丸的轮廓去投影，下缘糊出一道和底色对不上的硬暗带。
-         投影改由宿主里单独一个 FloatShadowStyle 块承担（见 MainWindow 的 FAB 那段），
+         投影与 BitmapCache 拆到宿主里单独的 FloatShadowStyle 背板 Border 上（见 MainWindow.xaml），
+         不让按钮里的文字进 BitmapCache，否则按压缩放或高清屏下文字会糊；
          与 Avalonia 端 Border.FabPill 的 BoxShadow="0 10 30 -12 #B0000000" 同一套参数。 -->
     <Style x:Key="FabStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource BtnSmPrimaryStyle}">
         <Setter Property="Height" Value="36" />
@@ -753,17 +800,17 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="neg:Negi.CornerRadius" Value="8" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="BorderBrush" Value="#27272a" />
-        <Setter Property="Background" Value="#18181b" />
-        <Setter Property="Foreground" Value="#a1a1aa" />
+        <Setter Property="BorderBrush" Value="{DynamicResource MutedBrush}" />
+        <Setter Property="Background" Value="{DynamicResource ControlSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Style.Triggers>
             <DataTrigger Binding="{Binding IsCurrent}" Value="True">
-                <Setter Property="Background" Value="#fafafa" />
-                <Setter Property="Foreground" Value="#18181b" />
+                <Setter Property="Background" Value="{DynamicResource InstCurrentPlayBgBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource InstCurrentPlayFgBrush}" />
                 <Setter Property="BorderThickness" Value="0" />
                 <!-- 当前实例的启动钮展开成「▶ 启动」：只有主操作配得上文字，
                      其余实例保持 32 的纯图标紧凑态。 -->
@@ -776,16 +823,16 @@
                     <Condition Binding="{Binding IsCurrent}" Value="True" />
                     <Condition Binding="{Binding RelativeSource={RelativeSource Self}, Path=IsMouseOver}" Value="True" />
                 </MultiDataTrigger.Conditions>
-                <Setter Property="Background" Value="#e4e4e7" />
+                <Setter Property="Background" Value="{DynamicResource InstCurrentPlayHoverBgBrush}" />
             </MultiDataTrigger>
             <MultiDataTrigger>
                 <MultiDataTrigger.Conditions>
                     <Condition Binding="{Binding IsCurrent}" Value="False" />
                     <Condition Binding="{Binding RelativeSource={RelativeSource Self}, Path=IsMouseOver}" Value="True" />
                 </MultiDataTrigger.Conditions>
-                <Setter Property="Background" Value="#27272a" />
-                <Setter Property="BorderBrush" Value="#3f3f46" />
-                <Setter Property="Foreground" Value="#fafafa" />
+                <Setter Property="Background" Value="{DynamicResource MutedBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource SeparatorBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
             </MultiDataTrigger>
         </Style.Triggers>
     </Style>
@@ -796,10 +843,10 @@
         <Setter Property="Height" Value="32" />
         <Setter Property="Padding" Value="10,0,8,0" />
         <Setter Property="neg:Negi.CornerRadius" Value="8" />
-        <Setter Property="Background" Value="#111114" />
-        <Setter Property="BorderBrush" Value="#26262b" />
+        <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderLineBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Foreground" Value="#fafafa" />
+        <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
         <Setter Property="FontSize" Value="12.5" />
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="Cursor" Value="Hand" />
@@ -808,12 +855,12 @@
         <Setter Property="VerticalAlignment" Value="Center" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#1c1c21" />
-                <Setter Property="BorderBrush" Value="#52525b" />
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource RingBrush}" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
-                <Setter Property="Background" Value="#1c1c21" />
-                <Setter Property="BorderBrush" Value="#52525b" />
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource RingBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -833,10 +880,10 @@
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#1c1c21" />
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
-                <Setter Property="Background" Value="#27272a" />
+                <Setter Property="Background" Value="{DynamicResource MutedBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -856,10 +903,10 @@
         <Setter Property="VerticalAlignment" Value="Center" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#1c1c21" />
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
-                <Setter Property="Background" Value="#111114" />
+                <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -870,29 +917,31 @@
         <Setter Property="Height" Value="54" />
         <Setter Property="Padding" Value="14,0" />
         <Setter Property="neg:Negi.CornerRadius" Value="12" />
-        <Setter Property="Background" Value="#111114" />
-        <Setter Property="BorderBrush" Value="#26262b" />
+        <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderLineBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="neg:ButtonMotion.PressScale" Value="False" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#1c1c21" />
-                <Setter Property="BorderBrush" Value="#52525b" />
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource RingBrush}" />
             </Trigger>
             <Trigger Property="neg:Negi.Current" Value="True">
-                <Setter Property="Background" Value="#27272a" />
-                <Setter Property="BorderBrush" Value="#24FFFFFF" />
+                <Setter Property="Background" Value="{DynamicResource InstCurrentBgBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource InstCurrentBorderBrush}" />
             </Trigger>
             <MultiTrigger>
                 <MultiTrigger.Conditions>
                     <Condition Property="neg:Negi.Current" Value="True" />
                     <Condition Property="IsMouseOver" Value="True" />
                 </MultiTrigger.Conditions>
-                <Setter Property="BorderBrush" Value="#3DFFFFFF" />
+                <Setter Property="Background" Value="{DynamicResource InstCurrentHoverBgBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource InstCurrentBorderBrush}" />
             </MultiTrigger>
         </Style.Triggers>
     </Style>
@@ -1204,15 +1253,15 @@
          `XamlParseException: 无法找到名为"BtnSmOutlineStyle"的资源`，未处理异常直接杀进程。
          因为空列表不实例化模板，像素回归只截空态，一直没暴露 —— 是 `demo` 动词先踩到的。 -->
     <DataTemplate x:Key="DownloadRowTemplate">
-        <Border BorderBrush="#26262b" BorderThickness="0,0,0,1" Padding="12,10">
+        <Border BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1" Padding="12,10">
             <neg:NegiStackPanel Spacing="8">
                 <neg:NegiGrid Columns="* Auto">
                     <neg:NegiStackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13"
-                                   Foreground="#fafafa" TextTrimming="CharacterEllipsis" />
+                                   Foreground="{DynamicResource ForegroundBrush}" TextTrimming="CharacterEllipsis" />
                         <neg:NegiStackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBlock Text="{Binding Status}" FontSize="12" Foreground="#a1a1aa" />
-                            <TextBlock Text="{Binding PercentText}" FontSize="12" Foreground="#71717a" />
+                            <TextBlock Text="{Binding Status}" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}" />
+                            <TextBlock Text="{Binding PercentText}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}" />
                         </neg:NegiStackPanel>
                     </neg:NegiStackPanel>
                     <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
@@ -1231,8 +1280,8 @@
                     </neg:NegiStackPanel>
                 </neg:NegiGrid>
                 <ProgressBar Value="{Binding Progress}" Maximum="100" Height="4"
-                             neg:Negi.CornerRadius="2" Foreground="#fafafa" Background="#26262b" />
-                <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="#71717a"
+                             neg:Negi.CornerRadius="2" Foreground="{DynamicResource ForegroundBrush}" Background="{DynamicResource BorderLineBrush}" />
+                <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"
                            TextTrimming="CharacterEllipsis" />
             </neg:NegiStackPanel>
         </Border>
@@ -1269,53 +1318,53 @@
         <Grid VerticalAlignment="Top" Margin="0,0,6,0">
 
             <!-- 游戏 -->
-            <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1" CornerRadius="8" Padding="18,0"
+            <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="8" Padding="18,0"
                     Visibility="{Binding CurrentSettingsTab, Converter={StaticResource Equals}, ConverterParameter=游戏}">
                 <neg:NegiStackPanel>
-                    <Border MinHeight="76" Padding="0,14" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                    <Border MinHeight="76" Padding="0,14" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                         <neg:NegiGrid Columns="* Auto">
                             <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2">
-                                <TextBlock Text="最大内存" FontWeight="Medium" Foreground="#fafafa" />
+                                <TextBlock Text="最大内存" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" />
                                 <TextBlock Text="分配给游戏的堆内存，建议不超过物理内存的一半。"
-                                           FontSize="12" Foreground="#a0a0a8" TextWrapping="Wrap" Margin="0,0,16,0" />
+                                           FontSize="12" Foreground="{DynamicResource SettingsMutedBrush}" TextWrapping="Wrap" Margin="0,0,16,0" />
                             </neg:NegiStackPanel>
                             <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" Width="244" VerticalAlignment="Center">
                                 <Slider Value="{Binding MaxMemoryGb}" Minimum="1" Maximum="32" Width="174" />
                                 <TextBlock Text="{Binding MaxMemoryGb, StringFormat='{}{0} GB'}"
                                            Width="48" TextAlignment="Right" VerticalAlignment="Center"
-                                           Foreground="#fafafa" />
+                                           Foreground="{DynamicResource ForegroundBrush}" />
                             </neg:NegiStackPanel>
                         </neg:NegiGrid>
                     </Border>
 
-                    <Border MinHeight="76" Padding="0,14" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                    <Border MinHeight="76" Padding="0,14" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                         <neg:NegiGrid Columns="* Auto">
                             <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2">
-                                <TextBlock Text="版本隔离" FontWeight="Medium" Foreground="#fafafa" />
+                                <TextBlock Text="版本隔离" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" />
                                 <TextBlock Text="每个实例有独立的存档、Mod 和配置文件。"
-                                           FontSize="12" Foreground="#a0a0a8" TextWrapping="Wrap" Margin="0,0,16,0" />
+                                           FontSize="12" Foreground="{DynamicResource SettingsMutedBrush}" TextWrapping="Wrap" Margin="0,0,16,0" />
                             </neg:NegiStackPanel>
                             <CheckBox Grid.Column="1" IsChecked="{Binding VersionIsolation}" />
                         </neg:NegiGrid>
                     </Border>
 
-                    <Border MinHeight="76" Padding="0,14" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                    <Border MinHeight="76" Padding="0,14" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                         <neg:NegiGrid Columns="* Auto">
                             <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2">
-                                <TextBlock Text="启动后隐藏启动器" FontWeight="Medium" Foreground="#fafafa" />
-                                <TextBlock Text="游戏退出后会自动恢复。" FontSize="12" Foreground="#a0a0a8" />
+                                <TextBlock Text="启动后隐藏启动器" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" />
+                                <TextBlock Text="游戏退出后会自动恢复。" FontSize="12" Foreground="{DynamicResource SettingsMutedBrush}" />
                             </neg:NegiStackPanel>
                             <CheckBox Grid.Column="1" IsChecked="{Binding HideOnLaunch}" />
                         </neg:NegiGrid>
                     </Border>
 
-                    <Border MinHeight="76" Padding="0,14" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                    <Border MinHeight="76" Padding="0,14" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                         <neg:NegiGrid Columns="* Auto">
                             <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2">
-                                <TextBlock Text="关闭窗口时" FontWeight="Medium" Foreground="#fafafa" />
-                                <TextBlock Text="关闭窗口时的默认行为。" FontSize="12" Foreground="#a0a0a8" TextWrapping="Wrap" Margin="0,0,16,0" />
+                                <TextBlock Text="关闭窗口时" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" />
+                                <TextBlock Text="关闭窗口时的默认行为。" FontSize="12" Foreground="{DynamicResource SettingsMutedBrush}" TextWrapping="Wrap" Margin="0,0,16,0" />
                             </neg:NegiStackPanel>
-                            <Border Grid.Column="1" Background="#1c1c21" CornerRadius="10" Padding="3" VerticalAlignment="Center">
+                            <Border Grid.Column="1" Background="{DynamicResource AccentBrush}" CornerRadius="10" Padding="3" VerticalAlignment="Center">
                                 <neg:NegiStackPanel Orientation="Horizontal" Spacing="2">
                                     <Button Style="{StaticResource SegmentBtnStyle}" Content="每次询问"
                                             neg:Negi.On="{Binding CloseWindowBehavior, Converter={StaticResource Equals}, ConverterParameter=ask}"
@@ -1334,8 +1383,8 @@
                     <Border MinHeight="76" Padding="0,14">
                         <neg:NegiGrid Columns="* Auto">
                             <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                <TextBlock Text="游戏目录" FontWeight="Medium" Foreground="#fafafa" />
-                                <TextBlock Text="{Binding GameRoot}" FontSize="12" Foreground="#a0a0a8"
+                                <TextBlock Text="游戏目录" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" />
+                                <TextBlock Text="{Binding GameRoot}" FontSize="12" Foreground="{DynamicResource SettingsMutedBrush}"
                                            TextTrimming="CharacterEllipsis" />
                             </neg:NegiStackPanel>
                             <Button Grid.Column="1" Style="{StaticResource BtnSmOutlineStyle}" VerticalAlignment="Center"
@@ -1351,14 +1400,14 @@
             </Border>
 
             <!-- Java -->
-            <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1" CornerRadius="8" Padding="18,0"
+            <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="8" Padding="18,0"
                     Visibility="{Binding CurrentSettingsTab, Converter={StaticResource Equals}, ConverterParameter=Java}">
                 <neg:NegiStackPanel>
-                    <Border MinHeight="76" Padding="0,14" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                    <Border MinHeight="76" Padding="0,14" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                         <neg:NegiGrid Columns="* Auto">
                             <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2">
-                                <TextBlock Text="Java 运行时" FontWeight="Medium" Foreground="#fafafa" />
-                                <TextBlock Text="自动模式按游戏版本选择合适的 Java。" FontSize="12" Foreground="#a0a0a8" TextWrapping="Wrap" Margin="0,0,16,0" />
+                                <TextBlock Text="Java 运行时" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" />
+                                <TextBlock Text="自动模式按游戏版本选择合适的 Java。" FontSize="12" Foreground="{DynamicResource SettingsMutedBrush}" TextWrapping="Wrap" Margin="0,0,16,0" />
                             </neg:NegiStackPanel>
                             <Button Grid.Column="1" Style="{StaticResource BtnSmOutlineStyle}" Width="240"
                                     HorizontalContentAlignment="Stretch"
@@ -1367,7 +1416,7 @@
                                     <TextBlock Text="{Binding JavaLabel}" VerticalAlignment="Center"
                                                TextTrimming="CharacterEllipsis" />
                                     <materialIcons:MaterialIcon Grid.Column="1" Kind="ChevronDown"
-                                                                Width="14" Height="14" Foreground="#a0a0a8" />
+                                                                Width="14" Height="14" Foreground="{DynamicResource SettingsMutedBrush}" />
                                 </neg:NegiGrid>
                             </Button>
                         </neg:NegiGrid>
@@ -1382,10 +1431,10 @@
                                                 Command="{Binding DataContext.SelectJavaCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                 CommandParameter="{Binding .}">
                                             <neg:NegiGrid Columns="* Auto">
-                                                <TextBlock Text="{Binding Label}" FontSize="13" Foreground="#fafafa"
+                                                <TextBlock Text="{Binding Label}" FontSize="13" Foreground="{DynamicResource ForegroundBrush}"
                                                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                                 <materialIcons:MaterialIcon Grid.Column="1" Kind="Check" Width="16" Height="16"
-                                                                            Foreground="#fafafa"
+                                                                            Foreground="{DynamicResource ForegroundBrush}"
                                                                             Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}" />
                                             </neg:NegiGrid>
                                         </Button>
@@ -1396,8 +1445,8 @@
                             <Button Style="{StaticResource MenuRowStyle}" Click="OnPickJavaClick">
                                 <neg:NegiStackPanel Orientation="Horizontal" Spacing="10">
                                     <materialIcons:MaterialIcon Kind="FolderSearchOutline" Width="18" Height="18"
-                                                                Foreground="#a1a1aa" Margin="7,0" />
-                                    <TextBlock Text="浏览 javaw.exe…" FontSize="13" Foreground="#fafafa" VerticalAlignment="Center" />
+                                                                Foreground="{DynamicResource MutedForegroundBrush}" Margin="7,0" />
+                                    <TextBlock Text="浏览 javaw.exe…" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center" />
                                 </neg:NegiStackPanel>
                             </Button>
                         </neg:NegiStackPanel>
@@ -1405,20 +1454,20 @@
 
                     <Border MinHeight="76" Padding="0,14">
                         <TextBlock Text="缺少合适的 Java 时，启动会失败并提示需要的版本。"
-                                   FontSize="12" Foreground="#a0a0a8" VerticalAlignment="Center"
+                                   FontSize="12" Foreground="{DynamicResource SettingsMutedBrush}" VerticalAlignment="Center"
                                    TextWrapping="Wrap" />
                     </Border>
                 </neg:NegiStackPanel>
             </Border>
 
             <!-- 下载 -->
-            <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1" CornerRadius="8" Padding="18,0"
+            <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="8" Padding="18,0"
                     Visibility="{Binding CurrentSettingsTab, Converter={StaticResource Equals}, ConverterParameter=下载}">
                 <neg:NegiStackPanel>
-                    <Border MinHeight="76" Padding="0,14" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                    <Border MinHeight="76" Padding="0,14" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                         <neg:NegiGrid Columns="* Auto">
-                            <TextBlock Text="下载源" FontWeight="Medium" VerticalAlignment="Center" Foreground="#fafafa" />
-                            <Border Grid.Column="1" Background="#1c1c21" CornerRadius="10" Padding="3">
+                            <TextBlock Text="下载源" FontWeight="Medium" VerticalAlignment="Center" Foreground="{DynamicResource ForegroundBrush}" />
+                            <Border Grid.Column="1" Background="{DynamicResource AccentBrush}" CornerRadius="10" Padding="3">
                                 <neg:NegiStackPanel Orientation="Horizontal" Spacing="2">
                                     <Button Style="{StaticResource SegmentBtnStyle}" Content="官方"
                                             neg:Negi.On="{Binding DownloadSource, Converter={StaticResource Equals}, ConverterParameter=官方}"
@@ -1435,27 +1484,27 @@
                     </Border>
 
                     <!-- BMCLAPI 的条款要求凡提供镜像处都要署名赞助方，所以这行常驻。 -->
-                    <Border Padding="0,14" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                    <Border Padding="0,14" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                         <neg:NegiStackPanel Spacing="6">
-                            <TextBlock Text="{Binding SourceHint}" FontSize="12" Foreground="#a0a0a8"
+                            <TextBlock Text="{Binding SourceHint}" FontSize="12" Foreground="{DynamicResource SettingsMutedBrush}"
                                        TextWrapping="Wrap" />
                             <TextBlock Text="BMCLAPI 由 bangbang93 赞助提供。" FontSize="12"
-                                       Foreground="#a0a0a8" TextWrapping="Wrap" />
+                                       Foreground="{DynamicResource SettingsMutedBrush}" TextWrapping="Wrap" />
                         </neg:NegiStackPanel>
                     </Border>
 
-                    <Border MinHeight="76" Padding="0,14" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                    <Border MinHeight="76" Padding="0,14" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                         <neg:NegiGrid Columns="* Auto">
                             <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2">
-                                <TextBlock Text="下载线程" FontWeight="Medium" Foreground="#fafafa" />
+                                <TextBlock Text="下载线程" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" />
                                 <TextBlock Text="同时下载的连接数，大文件会拆成多段并行。"
-                                           FontSize="12" Foreground="#a0a0a8" TextWrapping="Wrap" Margin="0,0,16,0" />
+                                           FontSize="12" Foreground="{DynamicResource SettingsMutedBrush}" TextWrapping="Wrap" Margin="0,0,16,0" />
                             </neg:NegiStackPanel>
                             <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" Width="244" VerticalAlignment="Center">
                                 <Slider Value="{Binding DownloadThreads}" Minimum="1" Maximum="64" Width="174" />
                                 <TextBlock Text="{Binding DownloadThreads, StringFormat='{}{0}'}"
                                            Width="48" TextAlignment="Right" VerticalAlignment="Center"
-                                           Foreground="#fafafa" />
+                                           Foreground="{DynamicResource ForegroundBrush}" />
                             </neg:NegiStackPanel>
                         </neg:NegiGrid>
                     </Border>
@@ -1463,12 +1512,12 @@
                     <Border Padding="0,16,0,18">
                         <neg:NegiStackPanel Spacing="10">
                             <neg:NegiGrid Columns="* Auto">
-                                <TextBlock Text="下载中心" FontWeight="Medium" Foreground="#fafafa"
+                                <TextBlock Text="下载中心" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"
                                            VerticalAlignment="Center" />
                                 <Button Grid.Column="1" Style="{StaticResource BtnSmOutlineStyle}" Content="清除已完成"
                                         Command="{Binding ClearDownloadsCommand}" />
                             </neg:NegiGrid>
-                            <Border BorderBrush="#26262b" BorderThickness="1" CornerRadius="10"
+                            <Border BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="10"
                                     ClipToBounds="True" Visibility="{Binding HasDownloads, Converter={StaticResource BoolToVis}}">
                                 <ScrollViewer MaxHeight="320">
                                     <ItemsControl ItemsSource="{Binding Downloads}"
@@ -1476,7 +1525,7 @@
                                 </ScrollViewer>
                             </Border>
                             <TextBlock Text="暂无下载任务" Visibility="{Binding HasDownloads, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
-                                       FontSize="13" Foreground="#a0a0a8"
+                                       FontSize="13" Foreground="{DynamicResource SettingsMutedBrush}"
                                        HorizontalAlignment="Center" Margin="0,16,0,16" />
                         </neg:NegiStackPanel>
                     </Border>
@@ -1484,18 +1533,18 @@
             </Border>
 
             <!-- 地区 -->
-            <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1" CornerRadius="8" Padding="18,0"
+            <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="8" Padding="18,0"
                     Visibility="{Binding CurrentSettingsTab, Converter={StaticResource Equals}, ConverterParameter=地区}">
                 <neg:NegiStackPanel>
-                    <Border MinHeight="76" Padding="0,14" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                    <Border MinHeight="76" Padding="0,14" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                         <neg:NegiGrid Columns="* Auto">
                             <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                <TextBlock Text="所在地区" FontWeight="Medium" Foreground="#fafafa" />
-                                <TextBlock Text="{Binding RegionHint}" FontSize="12" Foreground="#a0a0a8" TextWrapping="Wrap" />
+                                <TextBlock Text="所在地区" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" />
+                                <TextBlock Text="{Binding RegionHint}" FontSize="12" Foreground="{DynamicResource SettingsMutedBrush}" TextWrapping="Wrap" />
                             </neg:NegiStackPanel>
                             <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding RegionLabel}" FontSize="14" FontWeight="Medium"
-                                           Foreground="#fafafa" VerticalAlignment="Center" />
+                                           Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center" />
                                 <Button Style="{StaticResource BtnSmOutlineStyle}" Content="重新检测"
                                         Command="{Binding RefreshRegionCommand}" />
                             </neg:NegiStackPanel>
@@ -1504,8 +1553,8 @@
 
                     <Border MinHeight="76" Padding="0,14">
                         <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2">
-                            <TextBlock Text="为什么需要它" FontWeight="Medium" Foreground="#fafafa" />
-                            <TextBlock FontSize="12" Foreground="#a0a0a8" TextWrapping="Wrap"
+                            <TextBlock Text="为什么需要它" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" />
+                            <TextBlock FontSize="12" Foreground="{DynamicResource SettingsMutedBrush}" TextWrapping="Wrap"
                                        Text="不同国家和地区对内容分发、镜像与在线服务的要求不一样，启动器按这一项决定某些内容给不给、从哪拿。判断只看出口 IP 的注册地：不读设备信息、不做定位，也不会上报给任何人。" />
                         </neg:NegiStackPanel>
                     </Border>
@@ -1513,28 +1562,16 @@
             </Border>
 
             <!-- 外观 -->
-            <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1" CornerRadius="8" Padding="18,0"
+            <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="8" Padding="18,0"
                     Visibility="{Binding CurrentSettingsTab, Converter={StaticResource Equals}, ConverterParameter=外观}">
                 <neg:NegiStackPanel>
-                    <Border MinHeight="76" Padding="0,14" BorderBrush="#26262b" BorderThickness="0,0,0,1">
-                        <neg:NegiGrid Columns="* Auto">
-                            <TextBlock Text="主题" FontWeight="Medium" VerticalAlignment="Center" Foreground="#fafafa" />
-                            <Button Grid.Column="1" Style="{StaticResource BtnSmOutlineStyle}" Command="{Binding ToggleThemeCommand}">
-                                <neg:NegiStackPanel Orientation="Horizontal" Spacing="6">
-                                    <materialIcons:MaterialIcon Kind="WeatherSunny" Width="14" Height="14" />
-                                    <TextBlock Text="切换深浅色" VerticalAlignment="Center" />
-                                </neg:NegiStackPanel>
-                            </Button>
-                        </neg:NegiGrid>
-                    </Border>
-
-                    <Border MinHeight="76" Padding="0,14" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                    <Border MinHeight="76" Padding="0,14" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                         <neg:NegiGrid Columns="* Auto">
                             <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                <TextBlock Text="界面动画" FontWeight="Medium" Foreground="#fafafa" />
-                                <TextBlock Text="页面切换、浮层开合这类过渡。" FontSize="12" Foreground="#a0a0a8" TextWrapping="Wrap" />
+                                <TextBlock Text="界面动画" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" />
+                                <TextBlock Text="页面切换、浮层开合这类过渡。" FontSize="12" Foreground="{DynamicResource SettingsMutedBrush}" TextWrapping="Wrap" />
                                 <TextBlock Text="「跟随系统」= 听 Windows 的「显示动画」设置（关掉系统动画时这里也不动）。"
-                                           FontSize="12" Foreground="#a0a0a8" TextWrapping="Wrap" />
+                                           FontSize="12" Foreground="{DynamicResource SettingsMutedBrush}" TextWrapping="Wrap" />
                             </neg:NegiStackPanel>
                             <Button Grid.Column="1" Style="{StaticResource BtnSmOutlineStyle}"
                                     Command="{Binding CycleMotionPreferenceCommand}">
@@ -1546,24 +1583,24 @@
                         </neg:NegiGrid>
                     </Border>
 
-                    <Border MinHeight="76" Padding="0,14" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                    <Border MinHeight="76" Padding="0,14" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                         <neg:NegiGrid Columns="* Auto">
                             <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                <TextBlock Text="性能模式" FontWeight="Medium" Foreground="#fafafa" />
-                                <TextBlock Text="关闭窗口透明，让界面走 GPU 渲染。" FontSize="12" Foreground="#a0a0a8" TextWrapping="Wrap" />
+                                <TextBlock Text="性能模式" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" />
+                                <TextBlock Text="关闭窗口透明，让界面走 GPU 渲染。" FontSize="12" Foreground="{DynamicResource SettingsMutedBrush}" TextWrapping="Wrap" />
                                 <TextBlock Text="外框圆角改为硬裁剪，投影会变弱；重启启动器后生效。"
-                                           FontSize="12" Foreground="#a0a0a8" TextWrapping="Wrap" />
+                                           FontSize="12" Foreground="{DynamicResource SettingsMutedBrush}" TextWrapping="Wrap" />
                             </neg:NegiStackPanel>
                             <CheckBox Grid.Column="1" IsChecked="{Binding PerformanceMode}" VerticalAlignment="Center" />
                         </neg:NegiGrid>
                     </Border>
 
-                    <Border MinHeight="76" Padding="0,14" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                    <Border MinHeight="76" Padding="0,14" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                         <neg:NegiGrid Columns="* Auto">
                             <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                <TextBlock Text="首页 3D 模型" FontWeight="Medium" Foreground="#fafafa" />
+                                <TextBlock Text="首页 3D 模型" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" />
                                 <TextBlock Text="左键拖它的位置（会记住），右键转角度。关掉它会把拖过的位置一起清掉，重开回到默认站位。"
-                                           FontSize="12" Foreground="#a0a0a8" TextWrapping="Wrap" />
+                                           FontSize="12" Foreground="{DynamicResource SettingsMutedBrush}" TextWrapping="Wrap" />
                             </neg:NegiStackPanel>
                             <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                 <!-- 只清位置、不动开关：拖乱了想回原点，不该顺手把模型也关掉 -->
@@ -1577,11 +1614,11 @@
 
                     <Border MinHeight="76" Padding="0,14">
                         <neg:NegiStackPanel Spacing="12">
-                            <TextBlock Text="背景" FontWeight="Medium" VerticalAlignment="Center" Foreground="#fafafa" />
+                            <TextBlock Text="背景" FontWeight="Medium" VerticalAlignment="Center" Foreground="{DynamicResource ForegroundBrush}" />
                             <WrapPanel>
                                 <!-- 当前背景，一眼能认出选的是哪张 -->
                                 <Border Width="52" Height="34" CornerRadius="8" ClipToBounds="True" Margin="0,0,8,8"
-                                        BorderBrush="#26262b" BorderThickness="1"
+                                        BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                                         Visibility="{Binding IsCustomBackground, Converter={StaticResource BoolToVis}}">
                                     <Grid>
                                         <!-- 缩略位不参与取景：50x32 上裁切差看不出东西，
@@ -1595,11 +1632,11 @@
                                 <!-- 视频壁纸的缩略位：不另开一个播放器去抽首帧（那要多一份解码），
                                      只放个胶片图标表示"这里挂的是视频"。 -->
                                 <Border Width="52" Height="34" CornerRadius="8" Margin="0,0,8,8"
-                                        Background="#18181b" BorderBrush="#26262b" BorderThickness="1"
+                                        Background="{DynamicResource ControlSurfaceBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                                         Visibility="{Binding IsVideoBackground, Converter={StaticResource BoolToVis}}">
                                     <materialIcons:MaterialIcon Kind="VideoFilm" Width="18" Height="18"
                                                                 HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                                Foreground="#a1a1aa" />
+                                                                Foreground="{DynamicResource MutedForegroundBrush}" />
                                 </Border>
                                 <Button Style="{StaticResource BtnSmOutlineStyle}" Content="调整" Margin="0,0,8,8"
                                         Command="{Binding OpenBgTuningCommand}"
@@ -1637,15 +1674,15 @@
             </Border>
 
             <!-- 桌宠 -->
-            <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1" CornerRadius="8" Padding="18,0"
+            <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="8" Padding="18,0"
                     Visibility="{Binding CurrentSettingsTab, Converter={StaticResource Equals}, ConverterParameter=桌宠}">
                 <neg:NegiStackPanel>
-                    <Border MinHeight="76" Padding="0,14" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                    <Border MinHeight="76" Padding="0,14" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                         <neg:NegiGrid Columns="* Auto">
                             <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                <TextBlock Text="GPU 渲染（硬件加速）" FontWeight="Medium" Foreground="#fafafa" />
+                                <TextBlock Text="GPU 渲染（硬件加速）" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" />
                                 <TextBlock Text="桌宠改用显卡渲染。关闭时走软件光栅化，稳定锁 60 帧、静止时停渲染。"
-                                           FontSize="12" Foreground="#a0a0a8" TextWrapping="Wrap" />
+                                           FontSize="12" Foreground="{DynamicResource SettingsMutedBrush}" TextWrapping="Wrap" />
                             </neg:NegiStackPanel>
                             <CheckBox Grid.Column="1" IsChecked="{Binding PetUseGpu}" />
                         </neg:NegiGrid>
@@ -1653,27 +1690,27 @@
 
                     <Border MinHeight="76" Padding="0,14">
                         <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2">
-                            <TextBlock Text="仅对桌宠生效" FontWeight="Medium" Foreground="#fafafa" />
+                            <TextBlock Text="仅对桌宠生效" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" />
                             <TextBlock Text="启动器主页的皮肤预览始终走软件光栅化 —— 那条路要出确定性截图做像素回归。"
-                                       FontSize="12" Foreground="#a0a0a8" TextWrapping="Wrap" />
+                                       FontSize="12" Foreground="{DynamicResource SettingsMutedBrush}" TextWrapping="Wrap" />
                         </neg:NegiStackPanel>
                     </Border>
                 </neg:NegiStackPanel>
             </Border>
 
             <!-- 关于 -->
-            <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1" CornerRadius="8" Padding="18,18"
+            <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="8" Padding="18,18"
                     Visibility="{Binding CurrentSettingsTab, Converter={StaticResource Equals}, ConverterParameter=关于}">
                 <neg:NegiStackPanel Spacing="14">
                     <neg:NegiStackPanel Orientation="Horizontal" Spacing="12">
                         <Image Source="pack://application:,,,/Assets/app.png" Width="40" Height="40" />
                         <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2">
-                            <TextBlock Text="NegiCraft Launcher" FontSize="16" FontWeight="SemiBold" Foreground="#fafafa" />
+                            <TextBlock Text="NegiCraft Launcher" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}" />
                             <TextBlock Text="{Binding LauncherVersion, StringFormat='版本 {0}'}"
-                                       FontSize="12" Foreground="#a1a1aa" />
+                                       FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}" />
                         </neg:NegiStackPanel>
                     </neg:NegiStackPanel>
-                    <TextBlock FontSize="12" Foreground="#a0a0a8" TextWrapping="Wrap" LineHeight="20"
+                    <TextBlock FontSize="12" Foreground="{DynamicResource SettingsMutedBrush}" TextWrapping="Wrap" LineHeight="20"
                                Text="本项目与 Mojang Studios 及 Microsoft 无关联。Minecraft 是 Mojang Studios 的商标。" />
                 </neg:NegiStackPanel>
             </Border>

@@ -297,7 +297,8 @@ public partial class PetWindow : Window
     private static extern bool GetCursorPos(out WinPoint lpPoint);
 
     // 多屏工作区查询。WPF 没有"取某块屏工作区"的托管 API（SystemParameters.WorkArea
-    // 只给主屏），只能自己问 Win32。
+    // 只给主屏且按系统 DPI 折算），只能自己问 Win32。
+    private const uint MonitorDefaultToPrimary = 1;
     private const uint MonitorDefaultToNearest = 2;
 
     [StructLayout(LayoutKind.Sequential)]
@@ -321,8 +322,14 @@ public partial class PetWindow : Window
     [DllImport("user32.dll")]
     private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
 
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromPoint(WinPoint pt, uint dwFlags);
+
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern bool GetMonitorInfoW(IntPtr hMonitor, ref MonitorInfo lpmi);
+
+    [DllImport("shcore.dll")]
+    private static extern int GetDpiForMonitor(IntPtr hmonitor, int dpiType, out uint dpiX, out uint dpiY);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool SetWindowPos(
@@ -413,14 +420,81 @@ public partial class PetWindow : Window
     }
 
     /// <summary>
-    /// 放到主屏工作区的右下角 —— 默认落脚点。宿主在 Show 之前调；
+    /// 放到主屏工作区的右下角 —— 默认落脚点。宿主可在 Show 之前或之后调用；
+    /// 优先问 Win32 主监视器实时工作区与 DPI，避免多屏/跨缩放下 <see cref="SystemParameters.WorkArea"/> 失真。
     /// 想放别处的宿主自己设 <see cref="Window.Left"/>/<see cref="Window.Top"/>。
     /// </summary>
     public void PlaceAtDefaultCorner()
     {
+        var (targetPxX, targetPxY, primaryScale) = ComputePrimaryCornerPhysical();
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd != IntPtr.Zero)
+        {
+            SetWindowPos(hwnd, new IntPtr(Topmost ? -1 : -2), targetPxX, targetPxY, 0, 0,
+                SwpNoSize | SwpNoActivate);
+        }
+        else
+        {
+            var preShowScale = DpiScale;
+            Left = targetPxX / preShowScale;
+            Top = targetPxY / preShowScale;
+        }
+
+        if (double.IsFinite(Left) && double.IsFinite(Top))
+        {
+            _motion.GroundX = Left;
+            _motion.GroundY = Top;
+        }
+        else
+        {
+            _motion.GroundX = targetPxX / primaryScale;
+            _motion.GroundY = targetPxY / primaryScale;
+        }
+    }
+
+    private (int X, int Y, double Scale) ComputePrimaryCornerPhysical()
+    {
+        var widthDip = double.IsFinite(Width) && Width > 0 ? Width : _baseWidth * _currentScale;
+        var heightDip = double.IsFinite(Height) && Height > 0 ? Height : _baseHeight * _currentScale;
+
+        var monitor = MonitorFromPoint(new WinPoint { X = 0, Y = 0 }, MonitorDefaultToPrimary);
+        if (monitor != IntPtr.Zero)
+        {
+            var info = new MonitorInfo { cbSize = Marshal.SizeOf<MonitorInfo>() };
+            if (GetMonitorInfoW(monitor, ref info))
+            {
+                var scale = GetMonitorScale(monitor);
+                var r = info.rcWork;
+                var widthPx = (int)Math.Round(widthDip * scale);
+                var visibleBottomClearancePx = (int)Math.Round(Math.Min(heightDip, 240.0) * scale);
+                var x = Math.Clamp(r.Right - (int)Math.Round(190.0 * scale), r.Left, Math.Max(r.Left, r.Right - widthPx));
+                var y = Math.Clamp(r.Bottom - (int)Math.Round(290.0 * scale), r.Top, Math.Max(r.Top, r.Bottom - visibleBottomClearancePx));
+                return (x, y, scale);
+            }
+        }
+
+        var fallbackScale = DpiScale;
         var workArea = SystemParameters.WorkArea;
-        Left = workArea.Right - 190;
-        Top = workArea.Bottom - 290;
+        var fx = Math.Clamp(workArea.Right - 190.0, workArea.Left, Math.Max(workArea.Left, workArea.Right - widthDip));
+        var fy = Math.Clamp(workArea.Bottom - 290.0, workArea.Top, Math.Max(workArea.Top, workArea.Bottom - Math.Min(heightDip, 240.0)));
+        return ((int)Math.Round(fx * fallbackScale), (int)Math.Round(fy * fallbackScale), fallbackScale);
+    }
+
+    private double GetMonitorScale(IntPtr monitor)
+    {
+        try
+        {
+            if (GetDpiForMonitor(monitor, 0, out var dpiX, out _) == 0 && dpiX > 0)
+            {
+                return dpiX / 96.0;
+            }
+        }
+        catch
+        {
+            // Fallback to WPF window DPI when shcore is unavailable.
+        }
+
+        return DpiScale;
     }
 
     public void ApplySkin(byte[] skinBytes)

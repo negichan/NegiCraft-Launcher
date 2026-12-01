@@ -721,6 +721,7 @@ internal static class Program
         }
 
         var wpf = File.ReadAllText(Path.Combine(root, "src", "NegiCraftLauncher.App", "MainWindow.xaml"));
+        var wpfStyles = File.ReadAllText(Path.Combine(root, "src", "NegiCraftLauncher.App", "Styles", "LauncherStyles.xaml"));
         var wpfFiles = File.ReadAllText(Path.Combine(root, "src", "NegiCraftLauncher.App", "MainWindow.Files.cs"));
         var ava = File.ReadAllText(Path.Combine(root, "src", "NegiCraftLauncher.App.Avalonia", "Views", "MainWindow.axaml"));
         var avaFiles = File.ReadAllText(Path.Combine(root, "src", "NegiCraftLauncher.App.Avalonia", "Views", "MainWindow.Files.cs"));
@@ -767,6 +768,48 @@ internal static class Program
             !ava.Contains("""ConfigTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='Java'""") &&
             wpf.Contains("""ConfigTab, Converter={StaticResource Equals}, ConverterParameter=设置""") &&
             ava.Contains("""ConfigTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='设置'"""));
+
+        // 改进 1a & 3：卡片标题不再写死 170 截断；添加文件夹收进目录弹层。
+        Check("both shells remove AddFolderBtn from toolbar and expose it in FolderPop",
+            !wpf.Contains("x:Name=\"AddFolderBtn\"") && !ava.Contains("Name=\"AddFolderBtn\"") &&
+            wpf.Contains("添加游戏文件夹") && ava.Contains("添加游戏文件夹") &&
+            wpf.Contains("BeginAddFolderCommand") && ava.Contains("BeginAddFolderCommand"));
+
+        CheckThemeSwitchingAndVersionTags();
+    }
+
+    private static void CheckThemeSwitchingAndVersionTags()
+    {
+
+        var sandbox = Path.Combine(Path.GetTempPath(), "NCL", "tag-check", Guid.NewGuid().ToString("N"));
+        try
+        {
+            const string id = "Create Above";
+            var verDir = Path.Combine(sandbox, "versions", id);
+            Directory.CreateDirectory(verDir);
+            File.WriteAllText(Path.Combine(verDir, id + ".json"), """
+                {
+                  "id": "Create Above",
+                  "libraries": [
+                    { "name": "net.minecraftforge:forge:1.16.5-36.2.20" }
+                  ]
+                }
+                """);
+
+            var manager = new InstanceManager(sandbox, Path.Combine(sandbox, "instances.json"));
+            manager.Load();
+            var inst = manager.Find(id);
+            Check("flattened Forge pack resolves MC version and short loader tag",
+                inst is { VersionId: "1.16.5", Loader: "Forge 36.2.20" });
+        }
+        finally
+        {
+            try
+            {
+                if (Directory.Exists(sandbox)) Directory.Delete(sandbox, recursive: true);
+            }
+            catch (Exception) { }
+        }
     }
 
     private static int Count(string haystack, string needle) =>

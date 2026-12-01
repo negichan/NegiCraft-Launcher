@@ -50,7 +50,7 @@ public partial class App : Application
     }
 
     private static void ApplyTheme(bool dark) =>
-        Current!.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
+        Current!.RequestedThemeVariant = ThemeVariant.Dark;
 
     /// <summary>
     /// The animation preference, resolved against the platform's own "reduce motion" switch.

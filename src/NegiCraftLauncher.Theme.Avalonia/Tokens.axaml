@@ -2,7 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!--
         NegiCraftLauncher design tokens (shadcn/ui "zinc", dark).
-        Values mirror design/mockup.html :root[data-theme="dark"].
+        与 WPF 侧 Tokens.xaml 逐值对齐。
     -->
     <Color x:Key="AppColor">#09090B</Color>
     <Color x:Key="CardColor">#111114</Color>
@@ -27,4 +27,28 @@
     <SolidColorBrush x:Key="PrimaryBrush" Color="{StaticResource PrimaryColor}" />
     <SolidColorBrush x:Key="PrimaryForegroundBrush" Color="{StaticResource PrimaryForegroundColor}" />
     <SolidColorBrush x:Key="MutedBrush" Color="{StaticResource MutedColor}" />
+
+    <SolidColorBrush x:Key="SubtleForegroundBrush" Color="#71717A" />
+    <SolidColorBrush x:Key="SecondaryForegroundBrush" Color="#D4D4D8" />
+    <SolidColorBrush x:Key="SettingsMutedBrush" Color="#A0A0A8" />
+    <SolidColorBrush x:Key="ActiveNavBrush" Color="#353539" />
+    <SolidColorBrush x:Key="SubPanelBrush" Color="#0C0C0E" />
+    <SolidColorBrush x:Key="ControlSurfaceBrush" Color="#18181B" />
+    <SolidColorBrush x:Key="PrimaryHoverBrush" Color="#E4E4E7" />
+    <SolidColorBrush x:Key="GlassSurfaceBrush" Color="#8C0E0E12" />
+    <SolidColorBrush x:Key="GlassBorderBrush" Color="#17FFFFFF" />
+    <SolidColorBrush x:Key="GlassHoverBrush" Color="#2E7F7F7F" />
+    <SolidColorBrush x:Key="InstSelectHoverBrush" Color="#297F7F7F" />
+    <SolidColorBrush x:Key="CurrentCardBorderBrush" Color="#24FFFFFF" />
+    <SolidColorBrush x:Key="CurrentCardBorderHoverBrush" Color="#3DFFFFFF" />
+    <SolidColorBrush x:Key="TagPillBgBrush" Color="#0DFFFFFF" />
+    <SolidColorBrush x:Key="TagPillBorderBrush" Color="#1AFFFFFF" />
+    <SolidColorBrush x:Key="TagPillCurrentBgBrush" Color="#1FFFFFFF" />
+    <SolidColorBrush x:Key="TagPillCurrentBorderBrush" Color="#38FFFFFF" />
+    <SolidColorBrush x:Key="FloatingCardBrush" Color="#E6111114" />
+    <SolidColorBrush x:Key="TuningCardBrush" Color="#F2111114" />
+    <SolidColorBrush x:Key="ModalScrimBrush" Color="#A6000000" />
+    <SolidColorBrush x:Key="DangerSurfaceBrush" Color="#3F1218" />
+    <SolidColorBrush x:Key="DangerBorderHoverBrush" Color="#5B1A22" />
+    <SolidColorBrush x:Key="DangerTextBrush" Color="#F87171" />
 </ResourceDictionary>

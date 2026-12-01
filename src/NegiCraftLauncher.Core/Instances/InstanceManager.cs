@@ -49,6 +49,10 @@ public sealed class InstanceManager
         {
             var existing = saved.FirstOrDefault(i => string.Equals(i.Id, id, StringComparison.OrdinalIgnoreCase));
             var instance = existing ?? Describe(id);
+            if (existing is not null)
+            {
+                RefreshStaleVersionTags(existing);
+            }
 
             // 图标路径是「盘上有没有 icon.png」推出来的，不进 instances.json —— 所以已经存过的
             // 实例每次启动都得重算一遍。只在 Describe 里设的话，图标会永远停在实例第一次入库时
@@ -320,8 +324,8 @@ public sealed class InstanceManager
             instance.Loader = DetectLoader(id, raw);
 
             var resolved = _repository.Load(id);
-            instance.VersionId = resolved.RootVersionId;
-            instance.Loader = WithLoaderVersion(instance.Loader, resolved);
+            instance.VersionId = VersionMetadataHelper.ResolveMinecraftVersion(resolved, id);
+            instance.Loader = WithLoaderVersion(instance.Loader, resolved, instance.VersionId);
         }
         catch (Exception)
         {
@@ -332,6 +336,40 @@ public sealed class InstanceManager
         if (File.Exists(icon)) instance.IconPath = icon;
 
         return instance;
+    }
+
+    /// <summary>
+    ///     老版本扫描落盘的整合包实例可能把实例目录名写进了 <see cref="Instance.VersionId"/>，
+    ///     或在 <see cref="Instance.Loader"/> 里带上了 MC 版本号前缀（如 <c>Forge 1.16.5-36.2.20</c>）。
+    ///     启动时从版本 JSON 重算一次，不覆盖用户改过的名字或配置。
+    /// </summary>
+    private void RefreshStaleVersionTags(Instance existing)
+    {
+        try
+        {
+            var resolved = _repository.Load(existing.Id);
+            var mcVersion = VersionMetadataHelper.ResolveMinecraftVersion(resolved, existing.VersionId);
+
+            if (string.Equals(existing.VersionId, existing.Id, StringComparison.OrdinalIgnoreCase) &&
+                !string.IsNullOrWhiteSpace(mcVersion) &&
+                !string.Equals(mcVersion, existing.VersionId, StringComparison.OrdinalIgnoreCase))
+            {
+                existing.VersionId = mcVersion;
+            }
+
+            if (VersionMetadataHelper.FindLoader(resolved) is { Version.Length: > 0 } detected)
+            {
+                var kind = existing.Loader.Split(' ')[0];
+                if (!string.IsNullOrWhiteSpace(kind) && kind != "原版")
+                {
+                    existing.Loader = WithLoaderVersion(kind, resolved, existing.VersionId);
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // 版本 JSON 缺损时保留已存元数据。
+        }
     }
 
     /// <summary>
@@ -348,23 +386,19 @@ public sealed class InstanceManager
     ///     卡片的 tag 写「Fabric 0.16.10」这样的整串，加载器筛选按种类分组，所以版本号纯粹是显示 ——
     ///     库里没有那条坐标（比如只装了 OptiFine）就原样留着种类名。
     /// </summary>
-    private static string WithLoaderVersion(string kind, ResolvedVersion resolved)
+    private static string WithLoaderVersion(string kind, ResolvedVersion resolved, string mcVersion)
     {
-        var coordinate = resolved.Profile.Libraries
-            .Select(l => l.Name)
-            .FirstOrDefault(n => n.Contains(":fabric-loader:", StringComparison.Ordinal) ||
-                                 n.Contains(":quilt_loader:", StringComparison.Ordinal) ||
-                                 n.Contains("neoforged:neoforge:", StringComparison.Ordinal) ||
-                                 n.Contains("minecraftforge:forge:", StringComparison.Ordinal));
+        var version = VersionMetadataHelper.FindLoader(resolved)?.Version;
+        if (string.IsNullOrWhiteSpace(version)) return kind;
 
-        if (coordinate is null) return kind;
+        if (!string.IsNullOrWhiteSpace(mcVersion))
+        {
+            var prefix = mcVersion + "-";
+            if (version.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) version = version[prefix.Length..];
+        }
 
-        var parts = coordinate.Split(':');
-        if (parts.Length < 3) return kind;
-
-        var version = parts[2];
-        var vanilla = resolved.RootVersionId + "-";
-        if (version.StartsWith(vanilla, StringComparison.OrdinalIgnoreCase)) version = version[vanilla.Length..];
+        var rootPrefix = resolved.RootVersionId + "-";
+        if (version.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase)) version = version[rootPrefix.Length..];
 
         return version.Length == 0 ? kind : $"{kind} {version}";
     }

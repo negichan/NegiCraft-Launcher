@@ -105,6 +105,18 @@ public sealed class DebugBridge
                 case "tab":
                     await PetDebugMailbox.Ui(() => _vm.CurrentSettingsTab = arg);
                     return "OK";
+                case "theme":
+                    return await PetDebugMailbox.Ui(() =>
+                    {
+                        var wantDark = arg.ToLowerInvariant() switch
+                        {
+                            "light" => false,
+                            "dark" => true,
+                            _ => !_vm.IsDark,
+                        };
+                        if (_vm.IsDark != wantDark) _vm.ToggleThemeCommand.Execute(null);
+                        return $"OK dark={_vm.IsDark}";
+                    });
                 // `region` 读当前地区，`region JP` 把它强制成某个值（只在本进程内存里，不写
                 // settings.json）—— 手上只有一个出口 IP，靠这个看别的地区分支长什么样。
                 case "region":

@@ -30,19 +30,19 @@
         </Style>
         <Style x:Key="RowLabel" TargetType="TextBlock">
             <Setter Property="FontSize" Value="13" />
-            <Setter Property="Foreground" Value="#a1a1aa" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style x:Key="RowIcon" TargetType="materialIcons:MaterialIcon">
             <Setter Property="Width" Value="14" />
             <Setter Property="Height" Value="14" />
-            <Setter Property="Foreground" Value="#a1a1aa" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style x:Key="RowValue" TargetType="TextBlock">
             <Setter Property="FontSize" Value="13" />
             <Setter Property="FontWeight" Value="Medium" />
-            <Setter Property="Foreground" Value="#fafafa" />
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
             <Setter Property="HorizontalAlignment" Value="Right" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
@@ -56,13 +56,13 @@
         <Style x:Key="SectionHead" TargetType="TextBlock">
             <Setter Property="FontSize" Value="12" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="#fafafa" />
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
             <Setter Property="Margin" Value="0,0,0,8" />
         </Style>
     </Window.Resources>
 
-    <Border Margin="18" CornerRadius="14" Background="#F2111114"
-            BorderBrush="#26262b" BorderThickness="1" Effect="{StaticResource ShadowLg}">
+    <Border Margin="18" CornerRadius="14" Background="{DynamicResource TuningCardBrush}"
+            BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" Effect="{StaticResource ShadowLg}">
         <neg:NegiStackPanel Spacing="0">
 
             <!-- 标题栏：整条可拖（DragMove），右边一个关闭。它同时是这扇窗"是个窗口"的证据。
@@ -71,20 +71,20 @@
                     MouseLeftButtonDown="OnTitleBarMouseDown">
                 <neg:NegiGrid Columns="Auto * Auto">
                     <materialIcons:MaterialIcon Kind="DotsGrid" Width="14" Height="14"
-                                                Foreground="#52525b" VerticalAlignment="Center" />
+                                                Foreground="{DynamicResource RingBrush}" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="1" Text="背景调节" FontWeight="SemiBold" FontSize="13"
-                               Foreground="#fafafa" Margin="8,0,0,0" VerticalAlignment="Center" />
+                               Foreground="{DynamicResource ForegroundBrush}" Margin="8,0,0,0" VerticalAlignment="Center" />
                     <!-- 关闭走 VM 而不是 Window.Close：这扇窗的可见性由 IsBgTuningOpen 一处说了算，
                          自己关掉会让那个标志停在 true，下次主窗口以为它还开着。 -->
                     <Button Grid.Column="2" Width="28" Height="26" Background="Transparent"
-                            BorderThickness="0" Foreground="#a1a1aa" Cursor="Hand"
+                            BorderThickness="0" Foreground="{DynamicResource MutedForegroundBrush}" Cursor="Hand"
                             Command="{Binding CloseBgTuningCommand}" ToolTip="关闭">
                         <materialIcons:MaterialIcon Kind="Close" Width="15" Height="15" />
                     </Button>
                 </neg:NegiGrid>
             </Border>
 
-            <Border Height="1" Background="#26262b" />
+            <Border Height="1" Background="{DynamicResource BorderLineBrush}" />
 
             <neg:NegiStackPanel Spacing="14" Margin="16,14,16,16">
 
@@ -120,7 +120,7 @@
 
                 <!-- 调色只在"吃调色"的那种背景才出现：色彩矩阵只作用于自选图片，
                      视频和内置场景都不吃 ⇒ 挂着视频时这一整段（连同上面那条分隔线）不该占位置。 -->
-                <Border Height="1" Background="#26262b"
+                <Border Height="1" Background="{DynamicResource BorderLineBrush}"
                         Visibility="{Binding IsCustomBackground, Converter={StaticResource BoolToVis}}" />
 
                 <neg:NegiStackPanel Spacing="12"
@@ -171,15 +171,15 @@
                 <neg:NegiGrid Columns="* Auto"
                               Visibility="{Binding IsVideoBackground, Converter={StaticResource BoolToVis}}">
                     <neg:NegiStackPanel VerticalAlignment="Center" Spacing="1">
-                        <TextBlock Text="播放声音" Foreground="#a1a1aa" FontSize="13" />
+                        <TextBlock Text="播放声音" Foreground="{DynamicResource MutedForegroundBrush}" FontSize="13" />
                         <TextBlock Text="默认静音；打开后视频壁纸的声音会外放。"
-                                   FontSize="11" Foreground="#71717a" />
+                                   FontSize="11" Foreground="{DynamicResource SubtleForegroundBrush}" />
                     </neg:NegiStackPanel>
                     <CheckBox Grid.Column="1" VerticalAlignment="Center"
                               IsChecked="{Binding VideoBackgroundSound}" />
                 </neg:NegiGrid>
 
-                <Border Height="1" Background="#26262b" />
+                <Border Height="1" Background="{DynamicResource BorderLineBrush}" />
 
                 <neg:NegiStackPanel Spacing="8">
                     <neg:NegiGrid Columns="* *">

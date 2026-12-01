@@ -22,6 +22,7 @@
         ShowInTaskbar="True"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
         FontFamily="Segoe UI, Microsoft YaHei UI"
         FontSize="14"
         TextElement.Foreground="#fafafa"
@@ -95,7 +96,7 @@
             </Grid.CacheMode>
         <Border x:Name="ShellShadowWide"
                 Margin="63"
-                Background="#09090b"
+                Background="{DynamicResource AppBackgroundBrush}"
                 CornerRadius="22"
                 IsHitTestVisible="False">
             <Border.Effect>
@@ -105,7 +106,7 @@
         </Border>
         <Border x:Name="ShellShadowTight"
                 Margin="64"
-                Background="#09090b"
+                Background="{DynamicResource AppBackgroundBrush}"
                 CornerRadius="22"
                 IsHitTestVisible="False">
             <Border.Effect>
@@ -117,7 +118,7 @@
 
     <Border x:Name="Shell"
             Margin="60"
-            Background="#09090b"
+            Background="{DynamicResource AppBackgroundBrush}"
             CornerRadius="22"
             ClipToBounds="True"
             SizeChanged="OnShellSizeChanged">
@@ -295,8 +296,8 @@
                     Panel.ZIndex="46">
                 <neg:NegiStackPanel Spacing="0" HorizontalAlignment="Center">
                     <!-- 指向喇叭的小尖角。和面板同色，接缝在面板上边的直线段上（圆角在两侧，碰不到）。 -->
-                    <Polygon Points="0,7 7,0 14,7" Fill="#111114" HorizontalAlignment="Center" />
-                    <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1"
+                    <Polygon Points="0,7 7,0 14,7" Fill="{DynamicResource CardBackgroundBrush}" HorizontalAlignment="Center" />
+                    <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                             CornerRadius="12" Padding="8,10">
                         <neg:NegiStackPanel Spacing="8" HorizontalAlignment="Center">
                             <Slider x:Name="VideoVolumeSlider"
@@ -306,7 +307,7 @@
                                     MouseMove="OnVolumeBarMouseMove"
                                     Value="{Binding VideoBackgroundVolume, Mode=TwoWay}" />
                             <TextBlock Text="{Binding VideoBackgroundVolume, StringFormat={}{0}%}"
-                                       Foreground="#fafafa" FontSize="11" FontWeight="Medium"
+                                       Foreground="{DynamicResource ForegroundBrush}" FontSize="11" FontWeight="Medium"
                                        Width="30" TextAlignment="Center" />
                         </neg:NegiStackPanel>
                     </Border>
@@ -609,7 +610,9 @@
                 </Grid>
 
                 <!-- 页 2：实例 -->
-                <Grid x:Name="PageInstances" Style="{StaticResource PageAnimStyle}" Focusable="False" FocusVisualStyle="{x:Null}" KeyboardNavigation.TabNavigation="None" Visibility="{Binding CurrentPage, Converter={StaticResource Equals}, ConverterParameter=instances}">
+                <Grid x:Name="PageInstances" Style="{StaticResource PageAnimStyle}" Focusable="False" FocusVisualStyle="{x:Null}" KeyboardNavigation.TabNavigation="None"
+                      neg:ButtonMotion.HoverScale="False"
+                      Visibility="{Binding CurrentPage, Converter={StaticResource Equals}, ConverterParameter=instances}">
                     <neg:NegiGrid Rows="Auto Auto *">
                         <!-- 页头标题：右上角那片（最小化 + 关闭）是窗口操作区，留出安全区。
                              刷新和下载页一样挂在标题旁边：外部装的版本不用等游戏退出或切目录才冒出来。 -->
@@ -641,16 +644,16 @@
                                 <neg:NegiGrid Columns="* Auto">
                                     <TextBlock Grid.Column="0" Text="{Binding InstanceLoaderLabel}" FontSize="12.5" VerticalAlignment="Center" />
                                     <materialIcons:MaterialIcon Grid.Column="1" Kind="ChevronDown" Width="13" Height="13"
-                                                                Foreground="#71717a" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                                                Foreground="{DynamicResource SubtleForegroundBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
                                 </neg:NegiGrid>
                             </Button>
 
-                            <Border Grid.Column="2" Width="1" Height="18" Background="#26262b" Margin="0,0,10,0" VerticalAlignment="Center" />
+                            <Border Grid.Column="2" Width="1" Height="18" Background="{DynamicResource BorderLineBrush}" Margin="0,0,10,0" VerticalAlignment="Center" />
 
                             <!-- 排序：分段控件，容器与右下角那排视图切换同一套（muted 底 + 2 内边距 +
                                  选中那段卡底）。两颗都摆在容器里，字色不再和壁纸抢对比度。 -->
                             <Border Grid.Column="3" Height="32" Padding="2" CornerRadius="9" VerticalAlignment="Center"
-                                    Background="#27272a" BorderBrush="#26262b" BorderThickness="1">
+                                    Background="{DynamicResource MutedBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1">
                                 <neg:NegiStackPanel Orientation="Horizontal" Spacing="2">
                                     <Button Style="{StaticResource SortTabStyle}" Content="最近游玩"
                                             neg:Negi.On="{Binding InstanceSort, Converter={StaticResource Equals}, ConverterParameter=最近游玩}"
@@ -666,42 +669,33 @@
                                     Margin="0,0,8,0" FontSize="12.5" neg:Negi.CornerRadius="8"
                                     Command="{Binding BeginPackImportCommand}">
                                 <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                    <materialIcons:MaterialIcon Kind="PackageVariantClosed" Width="15" Height="15" Foreground="#a1a1aa" VerticalAlignment="Center" />
+                                    <materialIcons:MaterialIcon Kind="PackageVariantClosed" Width="15" Height="15" Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center" />
                                     <TextBlock Text="导入整合包" FontSize="12.5" VerticalAlignment="Center" />
                                 </neg:NegiStackPanel>
                             </Button>
 
-                            <Button Grid.Column="6" x:Name="AddFolderBtn" Style="{StaticResource BtnSmOutlineStyle}" Height="32"
-                                    Margin="0,0,8,0" FontSize="12.5" neg:Negi.CornerRadius="8"
-                                    Command="{Binding BeginAddFolderCommand}">
-                                <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                    <materialIcons:MaterialIcon Kind="FolderPlusOutline" Width="15" Height="15" Foreground="#a1a1aa" VerticalAlignment="Center" />
-                                    <TextBlock Text="添加文件夹" FontSize="12.5" VerticalAlignment="Center" />
-                                </neg:NegiStackPanel>
-                            </Button>
-
-                            <!-- 实例文件夹切换按钮：移到添加文件夹右侧，与其它按钮保持统一的 8 圆角与 32 高度 -->
-                            <Button Grid.Column="7" x:Name="FolderPillBtn" Style="{StaticResource FolderPillStyle}"
+                            <!-- 实例文件夹切换按钮（添加文件夹入口收进它的下拉列表底部），与其它按钮保持统一的 8 圆角与 32 高度 -->
+                            <Button Grid.Column="6" x:Name="FolderPillBtn" Style="{StaticResource FolderPillStyle}"
                                     Height="32" Margin="0,0,8,0" FontSize="12.5" neg:Negi.CornerRadius="8"
                                     neg:Negi.On="{Binding IsFolderPopOpen}"
                                     Command="{Binding ToggleFolderPopCommand}"
                                     ToolTip="切换游戏目录">
                                 <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                    <materialIcons:MaterialIcon Kind="FolderOutline" Width="15" Height="15" Foreground="#a1a1aa" VerticalAlignment="Center" />
-                                    <TextBlock Text="{Binding ActiveFolderName}" FontSize="12.5" Foreground="#fafafa"
+                                    <materialIcons:MaterialIcon Kind="FolderOutline" Width="15" Height="15" Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding ActiveFolderName}" FontSize="12.5" Foreground="{DynamicResource ForegroundBrush}"
                                                MaxWidth="180" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                    <materialIcons:MaterialIcon Kind="ChevronDown" Width="13" Height="13" Foreground="#71717a" VerticalAlignment="Center"
+                                    <materialIcons:MaterialIcon Kind="ChevronDown" Width="13" Height="13" Foreground="{DynamicResource SubtleForegroundBrush}" VerticalAlignment="Center"
                                                                 Visibility="{Binding IsFolderPopOpen, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
-                                    <materialIcons:MaterialIcon Kind="ChevronUp" Width="13" Height="13" Foreground="#71717a" VerticalAlignment="Center"
+                                    <materialIcons:MaterialIcon Kind="ChevronUp" Width="13" Height="13" Foreground="{DynamicResource SubtleForegroundBrush}" VerticalAlignment="Center"
                                                                 Visibility="{Binding IsFolderPopOpen, Converter={StaticResource BoolToVis}}" />
                                 </neg:NegiStackPanel>
                             </Button>
 
-                            <Border Grid.Column="8" Width="1" Height="18" Background="#26262b" Margin="0,0,10,0" VerticalAlignment="Center" />
+                            <Border Grid.Column="7" Width="1" Height="18" Background="{DynamicResource BorderLineBrush}" Margin="0,0,10,0" VerticalAlignment="Center" />
 
                             <!-- 视图切换：网格 / 列表。选中那颗是卡底，容器是 muted 底，两层分得开。 -->
-                            <Border Grid.Column="9" Height="32" Padding="2" CornerRadius="9" VerticalAlignment="Center"
-                                    Background="#27272a" BorderBrush="#26262b" BorderThickness="1">
+                            <Border Grid.Column="8" Height="32" Padding="2" CornerRadius="9" VerticalAlignment="Center"
+                                    Background="{DynamicResource MutedBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1">
                                 <neg:NegiStackPanel Orientation="Horizontal" Spacing="2">
                                     <Button Style="{StaticResource ViewBtnStyle}" ToolTip="卡片网格"
                                             neg:Negi.On="{Binding IsGridView}"
@@ -750,13 +744,23 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <!-- 和列表行同一套交互：单击=设为当前，双击=启动，配置走齿轮。 -->
-                                            <Button Style="{StaticResource InstCardStyle}"
-                                                    neg:Negi.Current="{Binding IsCurrent}"
-                                                    Margin="0,0,12,12"
-                                                    Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                    Command="{Binding DataContext.MakeCurrentInstanceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                    CommandParameter="{Binding .}"
-                                                    MouseDoubleClick="OnInstanceRowDoubleClick">
+                                            <Grid Margin="0,0,12,12">
+                                                <Border CornerRadius="12" Background="#47000000" Margin="10,16,10,-4"
+                                                        IsHitTestVisible="False"
+                                                        Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVis}}">
+                                                    <Border.Effect>
+                                                        <BlurEffect Radius="24" />
+                                                    </Border.Effect>
+                                                    <Border.CacheMode>
+                                                        <BitmapCache />
+                                                    </Border.CacheMode>
+                                                </Border>
+                                                <Button Style="{StaticResource InstCardStyle}"
+                                                        neg:Negi.Current="{Binding IsCurrent}"
+                                                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        Command="{Binding DataContext.MakeCurrentInstanceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding .}"
+                                                        MouseDoubleClick="OnInstanceRowDoubleClick">
                                                 <!-- 右键菜单与「⋯」共用这一份：⋯ 只是把同一个菜单就地开起来
                                                      （见 MainWindow.xaml.cs 的 OnRowMoreClick）。
                                                      ContextMenu 在另一棵可视树里，所以走 PlacementTarget.Tag 取窗口 VM。 -->
@@ -786,7 +790,7 @@
                                                                   Command="{Binding PlacementTarget.Tag.ExportInstanceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                                   CommandParameter="{Binding .}" />
                                                         <Separator />
-                                                        <MenuItem Header="删除" Foreground="#f87171"
+                                                        <MenuItem Header="删除" Foreground="{DynamicResource DangerTextBrush}"
                                                                   Command="{Binding PlacementTarget.Tag.DeleteInstanceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                                   CommandParameter="{Binding .}" />
                                                     </ContextMenu>
@@ -794,19 +798,16 @@
 
                                                 <neg:NegiGrid Rows="* Auto">
                                                     <!-- 上：图标 + 名字（当前胶囊）+ 两个 tag，右上角「⋯」 -->
-                                                    <neg:NegiGrid Grid.Row="0" Columns="Auto * Auto" Margin="0,0,0,10">
-                                                        <Border Grid.Column="0" Width="40" Height="40" CornerRadius="9" ClipToBounds="True" VerticalAlignment="Top">
+                                                    <neg:NegiGrid Grid.Row="0" Columns="Auto * Auto" Margin="0,0,0,12">
+                                                        <Border Grid.Column="0" Style="{StaticResource InstIconWrapStyle}" Width="40" Height="40" CornerRadius="9" ClipToBounds="True" VerticalAlignment="Top">
                                                             <Image Source="{Binding IconBitmap, Converter={StaticResource PixelsToBitmap}}"
                                                                    Width="40" Height="40"
                                                                    RenderOptions.BitmapScalingMode="HighQuality" />
                                                         </Border>
                                                         <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Top" Spacing="7" Margin="12,0,4,0">
-                                                            <!-- 名字自己截断；「当前」不再挂胶囊，整张卡的底色就是那个意思。 -->
-                                                            <!-- MaxWidth 只是"长到多长才截"的上限；HorizontalAlignment 必须显式 Left ——
-                                                                 Stretch + MaxWidth 会把夹小的元素在槽位里居中，名字就会比下面那排 tag 右移。 -->
-                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14"
-                                                                       MaxWidth="170" HorizontalAlignment="Left"
-                                                                       Foreground="#fafafa" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                            <!-- 名字自己截断，吃满中间列可用宽度再省略；整张卡反色即选中态。 -->
+                                                            <TextBlock Text="{Binding Name}" Style="{StaticResource InstNameTextStyle}" FontWeight="SemiBold" FontSize="14"
+                                                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                                             <!-- tag 行：版本 Auto（封顶 88）、加载器吃剩余宽度；超长都走省略号，悬停看完整文本。 -->
                                                             <Grid Margin="0,0,4,0">
                                                                 <Grid.ColumnDefinitions>
@@ -824,22 +825,24 @@
                                                                 </Border>
                                                             </Grid>
                                                         </neg:NegiStackPanel>
-                                                        <Button Grid.Column="2" Style="{StaticResource IconBtnStyle}" Width="28" Height="28"
+                                                        <Button Grid.Column="2" Style="{StaticResource InstCardIconBtnStyle}" Width="28" Height="28"
                                                                 VerticalAlignment="Top" ToolTip="更多" Click="OnRowMoreClick">
-                                                            <materialIcons:MaterialIcon Kind="DotsHorizontal" Width="16" Height="16" Foreground="#a1a1aa" />
+                                                            <materialIcons:MaterialIcon Kind="DotsHorizontal" Width="16" Height="16"
+                                                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
                                                         </Button>
                                                     </neg:NegiGrid>
 
                                                     <!-- 下：最近游玩贴底，右边配置 + 启动。启动钮只在当前实例上展开出
                                                          「启动」二字，其余保持纯图标；游戏运行中压灰。 -->
                                                     <neg:NegiGrid Grid.Row="1" Columns="* Auto Auto">
-                                                        <TextBlock Grid.Column="0" Text="{Binding LastPlayedText}" FontSize="12"
-                                                                   Foreground="#a1a1aa" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                                        <Button Grid.Column="1" Style="{StaticResource IconBtnStyle}" Width="28" Height="28" Margin="0,0,6,0"
+                                                        <TextBlock Grid.Column="0" Text="{Binding LastPlayedText}" Style="{StaticResource InstMutedTextStyle}" FontSize="12"
+                                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                        <Button Grid.Column="1" Style="{StaticResource InstCardIconBtnStyle}" Width="28" Height="28" Margin="0,0,6,0"
                                                                 ToolTip="实例配置"
                                                                 Command="{Binding DataContext.OpenInstanceConfigCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                 CommandParameter="{Binding .}">
-                                                            <materialIcons:MaterialIcon Kind="CogOutline" Width="16" Height="16" Foreground="#a1a1aa" />
+                                                            <materialIcons:MaterialIcon Kind="CogOutline" Width="16" Height="16"
+                                                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
                                                         </Button>
                                                         <Button Grid.Column="2" Style="{StaticResource CardPlayStyle}" ToolTip="启动"
                                                                 IsEnabled="{Binding DataContext.CanQuickLaunch, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -855,7 +858,8 @@
                                                         </Button>
                                                     </neg:NegiGrid>
                                                 </neg:NegiGrid>
-                                            </Button>
+                                                </Button>
+                                            </Grid>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
@@ -907,29 +911,22 @@
                                                                       Command="{Binding PlacementTarget.Tag.ExportInstanceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                                       CommandParameter="{Binding .}" />
                                                             <Separator />
-                                                            <MenuItem Header="删除" Foreground="#f87171"
+                                                            <MenuItem Header="删除" Foreground="{DynamicResource DangerTextBrush}"
                                                                       Command="{Binding PlacementTarget.Tag.DeleteInstanceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                                       CommandParameter="{Binding .}" />
                                                         </ContextMenu>
                                                     </Button.ContextMenu>
 
-                                                    <Grid>
-                                                        <!-- 当前行左侧的指示条：贴到行的左沿（负边距探出内边距），
-                             选中那行要一眼看得出来。 -->
-                                                        <Border Width="3" CornerRadius="1.5" Background="#fafafa"
-                                                                HorizontalAlignment="Left" VerticalAlignment="Stretch"
-                                                                Margin="-14,7,0,7"
-                                                                Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVis}}" />
-                                                        <neg:NegiGrid Columns="Auto Auto Auto * Auto" Height="52">
-                                                        <Border Grid.Column="0" Width="36" Height="36" CornerRadius="8" ClipToBounds="True" VerticalAlignment="Center">
+                                                    <neg:NegiGrid Columns="Auto Auto Auto * Auto" Height="52">
+                                                        <Border Grid.Column="0" Style="{StaticResource InstIconWrapStyle}" Width="36" Height="36" CornerRadius="8" ClipToBounds="True" VerticalAlignment="Center">
                                                             <Image Source="{Binding IconBitmap, Converter={StaticResource PixelsToBitmap}}"
                                                                    Width="36" Height="36" RenderOptions.BitmapScalingMode="HighQuality" />
                                                         </Border>
 
                                                         <!-- 名字列对齐稿子 .main-info：14 的左边距＝ .inst-row 的 flex gap，300 是列宽本身
                                                              （稿子 .block(36) + gap(14) + .main-info(300) + gap(14) + .tags(290)）。 -->
-                                                        <TextBlock Grid.Column="1" Text="{Binding Name}" Width="300" Margin="14,0,0,0"
-                                                                   FontSize="13.5" FontWeight="SemiBold" Foreground="#fafafa"
+                                                        <TextBlock Grid.Column="1" Text="{Binding Name}" Style="{StaticResource InstNameTextStyle}" Width="300" Margin="14,0,0,0"
+                                                                   FontSize="13.5" FontWeight="SemiBold"
                                                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
 
                                                         <!-- tag 自己成列（稿子 .inst-row .tags{width:290px;flex:0 0 290px}、左对齐），
@@ -962,16 +959,17 @@
                                                             </Border>
                                                         </Grid>
 
-                                                        <TextBlock Grid.Column="3" Text="{Binding LastPlayedText}" FontSize="12"
-                                                                   Foreground="#a1a1aa" Margin="12,0,12,0" HorizontalAlignment="Right"
+                                                        <TextBlock Grid.Column="3" Text="{Binding LastPlayedText}" Style="{StaticResource InstMutedTextStyle}" FontSize="12"
+                                                                   Margin="12,0,12,0" HorizontalAlignment="Right"
                                                                    VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
 
                                                         <neg:NegiStackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                                            <Button Style="{StaticResource IconBtnStyle}" Width="28" Height="28"
+                                                            <Button Style="{StaticResource InstCardIconBtnStyle}" Width="28" Height="28"
                                                                     ToolTip="实例配置"
                                                                     Command="{Binding DataContext.OpenInstanceConfigCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                     CommandParameter="{Binding .}">
-                                                                <materialIcons:MaterialIcon Kind="CogOutline" Width="16" Height="16" Foreground="#a1a1aa" />
+                                                                <materialIcons:MaterialIcon Kind="CogOutline" Width="16" Height="16"
+                                                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
                                                             </Button>
                                                             <Button Style="{StaticResource CardPlayStyle}" ToolTip="启动"
                                                                     IsEnabled="{Binding DataContext.CanQuickLaunch, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -985,13 +983,13 @@
                                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
                                                                 </neg:NegiStackPanel>
                                                             </Button>
-                                                            <Button Style="{StaticResource IconBtnStyle}" Width="28" Height="28"
+                                                            <Button Style="{StaticResource InstCardIconBtnStyle}" Width="28" Height="28"
                                                                     ToolTip="更多" Click="OnRowMoreClick">
-                                                                <materialIcons:MaterialIcon Kind="DotsHorizontal" Width="16" Height="16" Foreground="#a1a1aa" />
+                                                                <materialIcons:MaterialIcon Kind="DotsHorizontal" Width="16" Height="16"
+                                                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
                                                             </Button>
                                                         </neg:NegiStackPanel>
                                                     </neg:NegiGrid>
-                                                    </Grid>
                                                 </Button>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
@@ -1005,7 +1003,7 @@
                             <neg:NegiStackPanel Visibility="{Binding HasInstances, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
                                                 HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
                                 <materialIcons:MaterialIcon Kind="LayersOutline" Width="36" Height="36"
-                                                            Foreground="#3f3f46" HorizontalAlignment="Center" />
+                                                            Foreground="{DynamicResource SeparatorBrush}" HorizontalAlignment="Center" />
                                 <TextBlock Text="还没有实例" FontSize="14" Foreground="#a1a1aa" HorizontalAlignment="Center" />
                                 <neg:NegiStackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
                                     <Button Style="{StaticResource BtnSmPrimaryStyle}" Command="{Binding BeginPackImportCommand}">
@@ -1016,7 +1014,7 @@
                                     </Button>
                                     <Button Style="{StaticResource BtnSmOutlineStyle}" Command="{Binding NewInstanceCommand}">
                                         <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                            <materialIcons:MaterialIcon Kind="Download" Width="15" Height="15" Foreground="#fafafa" VerticalAlignment="Center" />
+                                            <materialIcons:MaterialIcon Kind="Download" Width="15" Height="15" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center" />
                                             <TextBlock Text="安装新版本" VerticalAlignment="Center" />
                                         </neg:NegiStackPanel>
                                     </Button>
@@ -1039,15 +1037,19 @@
                             </neg:NegiStackPanel>
 
                             <!-- 右下角悬浮新建入口：和首页停靠卡同一个内缩。空态已经有两颗主按钮，这颗就不重复出现了。
-                                 投影是背后单独一个 FloatShadowStyle 块（同首页那两张卡的画法），按钮本体不挂 Effect。 -->
+                                 阴影 + BitmapCache 放在背后单独一个 FloatShadowStyle 块，保证按钮内文字始终原生矢量渲染不发糊。 -->
                             <Grid HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                   Margin="0,0,24,24" Panel.ZIndex="40"
                                   Visibility="{Binding HasInstances, Converter={StaticResource BoolToVis}}">
-                                <Border Style="{StaticResource FloatShadowStyle}" />
+                                <Border Style="{StaticResource FloatShadowStyle}">
+                                    <Border.CacheMode>
+                                        <BitmapCache />
+                                    </Border.CacheMode>
+                                </Border>
                                 <Button Style="{StaticResource FabStyle}" Command="{Binding NewInstanceCommand}">
-                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="8">
-                                        <materialIcons:MaterialIcon Kind="Plus" Width="16" Height="16" />
-                                        <TextBlock Text="新建" VerticalAlignment="Center" />
+                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <materialIcons:MaterialIcon Kind="Plus" Width="16" Height="16" VerticalAlignment="Center" />
+                                        <TextBlock Text="新建" FontFamily="Microsoft YaHei UI" VerticalAlignment="Center" />
                                     </neg:NegiStackPanel>
                                 </Button>
                             </Grid>
@@ -1105,7 +1107,7 @@
                              侧栏自己有 #0c0c0e 的底和圆角，再压一根线就是多出来的一道框。 -->
                         <neg:NegiGrid Grid.Row="1" Columns="180 24 *">
                             <!-- 左侧 Tab 侧栏 -->
-                            <Border Grid.Column="0" Background="#0c0c0e" CornerRadius="12" Padding="8,10" VerticalAlignment="Stretch">
+                            <Border Grid.Column="0" Background="{DynamicResource SubPanelBrush}" CornerRadius="12" Padding="8,10" VerticalAlignment="Stretch">
                                 <neg:NegiStackPanel Spacing="4">
                                     <!-- 概览 -->
                                     <Button Style="{StaticResource InstNavBtnStyle}"
@@ -1197,10 +1199,10 @@
                                               Visibility="{Binding ConfigTab, Converter={StaticResource Equals}, ConverterParameter=概览}">
                                     <neg:NegiStackPanel Spacing="16" Margin="0,0,10,0">
                                         <!-- 头部：图标 / 名称 / 元信息 / 换图标 -->
-                                        <Border Background="#18181b" BorderBrush="#26262b" BorderThickness="1" CornerRadius="12" Padding="16,14">
+                                        <Border Background="{DynamicResource ControlSurfaceBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="12" Padding="16,14">
                                             <neg:NegiGrid Columns="Auto * Auto">
                                                 <Border Grid.Column="0" Width="56" Height="56" CornerRadius="12" ClipToBounds="True"
-                                                        Background="#111114" VerticalAlignment="Top">
+                                                        Background="{DynamicResource CardBackgroundBrush}" VerticalAlignment="Top">
                                                     <Image Source="{Binding EditingInstance.IconBitmap, Converter={StaticResource PixelsToBitmap}}"
                                                            Width="56" Height="56" RenderOptions.BitmapScalingMode="HighQuality" />
                                                 </Border>
@@ -1209,12 +1211,12 @@
                                                     <TextBox Width="280" Height="32" MinHeight="0"
                                                              Text="{Binding ConfigInstName, Mode=TwoWay, Delay=500}"
                                                              ToolTip="{Binding ConfigInstName}"
-                                                             Background="#111114" BorderBrush="#26262b" BorderThickness="1"
-                                                             neg:Negi.CornerRadius="8" Foreground="#fafafa" Padding="10,0" FontSize="12.5"
+                                                             Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
+                                                             neg:Negi.CornerRadius="8" Foreground="{DynamicResource ForegroundBrush}" Padding="10,0" FontSize="12.5"
                                                              VerticalAlignment="Center" />
                                                     <TextBlock Text="{Binding EditingInstance.MetaText, FallbackValue=''}" FontSize="12"
-                                                               Foreground="#a1a1aa" TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock Text="{Binding EditingGameDirectory}" FontSize="11.5" Foreground="#52525b"
+                                                               Foreground="{DynamicResource MutedForegroundBrush}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding EditingGameDirectory}" FontSize="11.5" Foreground="{DynamicResource RingBrush}"
                                                                FontFamily="Consolas" TextTrimming="CharacterEllipsis"
                                                                ToolTip="{Binding EditingGameDirectory}" />
                                                 </neg:NegiStackPanel>
@@ -1223,21 +1225,21 @@
                                                             Style="{StaticResource IconBtnStyle}" Width="28" Height="28"
                                                             ToolTip="换图标（标志 / 方块）"
                                                             Command="{Binding OpenIconPickerCommand}">
-                                                        <materialIcons:MaterialIcon Kind="Pencil" Width="15" Height="15" Foreground="#a1a1aa" />
+                                                        <materialIcons:MaterialIcon Kind="Pencil" Width="15" Height="15" Foreground="{DynamicResource MutedForegroundBrush}" />
                                                     </Button>
                                                     <!-- 重置：只在有自定义图标时出现，清掉之后图标回到「跟着加载器走」。 -->
                                                     <Button Style="{StaticResource IconBtnStyle}" Width="28" Height="28"
                                                             ToolTip="重置图标"
                                                             Command="{Binding ResetInstanceIconCommand}"
                                                             Visibility="{Binding HasCustomIcon, Converter={StaticResource BoolToVis}}">
-                                                        <materialIcons:MaterialIcon Kind="Restore" Width="15" Height="15" Foreground="#a1a1aa" />
+                                                        <materialIcons:MaterialIcon Kind="Restore" Width="15" Height="15" Foreground="{DynamicResource MutedForegroundBrush}" />
                                                     </Button>
                                                 </neg:NegiStackPanel>
                                             </neg:NegiGrid>
                                         </Border>
 
                                         <!-- 统计卡：六格。占用空间是后台慢慢扫出来的，先占着「统计中…」。 -->
-                                        <Border Background="#18181b" BorderBrush="#26262b" BorderThickness="1" CornerRadius="12" Padding="16,12">
+                                        <Border Background="{DynamicResource ControlSurfaceBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="12" Padding="16,12">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*" />
@@ -1249,40 +1251,40 @@
                                                     <RowDefinition Height="Auto" />
                                                 </Grid.RowDefinitions>
                                                 <neg:NegiStackPanel Grid.Row="0" Grid.Column="0" Spacing="3" Margin="0,2,0,12">
-                                                    <TextBlock Text="最近游玩" FontSize="11.5" Foreground="#71717a" />
-                                                    <TextBlock Text="{Binding EditingInstance.LastPlayedText, FallbackValue='—'}" FontSize="13" Foreground="#fafafa" />
+                                                    <TextBlock Text="最近游玩" FontSize="11.5" Foreground="{DynamicResource SubtleForegroundBrush}" />
+                                                    <TextBlock Text="{Binding EditingInstance.LastPlayedText, FallbackValue='—'}" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" />
                                                 </neg:NegiStackPanel>
                                                 <neg:NegiStackPanel Grid.Row="0" Grid.Column="1" Spacing="3" Margin="0,2,0,12">
-                                                    <TextBlock Text="创建于" FontSize="11.5" Foreground="#71717a" />
-                                                    <TextBlock Text="{Binding InstanceCreatedText}" FontSize="13" Foreground="#fafafa" />
+                                                    <TextBlock Text="创建于" FontSize="11.5" Foreground="{DynamicResource SubtleForegroundBrush}" />
+                                                    <TextBlock Text="{Binding InstanceCreatedText}" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" />
                                                 </neg:NegiStackPanel>
                                                 <neg:NegiStackPanel Grid.Row="0" Grid.Column="2" Spacing="3" Margin="0,2,0,12">
-                                                    <TextBlock Text="占用空间" FontSize="11.5" Foreground="#71717a" />
-                                                    <TextBlock Text="{Binding InstanceFolderSizeText}" FontSize="13" Foreground="#fafafa" />
+                                                    <TextBlock Text="占用空间" FontSize="11.5" Foreground="{DynamicResource SubtleForegroundBrush}" />
+                                                    <TextBlock Text="{Binding InstanceFolderSizeText}" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" />
                                                 </neg:NegiStackPanel>
                                                 <neg:NegiStackPanel Grid.Row="1" Grid.Column="0" Spacing="3">
-                                                    <TextBlock Text="模组" FontSize="11.5" Foreground="#71717a" />
-                                                    <TextBlock Text="{Binding EditingModCountText}" FontSize="13" Foreground="#fafafa" />
+                                                    <TextBlock Text="模组" FontSize="11.5" Foreground="{DynamicResource SubtleForegroundBrush}" />
+                                                    <TextBlock Text="{Binding EditingModCountText}" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" />
                                                 </neg:NegiStackPanel>
                                                 <neg:NegiStackPanel Grid.Row="1" Grid.Column="1" Spacing="3">
-                                                    <TextBlock Text="资源包" FontSize="11.5" Foreground="#71717a" />
-                                                    <TextBlock Text="{Binding EditingResourcePackCountText}" FontSize="13" Foreground="#fafafa" />
+                                                    <TextBlock Text="资源包" FontSize="11.5" Foreground="{DynamicResource SubtleForegroundBrush}" />
+                                                    <TextBlock Text="{Binding EditingResourcePackCountText}" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" />
                                                 </neg:NegiStackPanel>
                                                 <neg:NegiStackPanel Grid.Row="1" Grid.Column="2" Spacing="3">
-                                                    <TextBlock Text="存档" FontSize="11.5" Foreground="#71717a" />
-                                                    <TextBlock Text="{Binding EditingWorldCountText}" FontSize="13" Foreground="#fafafa" />
+                                                    <TextBlock Text="存档" FontSize="11.5" Foreground="{DynamicResource SubtleForegroundBrush}" />
+                                                    <TextBlock Text="{Binding EditingWorldCountText}" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" />
                                                 </neg:NegiStackPanel>
                                             </Grid>
                                         </Border>
 
                                         <!-- 快捷操作 -->
-                                        <Border Background="#18181b" BorderBrush="#26262b" BorderThickness="1" CornerRadius="12" Padding="16,0">
+                                        <Border Background="{DynamicResource ControlSurfaceBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="12" Padding="16,0">
                                             <neg:NegiStackPanel>
-                                                <Border Height="54" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                                                <Border Height="54" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                                     <neg:NegiGrid Columns="* Auto">
                                                         <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                            <TextBlock Text="打开实例文件夹" FontWeight="Medium" Foreground="#fafafa" FontSize="13" />
-                                                            <TextBlock Text="{Binding EditingGameDirectory}" FontSize="12" Foreground="#71717a"
+                                                            <TextBlock Text="打开实例文件夹" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13" />
+                                                            <TextBlock Text="{Binding EditingGameDirectory}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"
                                                                        TextTrimming="CharacterEllipsis" FontFamily="Consolas" />
                                                         </neg:NegiStackPanel>
                                                         <Button Grid.Column="1" Style="{StaticResource BtnSmOutlineStyle}"
@@ -1297,8 +1299,8 @@
                                                 <Border Height="54">
                                                     <neg:NegiGrid Columns="* Auto">
                                                         <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                            <TextBlock Text="导出整合包" FontWeight="Medium" Foreground="#fafafa" FontSize="13" />
-                                                            <TextBlock Text="打包模组与配置，不含存档；可分享或重新导入" FontSize="12" Foreground="#71717a" />
+                                                            <TextBlock Text="导出整合包" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13" />
+                                                            <TextBlock Text="打包模组与配置，不含存档；可分享或重新导入" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}" />
                                                         </neg:NegiStackPanel>
                                                         <Button Grid.Column="1" Style="{StaticResource BtnSmOutlineStyle}"
                                                                 Command="{Binding ExportInstanceCommand}" CommandParameter="{Binding EditingInstance}">
@@ -1313,12 +1315,12 @@
                                         </Border>
 
                                         <!-- 危险区 -->
-                                        <Border Background="#18181b" BorderBrush="#26262b" BorderThickness="1" CornerRadius="12" Padding="16,0">
+                                        <Border Background="{DynamicResource ControlSurfaceBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="12" Padding="16,0">
                                             <Border Height="54">
                                                 <neg:NegiGrid Columns="* Auto">
                                                     <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                        <TextBlock Text="删除实例" FontWeight="Medium" Foreground="#fafafa" FontSize="13" />
-                                                        <TextBlock Text="版本文件夹会移入回收站" FontSize="12" Foreground="#f87171" />
+                                                        <TextBlock Text="删除实例" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13" />
+                                                        <TextBlock Text="版本文件夹会移入回收站" FontSize="12" Foreground="{DynamicResource DangerTextBrush}" />
                                                     </neg:NegiStackPanel>
                                                     <Button Grid.Column="1" Style="{StaticResource BtnSmDangerStyle}" Content="删除"
                                                             Command="{Binding DeleteEditingInstanceCommand}" />
@@ -1332,32 +1334,32 @@
                                 <ScrollViewer VerticalScrollBarVisibility="Auto"
                                               Visibility="{Binding ConfigTab, Converter={StaticResource Equals}, ConverterParameter=设置}">
                                     <neg:NegiStackPanel Spacing="16" Margin="0,0,10,0">
-                                        <Border Background="#18181b" BorderBrush="#26262b" BorderThickness="1" CornerRadius="12" Padding="16,0">
+                                        <Border Background="{DynamicResource ControlSurfaceBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="12" Padding="16,0">
                                             <neg:NegiStackPanel>
-                                                <Border Height="54" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                                                <Border Height="54" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                                     <neg:NegiGrid Columns="* Auto">
                                                         <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                            <TextBlock Text="版本隔离" FontWeight="Medium" Foreground="#fafafa" FontSize="13" />
-                                                            <TextBlock Text="存档与模组独立存放（推荐）；切换时已有文件不会移动" FontSize="12" Foreground="#71717a" />
+                                                            <TextBlock Text="版本隔离" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13" />
+                                                            <TextBlock Text="存档与模组独立存放（推荐）；切换时已有文件不会移动" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}" />
                                                         </neg:NegiStackPanel>
                                                         <CheckBox Grid.Column="1" IsChecked="{Binding ConfigInstIsolated}" />
                                                     </neg:NegiGrid>
                                                 </Border>
-                                                <Border Height="54" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                                                <Border Height="54" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                                     <neg:NegiGrid Columns="* Auto">
                                                         <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                            <TextBlock Text="独立 Java 运行时" FontWeight="Medium" Foreground="#fafafa" FontSize="13" />
-                                                            <TextBlock Text="关闭后使用全局 Java 设置" FontSize="12" Foreground="#71717a" />
+                                                            <TextBlock Text="独立 Java 运行时" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13" />
+                                                            <TextBlock Text="关闭后使用全局 Java 设置" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}" />
                                                         </neg:NegiStackPanel>
                                                         <CheckBox Grid.Column="1" IsChecked="{Binding ConfigInstCustomJava}" />
                                                     </neg:NegiGrid>
                                                 </Border>
-                                                <Border MinHeight="54" Padding="0,10" BorderBrush="#26262b" BorderThickness="0,0,0,1"
+                                                <Border MinHeight="54" Padding="0,10" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1"
                                                         Visibility="{Binding ConfigInstCustomJava, Converter={StaticResource BoolToVis}}">
                                                     <neg:NegiGrid Columns="* Auto">
                                                         <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                            <TextBlock Text="运行时版本" FontWeight="Medium" Foreground="#fafafa" FontSize="13" />
-                                                            <TextBlock Text="{Binding ConfigInstJavaLabel}" FontSize="12" Foreground="#71717a" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="运行时版本" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13" />
+                                                            <TextBlock Text="{Binding ConfigInstJavaLabel}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}" TextTrimming="CharacterEllipsis" />
                                                         </neg:NegiStackPanel>
                                                         <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                                             <Button Style="{StaticResource BtnSmOutlineStyle}" Width="160"
@@ -1365,7 +1367,7 @@
                                                                     Command="{Binding ToggleInstJavaChooserCommand}">
                                                                 <neg:NegiGrid Columns="* Auto">
                                                                     <TextBlock Grid.Column="0" Text="选择…" VerticalAlignment="Center" FontSize="12" />
-                                                                    <materialIcons:MaterialIcon Grid.Column="1" Kind="ChevronDown" Width="14" Height="14" Foreground="#71717a" />
+                                                                    <materialIcons:MaterialIcon Grid.Column="1" Kind="ChevronDown" Width="14" Height="14" Foreground="{DynamicResource SubtleForegroundBrush}" />
                                                                 </neg:NegiGrid>
                                                             </Button>
                                                             <Button Style="{StaticResource BtnSmOutlineStyle}" Click="OnPickInstJavaClick" ToolTip="浏览自定义路径">
@@ -1377,7 +1379,7 @@
                                                         </neg:NegiStackPanel>
                                                     </neg:NegiGrid>
                                                 </Border>
-                                                <Border BorderBrush="#26262b" BorderThickness="1" CornerRadius="10" Background="#111114" Padding="4"
+                                                <Border BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="10" Background="{DynamicResource CardBackgroundBrush}" Padding="4"
                                                         Margin="0,8,0,8" Visibility="{Binding IsInstJavaChooserOpen, Converter={StaticResource BoolToVis}}">
                                                     <ItemsControl ItemsSource="{Binding InstJavaOptions}">
                                                         <ItemsControl.ItemTemplate>
@@ -1386,10 +1388,10 @@
                                                                         Command="{Binding DataContext.SelectInstJavaCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                         CommandParameter="{Binding .}">
                                                                     <neg:NegiGrid Columns="* Auto">
-                                                                        <TextBlock Text="{Binding Label}" FontSize="13" Foreground="#fafafa"
+                                                                        <TextBlock Text="{Binding Label}" FontSize="13" Foreground="{DynamicResource ForegroundBrush}"
                                                                                    VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                                                         <materialIcons:MaterialIcon Grid.Column="1" Kind="Check" Width="14" Height="14"
-                                                                                                    Foreground="#fafafa"
+                                                                                                    Foreground="{DynamicResource ForegroundBrush}"
                                                                                                     Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}" />
                                                                     </neg:NegiGrid>
                                                                 </Button>
@@ -1397,48 +1399,48 @@
                                                         </ItemsControl.ItemTemplate>
                                                     </ItemsControl>
                                                 </Border>
-                                                <Border Height="54" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                                                <Border Height="54" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                                     <neg:NegiGrid Columns="* Auto">
                                                         <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                            <TextBlock Text="JVM 附加启动参数" FontWeight="Medium" Foreground="#fafafa" FontSize="13" />
-                                                            <TextBlock Text="以空格分隔，逐条传给游戏进程" FontSize="12" Foreground="#71717a" />
+                                                            <TextBlock Text="JVM 附加启动参数" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13" />
+                                                            <TextBlock Text="以空格分隔，逐条传给游戏进程" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}" />
                                                         </neg:NegiStackPanel>
                                                         <TextBox Grid.Column="1" Width="220" Height="32" VerticalAlignment="Center"
-                                                                 neg:Negi.CornerRadius="8" Background="#111114" BorderBrush="#26262b"
+                                                                 neg:Negi.CornerRadius="8" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}"
                                                                  neg:Negi.Placeholder="-XX:+UseG1GC" FontSize="12"
                                                                  Text="{Binding ConfigInstExtraJvmArgs, Mode=TwoWay, Delay=500}" />
                                                     </neg:NegiGrid>
                                                 </Border>
-                                                <Border Height="54" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                                                <Border Height="54" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                                     <neg:NegiGrid Columns="* Auto">
                                                         <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                            <TextBlock Text="独立最大内存" FontWeight="Medium" Foreground="#fafafa" FontSize="13" />
+                                                            <TextBlock Text="独立最大内存" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13" />
                                                             <TextBlock Text="{Binding GlobalMemoryGbSummary, StringFormat='关闭后使用全局设置（当前 {0}）'}"
-                                                                       FontSize="12" Foreground="#71717a" />
+                                                                       FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}" />
                                                         </neg:NegiStackPanel>
                                                         <CheckBox Grid.Column="1" IsChecked="{Binding ConfigInstCustomMemory}" />
                                                     </neg:NegiGrid>
                                                 </Border>
-                                                <Border Height="54" BorderBrush="#26262b" BorderThickness="0,0,0,1"
+                                                <Border Height="54" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1"
                                                         Visibility="{Binding ConfigInstCustomMemory, Converter={StaticResource BoolToVis}}">
                                                     <neg:NegiGrid Columns="* Auto">
-                                                        <TextBlock Text="分配给这个实例" FontWeight="Medium" Foreground="#fafafa" FontSize="13" VerticalAlignment="Center" />
+                                                        <TextBlock Text="分配给这个实例" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13" VerticalAlignment="Center" />
                                                         <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                                                             <!-- 拖动期间数字跟着滑条走（ElementName），落盘等拇指停下（Delay），
                                                                  不然一寸一寸写盘、字还滞后。上限按物理内存封顶。 -->
                                                             <Slider x:Name="InstMemSlider" Value="{Binding ConfigInstMemoryGb, Delay=300}"
                                                                     Maximum="{Binding MemorySliderMax}" Minimum="1" Width="180" />
                                                             <TextBlock Text="{Binding Value, ElementName=InstMemSlider, StringFormat='{}{0} GB'}"
-                                                                       Width="48" TextAlignment="Right" Foreground="#fafafa" FontWeight="Medium" FontSize="13" />
+                                                                       Width="48" TextAlignment="Right" Foreground="{DynamicResource ForegroundBrush}" FontWeight="Medium" FontSize="13" />
                                                         </neg:NegiStackPanel>
                                                     </neg:NegiGrid>
                                                 </Border>
                                                 <Border Height="54">
                                                     <neg:NegiGrid Columns="* Auto">
                                                         <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                            <TextBlock Text="内存预分配 (Xms)" FontWeight="Medium" Foreground="#fafafa" FontSize="13" />
+                                                            <TextBlock Text="内存预分配 (Xms)" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13" />
                                                             <TextBlock Text="启动时即占满最大内存，可减少 GC 碎片"
-                                                                       FontSize="12" Foreground="#71717a" />
+                                                                       FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}" />
                                                         </neg:NegiStackPanel>
                                                         <CheckBox Grid.Column="1" IsChecked="{Binding ConfigInstPreallocate}" />
                                                     </neg:NegiGrid>
@@ -1464,8 +1466,8 @@
                                        StaysOpen="False" AllowsTransparency="True"
                                        pop:PopupMotion.Enable="True" pop:PopupMotion.Origin="TopRight"
                                        IsOpen="{Binding IsIconPickerOpen, Mode=TwoWay}">
-                                    <Border Background="#18181b" BorderBrush="#26262b" BorderThickness="1"
-                                            CornerRadius="12" Padding="8">
+                                    <Border Width="316" Background="{DynamicResource ControlSurfaceBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
+                                            CornerRadius="12" Padding="10,8">
                                         <ItemsControl ItemsSource="{Binding IconPresets}">
                                             <ItemsControl.ItemsPanel>
                                                 <ItemsPanelTemplate>
@@ -1498,7 +1500,7 @@
                                             <TextBox Grid.Column="0" Style="{StaticResource SearchBoxStyle}" Width="200"
                                                      neg:Negi.Placeholder="搜索模组..."
                                                      Text="{Binding ModSearch, UpdateSourceTrigger=PropertyChanged}" />
-                                            <TextBlock Grid.Column="1" Text="{Binding EditingModCountText}" FontSize="12.5" Foreground="#a1a1aa"
+                                            <TextBlock Grid.Column="1" Text="{Binding EditingModCountText}" FontSize="12.5" Foreground="{DynamicResource MutedForegroundBrush}"
                                                        VerticalAlignment="Center" Margin="12,0,0,0" />
                                             <Button Grid.Column="2" Style="{StaticResource BtnSmOutlineStyle}" Height="32" Margin="0,0,8,0"
                                                     Command="{Binding EnableAllModsCommand}" ToolTip="一键启用全部模组">
@@ -1538,12 +1540,12 @@
                                         <Grid Grid.Row="1">
                                             <!-- 空态 -->
                                             <Border Visibility="{Binding FilteredEditingMods.Count, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
-                                                    Background="#111114" BorderBrush="#26262b" BorderThickness="1" CornerRadius="14"
+                                                    Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="14"
                                                     Padding="40,32" HorizontalAlignment="Center" VerticalAlignment="Center">
                                                 <neg:NegiStackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
-                                                    <materialIcons:MaterialIcon Kind="CubeOutline" Width="38" Height="38" Foreground="#52525b" HorizontalAlignment="Center" />
-                                                    <TextBlock Text="暂无模组" FontSize="14" FontWeight="SemiBold" Foreground="#fafafa" HorizontalAlignment="Center" />
-                                                    <TextBlock Text="可直接把 .jar 放进 mods 文件夹" FontSize="12" Foreground="#a1a1aa" HorizontalAlignment="Center" />
+                                                    <materialIcons:MaterialIcon Kind="CubeOutline" Width="38" Height="38" Foreground="{DynamicResource RingBrush}" HorizontalAlignment="Center" />
+                                                    <TextBlock Text="暂无模组" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}" HorizontalAlignment="Center" />
+                                                    <TextBlock Text="可直接把 .jar 放进 mods 文件夹" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}" HorizontalAlignment="Center" />
                                                 </neg:NegiStackPanel>
                                             </Border>
 
@@ -1552,7 +1554,7 @@
                                                 <ItemsControl ItemsSource="{Binding FilteredEditingMods}">
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate>
-                                                            <Border Background="#18181b" BorderBrush="#26262b" BorderThickness="1" CornerRadius="10"
+                                                            <Border Background="{DynamicResource ControlSurfaceBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="10"
                                                                     Padding="12,8" Margin="0,0,0,6">
                                                                 <neg:NegiGrid Columns="Auto * Auto Auto Auto">
                                                                     <!-- 启用开关 -->
@@ -1563,12 +1565,12 @@
                                                                     <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                                                         <neg:NegiStackPanel Orientation="Horizontal" Spacing="6">
                                                                             <TextBlock Text="{Binding DisplayName}" FontSize="13" FontWeight="Medium"
-                                                                                       Foreground="#fafafa" TextTrimming="CharacterEllipsis">
+                                                                                       Foreground="{DynamicResource ForegroundBrush}" TextTrimming="CharacterEllipsis">
                                                                                 <TextBlock.Style>
                                                                                     <Style TargetType="TextBlock">
                                                                                         <Style.Triggers>
                                                                                             <DataTrigger Binding="{Binding IsEnabled}" Value="False">
-                                                                                                <Setter Property="Foreground" Value="#71717a" />
+                                                                                                <Setter Property="Foreground" Value="{DynamicResource SubtleForegroundBrush}" />
                                                                                             </DataTrigger>
                                                                                         </Style.Triggers>
                                                                                     </Style>
@@ -1580,19 +1582,19 @@
                                                                                 <TextBlock Text="{Binding ModVersionText}" Style="{StaticResource TagTextStyle}" />
                                                                             </Border>
                                                                         </neg:NegiStackPanel>
-                                                                        <TextBlock Text="{Binding FileName}" FontSize="11" Foreground="#52525b" TextTrimming="CharacterEllipsis" />
+                                                                        <TextBlock Text="{Binding FileName}" FontSize="11" Foreground="{DynamicResource RingBrush}" TextTrimming="CharacterEllipsis" />
                                                                     </neg:NegiStackPanel>
                                                                     <!-- 文件大小 -->
-                                                                    <TextBlock Grid.Column="2" Text="{Binding FileSizeText}" FontSize="12" Foreground="#71717a"
+                                                                    <TextBlock Grid.Column="2" Text="{Binding FileSizeText}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"
                                                                                VerticalAlignment="Center" Margin="14,0" />
                                                                     <!-- 修改日期 -->
-                                                                    <TextBlock Grid.Column="3" Text="{Binding ModifiedTimeText}" FontSize="11.5" Foreground="#52525b"
+                                                                    <TextBlock Grid.Column="3" Text="{Binding ModifiedTimeText}" FontSize="11.5" Foreground="{DynamicResource RingBrush}"
                                                                                VerticalAlignment="Center" Margin="0,0,14,0" />
                                                                     <!-- 删除按钮 -->
                                                                     <Button Grid.Column="4" Style="{StaticResource IconBtnStyle}" Width="28" Height="28"
                                                                             Command="{Binding DataContext.DeleteModCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                             CommandParameter="{Binding .}" ToolTip="删除模组">
-                                                                        <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="14" Height="14" Foreground="#f87171" />
+                                                                        <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="14" Height="14" Foreground="{DynamicResource DangerTextBrush}" />
                                                                     </Button>
                                                                 </neg:NegiGrid>
                                                             </Border>
@@ -1610,8 +1612,8 @@
                                         <!-- 工具条 -->
                                         <neg:NegiGrid Grid.Row="0" Columns="* Auto Auto Auto" Height="32" Margin="0,0,0,12">
                                             <neg:NegiStackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                                <TextBlock Text="已安装资源包" FontSize="14" FontWeight="SemiBold" Foreground="#fafafa" VerticalAlignment="Center" />
-                                                <TextBlock Text="{Binding EditingResourcePackCountText}" FontSize="12.5" Foreground="#71717a" VerticalAlignment="Center" />
+                                                <TextBlock Text="已安装资源包" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding EditingResourcePackCountText}" FontSize="12.5" Foreground="{DynamicResource SubtleForegroundBrush}" VerticalAlignment="Center" />
                                             </neg:NegiStackPanel>
                                             <Button Grid.Column="1" Style="{StaticResource BtnSmOutlineStyle}" Height="32" Margin="0,0,8,0"
                                                     Command="{Binding AddResourcePackFileCommand}">
@@ -1637,12 +1639,12 @@
                                         <Grid Grid.Row="1">
                                             <!-- 空态 -->
                                             <Border Visibility="{Binding EditingResourcePacks.Count, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
-                                                    Background="#111114" BorderBrush="#26262b" BorderThickness="1" CornerRadius="14"
+                                                    Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="14"
                                                     Padding="40,32" HorizontalAlignment="Center" VerticalAlignment="Center">
                                                 <neg:NegiStackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
-                                                    <materialIcons:MaterialIcon Kind="PaletteOutline" Width="38" Height="38" Foreground="#52525b" HorizontalAlignment="Center" />
-                                                    <TextBlock Text="暂无资源包" FontSize="14" FontWeight="SemiBold" Foreground="#fafafa" HorizontalAlignment="Center" />
-                                                    <TextBlock Text="可直接把材质包放进 resourcepacks 文件夹" FontSize="12" Foreground="#a1a1aa" HorizontalAlignment="Center" />
+                                                    <materialIcons:MaterialIcon Kind="PaletteOutline" Width="38" Height="38" Foreground="{DynamicResource RingBrush}" HorizontalAlignment="Center" />
+                                                    <TextBlock Text="暂无资源包" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}" HorizontalAlignment="Center" />
+                                                    <TextBlock Text="可直接把材质包放进 resourcepacks 文件夹" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}" HorizontalAlignment="Center" />
                                                 </neg:NegiStackPanel>
                                             </Border>
 
@@ -1650,21 +1652,21 @@
                                                 <ItemsControl ItemsSource="{Binding EditingResourcePacks}">
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate>
-                                                            <Border Background="#18181b" BorderBrush="#26262b" BorderThickness="1" CornerRadius="10"
+                                                            <Border Background="{DynamicResource ControlSurfaceBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="10"
                                                                     Padding="14,10" Margin="0,0,0,6">
                                                                 <neg:NegiGrid Columns="Auto * Auto Auto Auto">
                                                                     <materialIcons:MaterialIcon Grid.Column="0" Kind="PaletteOutline" Width="18" Height="18"
-                                                                                                Foreground="#a1a1aa" Margin="0,0,12,0" VerticalAlignment="Center" />
+                                                                                                Foreground="{DynamicResource MutedForegroundBrush}" Margin="0,0,12,0" VerticalAlignment="Center" />
                                                                     <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13" FontWeight="Medium"
-                                                                               Foreground="#fafafa" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                                                    <TextBlock Grid.Column="2" Text="{Binding SizeText}" FontSize="12" Foreground="#71717a"
+                                                                               Foreground="{DynamicResource ForegroundBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                                    <TextBlock Grid.Column="2" Text="{Binding SizeText}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"
                                                                                VerticalAlignment="Center" Margin="14,0" />
-                                                                    <TextBlock Grid.Column="3" Text="{Binding ModifiedTimeText}" FontSize="11.5" Foreground="#52525b"
+                                                                    <TextBlock Grid.Column="3" Text="{Binding ModifiedTimeText}" FontSize="11.5" Foreground="{DynamicResource RingBrush}"
                                                                                VerticalAlignment="Center" Margin="0,0,14,0" />
                                                                     <Button Grid.Column="4" Style="{StaticResource IconBtnStyle}" Width="28" Height="28"
                                                                             Command="{Binding DataContext.DeleteResourcePackCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                             CommandParameter="{Binding .}" ToolTip="删除资源包">
-                                                                        <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="14" Height="14" Foreground="#f87171" />
+                                                                        <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="14" Height="14" Foreground="{DynamicResource DangerTextBrush}" />
                                                                     </Button>
                                                                 </neg:NegiGrid>
                                                             </Border>
@@ -1682,8 +1684,8 @@
                                         <!-- 工具条 -->
                                         <neg:NegiGrid Grid.Row="0" Columns="* Auto Auto" Height="32" Margin="0,0,0,12">
                                             <neg:NegiStackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                                <TextBlock Text="世界存档" FontSize="14" FontWeight="SemiBold" Foreground="#fafafa" VerticalAlignment="Center" />
-                                                <TextBlock Text="{Binding EditingWorldCountText}" FontSize="12.5" Foreground="#71717a" VerticalAlignment="Center" />
+                                                <TextBlock Text="世界存档" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding EditingWorldCountText}" FontSize="12.5" Foreground="{DynamicResource SubtleForegroundBrush}" VerticalAlignment="Center" />
                                             </neg:NegiStackPanel>
                                             <Button Grid.Column="1" Style="{StaticResource BtnSmOutlineStyle}" Height="32" Margin="0,0,8,0"
                                                     Command="{Binding OpenEditingSavesCommand}">
@@ -1702,12 +1704,12 @@
                                         <Grid Grid.Row="1">
                                             <!-- 空态 -->
                                             <Border Visibility="{Binding EditingWorlds.Count, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
-                                                    Background="#111114" BorderBrush="#26262b" BorderThickness="1" CornerRadius="14"
+                                                    Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="14"
                                                     Padding="40,32" HorizontalAlignment="Center" VerticalAlignment="Center">
                                                 <neg:NegiStackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
-                                                    <materialIcons:MaterialIcon Kind="Earth" Width="38" Height="38" Foreground="#52525b" HorizontalAlignment="Center" />
-                                                    <TextBlock Text="暂无世界存档" FontSize="14" FontWeight="SemiBold" Foreground="#fafafa" HorizontalAlignment="Center" />
-                                                    <TextBlock Text="进游戏创建一个，或把存档解压到 saves 文件夹" FontSize="12" Foreground="#a1a1aa" HorizontalAlignment="Center" />
+                                                    <materialIcons:MaterialIcon Kind="Earth" Width="38" Height="38" Foreground="{DynamicResource RingBrush}" HorizontalAlignment="Center" />
+                                                    <TextBlock Text="暂无世界存档" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}" HorizontalAlignment="Center" />
+                                                    <TextBlock Text="进游戏创建一个，或把存档解压到 saves 文件夹" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}" HorizontalAlignment="Center" />
                                                 </neg:NegiStackPanel>
                                             </Border>
 
@@ -1715,14 +1717,14 @@
                                                 <ItemsControl ItemsSource="{Binding EditingWorlds}">
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate>
-                                                            <Border Background="#18181b" BorderBrush="#26262b" BorderThickness="1" CornerRadius="10"
+                                                            <Border Background="{DynamicResource ControlSurfaceBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="10"
                                                                     Padding="14,10" Margin="0,0,0,6">
                                                                 <neg:NegiGrid Columns="Auto * Auto Auto Auto">
                                                                     <materialIcons:MaterialIcon Grid.Column="0" Kind="Earth" Width="18" Height="18"
-                                                                                                Foreground="#a1a1aa" Margin="0,0,12,0" VerticalAlignment="Center" />
+                                                                                                Foreground="{DynamicResource MutedForegroundBrush}" Margin="0,0,12,0" VerticalAlignment="Center" />
                                                                     <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13" FontWeight="Medium"
-                                                                               Foreground="#fafafa" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                                                    <TextBlock Grid.Column="2" Text="{Binding LastPlayedText, StringFormat='保存于 {0}'}" FontSize="12" Foreground="#71717a"
+                                                                               Foreground="{DynamicResource ForegroundBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                                    <TextBlock Grid.Column="2" Text="{Binding LastPlayedText, StringFormat='保存于 {0}'}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"
                                                                                VerticalAlignment="Center" Margin="14,0" />
                                                                     <Button Grid.Column="3" Style="{StaticResource BtnSmOutlineStyle}" Height="28" Margin="0,0,8,0"
                                                                             Command="{Binding DataContext.OpenWorldFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -1735,7 +1737,7 @@
                                                                     <Button Grid.Column="4" Style="{StaticResource IconBtnStyle}" Width="28" Height="28"
                                                                             Command="{Binding DataContext.DeleteWorldCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                             CommandParameter="{Binding .}" ToolTip="删除世界存档">
-                                                                        <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="14" Height="14" Foreground="#f87171" />
+                                                                        <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="14" Height="14" Foreground="{DynamicResource DangerTextBrush}" />
                                                                     </Button>
                                                                 </neg:NegiGrid>
                                                             </Border>
@@ -1751,13 +1753,13 @@
                                 <ScrollViewer VerticalScrollBarVisibility="Auto"
                                               Visibility="{Binding ConfigTab, Converter={StaticResource Equals}, ConverterParameter=目录}">
                                     <neg:NegiStackPanel Spacing="16" Margin="0,0,10,0">
-                                        <Border Background="#18181b" BorderBrush="#26262b" BorderThickness="1" CornerRadius="12" Padding="16,0">
+                                        <Border Background="{DynamicResource ControlSurfaceBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="12" Padding="16,0">
                                             <neg:NegiStackPanel>
-                                                <Border Height="54" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                                                <Border Height="54" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                                     <neg:NegiGrid Columns="* Auto">
                                                         <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                            <TextBlock Text="实例文件夹" FontWeight="Medium" Foreground="#fafafa" FontSize="13" />
-                                                            <TextBlock Text="{Binding EditingGameDirectory}" FontSize="12" Foreground="#71717a"
+                                                            <TextBlock Text="实例文件夹" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13" />
+                                                            <TextBlock Text="{Binding EditingGameDirectory}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"
                                                                        TextTrimming="CharacterEllipsis" FontFamily="Consolas" />
                                                         </neg:NegiStackPanel>
                                                         <Button Grid.Column="1" Style="{StaticResource BtnSmOutlineStyle}"
@@ -1769,11 +1771,11 @@
                                                         </Button>
                                                     </neg:NegiGrid>
                                                 </Border>
-                                                <Border Height="54" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                                                <Border Height="54" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                                     <neg:NegiGrid Columns="* Auto">
                                                         <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                            <TextBlock Text="存档 (saves)" FontWeight="Medium" Foreground="#fafafa" FontSize="13" />
-                                                            <TextBlock Text="{Binding EditingSavesDirectory}" FontSize="12" Foreground="#71717a"
+                                                            <TextBlock Text="存档 (saves)" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13" />
+                                                            <TextBlock Text="{Binding EditingSavesDirectory}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"
                                                                        TextTrimming="CharacterEllipsis" FontFamily="Consolas" />
                                                         </neg:NegiStackPanel>
                                                         <Button Grid.Column="1" Style="{StaticResource BtnSmOutlineStyle}"
@@ -1785,11 +1787,11 @@
                                                         </Button>
                                                     </neg:NegiGrid>
                                                 </Border>
-                                                <Border Height="54" BorderBrush="#26262b" BorderThickness="0,0,0,1">
+                                                <Border Height="54" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                                     <neg:NegiGrid Columns="* Auto">
                                                         <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                            <TextBlock Text="模组 (mods)" FontWeight="Medium" Foreground="#fafafa" FontSize="13" />
-                                                            <TextBlock Text="{Binding EditingModsDirectory}" FontSize="12" Foreground="#71717a"
+                                                            <TextBlock Text="模组 (mods)" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13" />
+                                                            <TextBlock Text="{Binding EditingModsDirectory}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"
                                                                        TextTrimming="CharacterEllipsis" FontFamily="Consolas" />
                                                         </neg:NegiStackPanel>
                                                         <Button Grid.Column="1" Style="{StaticResource BtnSmOutlineStyle}"
@@ -1804,8 +1806,8 @@
                                                 <Border Height="54">
                                                     <neg:NegiGrid Columns="* Auto">
                                                         <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                            <TextBlock Text="资源包 (resourcepacks)" FontWeight="Medium" Foreground="#fafafa" FontSize="13" />
-                                                            <TextBlock Text="{Binding EditingResourcePacksDirectory}" FontSize="12" Foreground="#71717a"
+                                                            <TextBlock Text="资源包 (resourcepacks)" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13" />
+                                                            <TextBlock Text="{Binding EditingResourcePacksDirectory}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"
                                                                        TextTrimming="CharacterEllipsis" FontFamily="Consolas" />
                                                         </neg:NegiStackPanel>
                                                         <Button Grid.Column="1" Style="{StaticResource BtnSmOutlineStyle}"
@@ -2170,7 +2172,7 @@
                     controls:HoverReveal.Delay="130"
                     controls:HoverReveal.PollInterval="140"
                     Panel.ZIndex="44">
-                <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1"
+                <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                         CornerRadius="12" Padding="12,10" Margin="16,0,0,0"
                         Effect="{StaticResource ShadowLg}">
                     <neg:NegiGrid Columns="Auto *">
@@ -2181,8 +2183,8 @@
                         </Border>
                         <neg:NegiStackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="1">
                             <TextBlock Text="{Binding AccountInfoName}" FontWeight="Bold" FontSize="13"
-                                       Foreground="#fafafa" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="{Binding AccountInfoType}" FontSize="12" Foreground="#a1a1aa" />
+                                       Foreground="{DynamicResource ForegroundBrush}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding AccountInfoType}" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}" />
                         </neg:NegiStackPanel>
                     </neg:NegiGrid>
                 </Border>
@@ -2196,7 +2198,7 @@
                     pop:Pop.Trigger="{Binding ElementName=AccountAvatar}"
                     pop:Pop.IsOpen="{Binding IsAccPopOpen}"
                     Panel.ZIndex="50">
-                <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1"
+                <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                         CornerRadius="14" Padding="6" Effect="{StaticResource ShadowLg}">
                 <neg:NegiStackPanel Spacing="2">
                     <!-- ⚠️ 必须写 VerticalScrollBarVisibility="Auto"：WPF 的默认值是 Visible，
@@ -2223,11 +2225,11 @@
                                                     <Image Source="{Binding AvatarBitmap, Converter={StaticResource PixelsToBitmap}}" Width="30" Height="30" RenderOptions.BitmapScalingMode="NearestNeighbor" />
                                                 </Border>
                                                 <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13" Foreground="#fafafa" TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock Text="{Binding Type}" FontSize="12" Foreground="#a1a1aa" />
+                                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding Type}" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}" />
                                                 </neg:NegiStackPanel>
                                                 <!-- 当前账号打勾 -->
-                                                <materialIcons:MaterialIcon Grid.Column="2" Kind="Check" Width="16" Height="16" Foreground="#fafafa"
+                                                <materialIcons:MaterialIcon Grid.Column="2" Kind="Check" Width="16" Height="16" Foreground="{DynamicResource ForegroundBrush}"
                                                                             Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVis}}" Margin="0,0,4,0" />
                                             </neg:NegiGrid>
                                         </Button>
@@ -2236,7 +2238,7 @@
                                                 ToolTip="删除账户"
                                                 Command="{Binding DataContext.RemoveAccountCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                 CommandParameter="{Binding .}">
-                                            <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="15" Height="15" Foreground="#71717a" />
+                                            <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="15" Height="15" Foreground="{DynamicResource SubtleForegroundBrush}" />
                                         </Button>
                                     </neg:NegiGrid>
                                 </DataTemplate>
@@ -2245,20 +2247,20 @@
                     </ScrollViewer>
 
                     <!-- 分隔线 -->
-                    <Rectangle Height="1" Fill="#26262b" Margin="0,6,0,6" Visibility="{Binding HasAccounts, Converter={StaticResource BoolToVis}}" />
+                    <Rectangle Height="1" Fill="{DynamicResource BorderLineBrush}" Margin="0,6,0,6" Visibility="{Binding HasAccounts, Converter={StaticResource BoolToVis}}" />
 
                     <Button Style="{StaticResource MenuRowStyle}" Command="{Binding AddOfflineAccountCommand}">
                         <neg:NegiStackPanel Orientation="Horizontal" Spacing="10">
-                            <materialIcons:MaterialIcon Kind="AccountPlusOutline" Width="18" Height="18" Foreground="#a1a1aa" Margin="7,0" />
-                            <TextBlock Text="添加离线账户" FontSize="13" Foreground="#fafafa" VerticalAlignment="Center" />
+                            <materialIcons:MaterialIcon Kind="AccountPlusOutline" Width="18" Height="18" Foreground="{DynamicResource MutedForegroundBrush}" Margin="7,0" />
+                            <TextBlock Text="添加离线账户" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center" />
                         </neg:NegiStackPanel>
                     </Button>
 
                     <!-- 等有 Azure 应用 id 之后再开放；命令里会说明原因 -->
                     <Button Style="{StaticResource MenuRowStyle}" Command="{Binding AddMicrosoftAccountCommand}">
                         <neg:NegiStackPanel Orientation="Horizontal" Spacing="10">
-                            <materialIcons:MaterialIcon Kind="Microsoft" Width="18" Height="18" Foreground="#a1a1aa" Margin="7,0" />
-                            <TextBlock Text="添加微软账户" FontSize="13" Foreground="#71717a" VerticalAlignment="Center" />
+                            <materialIcons:MaterialIcon Kind="Microsoft" Width="18" Height="18" Foreground="{DynamicResource MutedForegroundBrush}" Margin="7,0" />
+                            <TextBlock Text="添加微软账户" FontSize="13" Foreground="{DynamicResource SubtleForegroundBrush}" VerticalAlignment="Center" />
                         </neg:NegiStackPanel>
                     </Button>
                 </neg:NegiStackPanel>
@@ -2276,7 +2278,7 @@
                     pop:Pop.Trigger="{Binding ElementName=InstSelectBtn}"
                     pop:Pop.IsOpen="{Binding IsInstPopOpen}"
                     Panel.ZIndex="50">
-                <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1"
+                <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                         CornerRadius="14" Padding="6">
                 <neg:NegiStackPanel Spacing="2">
                     <!-- ⚠️ 同 #accPop：不写 Auto 的话右边会一直空出滚动条那一列，
@@ -2294,11 +2296,11 @@
                                                 <Image Source="{Binding IconBitmap, Converter={StaticResource PixelsToBitmap}}" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality" />
                                             </Border>
                                             <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13" Foreground="#fafafa" />
-                                                <TextBlock Text="{Binding MetaText}" FontSize="12" Foreground="#a1a1aa" />
+                                                <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" />
+                                                <TextBlock Text="{Binding MetaText}" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}" />
                                             </neg:NegiStackPanel>
                                             <!-- 当前实例打勾 -->
-                                            <materialIcons:MaterialIcon Grid.Column="2" Kind="Check" Width="16" Height="16" Foreground="#fafafa"
+                                            <materialIcons:MaterialIcon Grid.Column="2" Kind="Check" Width="16" Height="16" Foreground="{DynamicResource ForegroundBrush}"
                                                                         Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVis}}" />
                                         </neg:NegiGrid>
                                     </Button>
@@ -2307,12 +2309,12 @@
                         </ItemsControl>
                     </ScrollViewer>
 
-                    <Rectangle Height="1" Fill="#26262b" Margin="0,6,0,6" Visibility="{Binding HasInstances, Converter={StaticResource BoolToVis}}" />
+                    <Rectangle Height="1" Fill="{DynamicResource BorderLineBrush}" Margin="0,6,0,6" Visibility="{Binding HasInstances, Converter={StaticResource BoolToVis}}" />
 
                     <Button Style="{StaticResource MenuRowStyle}" Command="{Binding NewInstanceCommand}">
                         <neg:NegiStackPanel Orientation="Horizontal" Spacing="10">
-                            <materialIcons:MaterialIcon Kind="Plus" Width="18" Height="18" Foreground="#a1a1aa" Margin="7,0" />
-                            <TextBlock Text="安装新版本" FontSize="13" Foreground="#fafafa" VerticalAlignment="Center" />
+                            <materialIcons:MaterialIcon Kind="Plus" Width="18" Height="18" Foreground="{DynamicResource MutedForegroundBrush}" Margin="7,0" />
+                            <TextBlock Text="安装新版本" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center" />
                         </neg:NegiStackPanel>
                     </Button>
                 </neg:NegiStackPanel>
@@ -2337,7 +2339,7 @@
                     pop:Pop.Trigger="{Binding ElementName=LoaderFilterBtn}"
                     pop:Pop.IsOpen="{Binding IsLoaderPopOpen}"
                     Panel.ZIndex="50">
-                <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1"
+                <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                         CornerRadius="14" Padding="6" Effect="{StaticResource ShadowLg}">
                 <ScrollViewer MaxHeight="280" VerticalScrollBarVisibility="Auto">
                     <ItemsControl HorizontalContentAlignment="Stretch" ItemsSource="{Binding LoaderChoices}">
@@ -2347,8 +2349,8 @@
                                         Command="{Binding DataContext.SelectInstanceLoaderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                         CommandParameter="{Binding Name}">
                                     <neg:NegiGrid Columns="* Auto">
-                                        <TextBlock Grid.Column="0" Text="{Binding Label}" FontSize="13" Foreground="#fafafa" VerticalAlignment="Center" />
-                                        <materialIcons:MaterialIcon Grid.Column="1" Kind="Check" Width="16" Height="16" Foreground="#fafafa"
+                                        <TextBlock Grid.Column="0" Text="{Binding Label}" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center" />
+                                        <materialIcons:MaterialIcon Grid.Column="1" Kind="Check" Width="16" Height="16" Foreground="{DynamicResource ForegroundBrush}"
                                                                     VerticalAlignment="Center"
                                                                     Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}" />
                                     </neg:NegiGrid>
@@ -2377,8 +2379,9 @@
                     pop:Pop.Trigger="{Binding ElementName=FolderPillBtn}"
                     pop:Pop.IsOpen="{Binding IsFolderPopOpen}"
                     Panel.ZIndex="50">
-                <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1"
+                <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                         CornerRadius="12" Padding="4" Effect="{StaticResource ShadowLg}">
+                <neg:NegiStackPanel Spacing="2">
                 <!-- 稿子 .folder-pop-list{gap:2px}；垂直滚动条要 Auto —— WPF 的 ScrollViewer 默认是
                      Visible，会一直占掉右边 10px，只有一个目录时那 10px 就变成浮层右边的一条空档。 -->
                 <ScrollViewer MaxHeight="280" VerticalScrollBarVisibility="Auto">
@@ -2407,7 +2410,7 @@
                                             <MenuItem Header="复制路径" Click="OnCopyFolderPath" />
                                             <!-- 官方启动器目录由启动器托管，不给移除入口（Settings 层还有一道守卫）。 -->
                                             <Separator Visibility="{Binding IsOfficial, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
-                                            <MenuItem Header="移除此目录" Foreground="#f87171"
+                                            <MenuItem Header="移除此目录" Foreground="{DynamicResource DangerTextBrush}"
                                                       Visibility="{Binding IsOfficial, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
                                                       Command="{Binding PlacementTarget.Tag.RemoveFolderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                       CommandParameter="{Binding Path}" />
@@ -2416,7 +2419,7 @@
 
                                     <neg:NegiGrid Columns="Auto * Auto">
                                         <materialIcons:MaterialIcon Grid.Column="0" Kind="FolderOutline" Width="16" Height="16"
-                                                                    Foreground="#a1a1aa" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                                                    Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
                                         <!-- 名字与路径之间的间距靠行高给（稿子 .folder-pop-item .grow 的 line-height:1.25），不另加 Spacing。 -->
                                         <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Center">
                                             <neg:NegiStackPanel Orientation="Horizontal" Spacing="6">
@@ -2427,7 +2430,7 @@
                                                     <TextBlock.Style>
                                                         <Style TargetType="{x:Type TextBlock}">
                                                             <Setter Property="FontWeight" Value="Medium" />
-                                                            <Setter Property="Foreground" Value="#fafafa" />
+                                                            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding IsCurrent}" Value="True">
                                                                     <Setter Property="FontWeight" Value="SemiBold" />
@@ -2439,17 +2442,17 @@
                                                 <!-- 「默认」是 .badge 那一套：透明底 + 1px 描边，行内覆写 height 16 / 字号 10 / padding 0 5。
                                                      实心块会比旁边的目录名更抢眼，而它只是个状态。 -->
                                                 <Border Height="16" Padding="5,0" CornerRadius="8"
-                                                        BorderBrush="#26262b" BorderThickness="1"
+                                                        BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                                                         VerticalAlignment="Center"
                                                         Visibility="{Binding IsDefault, Converter={StaticResource BoolToVis}}">
-                                                    <TextBlock Text="默认" FontSize="10" Foreground="#a1a1aa" VerticalAlignment="Center" />
+                                                    <TextBlock Text="默认" FontSize="10" Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center" />
                                                 </Border>
                                             </neg:NegiStackPanel>
                                             <!-- 目录不在了要说清楚：路径念一遍不如这一句有用（拔了移动硬盘不是 bug）。 -->
-                                            <TextBlock Text="{Binding Path}" FontSize="11" Foreground="#71717a"
+                                            <TextBlock Text="{Binding Path}" FontSize="11" Foreground="{DynamicResource SubtleForegroundBrush}"
                                                        TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                                        Visibility="{Binding Exists, Converter={StaticResource BoolToVis}}" />
-                                            <TextBlock Text="这个目录已经不在了" FontSize="11" Foreground="#f87171"
+                                            <TextBlock Text="这个目录已经不在了" FontSize="11" Foreground="{DynamicResource DangerTextBrush}"
                                                        VerticalAlignment="Center"
                                                        Visibility="{Binding Exists, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
                                         </neg:NegiStackPanel>
@@ -2467,7 +2470,7 @@
                                                     </Style.Triggers>
                                                 </Style>
                                             </Button.Style>
-                                            <materialIcons:MaterialIcon Kind="DotsHorizontal" Width="13" Height="13" Foreground="#a1a1aa" />
+                                            <materialIcons:MaterialIcon Kind="DotsHorizontal" Width="13" Height="13" Foreground="{DynamicResource MutedForegroundBrush}" />
                                         </Button>
                                     </neg:NegiGrid>
                                 </Button>
@@ -2475,6 +2478,15 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ScrollViewer>
+                <Border Height="1" Background="{DynamicResource BorderLineBrush}" Margin="4,2" />
+                <Button Style="{StaticResource FolderRowStyle}"
+                        Command="{Binding BeginAddFolderCommand}">
+                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <materialIcons:MaterialIcon Kind="FolderPlusOutline" Width="16" Height="16" Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center" />
+                        <TextBlock Text="添加游戏文件夹" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center" />
+                    </neg:NegiStackPanel>
+                </Button>
+                </neg:NegiStackPanel>
                 </Border>
             </Grid>
 
@@ -2490,12 +2502,12 @@
                     pop:Pop.Trigger="{Binding ElementName=DlTaskFab}"
                     pop:Pop.IsOpen="{Binding IsDlPopOpen}"
                     Panel.ZIndex="60">
-                <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1"
+                <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                         CornerRadius="14" Padding="4" ClipToBounds="True" Effect="{StaticResource ShadowLg}">
                 <neg:NegiGrid Rows="Auto *">
                     <neg:NegiGrid Grid.Row="0" Columns="* Auto" Margin="10,8,10,10">
                         <TextBlock Grid.Column="0" Text="下载任务" FontWeight="SemiBold" FontSize="13"
-                                   Foreground="#fafafa" VerticalAlignment="Center" />
+                                   Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center" />
                         <Button Grid.Column="1" Style="{StaticResource BtnSmOutlineStyle}" Content="清除已完成"
                                 Command="{Binding ClearDownloadsCommand}" />
                     </neg:NegiGrid>
@@ -2507,7 +2519,7 @@
                     </ScrollViewer>
 
                     <TextBlock Grid.Row="1" Text="暂无下载任务" Visibility="{Binding HasDownloads, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
-                               FontSize="13" Foreground="#a1a1aa"
+                               FontSize="13" Foreground="{DynamicResource MutedForegroundBrush}"
                                HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,28,0,28" />
                 </neg:NegiGrid>
                 </Border>
@@ -2564,7 +2576,7 @@
 
             <Border x:Name="BgHintPill" Panel.ZIndex="45" Cursor="SizeAll"
                     HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,50,0,0"
-                    Background="#E6111114" BorderBrush="#26262b" BorderThickness="1"
+                    Background="{DynamicResource FloatingCardBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                     CornerRadius="15" Padding="11,0" Height="30"
                     Effect="{StaticResource ShadowToast}"
                     MouseLeftButtonDown="OnHintPillMouseDown"
@@ -2574,8 +2586,8 @@
                     Visibility="{Binding IsFramingVisible, Converter={StaticResource BoolToVis}}">
                 <neg:NegiStackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
                     <materialIcons:MaterialIcon Kind="ImageFrame" Width="13" Height="13"
-                                                Foreground="#a1a1aa" VerticalAlignment="Center" />
-                    <TextBlock Text="背景预览" FontSize="12" Foreground="#d4d4d8" VerticalAlignment="Center" />
+                                                Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="背景预览" FontSize="12" Foreground="{DynamicResource SecondaryForegroundBrush}" VerticalAlignment="Center" />
                 </neg:NegiStackPanel>
             </Border>
 
@@ -2603,20 +2615,20 @@
                     <!-- 描边画的是"整张画面"的边界：自选图片有缩略图时它贴着图边几乎看不见，
                          而视频没有缓冲可画（Fill 是空的），全靠这条线才看得出"我们只看到中间这块"。 -->
                     <Rectangle x:Name="BgShotImage" Stretch="Fill"
-                               Stroke="#3f3f46" StrokeThickness="1" />
-                    <Rectangle x:Name="BgShotView" Stroke="#fafafa" StrokeThickness="1.5" RadiusX="3" RadiusY="3" />
+                               Stroke="{DynamicResource SeparatorBrush}" StrokeThickness="1" />
+                    <Rectangle x:Name="BgShotView" Stroke="{DynamicResource ForegroundBrush}" StrokeThickness="1.5" RadiusX="3" RadiusY="3" />
                 </Canvas>
             </Border>
 
             <!-- 操作说明：窗口最下面。左右分别是停靠栏和进度卡，居中这条正好落在它们中间。 -->
             <Border Panel.ZIndex="45"
                     HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,20"
-                    Background="#E6111114" BorderBrush="#26262b" BorderThickness="1"
+                    Background="{DynamicResource FloatingCardBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                     CornerRadius="15" Padding="12,0" Height="30"
                     Effect="{StaticResource ShadowToast}"
                     Visibility="{Binding IsFramingVisible, Converter={StaticResource BoolToVis}}">
                 <TextBlock Text="在背景上按住拖动即可平移，滚轮缩放"
-                           FontSize="12" Foreground="#d4d4d8" VerticalAlignment="Center" />
+                           FontSize="12" Foreground="{DynamicResource SecondaryForegroundBrush}" VerticalAlignment="Center" />
             </Border>
 
             <!-- ========================================== -->
@@ -2629,12 +2641,12 @@
                     pop:Pop.Anchor="TopCenter"
                     pop:Pop.IsOpen="{Binding IsBannerOpen}"
                     Panel.ZIndex="65">
-                <Border Background="#F2111114" BorderBrush="#26262b" BorderThickness="1"
+                <Border Background="{DynamicResource TuningCardBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                         CornerRadius="12" Padding="14,10" Effect="{StaticResource ShadowToast}">
                 <neg:NegiGrid Columns="Auto * Auto">
                     <materialIcons:MaterialIcon Grid.Column="0" Kind="InformationOutline" Width="16" Height="16"
-                                                Foreground="#a1a1aa" VerticalAlignment="Center" Margin="0,0,10,0" />
-                    <TextBlock Grid.Column="1" Text="{Binding BannerText}" FontSize="13" Foreground="#fafafa"
+                                                Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <TextBlock Grid.Column="1" Text="{Binding BannerText}" FontSize="13" Foreground="{DynamicResource ForegroundBrush}"
                                VerticalAlignment="Center" TextWrapping="Wrap" />
                     <Button Grid.Column="2" Style="{StaticResource WinCtrlStyle}" Width="22" Height="22" neg:Negi.CornerRadius="6"
                             Margin="10,0,0,0" VerticalAlignment="Center"
@@ -2649,7 +2661,7 @@
             <!-- 10. 对话框（窗口内的输入 / 确认）              -->
             <!-- ========================================== -->
             <Grid Panel.ZIndex="70">
-                <Border Background="#A6000000" Visibility="{Binding IsDialogOpen, Converter={StaticResource BoolToVis}}"
+                <Border Background="{DynamicResource ModalScrimBrush}" Visibility="{Binding IsDialogOpen, Converter={StaticResource BoolToVis}}"
                         MouseLeftButtonDown="OnDialogBackdropMouseDown" />
 
                 <Grid HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -2657,12 +2669,12 @@
                         Style="{StaticResource PopoverStyle}"
                         pop:Pop.Anchor="Center"
                         pop:Pop.IsOpen="{Binding IsDialogOpen}">
-                    <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1"
+                    <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                             CornerRadius="16" Padding="22,20" Effect="{StaticResource ShadowLg}">
                     <neg:NegiStackPanel Spacing="14">
-                        <TextBlock Text="{Binding DialogTitle}" FontSize="16" FontWeight="SemiBold" Foreground="#fafafa" />
+                        <TextBlock Text="{Binding DialogTitle}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}" />
 
-                        <TextBlock Text="{Binding DialogMessage}" FontSize="13" Foreground="#a1a1aa"
+                        <TextBlock Text="{Binding DialogMessage}" FontSize="13" Foreground="{DynamicResource MutedForegroundBrush}"
                                    TextWrapping="Wrap" LineHeight="20"
                                    Visibility="{Binding HasDialogMessage, Converter={StaticResource BoolToVis}}" />
 
@@ -2670,8 +2682,8 @@
                                  Text="{Binding DialogInput, Mode=TwoWay}"
                                  neg:Negi.Placeholder="{Binding DialogPlaceholder}"
                                  Visibility="{Binding DialogHasInput, Converter={StaticResource BoolToVis}}"
-                                 Background="#1c1c21" BorderBrush="#26262b" BorderThickness="1"
-                                 neg:Negi.CornerRadius="10" Foreground="#fafafa"
+                                 Background="{DynamicResource AccentBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
+                                 neg:Negi.CornerRadius="10" Foreground="{DynamicResource ForegroundBrush}"
                                  KeyDown="OnDialogInputKeyDown" />
 
                         <neg:NegiStackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
@@ -2689,22 +2701,22 @@
             <!-- ========================================== -->
             <!-- 导入的进度同时进右下角的任务列表：这份活和装一个版本是同一量级，不该只在这张对话框里可见。 -->
             <Grid Panel.ZIndex="72" Visibility="{Binding IsPackImportOpen, Converter={StaticResource BoolToVis}}">
-                <Border Background="#A6000000" MouseLeftButtonDown="OnPackBackdropMouseDown" />
+                <Border Background="{DynamicResource ModalScrimBrush}" MouseLeftButtonDown="OnPackBackdropMouseDown" />
 
                 <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Width="480"
                         Style="{StaticResource PopoverStyle}"
                         pop:Pop.Anchor="Center"
                         pop:Pop.IsOpen="{Binding IsPackImportOpen}">
-                    <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1"
+                    <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                             CornerRadius="16" Padding="24,18" Effect="{StaticResource ShadowLg}">
                     <neg:NegiStackPanel Spacing="14">
                         <neg:NegiGrid Columns="Auto * Auto">
                             <materialIcons:MaterialIcon Grid.Column="0" Kind="PackageVariantClosed" Width="22" Height="22"
-                                                        Foreground="#fafafa" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                                        Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center" Margin="0,0,12,0" />
                             <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                <TextBlock Text="导入整合包" FontSize="16" FontWeight="SemiBold" Foreground="#fafafa" />
+                                <TextBlock Text="导入整合包" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}" />
                                 <TextBlock Text="支持 Modrinth、CurseForge 与 MultiMC / Prism 整合包"
-                                           FontSize="12" Foreground="#a1a1aa" TextWrapping="Wrap" />
+                                           FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}" TextWrapping="Wrap" />
                             </neg:NegiStackPanel>
                             <Button Grid.Column="2" Style="{StaticResource WinCtrlStyle}" Width="26" Height="26"
                                     neg:Negi.CornerRadius="7" VerticalAlignment="Top"
@@ -2721,10 +2733,10 @@
                             <Rectangle RadiusX="12" RadiusY="12" StrokeThickness="2" StrokeDashArray="5 4">
                                 <Rectangle.Style>
                                     <Style TargetType="{x:Type Rectangle}">
-                                        <Setter Property="Stroke" Value="#26262b" />
+                                        <Setter Property="Stroke" Value="{DynamicResource BorderLineBrush}" />
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Grid}}" Value="True">
-                                                <Setter Property="Stroke" Value="#52525b" />
+                                                <Setter Property="Stroke" Value="{DynamicResource RingBrush}" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -2732,17 +2744,17 @@
                             </Rectangle>
                             <neg:NegiStackPanel Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <materialIcons:MaterialIcon Kind="PackageVariantClosed" Width="26" Height="26"
-                                                            Foreground="#a1a1aa" HorizontalAlignment="Center" />
+                                                            Foreground="{DynamicResource MutedForegroundBrush}" HorizontalAlignment="Center" />
                                 <TextBlock Text="{Binding PackDropTitle}"
-                                           FontSize="13.5" FontWeight="SemiBold" Foreground="#fafafa"
+                                           FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}"
                                            HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="380" />
                                 <TextBlock Text="支持 .mrpack / .zip" FontSize="12"
-                                           Foreground="#71717a" HorizontalAlignment="Center" />
+                                           Foreground="{DynamicResource SubtleForegroundBrush}" HorizontalAlignment="Center" />
                             </neg:NegiStackPanel>
                         </Grid>
 
                         <neg:NegiStackPanel Spacing="6">
-                            <TextBlock Text="安装到" FontSize="13" FontWeight="Medium" Foreground="#fafafa" />
+                            <TextBlock Text="安装到" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" />
                             <!-- 目录不多，一排 chip 比下拉少一层弹窗；只有一个目录时也照样摆，看得见落到哪。 -->
                             <ItemsControl ItemsSource="{Binding Folders}">
                                 <ItemsControl.ItemsPanel>
@@ -2764,18 +2776,18 @@
                         </neg:NegiStackPanel>
 
                         <neg:NegiStackPanel Spacing="6">
-                            <TextBlock Text="实例名称" FontSize="13" FontWeight="Medium" Foreground="#fafafa" />
-                            <TextBox neg:Negi.CornerRadius="8" Background="#1c1c21" BorderBrush="#26262b"
+                            <TextBlock Text="实例名称" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" />
+                            <TextBox neg:Negi.CornerRadius="8" Background="{DynamicResource AccentBrush}" BorderBrush="{DynamicResource BorderLineBrush}"
                                      neg:Negi.Placeholder="留空则使用压缩包名称" Text="{Binding PackInstanceName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         </neg:NegiStackPanel>
 
                         <neg:NegiStackPanel Spacing="6" Visibility="{Binding IsPackImportBusy, Converter={StaticResource BoolToVis}}">
                             <neg:NegiGrid Columns="* Auto">
-                                <TextBlock Grid.Column="0" Text="{Binding PackStageText}" FontSize="12" Foreground="#a1a1aa" />
-                                <TextBlock Grid.Column="1" Text="{Binding PackProgressText}" FontSize="12" Foreground="#a1a1aa" />
+                                <TextBlock Grid.Column="0" Text="{Binding PackStageText}" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}" />
+                                <TextBlock Grid.Column="1" Text="{Binding PackProgressText}" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}" />
                             </neg:NegiGrid>
                             <ProgressBar Value="{Binding PackProgressValue}" Maximum="100" Height="4"
-                                         neg:Negi.CornerRadius="2" Foreground="#fafafa" Background="#407f7f7f" />
+                                         neg:Negi.CornerRadius="2" Foreground="{DynamicResource ForegroundBrush}" Background="#407f7f7f" />
                         </neg:NegiStackPanel>
 
                         <neg:NegiStackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,4,0,0">
@@ -2792,22 +2804,22 @@
 
             <!-- 添加已有目录：关联本地现成的 .minecraft，让它进目录列表。这里只登记，不动盘上的东西。 -->
             <Grid Panel.ZIndex="72" Visibility="{Binding IsAddFolderOpen, Converter={StaticResource BoolToVis}}">
-                <Border Background="#A6000000" MouseLeftButtonDown="OnAddFolderBackdropMouseDown" />
+                <Border Background="{DynamicResource ModalScrimBrush}" MouseLeftButtonDown="OnAddFolderBackdropMouseDown" />
 
                 <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Width="480"
                         Style="{StaticResource PopoverStyle}"
                         pop:Pop.Anchor="Center"
                         pop:Pop.IsOpen="{Binding IsAddFolderOpen}">
-                    <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1"
+                    <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                             CornerRadius="16" Padding="24,18" Effect="{StaticResource ShadowLg}">
                     <neg:NegiStackPanel Spacing="14">
                         <neg:NegiGrid Columns="Auto * Auto">
                             <materialIcons:MaterialIcon Grid.Column="0" Kind="FolderPlusOutline" Width="22" Height="22"
-                                                        Foreground="#fafafa" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                                        Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center" Margin="0,0,12,0" />
                             <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                <TextBlock Text="添加已有目录" FontSize="16" FontWeight="SemiBold" Foreground="#fafafa" />
+                                <TextBlock Text="添加已有目录" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}" />
                                 <TextBlock Text="添加一个已有的 .minecraft 目录"
-                                           FontSize="12" Foreground="#a1a1aa" />
+                                           FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}" />
                             </neg:NegiStackPanel>
                             <Button Grid.Column="2" Style="{StaticResource WinCtrlStyle}" Width="26" Height="26"
                                     neg:Negi.CornerRadius="7" VerticalAlignment="Top"
@@ -2817,9 +2829,9 @@
                         </neg:NegiGrid>
 
                         <neg:NegiStackPanel Spacing="6">
-                            <TextBlock Text="文件夹路径" FontSize="13" FontWeight="Medium" Foreground="#fafafa" />
+                            <TextBlock Text="文件夹路径" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" />
                             <neg:NegiGrid Columns="* Auto">
-                                <TextBox Grid.Column="0" neg:Negi.CornerRadius="8" Background="#1c1c21" BorderBrush="#26262b"
+                                <TextBox Grid.Column="0" neg:Negi.CornerRadius="8" Background="{DynamicResource AccentBrush}" BorderBrush="{DynamicResource BorderLineBrush}"
                                          neg:Negi.Placeholder="例如 D:\Minecraft\mod client\.minecraft"
                                          Text="{Binding NewFolderPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                          VerticalAlignment="Stretch" />
@@ -2829,13 +2841,13 @@
                         </neg:NegiStackPanel>
 
                         <neg:NegiStackPanel Spacing="6">
-                            <TextBlock Text="名称" FontSize="13" FontWeight="Medium" Foreground="#fafafa" />
-                            <TextBox neg:Negi.CornerRadius="8" Background="#1c1c21" BorderBrush="#26262b"
+                            <TextBlock Text="名称" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" />
+                            <TextBox neg:Negi.CornerRadius="8" Background="{DynamicResource AccentBrush}" BorderBrush="{DynamicResource BorderLineBrush}"
                                      neg:Negi.Placeholder="留空则使用文件夹名" Text="{Binding NewFolderName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         </neg:NegiStackPanel>
 
                         <!-- 这句是真校验：路径存不存在、有没有重复、versions 里几个实例。 -->
-                        <Border CornerRadius="8" Background="#1c1c21" BorderBrush="#26262b" BorderThickness="1" Padding="10,8">
+                        <Border CornerRadius="8" Background="{DynamicResource AccentBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" Padding="10,8">
                             <neg:NegiGrid Columns="Auto *">
                                 <materialIcons:MaterialIcon Grid.Column="0" Kind="CheckCircleOutline" Width="15" Height="15"
                                                             Foreground="#4ade80" VerticalAlignment="Center" Margin="0,0,8,0"
@@ -2844,7 +2856,7 @@
                                                             Foreground="#fbbf24" VerticalAlignment="Center" Margin="0,0,8,0"
                                                             Visibility="{Binding NewFolderLooksValid, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
                                 <TextBlock Grid.Column="1" Text="{Binding NewFolderScanHint}" FontSize="12"
-                                           Foreground="#d4d4d8" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                           Foreground="{DynamicResource SecondaryForegroundBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
                             </neg:NegiGrid>
                         </Border>
 
@@ -3043,24 +3055,24 @@
             <!-- 只有设置里「关闭窗口时 = 每次询问」才会走到这里。三个出口：托盘 / 退出 / 取消；
                  勾了「不再询问」就把这次选的那条写回设置，以后不再弹（设置里随时能改回来）。 -->
             <Grid Panel.ZIndex="74" Visibility="{Binding IsClosePromptOpen, Converter={StaticResource BoolToVis}}">
-                <Border Background="#A6000000" MouseLeftButtonDown="OnClosePromptBackdropMouseDown" />
+                <Border Background="{DynamicResource ModalScrimBrush}" MouseLeftButtonDown="OnClosePromptBackdropMouseDown" />
 
                 <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Width="420"
                         Style="{StaticResource PopoverStyle}"
                         pop:Pop.Anchor="Center"
                         pop:Pop.IsOpen="{Binding IsClosePromptOpen}">
-                    <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1"
+                    <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                             CornerRadius="16" Padding="22,20" Effect="{StaticResource ShadowLg}">
                     <neg:NegiStackPanel Spacing="14">
                         <neg:NegiStackPanel Spacing="4">
-                            <TextBlock Text="关闭启动器" FontSize="16" FontWeight="SemiBold" Foreground="#fafafa" />
+                            <TextBlock Text="关闭启动器" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}" />
                             <TextBlock Text="收进托盘后，点托盘图标就能再把启动器唤出来；直接退出会连同桌宠一起结束。"
-                                       FontSize="13" Foreground="#a1a1aa" TextWrapping="Wrap" LineHeight="20" />
+                                       FontSize="13" Foreground="{DynamicResource MutedForegroundBrush}" TextWrapping="Wrap" LineHeight="20" />
                         </neg:NegiStackPanel>
 
                         <neg:NegiStackPanel Orientation="Horizontal" Spacing="8">
                             <CheckBox Style="{StaticResource CheckTickStyle}" IsChecked="{Binding ClosePromptRemember}" />
-                            <TextBlock Text="不再询问" FontSize="13" Foreground="#a1a1aa" VerticalAlignment="Center" />
+                            <TextBlock Text="不再询问" FontSize="13" Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center" />
                         </neg:NegiStackPanel>
 
                         <neg:NegiStackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">

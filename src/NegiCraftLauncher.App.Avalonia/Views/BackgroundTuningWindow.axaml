@@ -17,8 +17,8 @@
         WindowStartupLocation="Manual"
         FontFamily="{StaticResource ContentFontFamily}">
 
-    <Border Margin="18" CornerRadius="14" Background="#F2111114"
-            BorderBrush="#26262b" BorderThickness="1"
+    <Border Margin="18" CornerRadius="14" Background="{DynamicResource TuningCardBrush}"
+            BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
             BoxShadow="0 30 80 -20 #EE000000">
         <StackPanel Spacing="0">
 
@@ -27,34 +27,34 @@
                     PointerPressed="OnTitleBarPressed">
                 <Grid ColumnDefinitions="Auto * Auto">
                     <materialIcons:MaterialIcon Kind="DotsGrid" Width="14" Height="14"
-                                                Foreground="#52525b" VerticalAlignment="Center"/>
+                                                Foreground="{DynamicResource RingBrush}" VerticalAlignment="Center"/>
                     <TextBlock Grid.Column="1" Text="背景调节" FontWeight="SemiBold" FontSize="13"
-                               Foreground="#fafafa" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                               Foreground="{DynamicResource ForegroundBrush}" Margin="8,0,0,0" VerticalAlignment="Center"/>
                     <!-- 关闭走 VM 而不是 Window.Close：可见性由 IsBgTuningOpen 一处说了算。 -->
                     <Button Grid.Column="2" Width="28" Height="26" Background="Transparent"
-                            BorderThickness="0" Foreground="#a1a1aa" Cursor="Hand"
+                            BorderThickness="0" Foreground="{DynamicResource MutedForegroundBrush}" Cursor="Hand"
                             Command="{Binding CloseBgTuningCommand}" ToolTip.Tip="关闭">
                         <materialIcons:MaterialIcon Kind="Close" Width="15" Height="15"/>
                     </Button>
                 </Grid>
             </Border>
 
-            <Border Height="1" Background="#26262b"/>
+            <Border Height="1" Background="{DynamicResource BorderLineBrush}"/>
 
             <StackPanel Spacing="14" Margin="16,14,16,16">
 
                 <StackPanel Spacing="12">
-                    <TextBlock Text="背景" FontSize="12" FontWeight="SemiBold" Foreground="#fafafa"/>
+                    <TextBlock Text="背景" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}"/>
 
                     <StackPanel Spacing="0">
                         <Grid ColumnDefinitions="* Auto">
                             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                 <materialIcons:MaterialIcon Kind="WeatherSunny" Width="14" Height="14"
-                                                            Foreground="#a1a1aa" VerticalAlignment="Center"/>
-                                <TextBlock Text="亮度" FontSize="13" Foreground="#a1a1aa" VerticalAlignment="Center"/>
+                                                            Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Text="亮度" FontSize="13" Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center"/>
                             </StackPanel>
                             <TextBlock Grid.Column="1" Text="{Binding BgBrightness}" FontSize="13" FontWeight="Medium"
-                                       Foreground="#fafafa" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                       Foreground="{DynamicResource ForegroundBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                         </Grid>
                         <Slider Minimum="-100" Maximum="100" Value="{Binding BgBrightness}"
                                 IsSnapToTickEnabled="True" TickFrequency="1" Margin="0,7,0,0"/>
@@ -64,11 +64,11 @@
                         <Grid ColumnDefinitions="* Auto">
                             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                 <materialIcons:MaterialIcon Kind="BlurLinear" Width="14" Height="14"
-                                                            Foreground="#a1a1aa" VerticalAlignment="Center"/>
-                                <TextBlock Text="模糊" FontSize="13" Foreground="#a1a1aa" VerticalAlignment="Center"/>
+                                                            Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Text="模糊" FontSize="13" Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center"/>
                             </StackPanel>
                             <TextBlock Grid.Column="1" Text="{Binding BgBlur}" FontSize="13" FontWeight="Medium"
-                                       Foreground="#fafafa" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                       Foreground="{DynamicResource ForegroundBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                         </Grid>
                         <Slider Minimum="0" Maximum="40" Value="{Binding BgBlur}"
                                 IsSnapToTickEnabled="True" TickFrequency="1" Margin="0,7,0,0"/>
@@ -77,20 +77,20 @@
 
                 <!-- 调色只在吃调色的那种背景才出现：色彩矩阵只作用于自选图片，视频和内置场景
                      都不吃 ⇒ 不支持的时候这一整段（连同上面那条分隔线）不占位置。 -->
-                <Border Height="1" Background="#26262b" IsVisible="{Binding IsCustomBackground}"/>
+                <Border Height="1" Background="{DynamicResource BorderLineBrush}" IsVisible="{Binding IsCustomBackground}"/>
 
                 <StackPanel Spacing="12" IsVisible="{Binding IsCustomBackground}">
-                    <TextBlock Text="调色" FontSize="12" FontWeight="SemiBold" Foreground="#fafafa"/>
+                    <TextBlock Text="调色" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}"/>
 
                     <StackPanel Spacing="0">
                         <Grid ColumnDefinitions="* Auto">
                             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                 <materialIcons:MaterialIcon Kind="Contrast" Width="14" Height="14"
-                                                            Foreground="#a1a1aa" VerticalAlignment="Center"/>
-                                <TextBlock Text="对比度" FontSize="13" Foreground="#a1a1aa" VerticalAlignment="Center"/>
+                                                            Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Text="对比度" FontSize="13" Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center"/>
                             </StackPanel>
                             <TextBlock Grid.Column="1" Text="{Binding BgContrast}" FontSize="13" FontWeight="Medium"
-                                       Foreground="#fafafa" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                       Foreground="{DynamicResource ForegroundBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                         </Grid>
                         <Slider Minimum="-100" Maximum="100" Value="{Binding BgContrast}"
                                 IsSnapToTickEnabled="True" TickFrequency="1" Margin="0,7,0,0"/>
@@ -100,11 +100,11 @@
                         <Grid ColumnDefinitions="* Auto">
                             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                 <materialIcons:MaterialIcon Kind="Water" Width="14" Height="14"
-                                                            Foreground="#a1a1aa" VerticalAlignment="Center"/>
-                                <TextBlock Text="饱和度" FontSize="13" Foreground="#a1a1aa" VerticalAlignment="Center"/>
+                                                            Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Text="饱和度" FontSize="13" Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center"/>
                             </StackPanel>
                             <TextBlock Grid.Column="1" Text="{Binding BgSaturation}" FontSize="13" FontWeight="Medium"
-                                       Foreground="#fafafa" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                       Foreground="{DynamicResource ForegroundBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                         </Grid>
                         <Slider Minimum="-100" Maximum="100" Value="{Binding BgSaturation}"
                                 IsSnapToTickEnabled="True" TickFrequency="1" Margin="0,7,0,0"/>
@@ -114,11 +114,11 @@
                         <Grid ColumnDefinitions="* Auto">
                             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                 <materialIcons:MaterialIcon Kind="Palette" Width="14" Height="14"
-                                                            Foreground="#a1a1aa" VerticalAlignment="Center"/>
-                                <TextBlock Text="色相" FontSize="13" Foreground="#a1a1aa" VerticalAlignment="Center"/>
+                                                            Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Text="色相" FontSize="13" Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center"/>
                             </StackPanel>
                             <TextBlock Grid.Column="1" Text="{Binding BgHue}" FontSize="13" FontWeight="Medium"
-                                       Foreground="#fafafa" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                       Foreground="{DynamicResource ForegroundBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                         </Grid>
                         <Slider Minimum="-180" Maximum="180" Value="{Binding BgHue}"
                                 IsSnapToTickEnabled="True" TickFrequency="1" Margin="0,7,0,0"/>
@@ -129,14 +129,14 @@
                      但留着让两端的结构对得上（WPF 那边有视频时会显示）。 -->
                 <Grid ColumnDefinitions="* Auto" IsVisible="{Binding IsVideoBackground}">
                     <StackPanel Spacing="1" VerticalAlignment="Center">
-                        <TextBlock Text="播放声音" Foreground="#a1a1aa" FontSize="13"/>
+                        <TextBlock Text="播放声音" Foreground="{DynamicResource MutedForegroundBrush}" FontSize="13"/>
                         <TextBlock Text="默认静音；打开后视频壁纸的声音会外放。"
-                                   FontSize="11" Foreground="#71717a"/>
+                                   FontSize="11" Foreground="{DynamicResource SubtleForegroundBrush}"/>
                     </StackPanel>
                     <CheckBox Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding VideoBackgroundSound}"/>
                 </Grid>
 
-                <Border Height="1" Background="#26262b"/>
+                <Border Height="1" Background="{DynamicResource BorderLineBrush}"/>
 
                 <StackPanel Spacing="8">
                     <!-- 只有"选择图片"：Avalonia 侧没有视频壁纸这条面（WPF 专属），
