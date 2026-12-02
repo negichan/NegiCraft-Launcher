@@ -1286,6 +1286,9 @@ public partial class MainWindowViewModel : ViewModelBase
         IsVolumePopOpen = false;
         IsGameSortPopOpen = false;
         IsInstallIconPickerOpen = false;
+        IsInstallLoaderVerPopOpen = false;
+        IsLoaderVersionsLoading = false;
+        IsEditingInstallName = false;
         IsInstallSheetOpen = false;
     }
 
@@ -3479,10 +3482,19 @@ public partial class MainWindowViewModel : ViewModelBase
     private bool _isInstallIconPickerOpen;
 
     [ObservableProperty]
+    private bool _isEditingInstallName;
+
+    [ObservableProperty]
+    private bool _isInstallLoaderVerPopOpen;
+
+    [ObservableProperty]
+    private bool _isLoaderVersionsLoading;
+
+    [ObservableProperty]
     private LoaderChoiceModel? _installLoader;
 
     [ObservableProperty]
-    private string _loaderVersionsHint = "未选择加载器";
+    private string _loaderVersionsHint = "";
 
     [ObservableProperty]
     private string? _installLoaderVersion;
@@ -3492,17 +3504,53 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool HasLoaderVersionsHint => LoaderVersionsHint.Length > 0;
 
+    public bool HasInstallLoader => InstallLoader is not null;
+
+    public bool HasInstallLoaderVersion => InstallLoader is not null && !string.IsNullOrWhiteSpace(InstallLoaderVersion);
+
+    public bool CanSelectLoaderVersion => InstallLoaderVersions.Count > 0;
+
+    public string InstallLoaderKind => InstallLoader?.Kind ?? "vanilla";
+
+    public string InstallLoaderLabel => InstallLoader?.Label ?? "";
+
+    public string InstallLoaderVerButtonText =>
+        !string.IsNullOrWhiteSpace(InstallLoaderVersion)
+            ? InstallLoaderVersion!
+            : LoaderVersionsHint.Length > 0
+                ? LoaderVersionsHint
+                : "选择加载器版本";
+
     /// <summary>加载器选着、版本还在读的时候先别让点，点了也装不了。</summary>
     public bool CanConfirmInstall => InstallLoader is null || !string.IsNullOrWhiteSpace(InstallLoaderVersion);
 
-    partial void OnLoaderVersionsHintChanged(string value) => OnPropertyChanged(nameof(HasLoaderVersionsHint));
+    partial void OnLoaderVersionsHintChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasLoaderVersionsHint));
+        OnPropertyChanged(nameof(InstallLoaderVerButtonText));
+    }
 
-    partial void OnInstallLoaderChanged(LoaderChoiceModel? value) => OnPropertyChanged(nameof(CanConfirmInstall));
+    partial void OnInstallLoaderChanged(LoaderChoiceModel? value)
+    {
+        OnPropertyChanged(nameof(CanConfirmInstall));
+        OnPropertyChanged(nameof(HasInstallLoader));
+        OnPropertyChanged(nameof(HasInstallLoaderVersion));
+        OnPropertyChanged(nameof(InstallLoaderKind));
+        OnPropertyChanged(nameof(InstallLoaderLabel));
+        OnPropertyChanged(nameof(InstallLoaderVerButtonText));
+    }
 
-    partial void OnInstallLoaderVersionChanged(string? value) => OnPropertyChanged(nameof(CanConfirmInstall));
+    partial void OnInstallLoaderVersionChanged(string? value)
+    {
+        OnPropertyChanged(nameof(CanConfirmInstall));
+        OnPropertyChanged(nameof(HasInstallLoaderVersion));
+        OnPropertyChanged(nameof(InstallLoaderVerButtonText));
+    }
 
     private GameVersionModel? _installTarget;
-    private CancellationTokenSource? _loaderVersionsLoad;
+    private CancellationTokenSource? _loaderSheetCts;
+    private readonly Dictionary<(string VersionId, string LoaderKind), Task<IReadOnlyList<string>>> _loaderVersionTasks = new();
+    private string _installNameBeforeEdit = "";
 
     private PixelBuffer GameBlockIcon =>
         _gameIcon ??= BlockAssets.Load("grass") ?? PixelArt.CreateBlockCube("grass", BlockIconSize);
@@ -3512,6 +3560,13 @@ public partial class MainWindowViewModel : ViewModelBase
         if (InstallLoaders.Count > 0) return;
 
         var fallback = GameBlockIcon;
+        InstallLoaders.Add(new LoaderChoiceModel
+        {
+            Kind = "vanilla",
+            Label = "原版",
+            Icon = fallback,
+            IsSelected = true,
+        });
         InstallLoaders.Add(new LoaderChoiceModel
         {
             Kind = "forge",
@@ -3553,14 +3608,21 @@ public partial class MainWindowViewModel : ViewModelBase
         _installTarget = version;
         InstallVersionId = version.Id;
         InstallName = version.Id;
+        _installNameBeforeEdit = version.Id;
         InstallIconPreset = null;
         InstallLoader = null;
         InstallLoaderVersion = null;
         InstallLoaderVersions.Clear();
-        LoaderVersionsHint = "未选择加载器";
+        OnPropertyChanged(nameof(CanSelectLoaderVersion));
+        LoaderVersionsHint = "";
         IsGameSortPopOpen = false;
         IsInstallIconPickerOpen = false;
-        foreach (var loader in InstallLoaders) loader.IsSelected = false;
+        IsInstallLoaderVerPopOpen = false;
+        IsLoaderVersionsLoading = false;
+        IsEditingInstallName = false;
+        CancelPendingLoaderRequests();
+        _loaderSheetCts = new CancellationTokenSource();
+        foreach (var loader in InstallLoaders) loader.IsSelected = loader.Kind == "vanilla";
 
         UpdateInstallPreview();
         UpdateInstallSummary();
@@ -3572,12 +3634,49 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         IsInstallSheetOpen = false;
         IsInstallIconPickerOpen = false;
-        _loaderVersionsLoad?.Cancel();
+        IsInstallLoaderVerPopOpen = false;
+        IsLoaderVersionsLoading = false;
+        IsEditingInstallName = false;
+        CancelPendingLoaderRequests();
+    }
+
+    private void CancelPendingLoaderRequests()
+    {
+        _loaderSheetCts?.Cancel();
+        foreach (var key in _loaderVersionTasks.Where(kv => !kv.Value.IsCompletedSuccessfully).Select(kv => kv.Key).ToList())
+        {
+            _loaderVersionTasks.Remove(key);
+        }
+    }
+
+    [RelayCommand]
+    private void BeginEditInstallName()
+    {
+        _installNameBeforeEdit = InstallName;
+        IsEditingInstallName = true;
+    }
+
+    [RelayCommand]
+    private void CommitEditInstallName()
+    {
+        if (!IsEditingInstallName) return;
+        var trimmed = InstallName.Trim();
+        InstallName = trimmed.Length > 0 ? trimmed : InstallVersionId;
+        IsEditingInstallName = false;
+    }
+
+    [RelayCommand]
+    private void CancelEditInstallName()
+    {
+        if (!IsEditingInstallName) return;
+        InstallName = _installNameBeforeEdit.Length > 0 ? _installNameBeforeEdit : InstallVersionId;
+        IsEditingInstallName = false;
     }
 
     [RelayCommand]
     private void OpenInstallIconPicker()
     {
+        IsInstallLoaderVerPopOpen = false;
         if (IsInstallIconPickerOpen)
         {
             IsInstallIconPickerOpen = false;
@@ -3600,6 +3699,17 @@ public partial class MainWindowViewModel : ViewModelBase
     private void CloseInstallIconPicker() => IsInstallIconPickerOpen = false;
 
     [RelayCommand]
+    private void ToggleInstallLoaderVerPop()
+    {
+        if (InstallLoaderVersions.Count == 0) return;
+        IsInstallIconPickerOpen = false;
+        IsInstallLoaderVerPopOpen = !IsInstallLoaderVerPopOpen;
+    }
+
+    [RelayCommand]
+    private void CloseInstallLoaderVerPop() => IsInstallLoaderVerPopOpen = false;
+
+    [RelayCommand]
     private void SetInstallIconPreset(BlockIconModel? preset)
     {
         if (preset is null) return;
@@ -3610,20 +3720,29 @@ public partial class MainWindowViewModel : ViewModelBase
         UpdateInstallPreview();
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task SelectInstallLoaderAsync(LoaderChoiceModel? loader)
     {
         if (loader is null) return;
 
-        if (ReferenceEquals(InstallLoader, loader))
+        IsInstallLoaderVerPopOpen = false;
+
+        if (loader.Kind == "vanilla")
         {
-            loader.IsSelected = false;
+            foreach (var item in InstallLoaders) item.IsSelected = item.Kind == "vanilla";
             InstallLoader = null;
             InstallLoaderVersion = null;
             InstallLoaderVersions.Clear();
-            LoaderVersionsHint = "未选择加载器";
+            OnPropertyChanged(nameof(CanSelectLoaderVersion));
+            IsLoaderVersionsLoading = false;
+            LoaderVersionsHint = "";
             UpdateInstallPreview();
             UpdateInstallSummary();
+            return;
+        }
+
+        if (ReferenceEquals(InstallLoader, loader))
+        {
             return;
         }
 
@@ -3631,25 +3750,46 @@ public partial class MainWindowViewModel : ViewModelBase
         InstallLoader = loader;
         InstallLoaderVersion = null;
         InstallLoaderVersions.Clear();
-        LoaderVersionsHint = "正在读取…";
+        OnPropertyChanged(nameof(CanSelectLoaderVersion));
         UpdateInstallPreview();
         UpdateInstallSummary();
 
-        _loaderVersionsLoad?.Cancel();
-        var cts = new CancellationTokenSource();
-        _loaderVersionsLoad = cts;
+        var versionId = InstallVersionId;
+        var key = (versionId, loader.Kind);
+        var sheetToken = _loaderSheetCts?.Token ?? CancellationToken.None;
+
+        if (!_loaderVersionTasks.TryGetValue(key, out var fetchTask) ||
+            fetchTask.IsCanceled ||
+            fetchTask.IsFaulted)
+        {
+            fetchTask = FetchLoaderVersionsAsync(loader.Kind, versionId, sheetToken);
+            _loaderVersionTasks[key] = fetchTask;
+        }
+
+        if (!fetchTask.IsCompleted)
+        {
+            IsLoaderVersionsLoading = true;
+            LoaderVersionsHint = "正在读取…";
+        }
 
         try
         {
-            var source = await _launcher.ResolveSourceAsync(cts.Token);
-            var versions = await LoaderCatalog.ListAsync(loader.Kind, InstallVersionId, source, NclHttp.Shared, cts.Token);
-            if (cts.IsCancellationRequested || !ReferenceEquals(InstallLoader, loader)) return;
+            var versions = await fetchTask;
+            if (sheetToken.IsCancellationRequested ||
+                !IsInstallSheetOpen ||
+                InstallVersionId != versionId ||
+                !ReferenceEquals(InstallLoader, loader))
+            {
+                return;
+            }
 
             foreach (var version in versions)
             {
                 InstallLoaderVersions.Add(new LoaderVersionModel { Version = version });
             }
 
+            OnPropertyChanged(nameof(CanSelectLoaderVersion));
+            IsLoaderVersionsLoading = false;
             LoaderVersionsHint = versions.Count == 0 ? "这个版本没有可用的加载器版本" : "";
             if (InstallLoaderVersions.Count > 0)
             {
@@ -3658,11 +3798,23 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         catch (OperationCanceledException)
         {
+            _loaderVersionTasks.Remove(key);
         }
         catch (Exception ex)
         {
-            LoaderVersionsHint = $"读取失败：{ex.Message}";
+            _loaderVersionTasks.Remove(key);
+            if (IsInstallSheetOpen && InstallVersionId == versionId && ReferenceEquals(InstallLoader, loader))
+            {
+                IsLoaderVersionsLoading = false;
+                LoaderVersionsHint = $"读取失败：{ex.Message}";
+            }
         }
+    }
+
+    private async Task<IReadOnlyList<string>> FetchLoaderVersionsAsync(string kind, string versionId, CancellationToken ct)
+    {
+        var source = await _launcher.ResolveSourceAsync(ct);
+        return await LoaderCatalog.ListAsync(kind, versionId, source, NclHttp.Shared, ct);
     }
 
     [RelayCommand]
@@ -3672,6 +3824,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         foreach (var item in InstallLoaderVersions) item.IsSelected = ReferenceEquals(item, version);
         InstallLoaderVersion = version.Version;
+        IsInstallLoaderVerPopOpen = false;
         UpdateInstallSummary();
     }
 
@@ -3715,6 +3868,8 @@ public partial class MainWindowViewModel : ViewModelBase
         if (loader is not null && string.IsNullOrWhiteSpace(loaderVersion)) return;
 
         var preset = InstallIconPreset;
+        IsEditingInstallName = false;
+        IsInstallLoaderVerPopOpen = false;
         IsInstallSheetOpen = false;
         IsInstallIconPickerOpen = false;
 

@@ -603,6 +603,38 @@ public partial class MainWindow : Window
     private void OnInstallIconBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
         _vm?.CloseInstallIconPickerCommand.Execute(null);
 
+    private void OnInstallLoaderVerBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
+        _vm?.CloseInstallLoaderVerPopCommand.Execute(null);
+
+    private void OnInstallNameVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is true && sender is System.Windows.Controls.TextBox tb)
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                tb.Focus();
+                tb.SelectAll();
+            });
+        }
+    }
+
+    private void OnInstallNameLostFocus(object sender, KeyboardFocusChangedEventArgs e) =>
+        _vm?.CommitEditInstallNameCommand.Execute(null);
+
+    private void OnInstallNameKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            _vm?.CommitEditInstallNameCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            _vm?.CancelEditInstallNameCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
     private void OnInstConfigBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
         _vm?.CloseInstanceConfigCommand.Execute(null);
 
@@ -633,6 +665,16 @@ public partial class MainWindow : Window
             if (vm.IsInstallIconPickerOpen)
             {
                 vm.IsInstallIconPickerOpen = false;
+                e.Handled = true;
+            }
+            else if (vm.IsInstallLoaderVerPopOpen)
+            {
+                vm.IsInstallLoaderVerPopOpen = false;
+                e.Handled = true;
+            }
+            else if (vm.IsEditingInstallName)
+            {
+                vm.CancelEditInstallNameCommand.Execute(null);
                 e.Handled = true;
             }
             else if (vm.IsInstallSheetOpen)

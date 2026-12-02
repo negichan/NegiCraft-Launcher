@@ -775,6 +775,21 @@ internal static class Program
             wpf.Contains("添加游戏文件夹") && ava.Contains("添加游戏文件夹") &&
             wpf.Contains("BeginAddFolderCommand") && ava.Contains("BeginAddFolderCommand"));
 
+        // 全局 Tag 规范：实心饱和底色 + 纯白字，加载器名称与版本号拆分为独立 Tag 且原版不显示。
+        var wpfTokens = File.ReadAllText(Path.Combine(root, "src", "NegiCraftLauncher.Theme", "Tokens.xaml"));
+        var avaTokens = File.ReadAllText(Path.Combine(root, "src", "NegiCraftLauncher.Theme.Avalonia", "Tokens.axaml"));
+        var avaStyles = File.ReadAllText(Path.Combine(root, "src", "NegiCraftLauncher.App.Avalonia", "Styles", "MainStyles.axaml"));
+        Check("both shells define unified solid Tag tokens and split loader tags",
+            wpfTokens.Contains("TagForegroundBrush") && avaTokens.Contains("TagForegroundBrush") &&
+            wpfTokens.Contains("TagVersionBgBrush") && avaTokens.Contains("TagVersionBgBrush") &&
+            wpfTokens.Contains("TagForgeBgBrush") && avaTokens.Contains("TagForgeBgBrush") &&
+            wpfTokens.Contains("TagNeoForgeBgBrush") && avaTokens.Contains("TagNeoForgeBgBrush") &&
+            wpfTokens.Contains("TagFabricBgBrush") && avaTokens.Contains("TagFabricBgBrush") &&
+            wpfTokens.Contains("TagNeutralBgBrush") && avaTokens.Contains("TagNeutralBgBrush") &&
+            wpfStyles.Contains("TagBaseStyle") && avaStyles.Contains("Border.TagPill.Version") &&
+            wpf.Contains("ShowLoaderTag") && ava.Contains("ShowLoaderTag") &&
+            wpf.Contains("LoaderVersionText") && ava.Contains("LoaderVersionText"));
+
         CheckThemeSwitchingAndVersionTags();
     }
 
