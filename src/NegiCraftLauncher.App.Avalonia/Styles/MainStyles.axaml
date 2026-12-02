@@ -335,42 +335,44 @@
             <Setter Property="BorderBrush" Value="{DynamicResource MutedForegroundBrush}"/>
         </Style>
 
-        <!-- 实例卡上的 tag（版本 / 加载器 / 模组数）。稿子改成了"有底的胶囊"：
-             半透明白底 + 更亮一档的描边，压在卡片底色上才分得出层；圆角按稿子的 6 而不是半高，
-             所以它不是药丸而是圆角方块。当前卡的那一份要再亮一档，用 IsCurrent 的数据触发。
-             ⚠️ 描边是**往里画**的（Avalonia 的 Stroke 不越过 Bounds），所以 22 高、1 描边
-             的胶囊里那圈 #1AFFFFFF 只会盖住最外 1px，和 WPF 的观感一致，不必另加内缩。 -->
+        <!-- 全局 Tag 规范：实心饱和底色 + 纯白字、无描边（与 WPF TagBaseStyle / Tokens.xaml 逐值对齐）。 -->
         <Style Selector="Border.TagPill">
             <Setter Property="Height" Value="22"/>
             <Setter Property="Padding" Value="8,0"/>
             <Setter Property="CornerRadius" Value="6"/>
-            <Setter Property="Background" Value="{DynamicResource TagPillBgBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource TagPillBorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Background" Value="{DynamicResource TagNeutralBgBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
-        <Style Selector="Border.TagPill.Current">
-            <Setter Property="Background" Value="{DynamicResource TagPillCurrentBgBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource TagPillCurrentBorderBrush}"/>
+        <Style Selector="Border.TagPill.Version">
+            <Setter Property="Background" Value="{DynamicResource TagVersionBgBrush}"/>
+        </Style>
+        <Style Selector="Border.TagPill.Forge">
+            <Setter Property="Background" Value="{DynamicResource TagForgeBgBrush}"/>
+        </Style>
+        <Style Selector="Border.TagPill.NeoForge">
+            <Setter Property="Background" Value="{DynamicResource TagNeoForgeBgBrush}"/>
+        </Style>
+        <Style Selector="Border.TagPill.Fabric">
+            <Setter Property="Background" Value="{DynamicResource TagFabricBgBrush}"/>
+        </Style>
+        <Style Selector="Border.TagPill.Quilt">
+            <Setter Property="Background" Value="{DynamicResource TagQuiltBgBrush}"/>
+        </Style>
+        <Style Selector="Border.TagPill.OptiFine">
+            <Setter Property="Background" Value="{DynamicResource TagOptiFineBgBrush}"/>
+        </Style>
+        <Style Selector="Border.TagPill.Neutral">
+            <Setter Property="Background" Value="{DynamicResource TagNeutralBgBrush}"/>
         </Style>
         <Style Selector="TextBlock.TagText">
-            <!-- 稿子 .inst .badge{font-size:11.5px} -->
             <Setter Property="FontSize" Value="11.5"/>
-            <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Foreground" Value="{DynamicResource TagForegroundBrush}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
-        <Style Selector="TextBlock.TagText.Current">
-            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
-        </Style>
-        <!-- 模组那颗 tag 里的小方块图标。WPF 是把兄弟 TextBlock 的 Foreground 借过来
-             （`{Binding Foreground, RelativeSource={RelativeSource AncestorType=TextBlock}}`）；
-             MaterialIcon 的祖先链上没有带前景的元素 —— 于是把同一对颜色改写成类，
-             判据还是那个 IsCurrent。 -->
         <Style Selector="materialIcons|MaterialIcon.TagIcon">
-            <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}"/>
-        </Style>
-        <Style Selector="materialIcons|MaterialIcon.TagIcon.Current">
-            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TagForegroundBrush}"/>
         </Style>
 
         <!-- 工具条上的 chip（排序）。选中态刻意用"卡底 + 描边"而不是只换字色：

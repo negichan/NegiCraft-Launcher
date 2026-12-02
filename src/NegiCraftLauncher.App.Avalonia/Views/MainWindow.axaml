@@ -608,20 +608,33 @@
                                                                 <!-- 名字自己截断，吃满中间列可用宽度再省略；「当前」不再挂胶囊，整张卡的底色就是那个意思。 -->
                                                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14"
                                                                            Foreground="{DynamicResource ForegroundBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                                                <!-- tag 行：版本 Auto（封顶 88）、加载器吃剩余宽度；超长都走省略号，悬停看完整文本。 -->
+                                                                <!-- tag 行：统一规范（版本绿 + 加载器种类分色 + 加载器版本灰；原版仅显示版本）。 -->
                                                                 <Grid Margin="0,0,4,0">
                                                                     <Grid.ColumnDefinitions>
                                                                         <ColumnDefinition Width="Auto"/>
+                                                                        <ColumnDefinition Width="Auto"/>
                                                                         <ColumnDefinition Width="*"/>
                                                                     </Grid.ColumnDefinitions>
-                                                                    <Border Grid.Column="0" Classes="TagPill" Classes.Current="{Binding IsCurrent}"
-                                                                            MaxWidth="88" Margin="0,0,6,0">
-                                                                        <TextBlock Text="{Binding VersionId}" Classes="TagText" Classes.Current="{Binding IsCurrent}"
+                                                                    <Border Grid.Column="0" Classes="TagPill Version"
+                                                                            MaxWidth="80" Margin="0,0,6,0">
+                                                                        <TextBlock Text="{Binding VersionId}" Classes="TagText"
                                                                                    TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding VersionId}"/>
                                                                     </Border>
-                                                                    <Border Grid.Column="1" Classes="TagPill" Classes.Current="{Binding IsCurrent}"
-                                                                            HorizontalAlignment="Left">
-                                                                        <TextBlock Text="{Binding Loader}" Classes="TagText" Classes.Current="{Binding IsCurrent}"
+                                                                    <Border Grid.Column="1" Classes="TagPill"
+                                                                            Classes.Forge="{Binding IsForgeLoader}"
+                                                                            Classes.NeoForge="{Binding IsNeoForgeLoader}"
+                                                                            Classes.Fabric="{Binding IsFabricLoader}"
+                                                                            Classes.Quilt="{Binding IsQuiltLoader}"
+                                                                            Classes.OptiFine="{Binding IsOptiFineLoader}"
+                                                                            Margin="0,0,6,0"
+                                                                            IsVisible="{Binding ShowLoaderTag}">
+                                                                        <TextBlock Text="{Binding LoaderKind}" Classes="TagText"
+                                                                                   ToolTip.Tip="{Binding Loader}"/>
+                                                                    </Border>
+                                                                    <Border Grid.Column="2" Classes="TagPill Neutral"
+                                                                            HorizontalAlignment="Left"
+                                                                            IsVisible="{Binding HasLoaderVersion}">
+                                                                        <TextBlock Text="{Binding LoaderVersionText}" Classes="TagText"
                                                                                    TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Loader}"/>
                                                                     </Border>
                                                                 </Grid>
@@ -729,32 +742,43 @@
                                                                    FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}"
                                                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
 
-                                                        <!-- tag 自己成列（稿子 .inst-row .tags{width:290px;flex:0 0 290px}、左对齐），
-                                                             不然名字短的时候这排会往左跑，行与行之间对不齐。
-                                                             版本 Auto（封顶 88）、加载器吃剩余宽度；超长省略，悬停看完整文本。 -->
-                                                        <Grid Grid.Column="2" Width="290" Margin="14,0,0,0" VerticalAlignment="Center">
+                                                        <!-- tag 自己成列（左对齐）：版本 + 加载器 + 加载器版本 + 模组数量。 -->
+                                                        <Grid Grid.Column="2" Width="300" Margin="14,0,0,0" VerticalAlignment="Center">
                                                             <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto"/>
                                                                 <ColumnDefinition Width="Auto"/>
                                                                 <ColumnDefinition Width="*"/>
                                                                 <ColumnDefinition Width="Auto"/>
                                                             </Grid.ColumnDefinitions>
-                                                            <Border Grid.Column="0" Classes="TagPill" Classes.Current="{Binding IsCurrent}"
-                                                                    MaxWidth="88" Margin="0,0,6,0">
-                                                                <TextBlock Text="{Binding VersionId}" Classes="TagText" Classes.Current="{Binding IsCurrent}"
+                                                            <Border Grid.Column="0" Classes="TagPill Version"
+                                                                    MaxWidth="80" Margin="0,0,6,0">
+                                                                <TextBlock Text="{Binding VersionId}" Classes="TagText"
                                                                            TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding VersionId}"/>
                                                             </Border>
-                                                            <Border Grid.Column="1" Classes="TagPill" Classes.Current="{Binding IsCurrent}"
-                                                                    HorizontalAlignment="Left" Margin="0,0,6,0">
-                                                                <TextBlock Text="{Binding Loader}" Classes="TagText" Classes.Current="{Binding IsCurrent}"
+                                                            <Border Grid.Column="1" Classes="TagPill"
+                                                                    Classes.Forge="{Binding IsForgeLoader}"
+                                                                    Classes.NeoForge="{Binding IsNeoForgeLoader}"
+                                                                    Classes.Fabric="{Binding IsFabricLoader}"
+                                                                    Classes.Quilt="{Binding IsQuiltLoader}"
+                                                                    Classes.OptiFine="{Binding IsOptiFineLoader}"
+                                                                    Margin="0,0,6,0"
+                                                                    IsVisible="{Binding ShowLoaderTag}">
+                                                                <TextBlock Text="{Binding LoaderKind}" Classes="TagText"
+                                                                           ToolTip.Tip="{Binding Loader}"/>
+                                                            </Border>
+                                                            <Border Grid.Column="2" Classes="TagPill Neutral"
+                                                                    HorizontalAlignment="Left" Margin="0,0,6,0"
+                                                                    IsVisible="{Binding HasLoaderVersion}">
+                                                                <TextBlock Text="{Binding LoaderVersionText}" Classes="TagText"
                                                                            TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Loader}"/>
                                                             </Border>
-                                                            <!-- 「N 模组」只在装了模组时出现：空 tag 是噪声，原版实例不需要被提醒自己是原版。 -->
-                                                            <Border Grid.Column="2" Classes="TagPill" Classes.Current="{Binding IsCurrent}"
+                                                            <!-- 「N 模组」只在装了模组时出现；原版不显示多余的加载器/模组 tag。 -->
+                                                            <Border Grid.Column="3" Classes="TagPill Neutral"
                                                                     IsVisible="{Binding HasMods}">
                                                                 <StackPanel Orientation="Horizontal" Spacing="4">
                                                                     <materialIcons:MaterialIcon Kind="CubeOutline" Width="12" Height="12"
-                                                                                                Classes="TagIcon" Classes.Current="{Binding IsCurrent}" VerticalAlignment="Center"/>
-                                                                    <TextBlock Text="{Binding ModCountText}" Classes="TagText" Classes.Current="{Binding IsCurrent}"/>
+                                                                                                Classes="TagIcon" VerticalAlignment="Center"/>
+                                                                    <TextBlock Text="{Binding ModCountText}" Classes="TagText"/>
                                                                 </StackPanel>
                                                             </Border>
                                                         </Grid>
@@ -927,7 +951,7 @@
                                                 <materialIcons:MaterialIcon Kind="CubeOutline" Width="16" Height="16" VerticalAlignment="Center"/>
                                                 <TextBlock Text="模组" VerticalAlignment="Center"/>
                                             </StackPanel>
-                                            <Border Grid.Column="2" Classes="TagPill" Padding="6,1"
+                                            <Border Grid.Column="2" Classes="TagPill Neutral" Padding="6,0"
                                                     IsVisible="{Binding HasEditingMods}">
                                                 <TextBlock Text="{Binding EditingMods.Count}" Classes="TagText"/>
                                             </Border>
@@ -943,7 +967,7 @@
                                                 <materialIcons:MaterialIcon Kind="PaletteOutline" Width="16" Height="16" VerticalAlignment="Center"/>
                                                 <TextBlock Text="资源包" VerticalAlignment="Center"/>
                                             </StackPanel>
-                                            <Border Grid.Column="2" Classes="TagPill" Padding="6,1"
+                                            <Border Grid.Column="2" Classes="TagPill Neutral" Padding="6,0"
                                                     IsVisible="{Binding HasEditingResourcePacks}">
                                                 <TextBlock Text="{Binding EditingResourcePacks.Count}" Classes="TagText"/>
                                             </Border>
@@ -959,7 +983,7 @@
                                                 <materialIcons:MaterialIcon Kind="Earth" Width="16" Height="16" VerticalAlignment="Center"/>
                                                 <TextBlock Text="世界" VerticalAlignment="Center"/>
                                             </StackPanel>
-                                            <Border Grid.Column="2" Classes="TagPill" Padding="6,1"
+                                            <Border Grid.Column="2" Classes="TagPill Neutral" Padding="6,0"
                                                     IsVisible="{Binding HasEditingWorlds}">
                                                 <TextBlock Text="{Binding EditingWorlds.Count}" Classes="TagText"/>
                                             </Border>
@@ -1343,7 +1367,7 @@
                                                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                                                         <TextBlock Text="{Binding DisplayName}" FontSize="13" FontWeight="Medium"
                                                                                    Foreground="{DynamicResource ForegroundBrush}" TextTrimming="CharacterEllipsis"/>
-                                                                        <Border Classes="TagPill" Padding="6,1" VerticalAlignment="Center"
+                                                                        <Border Classes="TagPill Neutral" Padding="6,0" VerticalAlignment="Center"
                                                                                 IsVisible="{Binding HasModVersion}">
                                                                             <TextBlock Text="{Binding ModVersionText}" Classes="TagText"/>
                                                                         </Border>

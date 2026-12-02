@@ -30,6 +30,29 @@ public partial class InstanceModel : ObservableObject
     /// </summary>
     public string LoaderKind => Loader.Split(' ')[0];
 
+    /// <summary>加载器版本号部分（从首个空格后提取）；原版或无版本号时为空串。</summary>
+    public string LoaderVersionText
+    {
+        get
+        {
+            var idx = Loader.IndexOf(' ');
+            return idx >= 0 && idx + 1 < Loader.Length ? Loader[(idx + 1)..].Trim() : "";
+        }
+    }
+
+    /// <summary>原版实例不展示加载器 tag，避免冗余提醒。</summary>
+    public bool ShowLoaderTag => !string.Equals(LoaderKind, "原版", StringComparison.Ordinal) && LoaderKind.Length > 0;
+
+    public bool HasLoaderVersion => ShowLoaderTag && LoaderVersionText.Length > 0;
+
+    public string LoaderColorKey => LoaderKind.ToLowerInvariant();
+
+    public bool IsForgeLoader => LoaderColorKey == "forge";
+    public bool IsNeoForgeLoader => LoaderColorKey == "neoforge";
+    public bool IsFabricLoader => LoaderColorKey == "fabric";
+    public bool IsQuiltLoader => LoaderColorKey == "quilt";
+    public bool IsOptiFineLoader => LoaderColorKey == "optifine";
+
     /// <summary>列表模式那颗「N 模组」tag；没装模组就不摆，空 tag 是噪声。</summary>
     public bool HasMods => Source.ModCount > 0;
 
@@ -89,6 +112,15 @@ public partial class InstanceModel : ObservableObject
         OnPropertyChanged(nameof(VersionId));
         OnPropertyChanged(nameof(Loader));
         OnPropertyChanged(nameof(LoaderKind));
+        OnPropertyChanged(nameof(LoaderVersionText));
+        OnPropertyChanged(nameof(ShowLoaderTag));
+        OnPropertyChanged(nameof(HasLoaderVersion));
+        OnPropertyChanged(nameof(LoaderColorKey));
+        OnPropertyChanged(nameof(IsForgeLoader));
+        OnPropertyChanged(nameof(IsNeoForgeLoader));
+        OnPropertyChanged(nameof(IsFabricLoader));
+        OnPropertyChanged(nameof(IsQuiltLoader));
+        OnPropertyChanged(nameof(IsOptiFineLoader));
         OnPropertyChanged(nameof(HasMods));
         OnPropertyChanged(nameof(ModCountText));
         OnPropertyChanged(nameof(LastPlayedText));

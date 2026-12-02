@@ -569,39 +569,69 @@
     <!-- 实例卡上的 tag（版本 / 加载器 / 模组数）。稿子改成了"有底的胶囊"：
          半透明白底 + 更亮一档的描边，压在卡片底色上才分得出层；圆角按稿子的 6 而不是半高，
          所以它不是药丸而是圆角方块。当前卡的那一份要再亮一档，用 IsCurrent 的数据触发。 -->
-    <Style x:Key="TagPillStyle" TargetType="{x:Type Border}">
+    <!-- 全局 Tag 规范：实心饱和底色 + 纯白字、无描边；圆角 6、高 22（紧凑列表用 19/圆角 5），所有页面共用同一套语义样式。 -->
+    <Style x:Key="TagBaseStyle" TargetType="{x:Type Border}">
         <Setter Property="Height" Value="22" />
         <Setter Property="Padding" Value="8,0" />
         <Setter Property="CornerRadius" Value="6" />
-        <Setter Property="Background" Value="{DynamicResource TagPillBgBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource TagPillBorderBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Background" Value="{DynamicResource TagNeutralBgBrush}" />
         <Setter Property="VerticalAlignment" Value="Center" />
-        <Style.Triggers>
-            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
-                <Setter Property="Background" Value="{DynamicResource InstCurrentTagBgBrush}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource InstCurrentTagBorderBrush}" />
-            </DataTrigger>
-        </Style.Triggers>
+    </Style>
+    <Style x:Key="TagCompactStyle" TargetType="{x:Type Border}" BasedOn="{StaticResource TagBaseStyle}">
+        <Setter Property="Height" Value="19" />
+        <Setter Property="Padding" Value="7,0" />
+        <Setter Property="CornerRadius" Value="5" />
     </Style>
     <Style x:Key="TagTextStyle" TargetType="{x:Type TextBlock}">
-        <!-- 稿子 .inst .badge{font-size:11.5px} -->
         <Setter Property="FontSize" Value="11.5" />
-        <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="{DynamicResource TagForegroundBrush}" />
         <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="TagCompactTextStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource TagTextStyle}">
+        <Setter Property="FontSize" Value="10.5" />
+    </Style>
+    <Style x:Key="TagIconStyle" TargetType="{x:Type materialIcons:MaterialIcon}">
+        <Setter Property="Foreground" Value="{DynamicResource TagForegroundBrush}" />
+    </Style>
+    <Style x:Key="TagVersionStyle" TargetType="{x:Type Border}" BasedOn="{StaticResource TagBaseStyle}">
+        <Setter Property="Background" Value="{DynamicResource TagVersionBgBrush}" />
+    </Style>
+    <Style x:Key="TagNeutralStyle" TargetType="{x:Type Border}" BasedOn="{StaticResource TagBaseStyle}">
+        <Setter Property="Background" Value="{DynamicResource TagNeutralBgBrush}" />
+    </Style>
+    <Style x:Key="TagInstanceLoaderStyle" TargetType="{x:Type Border}" BasedOn="{StaticResource TagBaseStyle}">
+        <Setter Property="Background" Value="{DynamicResource TagNeutralBgBrush}" />
         <Style.Triggers>
-            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
-                <Setter Property="Foreground" Value="{DynamicResource InstCurrentTagFgBrush}" />
+            <DataTrigger Binding="{Binding LoaderColorKey}" Value="forge">
+                <Setter Property="Background" Value="{DynamicResource TagForgeBgBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding LoaderColorKey}" Value="neoforge">
+                <Setter Property="Background" Value="{DynamicResource TagNeoForgeBgBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding LoaderColorKey}" Value="fabric">
+                <Setter Property="Background" Value="{DynamicResource TagFabricBgBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding LoaderColorKey}" Value="quilt">
+                <Setter Property="Background" Value="{DynamicResource TagQuiltBgBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding LoaderColorKey}" Value="optifine">
+                <Setter Property="Background" Value="{DynamicResource TagOptiFineBgBrush}" />
             </DataTrigger>
         </Style.Triggers>
     </Style>
-    <!-- 模组 tag 里的小方块：图标和文字是兄弟，没有 TextBlock 祖先可借前景色，
-         所以单独挂一份与 TagText 同规则的样式。 -->
-    <Style x:Key="TagIconStyle" TargetType="{x:Type materialIcons:MaterialIcon}">
-        <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
+    <Style x:Key="TagInstallLoaderStyle" TargetType="{x:Type Border}" BasedOn="{StaticResource TagBaseStyle}">
+        <Setter Property="Background" Value="{DynamicResource TagNeutralBgBrush}" />
         <Style.Triggers>
-            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
-                <Setter Property="Foreground" Value="{DynamicResource InstCurrentTagFgBrush}" />
+            <DataTrigger Binding="{Binding InstallLoaderKind}" Value="forge">
+                <Setter Property="Background" Value="{DynamicResource TagForgeBgBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding InstallLoaderKind}" Value="neoforge">
+                <Setter Property="Background" Value="{DynamicResource TagNeoForgeBgBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding InstallLoaderKind}" Value="fabric">
+                <Setter Property="Background" Value="{DynamicResource TagFabricBgBrush}" />
             </DataTrigger>
         </Style.Triggers>
     </Style>
@@ -1081,51 +1111,27 @@
         </Style.Triggers>
     </Style>
 
-    <!-- 行内 tag：高 19、圆角 5、描边框。 -->
-    <Style x:Key="DlTagStyle" TargetType="{x:Type Border}">
-        <Setter Property="Height" Value="19" />
-        <Setter Property="Padding" Value="7,0" />
-        <Setter Property="CornerRadius" Value="5" />
-        <Setter Property="Background" Value="#08FFFFFF" />
-        <Setter Property="BorderBrush" Value="#26262b" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="VerticalAlignment" Value="Center" />
+    <!-- 下载列表紧凑行内 tag：继承全局 TagCompactStyle / TagCompactTextStyle（实心白字）。 -->
+    <Style x:Key="DlTagStyle" TargetType="{x:Type Border}" BasedOn="{StaticResource TagCompactStyle}">
+        <Setter Property="Background" Value="{DynamicResource TagNeutralBgBrush}" />
     </Style>
-    <Style x:Key="DlTagAccentStyle" TargetType="{x:Type Border}" BasedOn="{StaticResource DlTagStyle}">
-        <Setter Property="Background" Value="#0FFFFFFF" />
-        <Setter Property="BorderBrush" Value="#29FFFFFF" />
+    <Style x:Key="DlTagAccentStyle" TargetType="{x:Type Border}" BasedOn="{StaticResource TagCompactStyle}">
+        <Setter Property="Background" Value="{DynamicResource TagLatestBgBrush}" />
     </Style>
-    <Style x:Key="DlTagTextStyle" TargetType="{x:Type TextBlock}">
-        <Setter Property="FontSize" Value="10.5" />
-        <Setter Property="Foreground" Value="#a1a1aa" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-    <Style x:Key="DlTagAccentTextStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource DlTagTextStyle}">
-        <Setter Property="Foreground" Value="#fafafa" />
-    </Style>
-    <!-- 快照 tag 是暖色、愚人节是粉色；远古沿用默认灰，读起来更像"年代久远"而不是另一类内容。 -->
-    <Style x:Key="DlKindTagStyle" TargetType="{x:Type Border}" BasedOn="{StaticResource DlTagStyle}">
+    <Style x:Key="DlTagTextStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource TagCompactTextStyle}" />
+    <Style x:Key="DlTagAccentTextStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource TagCompactTextStyle}" />
+    <Style x:Key="DlKindTagStyle" TargetType="{x:Type Border}" BasedOn="{StaticResource TagCompactStyle}">
+        <Setter Property="Background" Value="{DynamicResource TagNeutralBgBrush}" />
         <Style.Triggers>
             <DataTrigger Binding="{Binding Kind}" Value="snapshot">
-                <Setter Property="Background" Value="#14FBBF24" />
-                <Setter Property="BorderBrush" Value="#52FBBF24" />
+                <Setter Property="Background" Value="{DynamicResource TagSnapshotBgBrush}" />
             </DataTrigger>
             <DataTrigger Binding="{Binding Kind}" Value="april">
-                <Setter Property="Background" Value="#14F472B6" />
-                <Setter Property="BorderBrush" Value="#52F472B6" />
+                <Setter Property="Background" Value="{DynamicResource TagAprilBgBrush}" />
             </DataTrigger>
         </Style.Triggers>
     </Style>
-    <Style x:Key="DlKindTagTextStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource DlTagTextStyle}">
-        <Style.Triggers>
-            <DataTrigger Binding="{Binding Kind}" Value="snapshot">
-                <Setter Property="Foreground" Value="#fbbf24" />
-            </DataTrigger>
-            <DataTrigger Binding="{Binding Kind}" Value="april">
-                <Setter Property="Foreground" Value="#f472b6" />
-            </DataTrigger>
-        </Style.Triggers>
-    </Style>
+    <Style x:Key="DlKindTagTextStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource TagCompactTextStyle}" />
 
     <!-- 右下角下载任务：40 的圆，图标是深色。投影由宿主里单独一层模糊承担。 -->
     <Style x:Key="DlFabStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
@@ -1148,15 +1154,14 @@
         </Style.Triggers>
     </Style>
 
-    <!-- 安装弹窗：左上角那颗可点的图标、加载器格子、右侧版本行。
-         图标本身不套边框/底壳（方块就是方块）；只有鼠标悬上去时给一层淡底，说明它能点。 -->
+    <!-- 安装弹窗：左上角可点图标、4 选 1 加载器格、下拉版本行与底部 Tag。 -->
     <Style x:Key="DlIconBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Width" Value="46" />
-        <Setter Property="Height" Value="46" />
+        <Setter Property="Width" Value="40" />
+        <Setter Property="Height" Value="40" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="neg:Negi.CornerRadius" Value="12" />
+        <Setter Property="neg:Negi.CornerRadius" Value="10" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Focusable" Value="False" />
@@ -1172,48 +1177,49 @@
     <Style x:Key="DlNameBoxStyle" TargetType="{x:Type TextBox}" BasedOn="{StaticResource {x:Type TextBox}}">
         <Setter Property="Height" Value="28" />
         <Setter Property="MinHeight" Value="28" />
-        <Setter Property="Padding" Value="6,0" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Padding" Value="8,0" />
+        <Setter Property="Background" Value="#0FFFFFFF" />
+        <Setter Property="BorderBrush" Value="{DynamicResource RingBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Foreground" Value="#fafafa" />
+        <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="neg:Negi.CornerRadius" Value="6" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Style.Triggers>
-            <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#0DFFFFFF" />
-            </Trigger>
-            <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                <Setter Property="Background" Value="#0FFFFFFF" />
-                <Setter Property="BorderBrush" Value="#52525b" />
-            </Trigger>
-        </Style.Triggers>
     </Style>
 
     <Style x:Key="DlLoaderTileStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Height" Value="64" />
-        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="Padding" Value="6,8" />
         <Setter Property="neg:Negi.CornerRadius" Value="11" />
-        <Setter Property="Background" Value="#09090b" />
-        <Setter Property="BorderBrush" Value="#26262b" />
+        <Setter Property="Background" Value="{DynamicResource AppBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderLineBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Foreground" Value="#fafafa" />
+        <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Focusable" Value="False" />
-        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#1c1c21" />
-                <Setter Property="BorderBrush" Value="#52525b" />
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource RingBrush}" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
-                <Setter Property="Background" Value="#1c1c21" />
-                <Setter Property="BorderBrush" Value="#8DFAFAFA" />
+                <Setter Property="Background" Value="{DynamicResource InstCurrentBgBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource InstCurrentBorderBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundBrush}" />
             </Trigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="neg:Negi.On" Value="True" />
+                    <Condition Property="IsMouseOver" Value="True" />
+                </MultiTrigger.Conditions>
+                <Setter Property="Background" Value="{DynamicResource InstCurrentHoverBgBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource InstCurrentBorderBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundBrush}" />
+            </MultiTrigger>
         </Style.Triggers>
     </Style>
 
