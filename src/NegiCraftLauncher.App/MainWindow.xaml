@@ -808,19 +808,28 @@
                                                             <!-- 名字自己截断，吃满中间列可用宽度再省略；整张卡反色即选中态。 -->
                                                             <TextBlock Text="{Binding Name}" Style="{StaticResource InstNameTextStyle}" FontWeight="SemiBold" FontSize="14"
                                                                        TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                                            <!-- tag 行：版本 Auto（封顶 88）、加载器吃剩余宽度；超长都走省略号，悬停看完整文本。 -->
+                                                            <!-- tag 行：统一规范（版本绿 + 加载器种类分色 + 加载器版本灰；原版仅显示版本）。 -->
                                                             <Grid Margin="0,0,4,0">
                                                                 <Grid.ColumnDefinitions>
                                                                     <ColumnDefinition Width="Auto" />
+                                                                    <ColumnDefinition Width="Auto" />
                                                                     <ColumnDefinition Width="*" />
                                                                 </Grid.ColumnDefinitions>
-                                                                <Border Grid.Column="0" Style="{StaticResource TagPillStyle}"
-                                                                        MaxWidth="88" Margin="0,0,6,0">
+                                                                <Border Grid.Column="0" Style="{StaticResource TagVersionStyle}"
+                                                                        MaxWidth="80" Margin="0,0,6,0">
                                                                     <TextBlock Text="{Binding VersionId}" Style="{StaticResource TagTextStyle}"
                                                                                TextTrimming="CharacterEllipsis" ToolTip="{Binding VersionId}" />
                                                                 </Border>
-                                                                <Border Grid.Column="1" Style="{StaticResource TagPillStyle}" HorizontalAlignment="Left">
-                                                                    <TextBlock Text="{Binding Loader}" Style="{StaticResource TagTextStyle}"
+                                                                <Border Grid.Column="1" Style="{StaticResource TagInstanceLoaderStyle}"
+                                                                        Margin="0,0,6,0"
+                                                                        Visibility="{Binding ShowLoaderTag, Converter={StaticResource BoolToVis}}">
+                                                                    <TextBlock Text="{Binding LoaderKind}" Style="{StaticResource TagTextStyle}"
+                                                                               ToolTip="{Binding Loader}" />
+                                                                </Border>
+                                                                <Border Grid.Column="2" Style="{StaticResource TagNeutralStyle}"
+                                                                        HorizontalAlignment="Left"
+                                                                        Visibility="{Binding HasLoaderVersion, Converter={StaticResource BoolToVis}}">
+                                                                    <TextBlock Text="{Binding LoaderVersionText}" Style="{StaticResource TagTextStyle}"
                                                                                TextTrimming="CharacterEllipsis" ToolTip="{Binding Loader}" />
                                                                 </Border>
                                                             </Grid>
@@ -929,27 +938,33 @@
                                                                    FontSize="13.5" FontWeight="SemiBold"
                                                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
 
-                                                        <!-- tag 自己成列（稿子 .inst-row .tags{width:290px;flex:0 0 290px}、左对齐），
-                                                             不然名字短的时候这排会往左跑，行与行之间对不齐。
-                                                             版本 Auto（封顶 88）、加载器吃剩余宽度；超长省略，悬停看完整文本。 -->
-                                                        <Grid Grid.Column="2" Width="290" Margin="14,0,0,0" VerticalAlignment="Center">
+                                                        <!-- tag 自己成列（左对齐）：版本 + 加载器 + 加载器版本 + 模组数量。 -->
+                                                        <Grid Grid.Column="2" Width="300" Margin="14,0,0,0" VerticalAlignment="Center">
                                                             <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
                                                                 <ColumnDefinition Width="Auto" />
                                                                 <ColumnDefinition Width="*" />
                                                                 <ColumnDefinition Width="Auto" />
                                                             </Grid.ColumnDefinitions>
-                                                            <Border Grid.Column="0" Style="{StaticResource TagPillStyle}"
-                                                                    MaxWidth="88" Margin="0,0,6,0">
+                                                            <Border Grid.Column="0" Style="{StaticResource TagVersionStyle}"
+                                                                    MaxWidth="80" Margin="0,0,6,0">
                                                                 <TextBlock Text="{Binding VersionId}" Style="{StaticResource TagTextStyle}"
                                                                            TextTrimming="CharacterEllipsis" ToolTip="{Binding VersionId}" />
                                                             </Border>
-                                                            <Border Grid.Column="1" Style="{StaticResource TagPillStyle}"
-                                                                    HorizontalAlignment="Left" Margin="0,0,6,0">
-                                                                <TextBlock Text="{Binding Loader}" Style="{StaticResource TagTextStyle}"
+                                                            <Border Grid.Column="1" Style="{StaticResource TagInstanceLoaderStyle}"
+                                                                    Margin="0,0,6,0"
+                                                                    Visibility="{Binding ShowLoaderTag, Converter={StaticResource BoolToVis}}">
+                                                                <TextBlock Text="{Binding LoaderKind}" Style="{StaticResource TagTextStyle}"
+                                                                           ToolTip="{Binding Loader}" />
+                                                            </Border>
+                                                            <Border Grid.Column="2" Style="{StaticResource TagNeutralStyle}"
+                                                                    HorizontalAlignment="Left" Margin="0,0,6,0"
+                                                                    Visibility="{Binding HasLoaderVersion, Converter={StaticResource BoolToVis}}">
+                                                                <TextBlock Text="{Binding LoaderVersionText}" Style="{StaticResource TagTextStyle}"
                                                                            TextTrimming="CharacterEllipsis" ToolTip="{Binding Loader}" />
                                                             </Border>
-                                                            <!-- 「N 模组」只在装了模组时出现：空 tag 是噪声，原版实例不需要被提醒自己是原版。 -->
-                                                            <Border Grid.Column="2" Style="{StaticResource TagPillStyle}"
+                                                            <!-- 「N 模组」只在装了模组时出现；原版不显示多余的加载器/模组 tag。 -->
+                                                            <Border Grid.Column="3" Style="{StaticResource TagNeutralStyle}"
                                                                     Visibility="{Binding HasMods, Converter={StaticResource BoolToVis}}">
                                                                 <neg:NegiStackPanel Orientation="Horizontal" Spacing="4">
                                                                     <materialIcons:MaterialIcon Kind="CubeOutline" Width="12" Height="12"
@@ -1138,7 +1153,7 @@
                                                 <materialIcons:MaterialIcon Kind="CubeOutline" Width="16" Height="16" VerticalAlignment="Center" />
                                                 <TextBlock Text="模组" VerticalAlignment="Center" />
                                             </neg:NegiStackPanel>
-                                            <Border Grid.Column="2" Style="{StaticResource TagPillStyle}" Padding="6,1"
+                                            <Border Grid.Column="2" Style="{StaticResource TagNeutralStyle}" Padding="6,0"
                                                     Visibility="{Binding EditingMods.Count, Converter={StaticResource BoolToVis}}">
                                                 <TextBlock Text="{Binding EditingMods.Count}" Style="{StaticResource TagTextStyle}" />
                                             </Border>
@@ -1154,7 +1169,7 @@
                                                 <materialIcons:MaterialIcon Kind="PaletteOutline" Width="16" Height="16" VerticalAlignment="Center" />
                                                 <TextBlock Text="资源包" VerticalAlignment="Center" />
                                             </neg:NegiStackPanel>
-                                            <Border Grid.Column="2" Style="{StaticResource TagPillStyle}" Padding="6,1"
+                                            <Border Grid.Column="2" Style="{StaticResource TagNeutralStyle}" Padding="6,0"
                                                     Visibility="{Binding EditingResourcePacks.Count, Converter={StaticResource BoolToVis}}">
                                                 <TextBlock Text="{Binding EditingResourcePacks.Count}" Style="{StaticResource TagTextStyle}" />
                                             </Border>
@@ -1170,7 +1185,7 @@
                                                 <materialIcons:MaterialIcon Kind="Earth" Width="16" Height="16" VerticalAlignment="Center" />
                                                 <TextBlock Text="世界" VerticalAlignment="Center" />
                                             </neg:NegiStackPanel>
-                                            <Border Grid.Column="2" Style="{StaticResource TagPillStyle}" Padding="6,1"
+                                            <Border Grid.Column="2" Style="{StaticResource TagNeutralStyle}" Padding="6,0"
                                                     Visibility="{Binding EditingWorlds.Count, Converter={StaticResource BoolToVis}}">
                                                 <TextBlock Text="{Binding EditingWorlds.Count}" Style="{StaticResource TagTextStyle}" />
                                             </Border>
@@ -1576,7 +1591,7 @@
                                                                                     </Style>
                                                                                 </TextBlock.Style>
                                                                             </TextBlock>
-                                                                            <Border Style="{StaticResource TagPillStyle}" Padding="6,1"
+                                                                            <Border Style="{StaticResource TagNeutralStyle}" Padding="6,0"
                                                                                     VerticalAlignment="Center"
                                                                                     Visibility="{Binding HasModVersion, Converter={StaticResource BoolToVis}}">
                                                                                 <TextBlock Text="{Binding ModVersionText}" Style="{StaticResource TagTextStyle}" />
@@ -1961,16 +1976,8 @@
                                                                                    Text="{Binding JavaText}" />
                                                                     </Border>
                                                                 </neg:NegiStackPanel>
-                                                                <neg:NegiStackPanel Orientation="Horizontal" Spacing="7">
-                                                                    <TextBlock Text="{Binding ReleaseText}" FontSize="11.5"
-                                                                               Foreground="#a1a1aa" VerticalAlignment="Center" />
-                                                                    <Ellipse Width="3" Height="3" Fill="#a1a1aa" Opacity="0.45"
-                                                                             VerticalAlignment="Center"
-                                                                             Visibility="{Binding ShowKindTag, Converter={StaticResource BoolToVis}}" />
-                                                                    <TextBlock Text="{Binding KindLabel}" FontSize="11.5"
-                                                                               Foreground="#a1a1aa" VerticalAlignment="Center"
-                                                                               Visibility="{Binding ShowKindTag, Converter={StaticResource BoolToVis}}" />
-                                                                </neg:NegiStackPanel>
+                                                                <TextBlock Text="{Binding ReleaseText}" FontSize="11.5"
+                                                                           Foreground="#a1a1aa" />
                                                             </neg:NegiStackPanel>
 
                                                             <!-- 只为鼠标悬停准备的「下一步」暗示；点整行也是同一件事。 -->
@@ -2872,37 +2879,49 @@
             </Grid>
 
             <!-- ========================================== -->
-            <!-- 10.5 安装游戏：一屏搞定加载器、名字和图标      -->
+            <!-- 10.5 安装游戏：紧凑单栏、按需加载器版本与彩色 Tag -->
             <!-- ========================================== -->
-            <!-- 入口是下载列表里的整行。左半边挑加载器，右半边挑加载器版本；
-                 图标跟着加载器走，点一下可以换成任意预设（复用配置页那套方块）。 -->
             <Grid Panel.ZIndex="76" Visibility="{Binding IsInstallSheetOpen, Converter={StaticResource BoolToVis}}">
                 <Border Background="#9E000000" MouseLeftButtonDown="OnInstallBackdropMouseDown" />
 
-                <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Width="680" MaxHeight="660"
+                <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Width="468" MaxHeight="620"
                         Style="{StaticResource PopoverStyle}"
                         pop:Pop.Anchor="Center"
                         pop:Pop.IsOpen="{Binding IsInstallSheetOpen}">
-                    <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1"
+                    <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
                             CornerRadius="18" Effect="{StaticResource ShadowLg}" ClipToBounds="True">
-                        <Grid>
                         <neg:NegiGrid Rows="Auto * Auto">
-                            <!-- 头部：图标 + 「安装 名字」，名字就地可改 -->
-                            <Border Grid.Row="0" BorderBrush="#26262b" BorderThickness="0,0,0,1" Padding="16,14">
+                            <!-- 头部：图标 + 纯文本名称与铅笔编辑钮（点开才变成输入框） + 关闭 -->
+                            <Border Grid.Row="0" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1" Padding="16,12">
                                 <neg:NegiGrid Columns="Auto * Auto">
                                     <Button x:Name="InstallIconBtn" Grid.Column="0" Style="{StaticResource DlIconBtnStyle}"
                                             Command="{Binding OpenInstallIconPickerCommand}" ToolTip="更换图标">
                                         <Image Source="{Binding InstallIconBitmap, Converter={StaticResource PixelsToBitmap}}"
-                                               Width="34" Height="34"
+                                               Width="30" Height="30"
                                                RenderOptions.BitmapScalingMode="HighQuality" />
                                     </Button>
-                                    <neg:NegiGrid Grid.Column="1" Columns="Auto *" Margin="13,0,10,0"
-                                                  VerticalAlignment="Center">
-                                        <TextBlock Text="安装" FontSize="14" Foreground="#a1a1aa"
-                                                   VerticalAlignment="Center" />
-                                        <TextBox Grid.Column="1" Style="{StaticResource DlNameBoxStyle}"
+
+                                    <Grid Grid.Column="1" Margin="12,0,10,0" VerticalAlignment="Center">
+                                        <neg:NegiGrid Columns="Auto Auto" VerticalAlignment="Center"
+                                                      Visibility="{Binding IsEditingInstallName, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                                            <TextBlock Grid.Column="0" Text="{Binding InstallName}" FontSize="15" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource ForegroundBrush}" TextTrimming="CharacterEllipsis"
+                                                       MaxWidth="310" VerticalAlignment="Center" />
+                                            <Button Grid.Column="1" Style="{StaticResource IconBtnStyle}" Width="24" Height="24"
+                                                    Margin="6,0,0,0" VerticalAlignment="Center"
+                                                    Command="{Binding BeginEditInstallNameCommand}" ToolTip="编辑名称">
+                                                <materialIcons:MaterialIcon Kind="Pencil" Width="13" Height="13"
+                                                                            Foreground="{DynamicResource MutedForegroundBrush}" />
+                                            </Button>
+                                        </neg:NegiGrid>
+                                        <TextBox x:Name="InstallNameBox" Style="{StaticResource DlNameBoxStyle}"
+                                                 Visibility="{Binding IsEditingInstallName, Converter={StaticResource BoolToVis}}"
+                                                 IsVisibleChanged="OnInstallNameVisibleChanged"
+                                                 LostKeyboardFocus="OnInstallNameLostFocus"
+                                                 KeyDown="OnInstallNameKeyDown"
                                                  Text="{Binding InstallName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                    </neg:NegiGrid>
+                                    </Grid>
+
                                     <Button Grid.Column="2" Style="{StaticResource WinCtrlStyle}" Width="26" Height="26"
                                             neg:Negi.CornerRadius="7" VerticalAlignment="Center"
                                             Command="{Binding CloseInstallSheetCommand}" ToolTip="关闭">
@@ -2911,120 +2930,217 @@
                                 </neg:NegiGrid>
                             </Border>
 
-                            <!-- 身体：左加载器 / 右加载器版本 -->
-                            <Grid Grid.Row="1" Margin="18,16,18,18" MinHeight="252">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="220" />
-                                </Grid.ColumnDefinitions>
+                            <!-- 身体：4 选 1 横排加载器；选了模组加载器后才展开加载器版本下拉触发器 -->
+                            <neg:NegiStackPanel Grid.Row="1" Margin="18,14,18,16">
+                                <TextBlock Text="加载器" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource MutedForegroundBrush}"
+                                           Margin="0,0,0,8" />
+                                <ItemsControl ItemsSource="{Binding InstallLoaders}" Margin="0,0,-8,0">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Columns="4" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource DlLoaderTileStyle}"
+                                                    Margin="0,0,8,0" neg:Negi.On="{Binding IsSelected}"
+                                                    Command="{Binding DataContext.SelectInstallLoaderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding .}">
+                                                <neg:NegiStackPanel Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                    <Image Width="24" Height="24" HorizontalAlignment="Center"
+                                                           Source="{Binding Icon, Converter={StaticResource PixelsToBitmap}}"
+                                                           RenderOptions.BitmapScalingMode="HighQuality" />
+                                                    <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold"
+                                                               HorizontalAlignment="Center"
+                                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                                </neg:NegiStackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
 
-                                <neg:NegiStackPanel Grid.Column="0" Margin="0,0,18,0">
-                                    <TextBlock Text="加载器" FontSize="12" FontWeight="Medium" Foreground="#a1a1aa"
-                                               Margin="0,0,0,8" />
-                                    <ItemsControl ItemsSource="{Binding InstallLoaders}" Margin="0,2,0,0">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <UniformGrid Columns="2" />
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Button Style="{StaticResource DlLoaderTileStyle}"
-                                                        Margin="0,0,10,10" neg:Negi.On="{Binding IsSelected}"
-                                                        Command="{Binding DataContext.SelectInstallLoaderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                        CommandParameter="{Binding .}">
-                                                    <neg:NegiGrid Columns="Auto *">
-                                                        <Image Grid.Column="0" Width="30" Height="30" Margin="0,0,10,0"
-                                                               VerticalAlignment="Center"
-                                                               Source="{Binding Icon, Converter={StaticResource PixelsToBitmap}}"
-                                                               RenderOptions.BitmapScalingMode="HighQuality" />
-                                                        <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="13"
-                                                                   FontWeight="SemiBold" Foreground="#fafafa"
-                                                                   VerticalAlignment="Center" />
-                                                    </neg:NegiGrid>
-                                                </Button>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
+                                <neg:NegiStackPanel Margin="0,14,0,0"
+                                                    Visibility="{Binding HasInstallLoader, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="加载器版本" FontSize="12" FontWeight="Medium"
+                                               Foreground="{DynamicResource MutedForegroundBrush}" Margin="0,0,0,7" />
+                                    <Grid>
+                                        <Button x:Name="InstallLoaderVerBtn" Style="{StaticResource DlSelectStyle}"
+                                                Height="36" Padding="12,0,10,0" HorizontalAlignment="Stretch"
+                                                IsEnabled="{Binding CanSelectLoaderVersion}"
+                                                Command="{Binding ToggleInstallLoaderVerPopCommand}">
+                                            <neg:NegiGrid Columns="* Auto">
+                                                <neg:NegiStackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                    <materialIcons:MaterialIcon Kind="Loading" Width="14" Height="14"
+                                                                                Foreground="{DynamicResource ForegroundBrush}"
+                                                                                VerticalAlignment="Center"
+                                                                                RenderTransformOrigin="0.5,0.5"
+                                                                                Visibility="{Binding IsLoaderVersionsLoading, Converter={StaticResource BoolToVis}}">
+                                                        <materialIcons:MaterialIcon.RenderTransform>
+                                                            <RotateTransform Angle="0" />
+                                                        </materialIcons:MaterialIcon.RenderTransform>
+                                                        <materialIcons:MaterialIcon.Style>
+                                                            <Style TargetType="{x:Type materialIcons:MaterialIcon}">
+                                                                <Style.Triggers>
+                                                                    <Trigger Property="IsVisible" Value="True">
+                                                                        <Trigger.EnterActions>
+                                                                            <BeginStoryboard x:Name="LoaderSpinStoryboard">
+                                                                                <Storyboard RepeatBehavior="Forever">
+                                                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                                                                     From="0" To="360" Duration="0:0:0.85" />
+                                                                                </Storyboard>
+                                                                            </BeginStoryboard>
+                                                                        </Trigger.EnterActions>
+                                                                        <Trigger.ExitActions>
+                                                                            <StopStoryboard BeginStoryboardName="LoaderSpinStoryboard" />
+                                                                        </Trigger.ExitActions>
+                                                                    </Trigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </materialIcons:MaterialIcon.Style>
+                                                    </materialIcons:MaterialIcon>
+                                                    <TextBlock Text="{Binding InstallLoaderVerButtonText}"
+                                                               FontSize="13" VerticalAlignment="Center"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                </neg:NegiStackPanel>
+                                                <materialIcons:MaterialIcon Grid.Column="1" Kind="ChevronDown" Width="14" Height="14"
+                                                                            Foreground="{DynamicResource MutedForegroundBrush}"
+                                                                            VerticalAlignment="Center" Margin="8,0,0,0"
+                                                                            Visibility="{Binding IsLoaderVersionsLoading, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                            </neg:NegiGrid>
+                                        </Button>
+                                        <Border Height="3" VerticalAlignment="Bottom"
+                                                Margin="10,0,10,1" CornerRadius="1.5"
+                                                Background="#1FFFFFFF" ClipToBounds="True"
+                                                IsHitTestVisible="False"
+                                                Visibility="{Binding IsLoaderVersionsLoading, Converter={StaticResource BoolToVis}}">
+                                            <Border Width="136" Height="3" CornerRadius="1.5"
+                                                    Background="{DynamicResource ForegroundBrush}"
+                                                    HorizontalAlignment="Left">
+                                                <Border.RenderTransform>
+                                                    <TranslateTransform X="-136" />
+                                                </Border.RenderTransform>
+                                                <Border.Style>
+                                                    <Style TargetType="{x:Type Border}">
+                                                        <Style.Triggers>
+                                                            <Trigger Property="IsVisible" Value="True">
+                                                                <Trigger.EnterActions>
+                                                                    <BeginStoryboard x:Name="LoaderMarqueeStoryboard">
+                                                                        <Storyboard RepeatBehavior="Forever">
+                                                                            <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)">
+                                                                                <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="-136" />
+                                                                                <SplineDoubleKeyFrame KeyTime="0:0:1.15" Value="420" KeySpline="0.4,0,0.2,1" />
+                                                                                <DiscreteDoubleKeyFrame KeyTime="0:0:1.30" Value="420" />
+                                                                            </DoubleAnimationUsingKeyFrames>
+                                                                        </Storyboard>
+                                                                    </BeginStoryboard>
+                                                                </Trigger.EnterActions>
+                                                                <Trigger.ExitActions>
+                                                                    <StopStoryboard BeginStoryboardName="LoaderMarqueeStoryboard" />
+                                                                </Trigger.ExitActions>
+                                                            </Trigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                            </Border>
+                                        </Border>
+                                    </Grid>
                                 </neg:NegiStackPanel>
+                            </neg:NegiStackPanel>
 
-                                <Border Grid.Column="1" BorderBrush="#26262b" BorderThickness="1,0,0,0" Padding="18,0,0,0">
-                                    <neg:NegiGrid Rows="Auto Auto *">
-                                        <TextBlock Grid.Row="0" Text="加载器版本" FontSize="12" FontWeight="Medium"
-                                                   Foreground="#a1a1aa" />
-                                        <TextBlock Grid.Row="1" Text="{Binding LoaderVersionsHint}" FontSize="12"
-                                                   Foreground="#a1a1aa" Margin="0,6,0,0" TextWrapping="Wrap"
-                                                   Visibility="{Binding HasLoaderVersionsHint, Converter={StaticResource BoolToVis}}" />
-                                        <ScrollViewer Grid.Row="2" Margin="0,6,0,0" MaxHeight="280"
-                                                      VerticalScrollBarVisibility="Auto">
-                                            <ItemsControl ItemsSource="{Binding InstallLoaderVersions}">
-                                                <ItemsControl.ItemsPanel>
-                                                    <ItemsPanelTemplate>
-                                                        <neg:NegiStackPanel Spacing="2" />
-                                                    </ItemsPanelTemplate>
-                                                </ItemsControl.ItemsPanel>
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <Button Style="{StaticResource DlLoaderVerBtnStyle}"
-                                                                Content="{Binding Version}"
-                                                                neg:Negi.On="{Binding IsSelected}"
-                                                                Command="{Binding DataContext.SelectInstallLoaderVersionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                CommandParameter="{Binding .}" />
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </ScrollViewer>
-                                    </neg:NegiGrid>
-                                </Border>
-                            </Grid>
-
-                            <!-- 底部：一句话说清装到哪、装什么 -->
-                            <Border Grid.Row="2" BorderBrush="#26262b" BorderThickness="0,1,0,0" Padding="18,12">
+                            <!-- 底部：游戏版本 Tag + 加载器 Tag + 版本 Tag（原版只显示游戏版本） + 安装钮 -->
+                            <Border Grid.Row="2" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,1,0,0" Padding="18,12">
                                 <neg:NegiGrid Columns="* Auto">
-                                    <TextBlock Grid.Column="0" Text="{Binding InstallSummary}" FontSize="11.5"
-                                               Foreground="#a1a1aa" VerticalAlignment="Center"
-                                               TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+                                    <neg:NegiStackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                        <Border Style="{StaticResource TagVersionStyle}">
+                                            <TextBlock Style="{StaticResource TagTextStyle}" Text="{Binding InstallVersionId}" />
+                                        </Border>
+                                        <Border Style="{StaticResource TagInstallLoaderStyle}"
+                                                Visibility="{Binding HasInstallLoader, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Style="{StaticResource TagTextStyle}" Text="{Binding InstallLoaderLabel}" />
+                                        </Border>
+                                        <Border Style="{StaticResource TagNeutralStyle}"
+                                                Visibility="{Binding HasInstallLoaderVersion, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Style="{StaticResource TagTextStyle}" Text="{Binding InstallLoaderVersion}" />
+                                        </Border>
+                                    </neg:NegiStackPanel>
                                     <Button Grid.Column="1" Style="{StaticResource BtnSmPrimaryStyle}" Height="34"
-                                            Padding="16,0" Content="开始安装"
+                                            Padding="16,0" Content="安装"
                                             IsEnabled="{Binding CanConfirmInstall}"
                                             Command="{Binding ConfirmInstallCommand}" />
                                 </neg:NegiGrid>
                             </Border>
                         </neg:NegiGrid>
+                    </Border>
+                </Grid>
 
-                        <!-- 图标选择：和实例配置里那颗铅笔开的是同一块面板（50 的方块槽、7 列、
-                             无文字标签），只是挂在安装单的图标下面。宽高由格子自己撑开。点面板外面就收。 -->
-                        <Border Panel.ZIndex="1" Background="Transparent"
-                                MouseLeftButtonDown="OnInstallIconBackdropMouseDown"
-                                Visibility="{Binding IsInstallIconPickerOpen, Converter={StaticResource BoolToVis}}" />
-                        <Border Panel.ZIndex="2" Background="#18181b"
-                                BorderBrush="#26262b" BorderThickness="1"
-                                CornerRadius="12" Padding="8"
-                                HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16,80,0,0"
-                                Effect="{StaticResource ShadowLg}"
-                                Visibility="{Binding IsInstallIconPickerOpen, Converter={StaticResource BoolToVis}}">
-                            <ItemsControl ItemsSource="{Binding InstallIconPresets}">
+                <!-- 安装弹窗内图标选择浮层（置于弹窗裁剪外层，避免窄窗高度下裁切） -->
+                <Border Panel.ZIndex="1" Background="Transparent"
+                        MouseLeftButtonDown="OnInstallIconBackdropMouseDown"
+                        Visibility="{Binding IsInstallIconPickerOpen, Converter={StaticResource BoolToVis}}" />
+                <Grid Panel.ZIndex="2" HorizontalAlignment="Left" VerticalAlignment="Top"
+                      Style="{StaticResource PopoverStyle}"
+                      pop:Pop.Anchor="TopLeft"
+                      pop:Pop.Pin="Under"
+                      pop:Pop.PinGap="6"
+                      pop:Pop.Trigger="{Binding ElementName=InstallIconBtn}"
+                      pop:Pop.IsOpen="{Binding IsInstallIconPickerOpen}">
+                    <Border Width="316" Background="{DynamicResource ControlSurfaceBrush}"
+                            BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
+                            CornerRadius="12" Padding="10,8" Effect="{StaticResource ShadowLg}">
+                        <ItemsControl ItemsSource="{Binding InstallIconPresets}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="7" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource IconTileStyle}"
+                                            ToolTip="{Binding Name}"
+                                            neg:Negi.On="{Binding IsSelected}"
+                                            Command="{Binding DataContext.SetInstallIconPresetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            CommandParameter="{Binding .}">
+                                        <Image Source="{Binding Bitmap, Converter={StaticResource PixelsToBitmap}}"
+                                               Width="34" Height="34"
+                                               RenderOptions.BitmapScalingMode="HighQuality" />
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </Grid>
+
+                <!-- 加载器版本下拉浮层 -->
+                <Border Panel.ZIndex="1" Background="Transparent"
+                        MouseLeftButtonDown="OnInstallLoaderVerBackdropMouseDown"
+                        Visibility="{Binding IsInstallLoaderVerPopOpen, Converter={StaticResource BoolToVis}}" />
+                <Grid Panel.ZIndex="2" HorizontalAlignment="Left" VerticalAlignment="Top" Width="432"
+                      Style="{StaticResource PopoverStyle}"
+                      pop:Pop.Anchor="TopLeft"
+                      pop:Pop.Pin="Under"
+                      pop:Pop.PinGap="4"
+                      pop:Pop.Trigger="{Binding ElementName=InstallLoaderVerBtn}"
+                      pop:Pop.IsOpen="{Binding IsInstallLoaderVerPopOpen}">
+                    <Border Background="{DynamicResource ControlSurfaceBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
+                            CornerRadius="11" Padding="4" Effect="{StaticResource ShadowLg}">
+                        <ScrollViewer MaxHeight="200" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding InstallLoaderVersions}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
-                                        <UniformGrid Columns="7" />
+                                        <neg:NegiStackPanel Spacing="2" />
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Style="{StaticResource IconTileStyle}"
-                                                ToolTip="{Binding Name}"
+                                        <Button Style="{StaticResource DlLoaderVerBtnStyle}"
+                                                Content="{Binding Version}"
                                                 neg:Negi.On="{Binding IsSelected}"
-                                                Command="{Binding DataContext.SetInstallIconPresetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                CommandParameter="{Binding .}">
-                                            <Image Source="{Binding Bitmap, Converter={StaticResource PixelsToBitmap}}"
-                                                   Width="34" Height="34"
-                                                   RenderOptions.BitmapScalingMode="HighQuality" />
-                                        </Button>
+                                                Command="{Binding DataContext.SelectInstallLoaderVersionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding .}" />
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                        </Border>
-                        </Grid>
+                        </ScrollViewer>
                     </Border>
                 </Grid>
             </Grid>
