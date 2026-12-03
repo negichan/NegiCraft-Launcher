@@ -621,17 +621,32 @@
             </DataTrigger>
         </Style.Triggers>
     </Style>
-    <Style x:Key="TagInstallLoaderStyle" TargetType="{x:Type Border}" BasedOn="{StaticResource TagBaseStyle}">
+    <Style x:Key="TagInstallDynamicStyle" TargetType="{x:Type Border}" BasedOn="{StaticResource TagBaseStyle}">
         <Setter Property="Background" Value="{DynamicResource TagNeutralBgBrush}" />
         <Style.Triggers>
-            <DataTrigger Binding="{Binding InstallLoaderKind}" Value="forge">
+            <DataTrigger Binding="{Binding ColorKey}" Value="mc">
+                <Setter Property="Background" Value="{DynamicResource TagVersionBgBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding ColorKey}" Value="forge">
                 <Setter Property="Background" Value="{DynamicResource TagForgeBgBrush}" />
             </DataTrigger>
-            <DataTrigger Binding="{Binding InstallLoaderKind}" Value="neoforge">
+            <DataTrigger Binding="{Binding ColorKey}" Value="neoforge">
                 <Setter Property="Background" Value="{DynamicResource TagNeoForgeBgBrush}" />
             </DataTrigger>
-            <DataTrigger Binding="{Binding InstallLoaderKind}" Value="fabric">
+            <DataTrigger Binding="{Binding ColorKey}" Value="optifine">
+                <Setter Property="Background" Value="{DynamicResource TagOptiFineBgBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding ColorKey}" Value="fabric">
                 <Setter Property="Background" Value="{DynamicResource TagFabricBgBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding ColorKey}" Value="fabricapi">
+                <Setter Property="Background" Value="{DynamicResource TagFabricApiBgBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding ColorKey}" Value="quilt">
+                <Setter Property="Background" Value="{DynamicResource TagQuiltBgBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding ColorKey}" Value="qsl">
+                <Setter Property="Background" Value="{DynamicResource TagQslBgBrush}" />
             </DataTrigger>
         </Style.Triggers>
     </Style>
@@ -1189,9 +1204,9 @@
     </Style>
 
     <Style x:Key="DlLoaderTileStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Height" Value="64" />
+        <Setter Property="Height" Value="76" />
         <Setter Property="Padding" Value="6,8" />
-        <Setter Property="neg:Negi.CornerRadius" Value="11" />
+        <Setter Property="neg:Negi.CornerRadius" Value="10" />
         <Setter Property="Background" Value="{DynamicResource AppBackgroundBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource BorderLineBrush}" />
         <Setter Property="BorderThickness" Value="1" />
@@ -1199,12 +1214,17 @@
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Focusable" Value="False" />
-        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
                 <Setter Property="BorderBrush" Value="{DynamicResource RingBrush}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.4" />
+                <Setter Property="BorderBrush" Value="#3F3F46" />
+                <Setter Property="Cursor" Value="Arrow" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
                 <Setter Property="Background" Value="{DynamicResource InstCurrentBgBrush}" />
@@ -1221,6 +1241,168 @@
                 <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundBrush}" />
             </MultiTrigger>
         </Style.Triggers>
+    </Style>
+
+    <Style x:Key="DlTileSubTextStyle" TargetType="{x:Type TextBlock}">
+        <Setter Property="FontSize" Value="10" />
+        <Setter Property="Foreground" Value="{DynamicResource SubtleForegroundBrush}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                <Setter Property="Foreground" Value="#52525B" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="DlTileClearBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Width" Value="18" />
+        <Setter Property="Height" Value="18" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="#71717A" />
+        <Setter Property="neg:Negi.CornerRadius" Value="9" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="#2418181B" />
+                <Setter Property="Foreground" Value="#18181B" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="DlVersionComboItemStyle" TargetType="{x:Type ComboBoxItem}">
+        <Setter Property="Foreground" Value="#E4E4E7" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="10,7" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ComboBoxItem}">
+                    <Border x:Name="Bd"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="7"
+                            Padding="{TemplateBinding Padding}"
+                            Margin="0,1">
+                        <ContentPresenter VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#23232A" />
+                            <Setter Property="Foreground" Value="#FAFAFA" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#27272A" />
+                            <Setter Property="Foreground" Value="#FAFAFA" />
+                            <Setter Property="FontWeight" Value="SemiBold" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="DlVersionComboStyle" TargetType="{x:Type ComboBox}">
+        <Setter Property="Height" Value="34" />
+        <Setter Property="MaxDropDownHeight" Value="220" />
+        <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="ScrollViewer.CanContentScroll" Value="False" />
+        <Setter Property="ItemContainerStyle" Value="{StaticResource DlVersionComboItemStyle}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ComboBox}">
+                    <Grid>
+                        <ToggleButton x:Name="ToggleBtn"
+                                      IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                      Focusable="False"
+                                      ClickMode="Press">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="{x:Type ToggleButton}">
+                                    <Border x:Name="Box"
+                                            Height="34"
+                                            Background="{DynamicResource AppBackgroundBrush}"
+                                            BorderBrush="{DynamicResource BorderLineBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="9"
+                                            Padding="11,0,9,0">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <ContentPresenter x:Name="ContentSite" Grid.Column="0"
+                                                              IsHitTestVisible="False"
+                                                              TextElement.Foreground="{DynamicResource ForegroundBrush}"
+                                                              Content="{Binding SelectionBoxItem, RelativeSource={RelativeSource AncestorType=ComboBox}}"
+                                                              ContentTemplate="{Binding ItemTemplate, RelativeSource={RelativeSource AncestorType=ComboBox}}"
+                                                              VerticalAlignment="Center" />
+                                            <TextBlock x:Name="PlaceholderText" Grid.Column="0"
+                                                       Text="{Binding Tag, RelativeSource={RelativeSource AncestorType=ComboBox}}"
+                                                       FontSize="12.5"
+                                                       Foreground="{DynamicResource SubtleForegroundBrush}"
+                                                       VerticalAlignment="Center"
+                                                       IsHitTestVisible="False"
+                                                       Visibility="Collapsed" />
+                                            <materialIcons:MaterialIcon Grid.Column="1" Kind="ChevronDown"
+                                                                        Width="13" Height="13"
+                                                                        Foreground="{DynamicResource MutedForegroundBrush}"
+                                                                        VerticalAlignment="Center"
+                                                                        Margin="8,0,0,0" />
+                                        </Grid>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource AccentBrush}" />
+                                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource RingBrush}" />
+                                        </Trigger>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter TargetName="Box" Property="Opacity" Value="0.55" />
+                                        </Trigger>
+                                        <DataTrigger Binding="{Binding SelectedItem, RelativeSource={RelativeSource AncestorType=ComboBox}}" Value="{x:Null}">
+                                            <Setter TargetName="ContentSite" Property="Visibility" Value="Collapsed" />
+                                            <Setter TargetName="PlaceholderText" Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+
+                        <Popup x:Name="PART_Popup"
+                               Placement="Bottom"
+                               VerticalOffset="4"
+                               IsOpen="{TemplateBinding IsDropDownOpen}"
+                               AllowsTransparency="True"
+                               Focusable="False"
+                               StaysOpen="False"
+                               PopupAnimation="Fade">
+                            <Border Background="#141418"
+                                    BorderBrush="{DynamicResource BorderLineBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="11"
+                                    Padding="4"
+                                    MinWidth="{TemplateBinding ActualWidth}"
+                                    MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                                    Effect="{StaticResource ShadowLg}">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                              HorizontalScrollBarVisibility="Disabled"
+                                              SnapsToDevicePixels="True">
+                                    <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained" />
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <Style x:Key="DlLoaderVerBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
