@@ -9,6 +9,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using NegiCraftLauncher.Pet;
 using NegiCraftLauncher.Raster;
@@ -603,8 +604,82 @@ public partial class MainWindow : Window
     private void OnInstallIconBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
         _vm?.CloseInstallIconPickerCommand.Execute(null);
 
-    private void OnInstallLoaderVerBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
-        _vm?.CloseInstallLoaderVerPopCommand.Execute(null);
+    private void OnTileSubTextLoaded(object sender, RoutedEventArgs e) =>
+        ScheduleTileSubMarquee(sender as TextBlock);
+
+    private void OnTileSubTextSizeChanged(object sender, SizeChangedEventArgs e) =>
+        ScheduleTileSubMarquee(sender as TextBlock);
+
+    private void OnTileSubTextUpdated(object? sender, System.Windows.Data.DataTransferEventArgs e) =>
+        ScheduleTileSubMarquee(sender as TextBlock);
+
+    private void OnTileSubClipSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is Grid clip && VisualTreeHelper.GetChildrenCount(clip) > 0 &&
+            VisualTreeHelper.GetChild(clip, 0) is TextBlock tb)
+        {
+            ScheduleTileSubMarquee(tb);
+        }
+    }
+
+    private void ScheduleTileSubMarquee(TextBlock? tb)
+    {
+        if (tb is null || !tb.IsLoaded) return;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => UpdateTileSubMarquee(tb));
+    }
+
+    private static void UpdateTileSubMarquee(TextBlock tb)
+    {
+        if (!tb.IsLoaded || VisualTreeHelper.GetParent(tb) is not FrameworkElement clip)
+        {
+            return;
+        }
+
+        if (clip.ActualWidth <= 0 || tb.ActualWidth <= 0) return;
+
+        var overflow = tb.ActualWidth - clip.ActualWidth;
+        if (overflow <= 1.0)
+        {
+            tb.HorizontalAlignment = HorizontalAlignment.Center;
+            tb.Tag = null;
+            if (tb.RenderTransform is TranslateTransform existing && !existing.IsFrozen)
+            {
+                existing.BeginAnimation(TranslateTransform.XProperty, null);
+                existing.X = 0;
+            }
+            return;
+        }
+
+        var rounded = Math.Ceiling(overflow + 4.0);
+        tb.HorizontalAlignment = HorizontalAlignment.Left;
+        if (tb.Tag is double prev && Math.Abs(prev - rounded) < 0.5 &&
+            tb.RenderTransform is TranslateTransform current && !current.IsFrozen)
+        {
+            return;
+        }
+
+        tb.Tag = rounded;
+        if (tb.RenderTransform is not TranslateTransform transform || transform.IsFrozen)
+        {
+            transform = new TranslateTransform(0, 0);
+            tb.RenderTransform = transform;
+        }
+
+        var travelSeconds = Math.Clamp(rounded / 26.0, 1.4, 3.2);
+        const double holdSeconds = 0.85;
+        var t1 = TimeSpan.FromSeconds(holdSeconds);
+        var t2 = t1 + TimeSpan.FromSeconds(travelSeconds);
+        var t3 = t2 + TimeSpan.FromSeconds(holdSeconds);
+        var t4 = t3 + TimeSpan.FromSeconds(travelSeconds);
+
+        var anim = new DoubleAnimationUsingKeyFrames { RepeatBehavior = RepeatBehavior.Forever };
+        anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+        anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(t1)));
+        anim.KeyFrames.Add(new SplineDoubleKeyFrame(-rounded, KeyTime.FromTimeSpan(t2), new KeySpline(0.42, 0, 0.58, 1)));
+        anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(-rounded, KeyTime.FromTimeSpan(t3)));
+        anim.KeyFrames.Add(new SplineDoubleKeyFrame(0, KeyTime.FromTimeSpan(t4), new KeySpline(0.42, 0, 0.58, 1)));
+        transform.BeginAnimation(TranslateTransform.XProperty, anim);
+    }
 
     private void OnInstallNameVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
@@ -665,11 +740,6 @@ public partial class MainWindow : Window
             if (vm.IsInstallIconPickerOpen)
             {
                 vm.IsInstallIconPickerOpen = false;
-                e.Handled = true;
-            }
-            else if (vm.IsInstallLoaderVerPopOpen)
-            {
-                vm.IsInstallLoaderVerPopOpen = false;
                 e.Handled = true;
             }
             else if (vm.IsEditingInstallName)

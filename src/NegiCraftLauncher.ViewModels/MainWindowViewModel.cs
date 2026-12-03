@@ -1286,8 +1286,7 @@ public partial class MainWindowViewModel : ViewModelBase
         IsVolumePopOpen = false;
         IsGameSortPopOpen = false;
         IsInstallIconPickerOpen = false;
-        IsInstallLoaderVerPopOpen = false;
-        IsLoaderVersionsLoading = false;
+        IsInstallCatalogLoading = false;
         IsEditingInstallName = false;
         IsInstallSheetOpen = false;
     }
@@ -3118,6 +3117,7 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             "fabric" => "fabric",
             "quilt" => "quilt",
+            "optifine" => "optifine",
             "neoforge" => NeoForgeIcon,
             _ => null,
         };
@@ -3156,6 +3156,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         ("fabric", "Fabric"),
         ("quilt", "Quilt"),
+        ("optifine", "OptiFine"),
         (NeoForgeIcon, "NeoForge"),
     };
 
@@ -3459,8 +3460,29 @@ public partial class MainWindowViewModel : ViewModelBase
     // Install sheet
     // ==========================================================
 
+    private sealed record LoaderDescriptor(string Kind, string Label, string NameSlug, string[] IncompatibleWith);
+
+    private static readonly LoaderDescriptor[] LoaderDescriptors =
+    {
+        new("forge", "Forge", "Forge", new[] { "neoforge", "optifine", "fabric", "fabricapi", "quilt", "qsl" } is var _
+            ? new[] { "neoforge", "fabric", "fabricapi", "quilt", "qsl" } : Array.Empty<string>()),
+        new("neoforge", "NeoForge", "NeoForge", new[] { "forge", "optifine", "fabric", "fabricapi", "quilt", "qsl" }),
+        new("optifine", "OptiFine", "OptiFine", new[] { "neoforge", "fabric", "fabricapi", "quilt", "qsl" }),
+        new("fabric", "Fabric", "Fabric", new[] { "forge", "neoforge", "optifine", "quilt", "qsl" }),
+        new("fabricapi", "Fabric API", "FabricAPI", new[] { "forge", "neoforge", "optifine", "quilt", "qsl" }),
+        new("quilt", "Quilt", "Quilt", new[] { "forge", "neoforge", "optifine", "fabric", "fabricapi" }),
+        new("qsl", "QSL/QFAPI", "QSL", new[] { "forge", "neoforge", "optifine", "fabric", "fabricapi" }),
+    };
+
+    private static readonly string[] PrimaryTileKinds = { "forge", "neoforge", "optifine", "fabric", "quilt" };
+    private static readonly HashSet<string> PrimaryTileKindSet = new(PrimaryTileKinds, StringComparer.Ordinal);
+
+    private static readonly Dictionary<string, LoaderDescriptor> LoaderDescriptorMap =
+        LoaderDescriptors.ToDictionary(d => d.Kind, StringComparer.Ordinal);
+
     public ObservableCollection<LoaderChoiceModel> InstallLoaders { get; } = new();
-    public ObservableCollection<LoaderVersionModel> InstallLoaderVersions { get; } = new();
+    public ObservableCollection<InstallVersionRowModel> InstallVersionRows { get; } = new();
+    public ObservableCollection<InstallTagModel> InstallFooterTags { get; } = new();
     public ObservableCollection<BlockIconModel> InstallIconPresets { get; } = new();
 
     [ObservableProperty]
@@ -3485,107 +3507,49 @@ public partial class MainWindowViewModel : ViewModelBase
     private bool _isEditingInstallName;
 
     [ObservableProperty]
-    private bool _isInstallLoaderVerPopOpen;
-
-    [ObservableProperty]
-    private bool _isLoaderVersionsLoading;
-
-    [ObservableProperty]
-    private LoaderChoiceModel? _installLoader;
-
-    [ObservableProperty]
-    private string _loaderVersionsHint = "";
-
-    [ObservableProperty]
-    private string? _installLoaderVersion;
+    private bool _isInstallCatalogLoading;
 
     [ObservableProperty]
     private string _installSummary = "";
 
-    public bool HasLoaderVersionsHint => LoaderVersionsHint.Length > 0;
+    public bool HasAnySelectedLoader => _selectedLoaderBuilds.Count > 0 || _pendingSelectKinds.Count > 0;
 
-    public bool HasInstallLoader => InstallLoader is not null;
+    public bool HasNoAvailableLoaders =>
+        !InstallLoaders.Any(t => t.Kind != "vanilla" && t.IsLoading) && InstallLoaders.Count <= 1;
 
-    public bool HasInstallLoaderVersion => InstallLoader is not null && !string.IsNullOrWhiteSpace(InstallLoaderVersion);
+    public bool HasInstallVersionRows => InstallVersionRows.Count > 0;
 
-    public bool CanSelectLoaderVersion => InstallLoaderVersions.Count > 0;
+    public bool CanConfirmInstall => true;
 
-    public string InstallLoaderKind => InstallLoader?.Kind ?? "vanilla";
-
-    public string InstallLoaderLabel => InstallLoader?.Label ?? "";
-
-    public string InstallLoaderVerButtonText =>
-        !string.IsNullOrWhiteSpace(InstallLoaderVersion)
-            ? InstallLoaderVersion!
-            : LoaderVersionsHint.Length > 0
-                ? LoaderVersionsHint
-                : "选择加载器版本";
-
-    /// <summary>加载器选着、版本还在读的时候先别让点，点了也装不了。</summary>
-    public bool CanConfirmInstall => InstallLoader is null || !string.IsNullOrWhiteSpace(InstallLoaderVersion);
-
-    partial void OnLoaderVersionsHintChanged(string value)
+    partial void OnIsInstallCatalogLoadingChanged(bool value)
     {
-        OnPropertyChanged(nameof(HasLoaderVersionsHint));
-        OnPropertyChanged(nameof(InstallLoaderVerButtonText));
-    }
-
-    partial void OnInstallLoaderChanged(LoaderChoiceModel? value)
-    {
+        OnPropertyChanged(nameof(HasNoAvailableLoaders));
         OnPropertyChanged(nameof(CanConfirmInstall));
-        OnPropertyChanged(nameof(HasInstallLoader));
-        OnPropertyChanged(nameof(HasInstallLoaderVersion));
-        OnPropertyChanged(nameof(InstallLoaderKind));
-        OnPropertyChanged(nameof(InstallLoaderLabel));
-        OnPropertyChanged(nameof(InstallLoaderVerButtonText));
-    }
-
-    partial void OnInstallLoaderVersionChanged(string? value)
-    {
-        OnPropertyChanged(nameof(CanConfirmInstall));
-        OnPropertyChanged(nameof(HasInstallLoaderVersion));
-        OnPropertyChanged(nameof(InstallLoaderVerButtonText));
     }
 
     private GameVersionModel? _installTarget;
     private CancellationTokenSource? _loaderSheetCts;
-    private readonly Dictionary<(string VersionId, string LoaderKind), Task<IReadOnlyList<string>>> _loaderVersionTasks = new();
+    private readonly Dictionary<string, IReadOnlyList<LoaderBuildEntry>> _availableLoaderBuilds =
+        new(StringComparer.Ordinal);
+    private readonly HashSet<string> _loadingLoaderKinds = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _pendingSelectKinds = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, LoaderBuildEntry> _selectedLoaderBuilds = new(StringComparer.Ordinal);
+    private bool _suppressInlineVersionChange;
     private string _installNameBeforeEdit = "";
+    private bool _hasCustomInstallName;
 
     private PixelBuffer GameBlockIcon =>
         _gameIcon ??= BlockAssets.Load("grass") ?? PixelArt.CreateBlockCube("grass", BlockIconSize);
 
-    private void EnsureInstallLoaders()
+    private PixelBuffer IconForLoaderKind(string kind) => kind switch
     {
-        if (InstallLoaders.Count > 0) return;
-
-        var fallback = GameBlockIcon;
-        InstallLoaders.Add(new LoaderChoiceModel
-        {
-            Kind = "vanilla",
-            Label = "原版",
-            Icon = fallback,
-            IsSelected = true,
-        });
-        InstallLoaders.Add(new LoaderChoiceModel
-        {
-            Kind = "forge",
-            Label = "Forge",
-            Icon = BlockAssets.Load(ForgeBlockType, IconPresetThumbSize) ?? fallback,
-        });
-        InstallLoaders.Add(new LoaderChoiceModel
-        {
-            Kind = "neoforge",
-            Label = "NeoForge",
-            Icon = BuiltinIcons.Load(NeoForgeIcon) ?? fallback,
-        });
-        InstallLoaders.Add(new LoaderChoiceModel
-        {
-            Kind = "fabric",
-            Label = "Fabric",
-            Icon = BuiltinIcons.Load("fabric") ?? fallback,
-        });
-    }
+        "forge" => BlockAssets.Load(ForgeBlockType, IconPresetThumbSize) ?? GameBlockIcon,
+        "neoforge" => BuiltinIcons.Load(NeoForgeIcon) ?? GameBlockIcon,
+        "optifine" => BuiltinIcons.Load("optifine") ?? GameBlockIcon,
+        "fabric" or "fabricapi" => BuiltinIcons.Load("fabric") ?? GameBlockIcon,
+        "quilt" or "qsl" => BuiltinIcons.Load("quilt") ?? GameBlockIcon,
+        _ => GameBlockIcon,
+    };
 
     private void EnsureInstallIconPresets()
     {
@@ -3594,39 +3558,171 @@ public partial class MainWindowViewModel : ViewModelBase
         EnsureIconPresets();
         foreach (var preset in IconPresets)
         {
-            if (preset.Key == LoaderPresetPrefix + "quilt") continue;
             InstallIconPresets.Add(new BlockIconModel(preset.Key, preset.Name, preset.Bitmap));
         }
     }
 
-    [RelayCommand]
-    private void OpenInstallSheet(GameVersionModel? version)
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task OpenInstallSheetAsync(GameVersionModel? version)
     {
         if (version is null) return;
 
-        EnsureInstallLoaders();
         _installTarget = version;
         InstallVersionId = version.Id;
+        _hasCustomInstallName = false;
         InstallName = version.Id;
         _installNameBeforeEdit = version.Id;
         InstallIconPreset = null;
-        InstallLoader = null;
-        InstallLoaderVersion = null;
-        InstallLoaderVersions.Clear();
-        OnPropertyChanged(nameof(CanSelectLoaderVersion));
-        LoaderVersionsHint = "";
+        _selectedLoaderBuilds.Clear();
+        _availableLoaderBuilds.Clear();
+        _loadingLoaderKinds.Clear();
+        _pendingSelectKinds.Clear();
+        InstallVersionRows.Clear();
         IsGameSortPopOpen = false;
         IsInstallIconPickerOpen = false;
-        IsInstallLoaderVerPopOpen = false;
-        IsLoaderVersionsLoading = false;
         IsEditingInstallName = false;
-        CancelPendingLoaderRequests();
-        _loaderSheetCts = new CancellationTokenSource();
-        foreach (var loader in InstallLoaders) loader.IsSelected = loader.Kind == "vanilla";
+        IsInstallCatalogLoading = false;
 
+        _loaderSheetCts?.Cancel();
+        _loaderSheetCts = new CancellationTokenSource();
+        var sheetToken = _loaderSheetCts.Token;
+
+        InstallLoaders.Clear();
+        InstallLoaders.Add(new LoaderChoiceModel
+        {
+            Kind = "vanilla",
+            Label = "原版",
+            Icon = GameBlockIcon,
+            IsSelected = true,
+            IsEnabled = true,
+            SubText = version.Id,
+        });
+
+        var cachedSource = _launcher.CachedSource;
+        foreach (var desc in LoaderDescriptors)
+        {
+            if (!LoaderCatalog.CouldSupportMinecraftVersion(desc.Kind, version.Id, version.ReleasedAt))
+            {
+                continue;
+            }
+
+            var isTileKind = PrimaryTileKindSet.Contains(desc.Kind);
+            if (cachedSource is not null &&
+                LoaderCatalog.TryGetCachedEntries(desc.Kind, version.Id, cachedSource, out var cachedEntries))
+            {
+                if (cachedEntries.Count == 0) continue;
+
+                _availableLoaderBuilds[desc.Kind] = cachedEntries;
+                if (isTileKind)
+                {
+                    InstallLoaders.Add(new LoaderChoiceModel
+                    {
+                        Kind = desc.Kind,
+                        Label = desc.Label,
+                        NameSlug = desc.NameSlug,
+                        Icon = IconForLoaderKind(desc.Kind),
+                        IsSelected = false,
+                        IsEnabled = true,
+                        IsLoading = false,
+                        SubText = "不安装",
+                    });
+                }
+                continue;
+            }
+
+            _loadingLoaderKinds.Add(desc.Kind);
+            if (isTileKind)
+            {
+                InstallLoaders.Add(new LoaderChoiceModel
+                {
+                    Kind = desc.Kind,
+                    Label = desc.Label,
+                    NameSlug = desc.NameSlug,
+                    Icon = IconForLoaderKind(desc.Kind),
+                    IsSelected = false,
+                    IsEnabled = true,
+                    IsLoading = true,
+                    SubText = "加载中…",
+                });
+            }
+        }
+
+        RefreshInstallTilesState();
+        RebuildInstallVersionRows();
         UpdateInstallPreview();
-        UpdateInstallSummary();
+        UpdateInstallFooterAndSummary();
         IsInstallSheetOpen = true;
+
+        if (_loadingLoaderKinds.Count == 0) return;
+
+        try
+        {
+            var source = cachedSource ?? await _launcher.ResolveSourceAsync(sheetToken);
+            if (sheetToken.IsCancellationRequested || !IsInstallSheetOpen || InstallVersionId != version.Id)
+            {
+                return;
+            }
+
+            var pendingKinds = _loadingLoaderKinds.ToArray();
+            foreach (var kind in pendingKinds)
+            {
+                _ = ResolveInstallLoaderKindAsync(kind, version.Id, source, sheetToken);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Sheet closed or switched to another version.
+        }
+    }
+
+    private async Task ResolveInstallLoaderKindAsync(
+        string kind, string versionId, IDownloadSource source, CancellationToken ct)
+    {
+        try
+        {
+            var entries = await LoaderCatalog.ListEntriesAsync(kind, versionId, source, NclHttp.Shared, ct);
+            if (ct.IsCancellationRequested || !IsInstallSheetOpen || InstallVersionId != versionId)
+            {
+                return;
+            }
+
+            _loadingLoaderKinds.Remove(kind);
+            if (!PrimaryTileKindSet.Contains(kind))
+            {
+                if (entries.Count > 0)
+                {
+                    _availableLoaderBuilds[kind] = entries;
+                }
+                if ((kind == "fabricapi" && (_selectedLoaderBuilds.ContainsKey("fabric") || _pendingSelectKinds.Contains("fabric"))) ||
+                    (kind == "qsl" && (_selectedLoaderBuilds.ContainsKey("quilt") || _pendingSelectKinds.Contains("quilt"))))
+                {
+                    RebuildInstallVersionRows();
+                }
+                return;
+            }
+
+            var tile = InstallLoaders.FirstOrDefault(t => t.Kind == kind);
+            if (entries.Count == 0)
+            {
+                _pendingSelectKinds.Remove(kind);
+                if (tile is not null) InstallLoaders.Remove(tile);
+            }
+            else
+            {
+                _availableLoaderBuilds[kind] = entries;
+                if (tile is not null) tile.IsLoading = false;
+                if (_pendingSelectKinds.Remove(kind))
+                {
+                    _selectedLoaderBuilds[kind] = entries[0];
+                }
+            }
+
+            RefreshInstallStateAfterLoaderChange();
+        }
+        catch (OperationCanceledException)
+        {
+            // Sheet closed or switched to another version.
+        }
     }
 
     [RelayCommand]
@@ -3634,19 +3730,11 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         IsInstallSheetOpen = false;
         IsInstallIconPickerOpen = false;
-        IsInstallLoaderVerPopOpen = false;
-        IsLoaderVersionsLoading = false;
+        IsInstallCatalogLoading = false;
         IsEditingInstallName = false;
-        CancelPendingLoaderRequests();
-    }
-
-    private void CancelPendingLoaderRequests()
-    {
+        _loadingLoaderKinds.Clear();
+        _pendingSelectKinds.Clear();
         _loaderSheetCts?.Cancel();
-        foreach (var key in _loaderVersionTasks.Where(kv => !kv.Value.IsCompletedSuccessfully).Select(kv => kv.Key).ToList())
-        {
-            _loaderVersionTasks.Remove(key);
-        }
     }
 
     [RelayCommand]
@@ -3661,7 +3749,17 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (!IsEditingInstallName) return;
         var trimmed = InstallName.Trim();
-        InstallName = trimmed.Length > 0 ? trimmed : InstallVersionId;
+        var autoName = ComputeAutoInstallName();
+        if (trimmed.Length == 0 || string.Equals(trimmed, autoName, StringComparison.Ordinal))
+        {
+            InstallName = autoName;
+            _hasCustomInstallName = false;
+        }
+        else
+        {
+            InstallName = trimmed;
+            _hasCustomInstallName = true;
+        }
         IsEditingInstallName = false;
     }
 
@@ -3669,14 +3767,13 @@ public partial class MainWindowViewModel : ViewModelBase
     private void CancelEditInstallName()
     {
         if (!IsEditingInstallName) return;
-        InstallName = _installNameBeforeEdit.Length > 0 ? _installNameBeforeEdit : InstallVersionId;
+        InstallName = _installNameBeforeEdit.Length > 0 ? _installNameBeforeEdit : ComputeAutoInstallName();
         IsEditingInstallName = false;
     }
 
     [RelayCommand]
     private void OpenInstallIconPicker()
     {
-        IsInstallLoaderVerPopOpen = false;
         if (IsInstallIconPickerOpen)
         {
             IsInstallIconPickerOpen = false;
@@ -3684,9 +3781,18 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         EnsureInstallIconPresets();
-        // 没手动挑过图标时，真正生效的是加载器标志 —— 面板里就把那一格标出来。
+        var primaryKind = LoaderDescriptors.FirstOrDefault(d => _selectedLoaderBuilds.ContainsKey(d.Kind))?.Kind;
         var active = InstallIconPreset
-                     ?? (InstallLoader is { } loader ? LoaderPresetPrefix + loader.Kind : null);
+                     ?? (primaryKind switch
+                     {
+                         "neoforge" => LoaderPresetPrefix + NeoForgeIcon,
+                         "fabric" or "fabricapi" => LoaderPresetPrefix + "fabric",
+                         "quilt" or "qsl" => LoaderPresetPrefix + "quilt",
+                         "optifine" => LoaderPresetPrefix + "optifine",
+                         "forge" => ForgeBlockType,
+                         _ => null,
+                     });
+
         foreach (var preset in InstallIconPresets)
         {
             preset.IsSelected = preset.Key == active;
@@ -3699,17 +3805,6 @@ public partial class MainWindowViewModel : ViewModelBase
     private void CloseInstallIconPicker() => IsInstallIconPickerOpen = false;
 
     [RelayCommand]
-    private void ToggleInstallLoaderVerPop()
-    {
-        if (InstallLoaderVersions.Count == 0) return;
-        IsInstallIconPickerOpen = false;
-        IsInstallLoaderVerPopOpen = !IsInstallLoaderVerPopOpen;
-    }
-
-    [RelayCommand]
-    private void CloseInstallLoaderVerPop() => IsInstallLoaderVerPopOpen = false;
-
-    [RelayCommand]
     private void SetInstallIconPreset(BlockIconModel? preset)
     {
         if (preset is null) return;
@@ -3720,112 +3815,308 @@ public partial class MainWindowViewModel : ViewModelBase
         UpdateInstallPreview();
     }
 
-    [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task SelectInstallLoaderAsync(LoaderChoiceModel? loader)
+    [RelayCommand]
+    private void SelectInstallLoader(LoaderChoiceModel? loader)
     {
-        if (loader is null) return;
-
-        IsInstallLoaderVerPopOpen = false;
+        if (loader is null || !loader.IsEnabled) return;
 
         if (loader.Kind == "vanilla")
         {
-            foreach (var item in InstallLoaders) item.IsSelected = item.Kind == "vanilla";
-            InstallLoader = null;
-            InstallLoaderVersion = null;
-            InstallLoaderVersions.Clear();
-            OnPropertyChanged(nameof(CanSelectLoaderVersion));
-            IsLoaderVersionsLoading = false;
-            LoaderVersionsHint = "";
-            UpdateInstallPreview();
-            UpdateInstallSummary();
+            if (HasAnySelectedLoader) ResetInstallLoaders();
             return;
         }
 
-        if (ReferenceEquals(InstallLoader, loader))
+        if (_selectedLoaderBuilds.Remove(loader.Kind) || _pendingSelectKinds.Remove(loader.Kind))
+        {
+            ClearCompanionApiIfNeeded(loader.Kind);
+            RefreshInstallStateAfterLoaderChange();
+            return;
+        }
+
+        if (_availableLoaderBuilds.TryGetValue(loader.Kind, out var list) && list.Count > 0)
+        {
+            _selectedLoaderBuilds[loader.Kind] = list[0];
+        }
+        else if (_loadingLoaderKinds.Contains(loader.Kind))
+        {
+            _pendingSelectKinds.Add(loader.Kind);
+        }
+        else
         {
             return;
         }
 
-        foreach (var item in InstallLoaders) item.IsSelected = ReferenceEquals(item, loader);
-        InstallLoader = loader;
-        InstallLoaderVersion = null;
-        InstallLoaderVersions.Clear();
-        OnPropertyChanged(nameof(CanSelectLoaderVersion));
-        UpdateInstallPreview();
-        UpdateInstallSummary();
-
-        var versionId = InstallVersionId;
-        var key = (versionId, loader.Kind);
-        var sheetToken = _loaderSheetCts?.Token ?? CancellationToken.None;
-
-        if (!_loaderVersionTasks.TryGetValue(key, out var fetchTask) ||
-            fetchTask.IsCanceled ||
-            fetchTask.IsFaulted)
-        {
-            fetchTask = FetchLoaderVersionsAsync(loader.Kind, versionId, sheetToken);
-            _loaderVersionTasks[key] = fetchTask;
-        }
-
-        if (!fetchTask.IsCompleted)
-        {
-            IsLoaderVersionsLoading = true;
-            LoaderVersionsHint = "正在读取…";
-        }
-
-        try
-        {
-            var versions = await fetchTask;
-            if (sheetToken.IsCancellationRequested ||
-                !IsInstallSheetOpen ||
-                InstallVersionId != versionId ||
-                !ReferenceEquals(InstallLoader, loader))
-            {
-                return;
-            }
-
-            foreach (var version in versions)
-            {
-                InstallLoaderVersions.Add(new LoaderVersionModel { Version = version });
-            }
-
-            OnPropertyChanged(nameof(CanSelectLoaderVersion));
-            IsLoaderVersionsLoading = false;
-            LoaderVersionsHint = versions.Count == 0 ? "这个版本没有可用的加载器版本" : "";
-            if (InstallLoaderVersions.Count > 0)
-            {
-                SelectInstallLoaderVersion(InstallLoaderVersions[0]);
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            _loaderVersionTasks.Remove(key);
-        }
-        catch (Exception ex)
-        {
-            _loaderVersionTasks.Remove(key);
-            if (IsInstallSheetOpen && InstallVersionId == versionId && ReferenceEquals(InstallLoader, loader))
-            {
-                IsLoaderVersionsLoading = false;
-                LoaderVersionsHint = $"读取失败：{ex.Message}";
-            }
-        }
-    }
-
-    private async Task<IReadOnlyList<string>> FetchLoaderVersionsAsync(string kind, string versionId, CancellationToken ct)
-    {
-        var source = await _launcher.ResolveSourceAsync(ct);
-        return await LoaderCatalog.ListAsync(kind, versionId, source, NclHttp.Shared, ct);
+        RefreshInstallStateAfterLoaderChange();
     }
 
     [RelayCommand]
-    private void SelectInstallLoaderVersion(LoaderVersionModel? version)
+    private void ClearInstallLoader(LoaderChoiceModel? loader)
     {
-        if (version is null) return;
+        if (loader is null || loader.Kind == "vanilla") return;
+        var changed = _selectedLoaderBuilds.Remove(loader.Kind) | _pendingSelectKinds.Remove(loader.Kind);
+        if (changed)
+        {
+            ClearCompanionApiIfNeeded(loader.Kind);
+            RefreshInstallStateAfterLoaderChange();
+        }
+    }
 
-        foreach (var item in InstallLoaderVersions) item.IsSelected = ReferenceEquals(item, version);
-        InstallLoaderVersion = version.Version;
-        IsInstallLoaderVerPopOpen = false;
-        UpdateInstallSummary();
+    [RelayCommand]
+    private void ResetInstallLoaders()
+    {
+        if (!HasAnySelectedLoader) return;
+        _selectedLoaderBuilds.Clear();
+        _pendingSelectKinds.Clear();
+        RefreshInstallStateAfterLoaderChange();
+    }
+
+    private void ClearCompanionApiIfNeeded(string loaderKind)
+    {
+        if (loaderKind == "fabric") _selectedLoaderBuilds.Remove("fabricapi");
+        else if (loaderKind == "quilt") _selectedLoaderBuilds.Remove("qsl");
+    }
+
+    private void RefreshInstallStateAfterLoaderChange()
+    {
+        SyncAutoInstallName();
+        RefreshInstallTilesState();
+        RebuildInstallVersionRows();
+        UpdateInstallPreview();
+        UpdateInstallFooterAndSummary();
+    }
+
+    private void RebuildInstallVersionRows()
+    {
+        _suppressInlineVersionChange = true;
+        try
+        {
+            InstallVersionRows.Clear();
+
+            var activePrimary = PrimaryTileKinds
+                .Where(k => _selectedLoaderBuilds.ContainsKey(k) || _pendingSelectKinds.Contains(k))
+                .ToArray();
+            if (activePrimary.Length == 0) return;
+
+            foreach (var kind in activePrimary)
+            {
+                var desc = LoaderDescriptorMap[kind];
+                var row = new InstallVersionRowModel
+                {
+                    Kind = kind,
+                    Label = activePrimary.Length == 1 ? "加载器版本" : $"{desc.Label} 版本",
+                    IsOptionalApi = false,
+                    Placeholder = "加载中…",
+                    OnSelectionChanged = OnInlineVersionOptionChanged,
+                };
+
+                if (_loadingLoaderKinds.Contains(kind))
+                {
+                    row.IsLoading = true;
+                }
+                else if (_availableLoaderBuilds.TryGetValue(kind, out var entries) && entries.Count > 0)
+                {
+                    _selectedLoaderBuilds.TryGetValue(kind, out var current);
+                    LoaderVersionModel? match = null;
+                    for (var i = 0; i < entries.Count; i++)
+                    {
+                        var opt = new LoaderVersionModel
+                        {
+                            Version = entries[i].Version,
+                            Build = entries[i],
+                            IsLatest = i == 0,
+                        };
+                        row.Options.Add(opt);
+                        if (current is not null && string.Equals(current.Version, entries[i].Version, StringComparison.Ordinal))
+                        {
+                            match = opt;
+                        }
+                    }
+
+                    row.SelectedOption = match ?? row.Options[0];
+                }
+
+                InstallVersionRows.Add(row);
+            }
+
+            var hasFabric = activePrimary.Contains("fabric", StringComparer.Ordinal);
+            var hasQuilt = activePrimary.Contains("quilt", StringComparer.Ordinal);
+            if (hasFabric || hasQuilt)
+            {
+                var apiKind = hasFabric ? "fabricapi" : "qsl";
+                var apiLabel = hasFabric ? "Fabric API 版本" : "QSL/QFAPI 版本";
+                if (LoaderCatalog.CouldSupportMinecraftVersion(apiKind, InstallVersionId, _installTarget?.ReleasedAt))
+                {
+                    if (_loadingLoaderKinds.Contains(apiKind))
+                    {
+                        InstallVersionRows.Add(new InstallVersionRowModel
+                        {
+                            Kind = apiKind,
+                            Label = apiLabel,
+                            IsOptionalApi = true,
+                            IsLoading = true,
+                            Placeholder = "加载中…",
+                            OnSelectionChanged = OnInlineVersionOptionChanged,
+                        });
+                    }
+                    else if (_availableLoaderBuilds.TryGetValue(apiKind, out var apiBuilds) && apiBuilds.Count > 0)
+                    {
+                        var apiRow = new InstallVersionRowModel
+                        {
+                            Kind = apiKind,
+                            Label = apiLabel,
+                            IsOptionalApi = true,
+                            IsLoading = false,
+                            Placeholder = "不安装",
+                            OnSelectionChanged = OnInlineVersionOptionChanged,
+                        };
+
+                        var noneOpt = new LoaderVersionModel
+                        {
+                            Version = "不安装",
+                            Build = null,
+                            IsLatest = false,
+                        };
+                        apiRow.Options.Add(noneOpt);
+
+                        _selectedLoaderBuilds.TryGetValue(apiKind, out var activeApi);
+                        LoaderVersionModel? matchApi = null;
+                        for (var i = 0; i < apiBuilds.Count; i++)
+                        {
+                            var opt = new LoaderVersionModel
+                            {
+                                Version = apiBuilds[i].Version,
+                                Build = apiBuilds[i],
+                                IsLatest = i == 0,
+                            };
+                            apiRow.Options.Add(opt);
+                            if (activeApi is not null && string.Equals(activeApi.Version, apiBuilds[i].Version, StringComparison.Ordinal))
+                            {
+                                matchApi = opt;
+                            }
+                        }
+
+                        apiRow.SelectedOption = matchApi ?? noneOpt;
+                        InstallVersionRows.Add(apiRow);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            _suppressInlineVersionChange = false;
+            OnPropertyChanged(nameof(HasInstallVersionRows));
+        }
+    }
+
+    private void OnInlineVersionOptionChanged(InstallVersionRowModel row, LoaderVersionModel? option)
+    {
+        if (_suppressInlineVersionChange || option is null) return;
+
+        if (row.IsOptionalApi)
+        {
+            if (option.Build is null) _selectedLoaderBuilds.Remove(row.Kind);
+            else _selectedLoaderBuilds[row.Kind] = option.Build;
+        }
+        else if (option.Build is not null)
+        {
+            _selectedLoaderBuilds[row.Kind] = option.Build;
+        }
+
+        SyncAutoInstallName();
+        RefreshInstallTilesState();
+        UpdateInstallPreview();
+        UpdateInstallFooterAndSummary();
+    }
+
+    private void RefreshInstallTilesState()
+    {
+        var anySelected = HasAnySelectedLoader;
+        OnPropertyChanged(nameof(HasAnySelectedLoader));
+        OnPropertyChanged(nameof(HasNoAvailableLoaders));
+
+        foreach (var tile in InstallLoaders)
+        {
+            if (tile.Kind == "vanilla")
+            {
+                tile.IsSelected = !anySelected;
+                tile.IsEnabled = true;
+                tile.IsLoading = false;
+                tile.SubText = InstallVersionId;
+                continue;
+            }
+
+            if (_selectedLoaderBuilds.TryGetValue(tile.Kind, out var selectedBuild))
+            {
+                tile.IsSelected = true;
+                tile.IsEnabled = true;
+                tile.IsLoading = false;
+                tile.SubText = selectedBuild.Version;
+                continue;
+            }
+
+            if (_pendingSelectKinds.Contains(tile.Kind))
+            {
+                tile.IsSelected = true;
+                tile.IsEnabled = true;
+                tile.IsLoading = true;
+                tile.SubText = "加载中…";
+                continue;
+            }
+
+            tile.IsSelected = false;
+            var conflict = FindConflictLabel(tile.Kind);
+            if (conflict is not null)
+            {
+                tile.IsEnabled = false;
+                tile.SubText = $"与{conflict}互斥";
+            }
+            else if (tile.IsLoading)
+            {
+                tile.IsEnabled = true;
+                tile.SubText = "加载中…";
+            }
+            else
+            {
+                tile.IsEnabled = true;
+                tile.SubText = anySelected ? "可叠加" : "不安装";
+            }
+        }
+    }
+
+    private string? FindConflictLabel(string candidateKind)
+    {
+        if (!LoaderDescriptorMap.TryGetValue(candidateKind, out var desc)) return null;
+        foreach (var active in LoaderDescriptors)
+        {
+            if ((!_selectedLoaderBuilds.ContainsKey(active.Kind) && !_pendingSelectKinds.Contains(active.Kind)) ||
+                active.Kind == candidateKind)
+            {
+                continue;
+            }
+
+            if (desc.IncompatibleWith.Contains(active.Kind, StringComparer.Ordinal))
+            {
+                return active.Label;
+            }
+        }
+        return null;
+    }
+
+    private string ComputeAutoInstallName()
+    {
+        if (_selectedLoaderBuilds.Count == 0) return InstallVersionId;
+        var slugs = LoaderDescriptors
+            .Where(d => _selectedLoaderBuilds.ContainsKey(d.Kind))
+            .Select(d => d.NameSlug);
+        return $"{InstallVersionId}-{string.Join("-", slugs)}";
+    }
+
+    private void SyncAutoInstallName()
+    {
+        if (!_hasCustomInstallName)
+        {
+            InstallName = ComputeAutoInstallName();
+        }
     }
 
     private void UpdateInstallPreview()
@@ -3838,63 +4129,122 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        InstallIconBitmap = InstallLoader?.Kind switch
-        {
-            "forge" => BlockAssets.Load(ForgeBlockType, IconPresetThumbSize) ?? GameBlockIcon,
-            "neoforge" => BuiltinIcons.Load(NeoForgeIcon) ?? GameBlockIcon,
-            "fabric" => BuiltinIcons.Load("fabric") ?? GameBlockIcon,
-            _ => GameBlockIcon,
-        };
+        var primaryKind = LoaderDescriptors.FirstOrDefault(d => _selectedLoaderBuilds.ContainsKey(d.Kind))?.Kind;
+        InstallIconBitmap = primaryKind is not null ? IconForLoaderKind(primaryKind) : GameBlockIcon;
     }
 
-    private void UpdateInstallSummary()
+    private void UpdateInstallFooterAndSummary()
     {
-        var loader = InstallLoader is null
-            ? "原版"
-            : $"{InstallLoader.Label} {InstallLoaderVersion}".TrimEnd();
-        InstallSummary = $"Minecraft {InstallVersionId} · {loader}";
+        InstallFooterTags.Clear();
+        InstallFooterTags.Add(new InstallTagModel(InstallVersionId, "mc"));
+
+        var parts = new List<string>();
+        foreach (var desc in LoaderDescriptors)
+        {
+            if (!_selectedLoaderBuilds.TryGetValue(desc.Kind, out var build)) continue;
+            InstallFooterTags.Add(new InstallTagModel(desc.Label, desc.Kind));
+            InstallFooterTags.Add(new InstallTagModel(build.Version, "neutral"));
+            parts.Add($"{desc.Label} {build.Version}");
+        }
+
+        var loaderText = parts.Count > 0 ? string.Join(" + ", parts) : "原版";
+        InstallSummary = $"Minecraft {InstallVersionId} · {loaderText}";
     }
 
     [RelayCommand]
     private async Task ConfirmInstallAsync()
     {
-        if (!IsInstallSheetOpen || _installTarget is not { } version) return;
+        if (!IsInstallSheetOpen || _installTarget is not { } version || IsInstallCatalogLoading) return;
 
         var name = InstallName.Trim();
-        if (name.Length == 0) name = version.Id;
+        if (name.Length == 0) name = ComputeAutoInstallName();
 
-        var loader = InstallLoader;
-        var loaderVersion = InstallLoaderVersion;
-        if (loader is not null && string.IsNullOrWhiteSpace(loaderVersion)) return;
-
+        var selections = new Dictionary<string, LoaderBuildEntry>(_selectedLoaderBuilds, StringComparer.Ordinal);
         var preset = InstallIconPreset;
+
         IsEditingInstallName = false;
-        IsInstallLoaderVerPopOpen = false;
-        IsInstallSheetOpen = false;
         IsInstallIconPickerOpen = false;
+        IsInstallSheetOpen = false;
 
         var task = BeginTask($"安装 {name}");
-        task.Retry = ct => RunSheetInstallAsync(version, name, loader, loaderVersion, preset, task, ct);
-        await RunSheetInstallAsync(version, name, loader, loaderVersion, preset, task, task.Cts!.Token);
+        task.Retry = ct => RunSheetInstallAsync(version, name, selections, preset, task, ct);
+        await RunSheetInstallAsync(version, name, selections, preset, task, task.Cts!.Token);
     }
 
     private async Task RunSheetInstallAsync(
-        GameVersionModel version, string name, LoaderChoiceModel? loader, string? loaderVersion,
+        GameVersionModel version, string name, Dictionary<string, LoaderBuildEntry> selections,
         string? iconPreset, DownloadTaskModel task, CancellationToken ct)
     {
         try
         {
-            var instance = await _launcher.CreateInstanceAsync(version.Id, name, Track(task), ct);
+            var primaryKind = new[] { "forge", "neoforge", "fabric", "quilt" }
+                .FirstOrDefault(k => selections.ContainsKey(k));
+            selections.TryGetValue("optifine", out var optifine);
+            var companionKinds = new[] { "fabricapi", "qsl" }
+                .Where(k => selections.ContainsKey(k))
+                .ToList();
 
-            if (loader is not null && !string.IsNullOrWhiteSpace(loaderVersion))
+            Instance instance;
+            if (primaryKind is null && optifine is null && companionKinds.Count == 0)
             {
-                task.Status = $"正在安装 {loader.Label}";
-                task.Detail = loaderVersion;
-
+                instance = await _launcher.CreateInstanceAsync(version.Id, name, Track(task), ct);
+            }
+            else
+            {
                 var source = await _launcher.ResolveSourceAsync(ct);
-                await LoaderInstaller.InstallAsync(
-                    _launcher.Instances.Repository, instance.Id, version.Id,
-                    new LoaderRequirement(loader.Kind, loaderVersion), source, NclHttp.Shared, ct);
+                var installer = new VersionInstaller(_launcher.Instances.GameRoot, NclHttp.Shared, _launcher.Settings.DownloadThreads);
+
+                // 所有加载器/独立 OptiFine 均生成 inheritsFrom 指向原版的 profile，因此先确保原版核心与资源就绪。
+                await installer.InstallAsync(version.Id, source, WindowInstallProgress(task, 0.0, 0.72), ct);
+
+                var loaderTag = BuildInstanceLoaderLabel(primaryKind, optifine, selections);
+                instance = _launcher.Instances.Create(version.Id, name, loaderTag);
+                instance.Isolated = _launcher.Settings.VersionIsolation;
+                _launcher.Instances.Save();
+
+                if (primaryKind is not null)
+                {
+                    var desc = LoaderDescriptorMap[primaryKind];
+                    var build = selections[primaryKind];
+                    task.Status = $"正在安装 {desc.Label}";
+                    task.Detail = build.Version;
+                    task.Progress = 76;
+
+                    await LoaderInstaller.InstallAsync(
+                        installer.Repository, instance.Id, version.Id,
+                        new LoaderRequirement(primaryKind, build.Version), source, NclHttp.Shared, ct);
+                    await installer.InstallAsync(instance.Id, version.Id, source, WindowInstallProgress(task, 0.78, 0.92), ct);
+                }
+
+                var gameDir = _launcher.Instances.GameDirectoryFor(instance);
+                if (optifine is not null)
+                {
+                    task.Status = "正在安装 OptiFine";
+                    task.Detail = optifine.Version;
+                    task.Progress = 93;
+
+                    if (primaryKind == "forge")
+                    {
+                        await LoaderInstaller.InstallCompanionModAsync(gameDir, optifine, source, NclHttp.Shared, ct);
+                    }
+                    else
+                    {
+                        await LoaderInstaller.InstallOptiFineStandaloneAsync(
+                            installer.Repository, instance.Id, version.Id, optifine,
+                            _launcher.Settings.JavaPath, NclHttp.Shared, ct);
+                    }
+                }
+
+                foreach (var modKind in companionKinds)
+                {
+                    var desc = LoaderDescriptorMap[modKind];
+                    var build = selections[modKind];
+                    task.Status = $"正在下载 {desc.Label}";
+                    task.Detail = build.Version;
+                    task.Progress = 96;
+                    await LoaderInstaller.InstallCompanionModAsync(gameDir, build, source, NclHttp.Shared, ct);
+                }
+
                 _launcher.Instances.Load();
             }
 
@@ -3918,6 +4268,25 @@ public partial class MainWindowViewModel : ViewModelBase
             }
         }
     }
+
+    private static string BuildInstanceLoaderLabel(
+        string? primaryKind, LoaderBuildEntry? optifine, Dictionary<string, LoaderBuildEntry> selections)
+    {
+        if (primaryKind is not null && LoaderDescriptorMap.TryGetValue(primaryKind, out var desc))
+        {
+            return $"{desc.Label} {selections[primaryKind].Version}";
+        }
+        if (optifine is not null) return $"OptiFine {optifine.Version}";
+        return "原版";
+    }
+
+    private static IProgress<InstallProgress> WindowInstallProgress(DownloadTaskModel task, double from, double to) =>
+        new CallbackProgress<InstallProgress>(p =>
+        {
+            task.Status = p.Stage;
+            task.Progress = (from + (to - from) * Math.Clamp(p.Fraction, 0, 1)) * 100.0;
+            if (!string.IsNullOrWhiteSpace(p.Detail)) task.Detail = p.Detail;
+        });
 
     // ==========================================================
     // Downloads
@@ -4128,6 +4497,7 @@ public partial class MainWindowViewModel : ViewModelBase
         try
         {
             var source = await _launcher.ResolveSourceAsync().ConfigureAwait(true);
+            LoaderCatalog.StartPrewarm(source, NclHttp.Shared);
             var manifest = await _launcher.Manifests.GetAsync(source, force).ConfigureAwait(true);
 
             var icon = _gameIcon ??= BlockAssets.Load("grass")
