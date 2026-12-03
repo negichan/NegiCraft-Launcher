@@ -234,7 +234,30 @@ public sealed class DebugBridge
                                 var loader = _vm.InstallLoaders.FirstOrDefault(l => l.Kind == value);
                                 if (loader is null) return "ERR no loader " + value;
                                 _vm.SelectInstallLoaderCommand.Execute(loader);
-                                return $"OK loader={loader.Kind}";
+                                return $"OK loader={loader.Kind} selected={loader.IsSelected} rows={_vm.InstallVersionRows.Count} name={_vm.InstallName}";
+                            case "ver":
+                            {
+                                var sub = value.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+                                if (sub.Length == 0) return "ERR usage: dl ver <kind> [version|index]";
+                                var row = _vm.InstallVersionRows.FirstOrDefault(r => r.Kind == sub[0]);
+                                if (row is null) return "ERR no row " + sub[0];
+                                LoaderVersionModel? opt = sub.Length == 1
+                                    ? row.Options.FirstOrDefault()
+                                    : int.TryParse(sub[1], out var idx) && idx >= 0 && idx < row.Options.Count
+                                        ? row.Options[idx]
+                                        : row.Options.FirstOrDefault(o => o.Version == sub[1]);
+                                if (opt is null) return "ERR no option";
+                                row.SelectedOption = opt;
+                                return $"OK row={row.Kind} picked={opt.Version} name={_vm.InstallName}";
+                            }
+                            case "clear":
+                                var clearTarget = _vm.InstallLoaders.FirstOrDefault(l => l.Kind == value);
+                                if (clearTarget is null) return "ERR no clear loader " + value;
+                                _vm.ClearInstallLoaderCommand.Execute(clearTarget);
+                                return $"OK cleared={value} name={_vm.InstallName}";
+                            case "reset":
+                                _vm.ResetInstallLoadersCommand.Execute(null);
+                                return $"OK reset name={_vm.InstallName}";
                             case "iconpicker":
                                 _vm.OpenInstallIconPickerCommand.Execute(null);
                                 return "OK";
@@ -250,10 +273,11 @@ public sealed class DebugBridge
                                 _vm.CloseInstallSheetCommand.Execute(null);
                                 return "OK";
                             default:
-                                var target = value.Length > 0
-                                    ? _vm.GameVersions.FirstOrDefault(v => v.Id == value)
+                                var reqVer = head[0] == "open" ? value : arg;
+                                var target = reqVer.Length > 0
+                                    ? _vm.GameVersions.FirstOrDefault(v => v.Id == reqVer)
                                     : _vm.GameVersions.FirstOrDefault();
-                                if (target is null) return "ERR no version " + value;
+                                if (target is null) return "ERR no version " + reqVer;
                                 _vm.OpenInstallSheetCommand.Execute(target);
                                 return $"OK install={target.Id}";
                         }

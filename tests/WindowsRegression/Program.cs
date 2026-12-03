@@ -785,10 +785,36 @@ internal static class Program
             wpfTokens.Contains("TagForgeBgBrush") && avaTokens.Contains("TagForgeBgBrush") &&
             wpfTokens.Contains("TagNeoForgeBgBrush") && avaTokens.Contains("TagNeoForgeBgBrush") &&
             wpfTokens.Contains("TagFabricBgBrush") && avaTokens.Contains("TagFabricBgBrush") &&
+            wpfTokens.Contains("TagFabricApiBgBrush") && avaTokens.Contains("TagFabricApiBgBrush") &&
+            wpfTokens.Contains("TagQuiltBgBrush") && avaTokens.Contains("TagQuiltBgBrush") &&
+            wpfTokens.Contains("TagQslBgBrush") && avaTokens.Contains("TagQslBgBrush") &&
+            wpfTokens.Contains("TagOptiFineBgBrush") && avaTokens.Contains("TagOptiFineBgBrush") &&
             wpfTokens.Contains("TagNeutralBgBrush") && avaTokens.Contains("TagNeutralBgBrush") &&
             wpfStyles.Contains("TagBaseStyle") && avaStyles.Contains("Border.TagPill.Version") &&
             wpf.Contains("ShowLoaderTag") && ava.Contains("ShowLoaderTag") &&
             wpf.Contains("LoaderVersionText") && ava.Contains("LoaderVersionText"));
+
+        var vmSource = File.ReadAllText(Path.Combine(root, "src", "NegiCraftLauncher.ViewModels", "MainWindowViewModel.cs"));
+        Check("install sheet supports HMCL stacking tiles, inline version/API selectors, and borderless clear/reset buttons",
+            wpf.Contains("InstallVersionRows") &&
+            !wpf.Contains("IsVersionPickerOpen") &&
+            wpf.Contains("ResetInstallLoadersCommand") &&
+            wpf.Contains("ClearInstallLoaderCommand") &&
+            wpfStyles.Contains("DlTileClearBtnStyle") &&
+            wpfStyles.Contains("DlVersionComboStyle") &&
+            vmSource.Contains("LoaderCatalog.StartPrewarm") &&
+            vmSource.Contains("CouldSupportMinecraftVersion") &&
+            vmSource.Contains("TryGetCachedEntries") &&
+            vmSource.Contains("Fabric API 版本") &&
+            vmSource.Contains("QSL/QFAPI 版本") &&
+            !NegiCraftLauncher.Core.Modpacks.LoaderCatalog.CouldSupportMinecraftVersion("neoforge", "1.20.1") &&
+            NegiCraftLauncher.Core.Modpacks.LoaderCatalog.CouldSupportMinecraftVersion("neoforge", "1.20.2") &&
+            NegiCraftLauncher.Core.Modpacks.LoaderCatalog.CouldSupportMinecraftVersion("neoforge", "1.21.4") &&
+            !NegiCraftLauncher.Core.Modpacks.LoaderCatalog.CouldSupportMinecraftVersion("fabric", "1.12.2") &&
+            NegiCraftLauncher.Core.Modpacks.LoaderCatalog.CouldSupportMinecraftVersion("fabric", "1.20.1") &&
+            NegiCraftLauncher.Core.Modpacks.LoaderCatalog.MapNeoForgePrefixKey("1.21.1") == "21.1" &&
+            NegiCraftLauncher.Core.Modpacks.LoaderCatalog.MapNeoForgePrefixKey("1.21") == "21.0" &&
+            NegiCraftLauncher.Core.Modpacks.LoaderCatalog.MapNeoForgePrefixKey("26.1") == "26.1");
 
         CheckThemeSwitchingAndVersionTags();
     }

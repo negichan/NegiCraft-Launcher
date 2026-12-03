@@ -412,24 +412,74 @@ public sealed class GameVersionModel
     public bool ShowJava => JavaText.Length > 0;
 }
 
-/// <summary>安装弹窗左侧的一个加载器格子。</summary>
+/// <summary>安装弹窗的加载器磁贴。</summary>
 public partial class LoaderChoiceModel : ObservableObject
 {
     public required string Kind { get; init; }
 
     public required string Label { get; init; }
 
+    public string NameSlug { get; init; } = "";
+
     public required PixelBuffer Icon { get; init; }
 
     [ObservableProperty]
     private bool _isSelected;
+
+    [ObservableProperty]
+    private bool _isEnabled = true;
+
+    [ObservableProperty]
+    private bool _isLoading;
+
+    [ObservableProperty]
+    private string _subText = "不安装";
+
+    public bool CanClear => Kind != "vanilla" && IsSelected;
+
+    partial void OnIsSelectedChanged(bool value) => OnPropertyChanged(nameof(CanClear));
 }
 
-/// <summary>安装弹窗右侧列表里的一个加载器版本。</summary>
+/// <summary>下拉可选的一个加载器 / 伴生 API 版本项。</summary>
 public partial class LoaderVersionModel : ObservableObject
 {
     public required string Version { get; init; }
 
+    public NegiCraftLauncher.Core.Modpacks.LoaderBuildEntry? Build { get; init; }
+
+    public bool IsLatest { get; init; }
+
     [ObservableProperty]
     private bool _isSelected;
 }
+
+/// <summary>加载器网格下方的一行内联版本选择器（含加载器版本与 Fabric API / QSL 版本）。</summary>
+public partial class InstallVersionRowModel : ObservableObject
+{
+    public required string Kind { get; init; }
+
+    public required string Label { get; init; }
+
+    public bool IsOptionalApi { get; init; }
+
+    public string Placeholder { get; init; } = "加载中…";
+
+    public System.Collections.ObjectModel.ObservableCollection<LoaderVersionModel> Options { get; } = new();
+
+    [ObservableProperty]
+    private LoaderVersionModel? _selectedOption;
+
+    [ObservableProperty]
+    private bool _isLoading;
+
+    public bool IsSelectable => !IsLoading && Options.Count > 0;
+
+    public Action<InstallVersionRowModel, LoaderVersionModel?>? OnSelectionChanged { get; init; }
+
+    partial void OnIsLoadingChanged(bool value) => OnPropertyChanged(nameof(IsSelectable));
+
+    partial void OnSelectedOptionChanged(LoaderVersionModel? value) => OnSelectionChanged?.Invoke(this, value);
+}
+
+/// <summary>安装弹窗底部汇总栏的一枚实心 Tag。</summary>
+public sealed record InstallTagModel(string Text, string ColorKey);

@@ -48,7 +48,9 @@
     <SolidColorBrush x:Key="TagForgeBgBrush" Color="#D98D2B" />
     <SolidColorBrush x:Key="TagNeoForgeBgBrush" Color="#E05D54" />
     <SolidColorBrush x:Key="TagFabricBgBrush" Color="#3B8EEB" />
+    <SolidColorBrush x:Key="TagFabricApiBgBrush" Color="#2563EB" />
     <SolidColorBrush x:Key="TagQuiltBgBrush" Color="#8B5CF6" />
+    <SolidColorBrush x:Key="TagQslBgBrush" Color="#9333EA" />
     <SolidColorBrush x:Key="TagOptiFineBgBrush" Color="#D9534F" />
     <SolidColorBrush x:Key="TagSnapshotBgBrush" Color="#D98D2B" />
     <SolidColorBrush x:Key="TagAprilBgBrush" Color="#EC4899" />
