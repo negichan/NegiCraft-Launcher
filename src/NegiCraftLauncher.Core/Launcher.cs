@@ -163,6 +163,9 @@ public sealed class Launcher
         return true;
     }
 
+    /// <summary>当前已解析的下载源（未探测时为 null）。</summary>
+    public IDownloadSource? CachedSource => _source;
+
     /// <summary>"自动" resolves by timing both sources; explicit choices skip the probe.</summary>
     public async Task<IDownloadSource> ResolveSourceAsync(CancellationToken ct = default)
     {

@@ -26,6 +26,7 @@
          两家都是狐狸，用哪只由 MainWindowViewModel.NeoForgeIcon 决定。 -->
     <EmbeddedResource Include="Assets\icon_fabric.png" />
     <EmbeddedResource Include="Assets\icon_quilt.png" />
+    <EmbeddedResource Include="Assets\icon_optifine.png" />
     <EmbeddedResource Include="Assets\icon_neoforge.png" />
     <EmbeddedResource Include="Assets\icon_neoforge_negi.png" />
 
