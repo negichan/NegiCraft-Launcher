@@ -410,6 +410,7 @@ public partial class MainWindow : Window
             // 所以这里主动取一次，不能只等 PropertyChanged。
             ApplyCustomBackgroundImage();
             ApplyBackgroundFraming();
+            ApplyWallpaperSurfaceTokens(_vm.WallpaperDominantRgb);
         }
 
         OnDebugSectionAttach(_vm);
@@ -459,6 +460,12 @@ public partial class MainWindow : Window
         {
             ApplyCustomBackgroundImage();
             ApplyBackgroundFraming();
+            return;
+        }
+
+        if (e.PropertyName == nameof(MainWindowViewModel.WallpaperDominantRgb) && _vm is not null)
+        {
+            ApplyWallpaperSurfaceTokens(_vm.WallpaperDominantRgb);
             return;
         }
 
@@ -519,6 +526,45 @@ public partial class MainWindow : Window
                 DialogInputBox.Focus();
                 DialogInputBox.SelectAll();
             }));
+    }
+
+    /// <summary>
+    /// 按当前壁纸主色调混合出实例页统一深色玻璃 Token（10% 主色 + 90% #0C0C0E），
+    /// 选中态叠加 12% 白色均匀提亮。
+    /// </summary>
+    private void ApplyWallpaperSurfaceTokens(uint dominantRgb)
+    {
+        var domR = (byte)((dominantRgb >> 16) & 0xFF);
+        var domG = (byte)((dominantRgb >> 8) & 0xFF);
+        var domB = (byte)(dominantRgb & 0xFF);
+
+        // 10% dominant + 90% #0C0C0E (12, 12, 14)
+        var tintR = (byte)Math.Clamp((int)Math.Round(domR * 0.10 + 12 * 0.90), 0, 255);
+        var tintG = (byte)Math.Clamp((int)Math.Round(domG * 0.10 + 12 * 0.90), 0, 255);
+        var tintB = (byte)Math.Clamp((int)Math.Round(domB * 0.10 + 14 * 0.90), 0, 255);
+
+        // 选中卡：同色底座叠加 12% 纯白平铺提亮
+        var selR = (byte)Math.Clamp((int)Math.Round(tintR * 0.88 + 255 * 0.12), 0, 255);
+        var selG = (byte)Math.Clamp((int)Math.Round(tintG * 0.88 + 255 * 0.12), 0, 255);
+        var selB = (byte)Math.Clamp((int)Math.Round(tintB * 0.88 + 255 * 0.12), 0, 255);
+
+        var hoverR = (byte)Math.Clamp((int)Math.Round(tintR * 0.94 + 255 * 0.06), 0, 255);
+        var hoverG = (byte)Math.Clamp((int)Math.Round(tintG * 0.94 + 255 * 0.06), 0, 255);
+        var hoverB = (byte)Math.Clamp((int)Math.Round(tintB * 0.94 + 255 * 0.06), 0, 255);
+
+        Resources["InstCardBaseBrush"] = FreezeBrush(Color.FromArgb(0xC7, tintR, tintG, tintB));
+        Resources["InstCardSelectedBrush"] = FreezeBrush(Color.FromArgb(0xC7, selR, selG, selB));
+        Resources["InstCardHoverTintBrush"] = FreezeBrush(Color.FromArgb(0xD4, hoverR, hoverG, hoverB));
+        Resources["InstCardNewBrush"] = FreezeBrush(Color.FromArgb(0x73, tintR, tintG, tintB));
+        Resources["InstCurrentBgBrush"] = Resources["InstCardSelectedBrush"];
+        Resources["InstCurrentHoverBgBrush"] = FreezeBrush(Color.FromArgb(0xD4, selR, selG, selB));
+    }
+
+    private static SolidColorBrush FreezeBrush(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
     }
 
     private void OnDialogInputKeyDown(object sender, KeyEventArgs e)

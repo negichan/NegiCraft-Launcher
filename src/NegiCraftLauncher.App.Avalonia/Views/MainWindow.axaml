@@ -180,7 +180,7 @@
             <!-- 这排也参与首页小人的绕障碍夹位（见 MainWindow.axaml.cs 的 ClampHomeSkinPlace）。 -->
             <StackPanel x:Name="TopRightControls" Orientation="Horizontal" Spacing="4"
                         HorizontalAlignment="Right" VerticalAlignment="Top"
-                        Margin="0,12,14,0" ZIndex="30">
+                        Margin="0,20,14,0" ZIndex="30">
                 <Button Classes="WinCtrl" ToolTip.Tip="最小化" Click="OnMinimizeClick">
                     <materialIcons:MaterialIcon Kind="WindowMinimize" Width="17" Height="17"/>
                 </Button>
@@ -334,7 +334,7 @@
                                                        PlayerName="{Binding CurrentAccount.Name}"/>
                     </Canvas>
 
-                    <!-- .dock: right: 20px; bottom: 20px; width: 380px; padding: 10px; border-radius: 18px; -->
+                    <!-- .dock: right: 20px; bottom: 20px; width: 380px; padding: 6px; border-radius: 18px; -->
                     <Border x:Name="DockCard"
                             HorizontalAlignment="Right" VerticalAlignment="Bottom"
                             Margin="0,0,20,20" Width="380"
@@ -343,52 +343,59 @@
                             BorderThickness="1"
                             CornerRadius="18"
                             BoxShadow="0 10 30 -12 #B0000000"
-                            Padding="10">
+                            Padding="6">
                         <StackPanel Spacing="0">
                             <!-- Top row: Instance selector + Launch button -->
                             <Grid ColumnDefinitions="* Auto">
-                                <!-- .inst-select: height: 52px; padding: 0 10px 0 6px; border-radius: 12px; -->
+                                <!-- .inst-select: height: 52px; padding: 0 10px; border-radius: 12px; -->
                                 <Button Grid.Column="0" Classes="InstSelect"
+                                        Classes.PopOpen="{Binding IsInstPopOpen}"
                                         x:Name="InstSelectBtn"
                                         Command="{Binding ToggleInstPopCommand}">
                                     <Panel>
                                         <Grid ColumnDefinitions="Auto * Auto"
                                               IsVisible="{Binding CurrentInstance, Converter={x:Static ObjectConverters.IsNotNull}}">
-                                            <!-- 40x40 Block Icon -->
-                                            <Border Grid.Column="0" Width="40" Height="40" CornerRadius="9" ClipToBounds="True" Margin="0,0,10,0">
+                                            <!-- 32x32 Block Icon -->
+                                            <Border Grid.Column="0" Width="32" Height="32" CornerRadius="7" ClipToBounds="True" Margin="0,0,10,0">
                                                 <Image Source="{Binding CurrentInstance.IconBitmap, Converter={StaticResource PixelsToBitmap}}"
-                                                       Width="40" Height="40"
+                                                       Width="32" Height="32"
                                                        RenderOptions.BitmapInterpolationMode="HighQuality"/>
                                             </Border>
                                             <!-- Instance Meta: Name & Ver/Loader -->
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding CurrentInstance.Name}"
-                                                           FontSize="14" FontWeight="Bold" Foreground="#fafafa"
+                                                           ToolTip.Tip="{Binding CurrentInstance.Name}"
+                                                           FontSize="14" FontWeight="SemiBold" Foreground="#fafafa"
                                                            TextTrimming="CharacterEllipsis"/>
                                                 <TextBlock Text="{Binding CurrentInstance.MetaText}"
-                                                           FontSize="12" Foreground="#a1a1aa"/>
+                                                           ToolTip.Tip="{Binding CurrentInstance.MetaText}"
+                                                           FontSize="12" Foreground="{DynamicResource InstPopSubtitleBrush}"
+                                                           TextTrimming="CharacterEllipsis"/>
                                             </StackPanel>
-                                            <!-- ChevronUp matching Image 2 -->
                                             <materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronUp"
-                                                                       Width="18" Height="18" Foreground="#71717a"
+                                                                       Classes="InstChevron"
+                                                                       Classes.Open="{Binding IsInstPopOpen}"
+                                                                       Width="18" Height="18" Foreground="{DynamicResource InstPopChevronBrush}"
                                                                        Margin="6,0,0,0"/>
                                         </Grid>
 
                                         <!-- First run: nothing installed yet -->
                                         <Grid ColumnDefinitions="Auto * Auto"
                                               IsVisible="{Binding CurrentInstance, Converter={x:Static ObjectConverters.IsNull}}">
-                                            <Border Grid.Column="0" Width="40" Height="40" CornerRadius="9" Margin="0,0,10,0"
+                                            <Border Grid.Column="0" Width="32" Height="32" CornerRadius="7" Margin="0,0,10,0"
                                                     Background="#1c1c21" BorderBrush="#26262b" BorderThickness="1">
-                                                <materialIcons:MaterialIcon Kind="Plus" Width="18" Height="18"
+                                                <materialIcons:MaterialIcon Kind="Plus" Width="16" Height="16"
                                                                             Foreground="#71717a"
                                                                             HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                <TextBlock Text="还没有实例" FontSize="14" FontWeight="Bold" Foreground="#fafafa"/>
-                                                <TextBlock Text="选择已有实例，或安装新版本" FontSize="12" Foreground="#a1a1aa"/>
+                                                <TextBlock Text="还没有实例" FontSize="14" FontWeight="SemiBold" Foreground="#fafafa"/>
+                                                <TextBlock Text="选择已有实例，或安装新版本" FontSize="12" Foreground="{DynamicResource InstPopSubtitleBrush}"/>
                                             </StackPanel>
                                             <materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronUp"
-                                                                       Width="18" Height="18" Foreground="#71717a"
+                                                                       Classes="InstChevron"
+                                                                       Classes.Open="{Binding IsInstPopOpen}"
+                                                                       Width="18" Height="18" Foreground="{DynamicResource InstPopChevronBrush}"
                                                                        Margin="6,0,0,0"/>
                                         </Grid>
                                     </Panel>
@@ -403,7 +410,7 @@
                                         FontWeight="SemiBold"
                                         FontSize="15"
                                         HorizontalContentAlignment="Center"
-                                        Margin="10,0,0,0"
+                                        Margin="8,0,0,0"
                                         Cursor="Hand"
                                         IsEnabled="{Binding CanLaunch}"
                                         Command="{Binding LaunchGameCommand}"
@@ -445,77 +452,78 @@
                              计数按稿子删掉了 —— 标题旁摆数字和胶囊抢视线，筛选后有没有剩东西由空状态说。 -->
                         <!-- 页头标题：右上角那片（喇叭 + 最小化 + 关闭，y 12..42）是窗口操作区，留出安全区。 -->
                         <Grid Grid.Row="0" Height="36" Margin="0,0,96,14">
-                            <TextBlock Text="实例" FontSize="24" Height="32" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="#fafafa"/>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="实例" FontSize="24" Height="36" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="#fafafa" Padding="0,2,0,0"/>
+                                <Button Classes="IconBtn" Width="32" Height="32" Margin="8,0,0,0"
+                                        Command="{Binding RefreshInstancesListCommand}" ToolTip.Tip="刷新实例列表">
+                                    <materialIcons:MaterialIcon Kind="Refresh" Width="18" Height="18" Foreground="#D1FAFAFA"/>
+                                </Button>
+                                <Button x:Name="FolderPillBtn" Classes="FolderPill"
+                                        Height="32" Margin="4,0,0,0"
+                                        Classes.On="{Binding IsFolderPopOpen}"
+                                        Command="{Binding ToggleFolderPopCommand}"
+                                        ToolTip.Tip="{Binding ActiveFolderPath}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                        <materialIcons:MaterialIcon Kind="FolderOutline" Width="14" Height="14" Foreground="#D1FAFAFA" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding ActiveFolderName}" FontSize="13" Foreground="#D1FAFAFA"
+                                                   MaxWidth="140" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                        <Panel IsVisible="{Binding HasMultipleFolders}" VerticalAlignment="Center">
+                                            <materialIcons:MaterialIcon Kind="ChevronDown" Width="13" Height="13" Foreground="#B3FAFAFA" VerticalAlignment="Center"
+                                                                        IsVisible="{Binding !IsFolderPopOpen}"/>
+                                            <materialIcons:MaterialIcon Kind="ChevronUp" Width="13" Height="13" Foreground="#B3FAFAFA" VerticalAlignment="Center"
+                                                                        IsVisible="{Binding IsFolderPopOpen}"/>
+                                        </Panel>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
                         </Grid>
 
                         <!-- 第二层工具条：统一 32 高。它已经在窗口操作区下面，所以能一直铺到内容列右边缘。
                              搜索框不再吃满整行 —— 右边那排（导入 / 目录切换 / 视图切换 / 刷新）要地方。 -->
-                        <Grid Grid.Row="1" ColumnDefinitions="Auto Auto Auto Auto * Auto Auto Auto Auto Auto" Height="32" Margin="0,0,0,16">
-                            <!-- 搜索框：统一定义在 Theme.Avalonia/Generated/Controls.g.axaml 中的 Classes="SearchBox"，
-                                 内含 32 高度、8 圆角、左侧放大镜（防击穿）、右侧动态清空按钮。 -->
-                            <TextBox Grid.Column="0" x:Name="SearchBox" Classes="SearchBox"
-                                     Width="220" Margin="0,0,8,0"
-                                     PlaceholderText="搜索实例名或版本..."
+                        <!-- 第二层工具条：统一 36 高、10 圆角同源深色玻璃材质 -->
+                        <Grid Grid.Row="1" ColumnDefinitions="Auto Auto Auto Auto * Auto" Height="36" Margin="0,0,0,16">
+                            <!-- 搜索框 -->
+                            <TextBox Grid.Column="0" x:Name="SearchBox" Classes="SearchBox InstToolbarSearch"
+                                     Width="240" Margin="0,0,8,0"
+                                     PlaceholderText="搜索实例"
                                      Text="{Binding InstanceSearch}" />
 
-                            <!-- 加载器筛选：下拉只列实例里真出现过的加载器**种类**。 -->
-                            <Button Grid.Column="1" x:Name="LoaderFilterBtn" Classes="BtnSm BtnOutline"
-                                    Height="32" MinWidth="116" Margin="0,0,8,0"
+                            <!-- 排序下拉：排序: 最近游玩 ⌄ -->
+                            <Button Grid.Column="1" x:Name="InstSortBtn" Classes="InstToolbarChip"
+                                    Margin="0,0,8,0" Classes.On="{Binding IsInstSortPopOpen}"
+                                    Command="{Binding ToggleInstSortPopCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                    <TextBlock Text="排序:" FontSize="12.5" Foreground="#9EFFFFFF" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding InstanceSort}" FontSize="12.5" Foreground="#FAFAFA" VerticalAlignment="Center"/>
+                                    <materialIcons:MaterialIcon Kind="ChevronDown" Width="13" Height="13" Foreground="#9EFFFFFF" VerticalAlignment="Center" Margin="2,0,0,0"/>
+                                </StackPanel>
+                            </Button>
+
+                            <!-- 版本筛选：版本: 全部 ⌄ -->
+                            <Button Grid.Column="2" x:Name="VersionFilterBtn" Classes="InstToolbarChip"
+                                    Margin="0,0,8,0" Classes.On="{Binding IsVersionPopOpen}"
+                                    Command="{Binding ToggleVersionPopCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                    <TextBlock Text="版本:" FontSize="12.5" Foreground="#9EFFFFFF" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding InstanceVersionLabel}" FontSize="12.5" Foreground="#FAFAFA" VerticalAlignment="Center"/>
+                                    <materialIcons:MaterialIcon Kind="ChevronDown" Width="13" Height="13" Foreground="#9EFFFFFF" VerticalAlignment="Center" Margin="2,0,0,0"/>
+                                </StackPanel>
+                            </Button>
+
+                            <!-- 加载器筛选：加载器: 全部 ⌄ -->
+                            <Button Grid.Column="3" x:Name="LoaderFilterBtn" Classes="InstToolbarChip"
+                                    Margin="0,0,8,0" Classes.On="{Binding IsLoaderPopOpen}"
                                     Command="{Binding ToggleLoaderPopCommand}">
-                                <Grid ColumnDefinitions="* Auto">
-                                    <TextBlock Grid.Column="0" Text="{Binding InstanceLoaderLabel}" FontSize="12.5" VerticalAlignment="Center"/>
-                                    <materialIcons:MaterialIcon Grid.Column="1" Kind="ChevronDown" Width="13" Height="13"
-                                                                Foreground="{DynamicResource SubtleForegroundBrush}" VerticalAlignment="Center" Margin="8,0,0,0"/>
-                                </Grid>
-                            </Button>
-
-                            <Border Grid.Column="2" Width="1" Height="18" Background="{DynamicResource BorderLineBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
-
-                            <!-- 排序：分段控件，容器与右下角那排视图切换同一套（muted 底 + 2 内边距 +
-                                 选中那段卡底）。两颗都摆在容器里，字色不再和壁纸抢对比度。 -->
-                            <Border Grid.Column="3" Height="32" Padding="2" CornerRadius="9" VerticalAlignment="Center"
-                                    Background="{DynamicResource MutedBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1">
-                                <StackPanel Orientation="Horizontal" Spacing="2">
-                                    <Button Classes="SortTab" Content="最近游玩"
-                                            Classes.On="{Binding InstanceSort, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='最近游玩'}"
-                                            Command="{Binding SelectInstanceSortCommand}" CommandParameter="最近游玩"/>
-                                    <Button Classes="SortTab" Content="名称"
-                                            Classes.On="{Binding InstanceSort, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='名称'}"
-                                            Command="{Binding SelectInstanceSortCommand}" CommandParameter="名称"/>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- 右边这一排全推到内容列末端。 -->
-                            <Button Grid.Column="5" Name="ImportPackBtn" Classes="BtnSm BtnOutline" Height="32"
-                                    Margin="0,0,8,0" Command="{Binding BeginPackImportCommand}">
-                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                    <materialIcons:MaterialIcon Kind="PackageVariantClosed" Width="15" Height="15" Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center"/>
-                                    <TextBlock Text="导入整合包" FontSize="12.5" VerticalAlignment="Center"/>
+                                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                    <TextBlock Text="加载器:" FontSize="12.5" Foreground="#9EFFFFFF" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding InstanceLoaderLabel}" FontSize="12.5" Foreground="#FAFAFA" VerticalAlignment="Center"/>
+                                    <materialIcons:MaterialIcon Kind="ChevronDown" Width="13" Height="13" Foreground="#9EFFFFFF" VerticalAlignment="Center" Margin="2,0,0,0"/>
                                 </StackPanel>
                             </Button>
 
-                            <!-- 实例文件夹切换按钮（添加文件夹入口收进它的下拉列表底部），与其它按钮保持统一的 8 圆角与 32 高度 -->
-                            <Button Grid.Column="6" x:Name="FolderPillBtn" Classes="FolderPill"
-                                    Height="32" Margin="0,0,8,0"
-                                    Classes.On="{Binding IsFolderPopOpen}"
-                                    Command="{Binding ToggleFolderPopCommand}"
-                                    ToolTip.Tip="切换游戏目录">
-                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                    <materialIcons:MaterialIcon Kind="FolderOutline" Width="15" Height="15" Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center"/>
-                                    <TextBlock Text="{Binding ActiveFolderName}" FontSize="12.5" Foreground="{DynamicResource ForegroundBrush}"
-                                               MaxWidth="180" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                    <materialIcons:MaterialIcon Kind="ChevronDown" Width="13" Height="13" Foreground="{DynamicResource SubtleForegroundBrush}" VerticalAlignment="Center"
-                                                                IsVisible="{Binding !IsFolderPopOpen}"/>
-                                    <materialIcons:MaterialIcon Kind="ChevronUp" Width="13" Height="13" Foreground="{DynamicResource SubtleForegroundBrush}" VerticalAlignment="Center"
-                                                                IsVisible="{Binding IsFolderPopOpen}"/>
-                                </StackPanel>
-                            </Button>
-
-                            <Border Grid.Column="7" Width="1" Height="18" Background="{DynamicResource BorderLineBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
-
-                            <!-- 视图切换：网格 / 列表。选中那颗是卡底，容器是 muted 底，两层分得开。 -->
-                            <Border Grid.Column="8" Height="32" Padding="2" CornerRadius="9" VerticalAlignment="Center"
-                                    Background="{DynamicResource MutedBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1">
+                            <!-- 视图切换：网格 / 列表 -->
+                            <Border Grid.Column="5" Height="36" Padding="3" CornerRadius="10" VerticalAlignment="Center"
+                                    Background="{DynamicResource InstCardBaseBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}" BorderThickness="1">
                                 <StackPanel Orientation="Horizontal" Spacing="2">
                                     <Button Classes="ViewBtn" ToolTip.Tip="卡片网格"
                                             Classes.On="{Binding IsGridView}"
@@ -531,12 +539,6 @@
                                     </Button>
                                 </StackPanel>
                             </Border>
-
-                            <!-- 刷新：外部装的版本不用等游戏退出或切目录才冒出来。 -->
-                            <Button Grid.Column="9" Classes="BtnSm BtnOutline" Width="32" Height="32" Padding="0" CornerRadius="8" Margin="8,0,0,0"
-                                    Command="{Binding RefreshInstancesListCommand}" ToolTip.Tip="刷新实例列表">
-                                <materialIcons:MaterialIcon Kind="Refresh" Width="14" Height="14"/>
-                            </Button>
                         </Grid>
 
                         <Panel Grid.Row="2">
@@ -547,23 +549,21 @@
                                  它平摊给一两张卡 —— 卡片会被撑成半屏高。 -->
                             <Panel Classes="PageAnim" IsVisible="{Binding IsGridView}">
                                 <ScrollViewer Focusable="False" IsVisible="{Binding HasInstances}">
-                                    <ItemsControl Focusable="False" VerticalAlignment="Top" Margin="0,0,0,56" ItemsSource="{Binding VisibleInstances}">
+                                    <StackPanel Margin="0,0,0,32" IsVisible="{Binding !HasNoInstanceMatches}">
+                                    <ItemsControl Focusable="False" VerticalAlignment="Top" ItemsSource="{Binding VisibleInstances}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
-                                                <UniformGrid Columns="{Binding InstanceColumns}" Margin="0,0,-12,0"/>
+                                                <UniformGrid Columns="{Binding InstanceColumns}" Margin="0,0,-14,0"/>
                                             </ItemsPanelTemplate>
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="models:InstanceModel">
-                                                <!-- 和列表行同一套交互：单击=设为当前，双击=启动，配置走齿轮。 -->
                                                 <Button Classes="InstCard"
                                                         Classes.Current="{Binding IsCurrent}"
-                                                        Margin="0,0,12,12"
+                                                        Margin="0,0,14,14"
                                                         Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).MakeCurrentInstanceCommand}"
                                                         CommandParameter="{Binding .}"
                                                         DoubleTapped="OnInstanceRowDoubleTapped">
-                                                    <!-- 右键菜单与「⋯」共用这一份：⋯ 只是把同一个菜单就地开起来
-                                                         （见 MainWindow.axaml.cs 的 OnRowMoreClick）。 -->
                                                     <Button.ContextMenu>
                                                         <ContextMenu>
                                                             <MenuItem Header="设为当前" IsVisible="{Binding !IsCurrent}"
@@ -597,72 +597,75 @@
                                                     </Button.ContextMenu>
 
                                                     <Grid RowDefinitions="* Auto">
-                                                        <!-- 上：图标 + 名字 + 两个 tag，右上角「⋯」 -->
+                                                        <!-- 上：44px 无底图标 + 名字与当前标签 + 柔和 Tag 行，右上角「⋯」 -->
                                                         <Grid Grid.Row="0" ColumnDefinitions="Auto * Auto" Margin="0,0,0,10">
-                                                            <Border Grid.Column="0" Width="40" Height="40" CornerRadius="9" ClipToBounds="True" VerticalAlignment="Top">
+                                                            <Border Grid.Column="0" Width="44" Height="44" CornerRadius="10" ClipToBounds="True" VerticalAlignment="Top">
                                                                 <Image Source="{Binding IconBitmap, Converter={StaticResource PixelsToBitmap}}"
-                                                                       Width="40" Height="40"
+                                                                       Width="44" Height="44"
                                                                        RenderOptions.BitmapInterpolationMode="HighQuality"/>
                                                             </Border>
-                                                            <StackPanel Grid.Column="1" VerticalAlignment="Top" Spacing="7" Margin="12,0,4,0">
-                                                                <!-- 名字自己截断，吃满中间列可用宽度再省略；「当前」不再挂胶囊，整张卡的底色就是那个意思。 -->
-                                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14"
-                                                                           Foreground="{DynamicResource ForegroundBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                                                <!-- tag 行：统一规范（版本绿 + 加载器种类分色 + 加载器版本灰；原版仅显示版本）。 -->
-                                                                <Grid Margin="0,0,4,0">
-                                                                    <Grid.ColumnDefinitions>
-                                                                        <ColumnDefinition Width="Auto"/>
-                                                                        <ColumnDefinition Width="Auto"/>
-                                                                        <ColumnDefinition Width="*"/>
-                                                                    </Grid.ColumnDefinitions>
-                                                                    <Border Grid.Column="0" Classes="TagPill Version"
-                                                                            MaxWidth="80" Margin="0,0,6,0">
-                                                                        <TextBlock Text="{Binding VersionId}" Classes="TagText"
-                                                                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding VersionId}"/>
+                                                            <StackPanel Grid.Column="1" VerticalAlignment="Top" Spacing="6" Margin="12,1,4,0">
+                                                                <Grid ColumnDefinitions="* Auto">
+                                                                    <TextBlock Grid.Column="0" Text="{Binding Name}" Classes="InstName" Classes.Current="{Binding IsCurrent}"
+                                                                               FontWeight="SemiBold" FontSize="14"
+                                                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                                    <Border Grid.Column="1" Margin="6,0,0,0" Height="20" Padding="7,0" CornerRadius="6"
+                                                                            Background="{DynamicResource InstCurrentPillBgBrush}" VerticalAlignment="Center"
+                                                                            IsVisible="{Binding IsCurrent}"
+                                                                            ToolTip.Tip="主页当前使用的实例">
+                                                                        <TextBlock Text="当前" FontSize="11" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                                                                     </Border>
-                                                                    <Border Grid.Column="1" Classes="TagPill"
+                                                                </Grid>
+                                                                <WrapPanel Orientation="Horizontal" Margin="0,0,4,0">
+                                                                    <Border Classes="InstTagPill Version" Margin="0,0,5,3">
+                                                                        <TextBlock Text="{Binding VersionId}" Classes="InstTagText Version"
+                                                                                   ToolTip.Tip="{Binding VersionId}"/>
+                                                                    </Border>
+                                                                    <Border Classes="InstTagPill"
                                                                             Classes.Forge="{Binding IsForgeLoader}"
                                                                             Classes.NeoForge="{Binding IsNeoForgeLoader}"
                                                                             Classes.Fabric="{Binding IsFabricLoader}"
                                                                             Classes.Quilt="{Binding IsQuiltLoader}"
                                                                             Classes.OptiFine="{Binding IsOptiFineLoader}"
-                                                                            Margin="0,0,6,0"
+                                                                            Margin="0,0,5,3"
                                                                             IsVisible="{Binding ShowLoaderTag}">
-                                                                        <TextBlock Text="{Binding LoaderKind}" Classes="TagText"
+                                                                        <TextBlock Text="{Binding LoaderKind}" Classes="InstTagText"
+                                                                                   Classes.Forge="{Binding IsForgeLoader}"
+                                                                                   Classes.NeoForge="{Binding IsNeoForgeLoader}"
+                                                                                   Classes.Fabric="{Binding IsFabricLoader}"
+                                                                                   Classes.Quilt="{Binding IsQuiltLoader}"
+                                                                                   Classes.OptiFine="{Binding IsOptiFineLoader}"
                                                                                    ToolTip.Tip="{Binding Loader}"/>
                                                                     </Border>
-                                                                    <Border Grid.Column="2" Classes="TagPill Neutral"
-                                                                            HorizontalAlignment="Left"
-                                                                            IsVisible="{Binding HasLoaderVersion}">
-                                                                        <TextBlock Text="{Binding LoaderVersionText}" Classes="TagText"
-                                                                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Loader}"/>
+                                                                    <Border Classes="InstTagPill Mods" Margin="0,0,5,3"
+                                                                            IsVisible="{Binding HasMods}">
+                                                                        <TextBlock Text="{Binding ModCountText}" Classes="InstTagText Mods"/>
                                                                     </Border>
-                                                                </Grid>
+                                                                </WrapPanel>
                                                             </StackPanel>
-                                                            <Button Grid.Column="2" Classes="IconBtn" Width="28" Height="28"
-                                                                    VerticalAlignment="Top" ToolTip.Tip="更多" Click="OnRowMoreClick">
-                                                                <materialIcons:MaterialIcon Kind="DotsHorizontal" Width="16" Height="16" Foreground="{DynamicResource MutedForegroundBrush}"/>
+                                                            <Button Grid.Column="2" Classes="InstCardIconBtn" Width="34" Height="34"
+                                                                    Margin="0,-5,0,0" VerticalAlignment="Top" ToolTip.Tip="更多" Click="OnRowMoreClick">
+                                                                <materialIcons:MaterialIcon Kind="DotsHorizontal" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}"/>
                                                             </Button>
                                                         </Grid>
 
-                                                        <!-- 下：最近游玩贴底，右边配置 + 启动。启动钮只在当前实例上展开出
-                                                             「启动」二字，其余保持纯图标；游戏运行中压灰。 -->
+                                                        <!-- 下：最近游玩纵向置底，右边配置 + 启动 -->
                                                         <Grid Grid.Row="1" ColumnDefinitions="* Auto Auto">
                                                             <TextBlock Grid.Column="0" Text="{Binding LastPlayedText}" FontSize="12"
-                                                                       Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                                            <Button Grid.Column="1" Classes="IconBtn" Width="28" Height="28" Margin="0,0,6,0" ToolTip.Tip="实例配置"
+                                                                       Foreground="{DynamicResource InstCurrentMutedBrush}" VerticalAlignment="Bottom" Margin="0,0,0,1" TextTrimming="CharacterEllipsis"/>
+                                                            <Button Grid.Column="1" Classes="InstCardIconBtn" Width="34" Height="34" Margin="0,0,6,0" ToolTip.Tip="实例配置"
                                                                     Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenInstanceConfigCommand}"
                                                                     CommandParameter="{Binding .}">
-                                                                <materialIcons:MaterialIcon Kind="CogOutline" Width="16" Height="16" Foreground="{DynamicResource MutedForegroundBrush}"/>
+                                                                <materialIcons:MaterialIcon Kind="CogOutline" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}"/>
                                                             </Button>
                                                             <Button Grid.Column="2" Classes="CardPlay" Classes.Current="{Binding IsCurrent}" ToolTip.Tip="启动"
                                                                     IsEnabled="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CanQuickLaunch}"
                                                                     Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LaunchInstanceCommand}"
                                                                     CommandParameter="{Binding .}">
                                                                 <StackPanel Orientation="Horizontal" Spacing="6">
-                                                                    <materialIcons:MaterialIcon Kind="Play" Width="18" Height="18"
+                                                                    <materialIcons:MaterialIcon Kind="Play" Width="16" Height="16"
                                                                                                 Foreground="{Binding $parent[Button].Foreground}"/>
-                                                                    <TextBlock Text="启动" FontSize="12.5" VerticalAlignment="Center"
+                                                                    <TextBlock Text="启动" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"
                                                                                IsVisible="{Binding IsCurrent}"
                                                                                Foreground="{Binding $parent[Button].Foreground}"/>
                                                                 </StackPanel>
@@ -673,19 +676,38 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
+
+                                    <!-- 虚线「新建实例」磁贴 -->
+                                    <UniformGrid Columns="{Binding InstanceColumns}" Margin="0,0,-14,0">
+                                        <Button Classes="InstNewTile" Margin="0,0,14,14"
+                                                Command="{Binding NewInstanceCommand}">
+                                            <Panel>
+                                                <Rectangle Stroke="#47FFFFFF" StrokeThickness="1.5" StrokeDashArray="4,3"
+                                                           RadiusX="16" RadiusY="16" IsHitTestVisible="False"/>
+                                                <StackPanel Orientation="Horizontal" Spacing="12" Margin="16,0" VerticalAlignment="Center">
+                                                    <Border Width="32" Height="32" CornerRadius="9" Background="#1AFFFFFF" VerticalAlignment="Center">
+                                                        <materialIcons:MaterialIcon Kind="Plus" Width="16" Height="16" Foreground="#FAFAFA"
+                                                                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                                                        <TextBlock Text="新建实例" FontSize="13.5" FontWeight="SemiBold" Foreground="#FAFAFA"/>
+                                                        <TextBlock Text="安装版本或导入整合包" FontSize="12" Foreground="#B3FAFAFA"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Panel>
+                                        </Button>
+                                    </UniformGrid>
+                                    </StackPanel>
                                 </ScrollViewer>
                             </Panel>
 
-                            <!-- 列表模式：一行 54，图标 / 名字 / 三个 tag / 最近游玩 / 三颗图标按钮。
-                                 名字那格按稿子给固定宽度，剩下的高度留给"最近游玩"那一段自己靠右，
-                                 窗口再窄也不会把 tag 挤没（它比名字更容易一眼比对）。 -->
+                            <!-- 列表模式 -->
                             <Panel Classes="PageAnim" IsVisible="{Binding IsListView}">
                                 <ScrollViewer Focusable="False" IsVisible="{Binding HasInstances}">
-                                    <ItemsControl Focusable="False" VerticalAlignment="Top" Margin="0,0,0,56" ItemsSource="{Binding VisibleInstances}">
+                                    <StackPanel Margin="0,0,0,32" IsVisible="{Binding !HasNoInstanceMatches}">
+                                    <ItemsControl Focusable="False" VerticalAlignment="Top" ItemsSource="{Binding VisibleInstances}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="models:InstanceModel">
-                                                <!-- 行交互：单击=设为当前（高亮不跳页），双击=直接启动；
-                                                     进配置页走行尾的齿轮或右键菜单。 -->
                                                 <Button Classes="InstRow"
                                                         Classes.Current="{Binding IsCurrent}"
                                                         Margin="0,0,0,8"
@@ -724,98 +746,101 @@
                                                         </ContextMenu>
                                                     </Button.ContextMenu>
 
-                                                    <Grid>
-                                                        <!-- 当前行左侧的指示条：贴到行的左沿（负边距探出内边距）。 -->
-                                                        <Border Width="3" CornerRadius="1.5" Background="{DynamicResource ForegroundBrush}"
-                                                                HorizontalAlignment="Left" VerticalAlignment="Stretch"
-                                                                Margin="-14,7,0,7"
-                                                                IsVisible="{Binding IsCurrent}"/>
-                                                        <Grid ColumnDefinitions="Auto Auto Auto * Auto" Height="52">
+                                                    <Grid ColumnDefinitions="Auto Auto Auto * Auto" Height="52">
                                                         <Border Grid.Column="0" Width="36" Height="36" CornerRadius="8" ClipToBounds="True" VerticalAlignment="Center">
                                                             <Image Source="{Binding IconBitmap, Converter={StaticResource PixelsToBitmap}}"
-                                                                   Width="36" Height="36" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                                                                   Width="34" Height="34" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                                                         </Border>
 
-                                                        <!-- 名字列对齐稿子 .main-info：14 的左边距＝ .inst-row 的 flex gap，300 是列宽本身
-                                                             （稿子 .block(36) + gap(14) + .main-info(300) + gap(14) + .tags(290)）。 -->
-                                                        <TextBlock Grid.Column="1" Text="{Binding Name}" Width="300" Margin="14,0,0,0"
-                                                                   FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}"
-                                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-
-                                                        <!-- tag 自己成列（左对齐）：版本 + 加载器 + 加载器版本 + 模组数量。 -->
-                                                        <Grid Grid.Column="2" Width="300" Margin="14,0,0,0" VerticalAlignment="Center">
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="Auto"/>
-                                                                <ColumnDefinition Width="Auto"/>
-                                                                <ColumnDefinition Width="*"/>
-                                                                <ColumnDefinition Width="Auto"/>
-                                                            </Grid.ColumnDefinitions>
-                                                            <Border Grid.Column="0" Classes="TagPill Version"
-                                                                    MaxWidth="80" Margin="0,0,6,0">
-                                                                <TextBlock Text="{Binding VersionId}" Classes="TagText"
-                                                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding VersionId}"/>
+                                                        <Grid Grid.Column="1" ColumnDefinitions="* Auto" Width="300" Margin="14,0,0,0" VerticalAlignment="Center">
+                                                            <TextBlock Grid.Column="0" Text="{Binding Name}" Classes="InstName" Classes.Current="{Binding IsCurrent}"
+                                                                       FontSize="13.5" FontWeight="SemiBold"
+                                                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                            <Border Grid.Column="1" Margin="6,0,0,0" Height="20" Padding="7,0" CornerRadius="6"
+                                                                    Background="{DynamicResource InstCurrentPillBgBrush}" VerticalAlignment="Center"
+                                                                    IsVisible="{Binding IsCurrent}"
+                                                                    ToolTip.Tip="主页当前使用的实例">
+                                                                <TextBlock Text="当前" FontSize="11" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                                                             </Border>
-                                                            <Border Grid.Column="1" Classes="TagPill"
+                                                        </Grid>
+
+                                                        <WrapPanel Grid.Column="2" Orientation="Horizontal" Width="280" Margin="14,0,0,0" VerticalAlignment="Center">
+                                                            <Border Classes="InstTagPill Version" Margin="0,0,5,0">
+                                                                <TextBlock Text="{Binding VersionId}" Classes="InstTagText Version"
+                                                                           ToolTip.Tip="{Binding VersionId}"/>
+                                                            </Border>
+                                                            <Border Classes="InstTagPill"
                                                                     Classes.Forge="{Binding IsForgeLoader}"
                                                                     Classes.NeoForge="{Binding IsNeoForgeLoader}"
                                                                     Classes.Fabric="{Binding IsFabricLoader}"
                                                                     Classes.Quilt="{Binding IsQuiltLoader}"
                                                                     Classes.OptiFine="{Binding IsOptiFineLoader}"
-                                                                    Margin="0,0,6,0"
+                                                                    Margin="0,0,5,0"
                                                                     IsVisible="{Binding ShowLoaderTag}">
-                                                                <TextBlock Text="{Binding LoaderKind}" Classes="TagText"
+                                                                <TextBlock Text="{Binding LoaderKind}" Classes="InstTagText"
+                                                                           Classes.Forge="{Binding IsForgeLoader}"
+                                                                           Classes.NeoForge="{Binding IsNeoForgeLoader}"
+                                                                           Classes.Fabric="{Binding IsFabricLoader}"
+                                                                           Classes.Quilt="{Binding IsQuiltLoader}"
+                                                                           Classes.OptiFine="{Binding IsOptiFineLoader}"
                                                                            ToolTip.Tip="{Binding Loader}"/>
                                                             </Border>
-                                                            <Border Grid.Column="2" Classes="TagPill Neutral"
-                                                                    HorizontalAlignment="Left" Margin="0,0,6,0"
-                                                                    IsVisible="{Binding HasLoaderVersion}">
-                                                                <TextBlock Text="{Binding LoaderVersionText}" Classes="TagText"
-                                                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Loader}"/>
-                                                            </Border>
-                                                            <!-- 「N 模组」只在装了模组时出现；原版不显示多余的加载器/模组 tag。 -->
-                                                            <Border Grid.Column="3" Classes="TagPill Neutral"
+                                                            <Border Classes="InstTagPill Mods"
                                                                     IsVisible="{Binding HasMods}">
-                                                                <StackPanel Orientation="Horizontal" Spacing="4">
-                                                                    <materialIcons:MaterialIcon Kind="CubeOutline" Width="12" Height="12"
-                                                                                                Classes="TagIcon" VerticalAlignment="Center"/>
-                                                                    <TextBlock Text="{Binding ModCountText}" Classes="TagText"/>
-                                                                </StackPanel>
+                                                                <TextBlock Text="{Binding ModCountText}" Classes="InstTagText Mods"/>
                                                             </Border>
-                                                        </Grid>
+                                                        </WrapPanel>
 
                                                         <TextBlock Grid.Column="3" Text="{Binding LastPlayedText}" FontSize="12"
-                                                                   Foreground="{DynamicResource MutedForegroundBrush}" Margin="12,0,12,0" HorizontalAlignment="Right"
+                                                                   Foreground="{DynamicResource InstCurrentMutedBrush}" Margin="12,0,12,0" HorizontalAlignment="Right"
                                                                    VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
 
                                                         <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                                            <Button Classes="IconBtn" Width="28" Height="28" ToolTip.Tip="实例配置"
+                                                            <Button Classes="InstCardIconBtn" Width="34" Height="34" ToolTip.Tip="实例配置"
                                                                     Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenInstanceConfigCommand}"
                                                                     CommandParameter="{Binding .}">
-                                                                <materialIcons:MaterialIcon Kind="CogOutline" Width="16" Height="16" Foreground="{DynamicResource MutedForegroundBrush}"/>
+                                                                <materialIcons:MaterialIcon Kind="CogOutline" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}"/>
                                                             </Button>
                                                             <Button Classes="CardPlay" Classes.Current="{Binding IsCurrent}" ToolTip.Tip="启动"
                                                                     IsEnabled="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CanQuickLaunch}"
                                                                     Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LaunchInstanceCommand}"
                                                                     CommandParameter="{Binding .}">
                                                                 <StackPanel Orientation="Horizontal" Spacing="6">
-                                                                    <materialIcons:MaterialIcon Kind="Play" Width="18" Height="18"
+                                                                    <materialIcons:MaterialIcon Kind="Play" Width="16" Height="16"
                                                                                                 Foreground="{Binding $parent[Button].Foreground}"/>
-                                                                    <TextBlock Text="启动" FontSize="12.5" VerticalAlignment="Center"
+                                                                    <TextBlock Text="启动" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"
                                                                                IsVisible="{Binding IsCurrent}"
                                                                                Foreground="{Binding $parent[Button].Foreground}"/>
                                                                 </StackPanel>
                                                             </Button>
-                                                            <Button Classes="IconBtn" Width="28" Height="28"
+                                                            <Button Classes="InstCardIconBtn" Width="34" Height="34"
                                                                     ToolTip.Tip="更多" Click="OnRowMoreClick">
-                                                                <materialIcons:MaterialIcon Kind="DotsHorizontal" Width="16" Height="16" Foreground="{DynamicResource MutedForegroundBrush}"/>
+                                                                <materialIcons:MaterialIcon Kind="DotsHorizontal" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}"/>
                                                             </Button>
                                                         </StackPanel>
-                                                    </Grid>
                                                     </Grid>
                                                 </Button>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
+                                    <Button Classes="InstNewTile" Margin="0,4,0,14"
+                                            Command="{Binding NewInstanceCommand}">
+                                        <Panel>
+                                            <Rectangle Stroke="#47FFFFFF" StrokeThickness="1.5" StrokeDashArray="4,3"
+                                                       RadiusX="16" RadiusY="16" IsHitTestVisible="False"/>
+                                            <StackPanel Orientation="Horizontal" Spacing="12" Margin="16,0" VerticalAlignment="Center">
+                                                <Border Width="32" Height="32" CornerRadius="9" Background="#1AFFFFFF" VerticalAlignment="Center">
+                                                    <materialIcons:MaterialIcon Kind="Plus" Width="16" Height="16" Foreground="#FAFAFA"
+                                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                                    <TextBlock Text="新建实例" FontSize="13.5" FontWeight="SemiBold" Foreground="#FAFAFA"/>
+                                                    <TextBlock Text="安装版本或导入整合包" FontSize="12" Foreground="#B3FAFAFA"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Panel>
+                                    </Button>
+                                    </StackPanel>
                                 </ScrollViewer>
                             </Panel>
 
@@ -858,16 +883,7 @@
                                 </Button>
                             </StackPanel>
 
-                            <!-- 右下角悬浮新建入口：和首页停靠卡同一个内缩。空态已经有两颗主按钮，这颗就不重复出现了。 -->
-                            <Border Classes="FabPill" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                                    Margin="0,0,24,24" ZIndex="40" IsVisible="{Binding HasInstances}">
-                                <Button Classes="Fab" Command="{Binding NewInstanceCommand}">
-                                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                        <materialIcons:MaterialIcon Kind="Plus" Width="16" Height="16" VerticalAlignment="Center"/>
-                                        <TextBlock Text="新建" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </Button>
-                            </Border>
+                            <!-- 悬浮新建入口已由网格/列表底部的虚线「新建实例」磁贴承接 -->
                         </Panel>
                     </Grid>
                 </Panel>
@@ -2168,12 +2184,12 @@
                 </StackPanel>
             </Border>
 
-            <!-- #instPop: exactly 8px above dock (bottom: 100px), width: 380px (1:1 with Image 2) -->
+            <!-- #instPop: exactly 8px above dock (20 + 66 + 8 = bottom 94px), width: 380px, radius: 18px, padding: 6px -->
             <Border HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                    Margin="0,0,20,100" Width="380"
-                    Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
-                    CornerRadius="14" Padding="6"
-                    BoxShadow="0 30 80 -20 #EE000000"
+                    Margin="0,0,20,94" Width="380"
+                    Background="{DynamicResource InstPopSurfaceBrush}" BorderBrush="{DynamicResource InstPopBorderBrush}" BorderThickness="1"
+                    CornerRadius="18" Padding="6"
+                    BoxShadow="0 12 32 0 #59000000"
                     Classes="Popover"
                     pop:Pop.Anchor="BottomLeft"
                     pop:Pop.Trigger="{Binding #InstSelectBtn}"
@@ -2181,24 +2197,26 @@
                     Classes.Open="{Binding IsInstPopOpen}"
                     ZIndex="50">
                 <StackPanel Spacing="2">
-                    <ScrollViewer MaxHeight="300">
+                    <ScrollViewer MaxHeight="238">
                         <ItemsControl ItemsSource="{Binding Instances}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="models:InstanceModel">
-                                    <Button Classes="MenuItem"
+                                    <Button Classes="InstPopRow"
+                                            Classes.Current="{Binding IsCurrent}"
                                             Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectInstanceCommand}"
                                             CommandParameter="{Binding .}">
                                         <Grid ColumnDefinitions="Auto * Auto">
-                                            <!-- 32x32 Block icon with 7px radius (matching Image 2) -->
+                                            <!-- 32x32 Block icon with 7px radius -->
                                             <Border Grid.Column="0" Width="32" Height="32" CornerRadius="7" ClipToBounds="True" Margin="0,0,10,0">
                                                 <Image Source="{Binding IconBitmap, Converter={StaticResource PixelsToBitmap}}" Width="32" Height="32" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                                             </Border>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource ForegroundBrush}"/>
-                                                <TextBlock Text="{Binding MetaText}" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}"/>
+                                                <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Name}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource ForegroundBrush}" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding MetaText}" ToolTip.Tip="{Binding MetaText}" FontSize="12" Foreground="{DynamicResource InstPopSubtitleBrush}" TextTrimming="CharacterEllipsis"/>
                                             </StackPanel>
-                                            <!-- Checkmark if active (matching Image 2) -->
+                                            <!-- Checkmark if active -->
                                             <materialIcons:MaterialIcon Grid.Column="2" Kind="Check" Width="16" Height="16" Foreground="{DynamicResource ForegroundBrush}"
+                                                                       Margin="8,0,0,0"
                                                                        IsVisible="{Binding IsCurrent}"/>
                                         </Grid>
                                     </Button>
@@ -2207,12 +2225,12 @@
                         </ItemsControl>
                     </ScrollViewer>
 
-                    <Rectangle Height="1" Fill="{DynamicResource BorderLineBrush}" Margin="0,6" IsVisible="{Binding HasInstances}"/>
+                    <Rectangle Height="1" Fill="{DynamicResource InstPopBorderBrush}" Margin="0,4" IsVisible="{Binding HasInstances}"/>
 
-                    <Button Classes="MenuItem" Command="{Binding NewInstanceCommand}">
+                    <Button Classes="InstPopFooter" Command="{Binding NewInstanceCommand}">
                         <StackPanel Orientation="Horizontal" Spacing="10">
-                            <materialIcons:MaterialIcon Kind="Plus" Width="18" Height="18" Foreground="{DynamicResource MutedForegroundBrush}" Margin="7,0"/>
-                            <TextBlock Text="安装新版本" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center"/>
+                            <materialIcons:MaterialIcon Kind="Plus" Width="18" Height="18" Margin="7,0"/>
+                            <TextBlock Text="安装新版本" FontSize="13" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                 </StackPanel>
@@ -2225,9 +2243,75 @@
                  种类再多也不会把工具条撑爆，没装过的类型也不摆出来碍事。 -->
             <!-- 停的位置由 Pop.Pin 按那颗按钮的矩形现算（UnderLeft = 左边与按钮齐、上沿在按钮下方 6），
                  和稿子里 `p.style.left=r.left; p.style.top=r.bottom+6` 同一条规则；Margin 只兜底。 -->
+            <Border x:Name="InstSortPop" HorizontalAlignment="Left" VerticalAlignment="Top"
+                    Margin="0,102,0,0" Width="168"
+                    Background="{DynamicResource InstPopGlassBrush}" BorderBrush="{DynamicResource InstPopBorderBrush}" BorderThickness="1"
+                    CornerRadius="14" Padding="6"
+                    BoxShadow="0 30 80 -20 #EE000000"
+                    Classes="Popover"
+                    pop:Pop.Anchor="TopLeft"
+                    pop:Pop.Pin="UnderLeft"
+                    pop:Pop.PinGap="6"
+                    pop:Pop.Trigger="{Binding #InstSortBtn}"
+                    pop:Pop.IsOpen="{Binding IsInstSortPopOpen}"
+                    Classes.Open="{Binding IsInstSortPopOpen}"
+                    ZIndex="50">
+                <StackPanel Spacing="2">
+                    <Button Classes="MenuItem" Command="{Binding SelectInstanceSortCommand}" CommandParameter="最近游玩">
+                        <Grid ColumnDefinitions="* Auto">
+                            <TextBlock Grid.Column="0" Text="最近游玩" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center"/>
+                            <materialIcons:MaterialIcon Grid.Column="1" Kind="Check" Width="15" Height="15" Foreground="{DynamicResource ForegroundBrush}"
+                                                        VerticalAlignment="Center"
+                                                        IsVisible="{Binding InstanceSort, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='最近游玩'}"/>
+                        </Grid>
+                    </Button>
+                    <Button Classes="MenuItem" Command="{Binding SelectInstanceSortCommand}" CommandParameter="名称">
+                        <Grid ColumnDefinitions="* Auto">
+                            <TextBlock Grid.Column="0" Text="名称" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center"/>
+                            <materialIcons:MaterialIcon Grid.Column="1" Kind="Check" Width="15" Height="15" Foreground="{DynamicResource ForegroundBrush}"
+                                                        VerticalAlignment="Center"
+                                                        IsVisible="{Binding InstanceSort, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='名称'}"/>
+                        </Grid>
+                    </Button>
+                </StackPanel>
+            </Border>
+
+            <Border x:Name="VersionFilterPop" HorizontalAlignment="Left" VerticalAlignment="Top"
+                    Margin="0,102,0,0" Width="196"
+                    Background="{DynamicResource InstPopGlassBrush}" BorderBrush="{DynamicResource InstPopBorderBrush}" BorderThickness="1"
+                    CornerRadius="14" Padding="6"
+                    BoxShadow="0 30 80 -20 #EE000000"
+                    Classes="Popover"
+                    pop:Pop.Anchor="TopLeft"
+                    pop:Pop.Pin="UnderLeft"
+                    pop:Pop.PinGap="6"
+                    pop:Pop.Trigger="{Binding #VersionFilterBtn}"
+                    pop:Pop.IsOpen="{Binding IsVersionPopOpen}"
+                    Classes.Open="{Binding IsVersionPopOpen}"
+                    ZIndex="50">
+                <ScrollViewer MaxHeight="280" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding VersionChoices}" HorizontalAlignment="Stretch">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:VersionOptionModel">
+                                <Button Classes="MenuItem"
+                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectInstanceVersionCommand}"
+                                        CommandParameter="{Binding Version}">
+                                    <Grid ColumnDefinitions="* Auto Auto">
+                                        <TextBlock Grid.Column="0" Text="{Binding Label}" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding CountText}" FontSize="11" Foreground="#7AFAFAFA" Margin="8,0,6,0" VerticalAlignment="Center"/>
+                                        <materialIcons:MaterialIcon Grid.Column="2" Kind="Check" Width="15" Height="15" Foreground="{DynamicResource ForegroundBrush}"
+                                                                    VerticalAlignment="Center" IsVisible="{Binding IsSelected}"/>
+                                    </Grid>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Border>
+
             <Border x:Name="LoaderPop" HorizontalAlignment="Left" VerticalAlignment="Top"
                     Margin="0,102,0,0" Width="208"
-                    Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
+                    Background="{DynamicResource InstPopGlassBrush}" BorderBrush="{DynamicResource InstPopBorderBrush}" BorderThickness="1"
                     CornerRadius="14" Padding="6"
                     BoxShadow="0 30 80 -20 #EE000000"
                     Classes="Popover"
@@ -2245,9 +2329,10 @@
                                 <Button Classes="MenuItem"
                                         Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectInstanceLoaderCommand}"
                                         CommandParameter="{Binding Name}">
-                                    <Grid ColumnDefinitions="* Auto">
+                                    <Grid ColumnDefinitions="* Auto Auto">
                                         <TextBlock Grid.Column="0" Text="{Binding Label}" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center"/>
-                                        <materialIcons:MaterialIcon Grid.Column="1" Kind="Check" Width="16" Height="16" Foreground="{DynamicResource ForegroundBrush}"
+                                        <TextBlock Grid.Column="1" Text="{Binding CountText}" FontSize="11" Foreground="#7AFAFAFA" Margin="8,0,6,0" VerticalAlignment="Center"/>
+                                        <materialIcons:MaterialIcon Grid.Column="2" Kind="Check" Width="15" Height="15" Foreground="{DynamicResource ForegroundBrush}"
                                                                     VerticalAlignment="Center" IsVisible="{Binding IsSelected}"/>
                                     </Grid>
                                 </Button>
@@ -2266,13 +2351,13 @@
             <!-- 停的位置交给 Pop.Pin：UnderRight + 间隙 6，右边缘与按钮对齐展开。
                  下面的 Margin 只在 Pin 量不到时兜底。 -->
             <Border x:Name="FolderPop" HorizontalAlignment="Left" VerticalAlignment="Top"
-                    Margin="0,102,0,0" Width="300"
-                    Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
+                    Margin="0,56,0,0" Width="300"
+                    Background="{DynamicResource InstPopGlassBrush}" BorderBrush="{DynamicResource InstPopBorderBrush}" BorderThickness="1"
                     CornerRadius="12" Padding="4"
                     BoxShadow="0 30 80 -20 #EE000000"
                     Classes="Popover"
-                    pop:Pop.Anchor="TopRight"
-                    pop:Pop.Pin="UnderRight"
+                    pop:Pop.Anchor="TopLeft"
+                    pop:Pop.Pin="UnderLeft"
                     pop:Pop.PinGap="6"
                     pop:Pop.Trigger="{Binding #FolderPillBtn}"
                     pop:Pop.IsOpen="{Binding IsFolderPopOpen}"
