@@ -53,10 +53,10 @@ public partial class InstanceModel : ObservableObject
     public bool IsQuiltLoader => LoaderColorKey == "quilt";
     public bool IsOptiFineLoader => LoaderColorKey == "optifine";
 
-    /// <summary>列表模式那颗「N 模组」tag；没装模组就不摆，空 tag 是噪声。</summary>
+    /// <summary>列表/卡片那颗「Mods xxx」tag；没装模组就不摆，空 tag 是噪声。</summary>
     public bool HasMods => Source.ModCount > 0;
 
-    public string ModCountText => $"{Source.ModCount} 模组";
+    public string ModCountText => $"Mods {Source.ModCount}";
 
     public bool Isolated => Source.Isolated;
 
@@ -178,12 +178,43 @@ public partial class LoaderOptionModel : ObservableObject
 {
     public const string AllName = "全部";
 
-    public LoaderOptionModel(string name) => Name = name;
+    public LoaderOptionModel(string name, int count = 0)
+    {
+        Name = name;
+        Count = count;
+    }
 
     public string Name { get; }
 
+    public int Count { get; }
+
     /// <summary>「全部」在下拉里写成「全部加载器」，光一个"全部"看着像没选东西。</summary>
     public string Label => Name == AllName ? "全部加载器" : Name;
+
+    public string CountText => $"{Count}";
+
+    [ObservableProperty]
+    private bool _isSelected;
+}
+
+/// <summary>游戏版本筛选下拉里的一项（如「全部版本」「1.20.6」）。</summary>
+public partial class VersionOptionModel : ObservableObject
+{
+    public const string AllName = "全部";
+
+    public VersionOptionModel(string version, int count = 0)
+    {
+        Version = version;
+        Count = count;
+    }
+
+    public string Version { get; }
+
+    public int Count { get; }
+
+    public string Label => Version == AllName ? "全部版本" : Version;
+
+    public string CountText => $"{Count}";
 
     [ObservableProperty]
     private bool _isSelected;

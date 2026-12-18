@@ -200,7 +200,7 @@
     <!-- 停靠栏里的实例选择器 -->
     <Style x:Key="InstSelectStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Height" Value="52" />
-        <Setter Property="Padding" Value="6,0,10,0" />
+        <Setter Property="Padding" Value="10,0" />
         <Setter Property="neg:Negi.CornerRadius" Value="12" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
@@ -209,6 +209,9 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
         <Style.Triggers>
+            <DataTrigger Binding="{Binding IsInstPopOpen}" Value="True">
+                <Setter Property="Background" Value="{DynamicResource InstSelectHoverBrush}" />
+            </DataTrigger>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="Background" Value="{DynamicResource InstSelectHoverBrush}" />
             </Trigger>
@@ -333,31 +336,28 @@
         </Setter>
     </Style>
 
-    <!-- 实例卡片 -->
+    <!-- 实例卡片（同源深色壁纸混色材质，选中卡叠加 +12% 提亮） -->
     <Style x:Key="InstCardStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
-        <!-- 四边不等宽，照设计稿那两条 padding 来：上块 13/12/10/14、下条 0/12/12/14
-             （左 14 右 12 上 13 下 12），中间那 10 写在卡里的行间距上。 -->
-        <Setter Property="Padding" Value="14,13,12,12" />
-        <Setter Property="neg:Negi.CornerRadius" Value="14" />
-        <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource BorderLineBrush}" />
+        <Setter Property="Padding" Value="15,15,14,14" />
+        <Setter Property="MinHeight" Value="142" />
+        <Setter Property="neg:Negi.CornerRadius" Value="16" />
+        <Setter Property="Background" Value="{DynamicResource InstCardBaseBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource InstSurfaceBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-        <!-- 纵向也是 Stretch：UniformGrid 把格子拉成等高，卡片内容得跟着填满，
-             底行那句「最近游玩」才贴得到卡底。 -->
         <Setter Property="VerticalContentAlignment" Value="Stretch" />
         <Setter Property="neg:ButtonMotion.PressScale" Value="False" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="BorderBrush" Value="{DynamicResource RingBrush}" />
+                <Setter Property="Background" Value="{DynamicResource InstCardHoverTintBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource InstCurrentIconBtnHoverBgBrush}" />
             </Trigger>
-            <!-- 反色选中卡：白底黑字 + 黑底白字启动键（浅色模式则反向为深底白字） -->
             <Trigger Property="neg:Negi.Current" Value="True">
-                <Setter Property="Background" Value="{DynamicResource InstCurrentBgBrush}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource InstCurrentBorderBrush}" />
+                <Setter Property="Background" Value="{DynamicResource InstCardSelectedBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource InstCardSelectedBorderBrush}" />
             </Trigger>
             <MultiTrigger>
                 <MultiTrigger.Conditions>
@@ -365,7 +365,7 @@
                     <Condition Property="IsMouseOver" Value="True" />
                 </MultiTrigger.Conditions>
                 <Setter Property="Background" Value="{DynamicResource InstCurrentHoverBgBrush}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource InstCurrentBorderBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource InstCardSelectedBorderBrush}" />
             </MultiTrigger>
         </Style.Triggers>
     </Style>
@@ -464,6 +464,55 @@
         </Style.Triggers>
     </Style>
 
+    <!-- 首页实例切换弹层里的实例行（52px 等高、12px 圆角、选中态高亮） -->
+    <Style x:Key="InstPopRowStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Height" Value="52" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="Margin" Value="0,1" />
+        <Setter Property="neg:Negi.CornerRadius" Value="12" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                <Setter Property="Background" Value="{DynamicResource InstPopRowSelectedBrush}" />
+            </DataTrigger>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource InstPopRowHoverBrush}" />
+            </Trigger>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding IsCurrent}" Value="True" />
+                    <Condition Binding="{Binding RelativeSource={RelativeSource Self}, Path=IsMouseOver}" Value="True" />
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Background" Value="{DynamicResource InstPopRowSelectedHoverBrush}" />
+            </MultiDataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 首页实例切换弹层底部「安装新版本」全宽操作行 -->
+    <Style x:Key="InstPopFooterStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Height" Value="44" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="neg:Negi.CornerRadius" Value="12" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource InstPopFooterBrush}" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource InstPopRowHoverBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- 小图标按钮 -->
     <Style x:Key="IconBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Background" Value="Transparent" />
@@ -482,39 +531,22 @@
         </Style.Triggers>
     </Style>
     <Style x:Key="InstCardIconBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource IconBtnStyle}">
-        <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
+        <Setter Property="Width" Value="34" />
+        <Setter Property="Height" Value="34" />
+        <Setter Property="neg:Negi.CornerRadius" Value="9" />
+        <Setter Property="Foreground" Value="#BFFAFAFA" />
         <Style.Triggers>
-            <MultiDataTrigger>
-                <MultiDataTrigger.Conditions>
-                    <Condition Binding="{Binding IsCurrent}" Value="False" />
-                    <Condition Binding="{Binding RelativeSource={RelativeSource Self}, Path=IsMouseOver}" Value="True" />
-                </MultiDataTrigger.Conditions>
-                <Setter Property="Background" Value="{DynamicResource MutedBrush}" />
-                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
-            </MultiDataTrigger>
-            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
-                <Setter Property="Foreground" Value="{DynamicResource InstCurrentMutedBrush}" />
-            </DataTrigger>
-            <MultiDataTrigger>
-                <MultiDataTrigger.Conditions>
-                    <Condition Binding="{Binding IsCurrent}" Value="True" />
-                    <Condition Binding="{Binding RelativeSource={RelativeSource Self}, Path=IsMouseOver}" Value="True" />
-                </MultiDataTrigger.Conditions>
-                <Setter Property="Background" Value="{DynamicResource InstCurrentIconBtnHoverBgBrush}" />
-                <Setter Property="Foreground" Value="{DynamicResource InstCurrentIconBtnHoverFgBrush}" />
-            </MultiDataTrigger>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="#1AFFFFFF" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
+            </Trigger>
         </Style.Triggers>
     </Style>
     <Style x:Key="InstIconWrapStyle" TargetType="{x:Type Border}">
-        <Setter Property="Background" Value="#0AFFFFFF" />
-        <Style.Triggers>
-            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
-                <Setter Property="Background" Value="{DynamicResource InstCurrentIconWrapBgBrush}" />
-            </DataTrigger>
-        </Style.Triggers>
+        <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style x:Key="InstNameTextStyle" TargetType="{x:Type TextBlock}">
-        <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource InstNameBrush}" />
         <Style.Triggers>
             <DataTrigger Binding="{Binding IsCurrent}" Value="True">
                 <Setter Property="Foreground" Value="{DynamicResource InstCurrentNameBrush}" />
@@ -522,12 +554,7 @@
         </Style.Triggers>
     </Style>
     <Style x:Key="InstMutedTextStyle" TargetType="{x:Type TextBlock}">
-        <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
-        <Style.Triggers>
-            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
-                <Setter Property="Foreground" Value="{DynamicResource InstCurrentMutedBrush}" />
-            </DataTrigger>
-        </Style.Triggers>
+        <Setter Property="Foreground" Value="{DynamicResource InstCurrentMutedBrush}" />
     </Style>
     <Style x:Key="IconBtnDangerStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource IconBtnStyle}">
         <Style.Triggers>
@@ -595,6 +622,115 @@
     <Style x:Key="TagIconStyle" TargetType="{x:Type materialIcons:MaterialIcon}">
         <Setter Property="Foreground" Value="{DynamicResource TagForegroundBrush}" />
     </Style>
+    <!-- 实例页柔和浅底彩色字 Tag（与设计稿一致：版本绿 / Forge 橙 / Fabric 蓝 / Mods 浅蓝） -->
+    <Style x:Key="InstTagBaseStyle" TargetType="{x:Type Border}">
+        <Setter Property="Height" Value="20" />
+        <Setter Property="Padding" Value="7,0" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="InstTagTextBaseStyle" TargetType="{x:Type TextBlock}">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="InstTagVersionStyle" TargetType="{x:Type Border}" BasedOn="{StaticResource InstTagBaseStyle}">
+        <Setter Property="Background" Value="{DynamicResource InstTagVersionBgBrush}" />
+    </Style>
+    <Style x:Key="InstTagNeutralStyle" TargetType="{x:Type Border}" BasedOn="{StaticResource InstTagBaseStyle}">
+        <Setter Property="Background" Value="{DynamicResource InstTagNeutralBgBrush}" />
+    </Style>
+    <Style x:Key="InstTagModsStyle" TargetType="{x:Type Border}" BasedOn="{StaticResource InstTagBaseStyle}">
+        <Setter Property="Background" Value="{DynamicResource InstTagModsBgBrush}" />
+    </Style>
+    <Style x:Key="InstTagLoaderStyle" TargetType="{x:Type Border}" BasedOn="{StaticResource InstTagBaseStyle}">
+        <Setter Property="Background" Value="{DynamicResource InstTagNeutralBgBrush}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding LoaderColorKey}" Value="forge">
+                <Setter Property="Background" Value="{DynamicResource InstTagForgeBgBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding LoaderColorKey}" Value="neoforge">
+                <Setter Property="Background" Value="{DynamicResource InstTagNeoForgeBgBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding LoaderColorKey}" Value="fabric">
+                <Setter Property="Background" Value="{DynamicResource InstTagFabricBgBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding LoaderColorKey}" Value="quilt">
+                <Setter Property="Background" Value="{DynamicResource InstTagQuiltBgBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding LoaderColorKey}" Value="optifine">
+                <Setter Property="Background" Value="{DynamicResource InstTagOptiFineBgBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="InstTagLoaderTextStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource InstTagTextBaseStyle}">
+        <Setter Property="Foreground" Value="{DynamicResource InstTagNeutralFgBrush}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding LoaderColorKey}" Value="forge">
+                <Setter Property="Foreground" Value="{DynamicResource InstTagForgeFgBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding LoaderColorKey}" Value="neoforge">
+                <Setter Property="Foreground" Value="{DynamicResource InstTagNeoForgeFgBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding LoaderColorKey}" Value="fabric">
+                <Setter Property="Foreground" Value="{DynamicResource InstTagFabricFgBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding LoaderColorKey}" Value="quilt">
+                <Setter Property="Foreground" Value="{DynamicResource InstTagQuiltFgBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding LoaderColorKey}" Value="optifine">
+                <Setter Property="Foreground" Value="{DynamicResource InstTagOptiFineFgBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="InstToolbarSearchStyle" TargetType="{x:Type TextBox}" BasedOn="{StaticResource SearchBoxStyle}">
+        <Setter Property="Height" Value="36" />
+        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="neg:Negi.CornerRadius" Value="10" />
+        <Setter Property="Background" Value="{DynamicResource InstCardBaseBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource InstSurfaceBorderBrush}" />
+        <Setter Property="Padding" Value="24,0,24,0" />
+    </Style>
+
+    <Style x:Key="InstToolbarChipStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource BtnSmOutlineStyle}">
+        <Setter Property="Height" Value="36" />
+        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="neg:Negi.CornerRadius" Value="10" />
+        <Setter Property="Background" Value="{DynamicResource InstCardBaseBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource InstSurfaceBorderBrush}" />
+        <Setter Property="Foreground" Value="#FAFAFA" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource InstCardHoverTintBrush}" />
+                <Setter Property="BorderBrush" Value="#38FFFFFF" />
+            </Trigger>
+            <Trigger Property="neg:Negi.On" Value="True">
+                <Setter Property="Background" Value="{DynamicResource InstCardSelectedBrush}" />
+                <Setter Property="BorderBrush" Value="#47FFFFFF" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="InstNewTileStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Height" Value="68" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="neg:Negi.CornerRadius" Value="16" />
+        <Setter Property="Background" Value="{DynamicResource InstCardNewBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="#14FFFFFF" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <Style x:Key="TagVersionStyle" TargetType="{x:Type Border}" BasedOn="{StaticResource TagBaseStyle}">
         <Setter Property="Background" Value="{DynamicResource TagVersionBgBrush}" />
     </Style>
@@ -836,18 +972,16 @@
          刻意不从 IconBtnStyle 派生 —— 它那条 IsMouseOver 触发器会和"当前=白底"打架，
          这里把四种组合按顺序写全。 -->
     <Style x:Key="CardPlayStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Width" Value="32" />
-        <Setter Property="Height" Value="32" />
-        <!-- Padding 必须显式清 0：基样式那条 16,0 会让 28 宽的按钮剩不下内容区，
-             而模板的 Border 是 ClipToBounds=True —— 于是三角被整颗裁掉，不报错。 -->
+        <Setter Property="Width" Value="34" />
+        <Setter Property="Height" Value="34" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="neg:Negi.CornerRadius" Value="8" />
+        <Setter Property="neg:Negi.CornerRadius" Value="9" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="BorderBrush" Value="{DynamicResource MutedBrush}" />
-        <Setter Property="Background" Value="{DynamicResource ControlSurfaceBrush}" />
-        <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
+        <Setter Property="BorderBrush" Value="#1AFFFFFF" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="#B3FAFAFA" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Focusable" Value="False" />
@@ -857,11 +991,9 @@
                 <Setter Property="Background" Value="{DynamicResource InstCurrentPlayBgBrush}" />
                 <Setter Property="Foreground" Value="{DynamicResource InstCurrentPlayFgBrush}" />
                 <Setter Property="BorderThickness" Value="0" />
-                <!-- 当前实例的启动钮展开成「▶ 启动」：只有主操作配得上文字，
-                     其余实例保持 32 的纯图标紧凑态。 -->
                 <Setter Property="Width" Value="Auto" />
-                <Setter Property="MinWidth" Value="76" />
-                <Setter Property="Padding" Value="12,0" />
+                <Setter Property="MinWidth" Value="74" />
+                <Setter Property="Padding" Value="13,0" />
             </DataTrigger>
             <MultiDataTrigger>
                 <MultiDataTrigger.Conditions>
@@ -875,24 +1007,22 @@
                     <Condition Binding="{Binding IsCurrent}" Value="False" />
                     <Condition Binding="{Binding RelativeSource={RelativeSource Self}, Path=IsMouseOver}" Value="True" />
                 </MultiDataTrigger.Conditions>
-                <Setter Property="Background" Value="{DynamicResource MutedBrush}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource SeparatorBrush}" />
-                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+                <Setter Property="Background" Value="#FAFAFA" />
+                <Setter Property="BorderBrush" Value="#FAFAFA" />
+                <Setter Property="Foreground" Value="#18181B" />
             </MultiDataTrigger>
         </Style.Triggers>
     </Style>
 
-    <!-- 工具条「当前目录」按钮：32 高、8 圆角、卡底 + 描边，点开时保持 hover 那副样子，
-         浮层开着时一眼能看出是谁把它叫出来的。 -->
+    <!-- 页头「当前目录」轻声按钮：32 高、8 圆角、默认透明，悬停或展开显现浅底 -->
     <Style x:Key="FolderPillStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Height" Value="32" />
-        <Setter Property="Padding" Value="10,0,8,0" />
+        <Setter Property="Padding" Value="8,0" />
         <Setter Property="neg:Negi.CornerRadius" Value="8" />
-        <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource BorderLineBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
-        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="#D1FAFAFA" />
+        <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -900,12 +1030,12 @@
         <Setter Property="VerticalAlignment" Value="Center" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource RingBrush}" />
+                <Setter Property="Background" Value="#1AFFFFFF" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
-                <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource RingBrush}" />
+                <Setter Property="Background" Value="#1FFFFFFF" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -936,11 +1066,12 @@
     <!-- 视图切换那对小方钮（网格 / 列表）。选中态是"卡底 + 字亮"，
          容器自己有 muted 底 + 2 的内边距，所以选中那块看着像从槽里浮起来。 -->
     <Style x:Key="ViewBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Width" Value="26" />
-        <Setter Property="Height" Value="26" />
+        <Setter Property="Width" Value="30" />
+        <Setter Property="Height" Value="28" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="neg:Negi.CornerRadius" Value="7" />
         <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="#9EFFFFFF" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -948,22 +1079,23 @@
         <Setter Property="VerticalAlignment" Value="Center" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+                <Setter Property="Background" Value="#14FFFFFF" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
-                <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+                <Setter Property="Background" Value="{DynamicResource InstViewActiveBrush}" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
             </Trigger>
         </Style.Triggers>
     </Style>
 
-    <!-- 列表模式的一行：54 高、圆角 12，一整行可点（点=设为当前），右侧三颗图标按钮各有自己的事。
-         当前行的底色与描边和卡片模式同一套语言，两种看法之间不用重新学。 -->
+    <!-- 列表模式的一行：同源深色玻璃材质 -->
     <Style x:Key="InstRowStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Height" Value="54" />
         <Setter Property="Padding" Value="14,0" />
-        <Setter Property="neg:Negi.CornerRadius" Value="12" />
-        <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource BorderLineBrush}" />
+        <Setter Property="neg:Negi.CornerRadius" Value="14" />
+        <Setter Property="Background" Value="{DynamicResource InstCardBaseBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource InstSurfaceBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -973,12 +1105,12 @@
         <Setter Property="neg:ButtonMotion.PressScale" Value="False" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource RingBrush}" />
+                <Setter Property="Background" Value="{DynamicResource InstCardHoverTintBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource InstCurrentIconBtnHoverBgBrush}" />
             </Trigger>
             <Trigger Property="neg:Negi.Current" Value="True">
-                <Setter Property="Background" Value="{DynamicResource InstCurrentBgBrush}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource InstCurrentBorderBrush}" />
+                <Setter Property="Background" Value="{DynamicResource InstCardSelectedBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource InstCardSelectedBorderBrush}" />
             </Trigger>
             <MultiTrigger>
                 <MultiTrigger.Conditions>
@@ -986,7 +1118,7 @@
                     <Condition Property="IsMouseOver" Value="True" />
                 </MultiTrigger.Conditions>
                 <Setter Property="Background" Value="{DynamicResource InstCurrentHoverBgBrush}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource InstCurrentBorderBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource InstCardSelectedBorderBrush}" />
             </MultiTrigger>
         </Style.Triggers>
     </Style>
