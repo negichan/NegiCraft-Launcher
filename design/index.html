@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>NegiCraft Launcher — UI 设计原型</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body data-design-mode="proposed">
+  <div class="studio-shell">
+    <!-- 顶部原型对照控制台（位于窗口外，方便设计对比） -->
+    <header class="studio-bar" aria-label="原型设计控制台">
+      <div class="studio-brand">
+        <span class="studio-badge">UI 原型</span>
+        <span id="studioTitle" class="studio-title">NegiCraft Launcher · 首页设计沙盒（现行版复刻）</span>
+      </div>
+
+      <div class="studio-controls">
+        <div class="studio-group">
+          <span>方案对比</span>
+          <div class="studio-seg" role="group" aria-label="方案版本切换">
+            <button type="button" data-mode-btn="current" aria-pressed="false">原始现状</button>
+            <button type="button" data-mode-btn="proposed" aria-pressed="true">采纳改进</button>
+          </div>
+        </div>
+
+        <div class="studio-group">
+          <span>窗体尺寸</span>
+          <div class="studio-seg" role="group" aria-label="窗口尺寸预设">
+            <button type="button" data-size-btn="default" aria-pressed="true">1180×720</button>
+            <button type="button" data-size-btn="narrow" aria-pressed="false">1080×740</button>
+            <button type="button" data-size-btn="wide" aria-pressed="false">宽屏 4 列</button>
+          </div>
+        </div>
+
+        <label class="studio-range">
+          <span>模糊</span>
+          <input id="bgBlurRange" type="range" min="0" max="24" value="0">
+        </label>
+
+        <label class="studio-range">
+          <span>压暗</span>
+          <input id="bgDimRange" type="range" min="0" max="75" value="25">
+        </label>
+
+        <label class="studio-upload-label" for="wallpaperUpload">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+            <path d="m21 15-5-5L5 21"></path>
+          </svg>
+          <span>换壁纸</span>
+          <input id="wallpaperUpload" type="file" accept="image/*" class="visually-hidden">
+        </label>
+
+        <button id="resetPrototypeBtn" type="button" class="studio-btn">重置示例</button>
+      </div>
+    </header>
+
+    <div id="proposalStrip" class="proposal-strip" aria-live="polite">
+      <strong>当前展示调整提案：</strong>
+      <span class="proposal-chip">1. 右侧分类栏选中改反色（与主侧栏统一，告别 hover 同色）</span>
+      <span class="proposal-chip">2. 版本行去重（去掉第二行重复类型字样）+ 补当前筛选数</span>
+      <span class="proposal-chip">3. 安装弹窗方案 A（460px 单栏 + 4 选 1 横排 + 按需版本下拉）</span>
+      <span class="proposal-chip">4. 统一深色语义 Token 替代硬编码色值</span>
+    </div>
+
+    <!-- 启动器主窗口壳体 -->
+    <main class="stage-frame">
+      <section id="launcherShell" class="launcher-shell" data-size="default" aria-label="NegiCraft Launcher 窗口">
+        <!-- 背景图层 -->
+        <div class="bg-root" aria-hidden="true">
+          <div id="bgArt" class="bg-art bg-art--night"></div>
+          <div class="bg-dim"></div>
+          <div class="bg-shade"></div>
+        </div>
+
+        <!-- 右上角窗口控制 -->
+        <div class="win-controls">
+          <button type="button" class="win-btn" aria-label="最小化" title="最小化" data-toast="原型提示：触发窗口最小化">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M5 12h14"></path>
+            </svg>
+          </button>
+          <button type="button" class="win-btn win-btn--close" aria-label="关闭" title="关闭" data-toast="原型提示：触发关闭窗口 / 收进托盘">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12"></path>
+            </svg>
+          </button>
+        </div>
+
+        <!-- 左侧 60px 毛玻璃浮动侧栏 -->
+        <aside class="sidebar-wrap" aria-label="主导航">
+          <nav class="sidebar">
+            <button type="button" class="fox-logo-btn" aria-label="NegiCraft Launcher" title="NegiCraft Launcher" data-toast="🦊 NegiCraft Launcher 原型">
+              <img src="./assets/app.png" alt="NegiCraft 狐狸图标">
+            </button>
+
+            <div class="side-nav">
+              <button type="button" class="nav-btn" data-nav="home" aria-label="主页" title="主页">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"></path>
+                </svg>
+              </button>
+              <button type="button" class="nav-btn" data-nav="instances" aria-label="实例" title="实例" aria-current="page">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M11.99 18.54 4.62 12.81 3 14.07l9 7 9-7-1.63-1.27-7.38 5.74zM12 16l7.36-5.73L21 9l-9-7-9 7 1.63 1.27L12 16z"></path>
+                </svg>
+              </button>
+              <button type="button" class="nav-btn" data-nav="download" aria-label="下载" title="下载">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"></path>
+                </svg>
+              </button>
+            </div>
+
+            <div class="side-footer">
+              <button type="button" class="nav-btn" data-nav="settings" aria-label="设置" title="设置">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3"></circle>
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                </svg>
+              </button>
+              <button id="homeAccAvatarBtn" type="button" class="pet-avatar-btn" popovertarget="homeAccPopover" aria-label="账户列表" title="账户切换">
+                <canvas id="sidebarAvatarCanvas" width="38" height="38" aria-hidden="true"></canvas>
+              </button>
+            </div>
+          </nav>
+        </aside>
+
+        <!-- 右侧主内容区 -->
+        <div class="content-area">
+          <!-- 页面 1：主页（现行 WPF 版式复刻） -->
+          <section class="page" data-page="home" aria-label="主页">
+            <h1 class="visually-hidden">主页</h1>
+
+            <!-- 左上 3D 皮肤预览舞台：top 44 / left 92 (内容区 left 8) / 160×250 -->
+            <div id="homeSkinStage" class="home-skin-stage" title="左键拖动位置 · 右键拖动旋转 · Shift 潜行">
+              <canvas id="homeSkinCanvas" width="320" height="500" aria-label="3D 皮肤预览（左键拖动位置，右键拖动旋转，按住 Shift 潜行）"></canvas>
+            </div>
+
+            <!-- 左下启动进度浮卡（启动中可见） -->
+            <div id="homeLaunchProgress" class="home-launch-progress-wrap" hidden>
+              <div class="home-float-shadow" aria-hidden="true"></div>
+              <div class="home-launch-card">
+                <div class="home-launch-meta">
+                  <span id="homeLaunchStepText">正在准备启动…</span>
+                  <span id="homeLaunchPctText">0%</span>
+                </div>
+                <div id="homeLaunchProgressBar" class="home-progress-track" role="progressbar" aria-label="启动进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                  <div id="homeLaunchProgressFill" class="home-progress-fill"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 右下停靠栏：实例选择器 + 启动按钮 -->
+            <div class="home-dock-wrap">
+              <div class="home-float-shadow" aria-hidden="true"></div>
+              <div class="home-dock">
+                <div class="home-dock-row">
+                  <button id="homeInstSelectBtn" type="button" class="home-inst-select" popovertarget="homeInstPopover" aria-label="选择启动实例">
+                    <span id="homeInstSelected" class="home-inst-grid">
+                      <span class="home-inst-icon-box">
+                        <img id="homeInstIcon" src="./assets/block_emerald.png" alt="" width="40" height="40">
+                      </span>
+                      <span class="home-inst-text">
+                        <span id="homeInstName" class="home-inst-name">1.20.6</span>
+                        <span id="homeInstMeta" class="home-inst-sub">1.20.6 · 原版</span>
+                      </span>
+                      <svg class="home-inst-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="m18 15-6-6-6 6"></path>
+                      </svg>
+                    </span>
+
+                    <span id="homeInstEmpty" class="home-inst-grid" hidden>
+                      <span class="home-inst-icon-box home-inst-icon-box--empty">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                          <path d="M12 5v14M5 12h14"></path>
+                        </svg>
+                      </span>
+                      <span class="home-inst-text">
+                        <span class="home-inst-name">还没有实例</span>
+                        <span class="home-inst-sub">选择已有实例，或安装新版本</span>
+                      </span>
+                      <svg class="home-inst-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="m18 15-6-6-6 6"></path>
+                      </svg>
+                    </span>
+                  </button>
+
+                  <button id="homeLaunchBtn" type="button" class="home-launch-btn">启动游戏</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 页面 2：实例（核心页面） -->
+          <section class="page is-active" data-page="instances" aria-label="实例">
+            <div class="page-header">
+              <h1 class="page-title">实例</h1>
+              <button id="instHeaderRefreshBtn" type="button" class="inst-header-refresh" aria-label="刷新实例列表" title="刷新实例列表">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+                  <path d="M21 3v6h-6"></path>
+                </svg>
+              </button>
+              <button id="headerFolderBtn" type="button" class="header-folder-chip" popovertarget="folderPopover" title="游戏目录: D:\Games\Minecraft\mc">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                  <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path>
+                </svg>
+                <span id="headerFolderName" class="header-folder-name">mc</span>
+                <svg id="headerFolderChevron" class="header-folder-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6"></path>
+                </svg>
+              </button>
+            </div>
+
+            <!-- 第二层工具条 -->
+            <div id="instancesToolbar" class="instances-toolbar" role="toolbar" focusgroup="toolbar wrap" aria-label="实例工具栏" aria-controls="instancesStage">
+              <div class="toolbar-group toolbar-group--left" role="group" aria-label="搜索、筛选与排序">
+                <div class="search-box">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7"></circle>
+                    <path d="m21 21-4.3-4.3"></path>
+                  </svg>
+                  <input id="searchInput" type="search" placeholder="搜索实例" aria-label="搜索实例">
+                  <button id="searchClearBtn" type="button" class="search-clear" aria-label="清空搜索" title="清空搜索">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                      <path d="M18 6 6 18M6 6l12 12"></path>
+                    </svg>
+                  </button>
+                </div>
+
+                <button id="instSortDropdownBtn" type="button" class="btn-sm-outline btn-sm-outline--sort" popovertarget="instSortPopover">
+                  <span class="sort-prefix">排序:</span>
+                  <span id="instSortLabel">最近游玩</span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="m6 9 6 6 6-6"></path>
+                  </svg>
+                </button>
+
+                <button id="versionFilterBtn" type="button" class="btn-sm-outline btn-sm-outline--version" popovertarget="versionFilterPopover">
+                  <span class="sort-prefix">版本:</span>
+                  <span id="versionFilterLabel">全部</span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="m6 9 6 6 6-6"></path>
+                  </svg>
+                </button>
+
+                <button id="loaderFilterBtn" type="button" class="btn-sm-outline btn-sm-outline--filter" popovertarget="loaderPopover">
+                  <span class="sort-prefix loader-prefix">加载器:</span>
+                  <span id="loaderFilterLabel">全部</span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="m6 9 6 6 6-6"></path>
+                  </svg>
+                </button>
+
+                <div id="segSortBox" class="segmented-box" role="group" aria-label="排序方式">
+                  <button type="button" class="seg-btn" data-sort="recent" aria-pressed="true">最近游玩</button>
+                  <button type="button" class="seg-btn" data-sort="name" aria-pressed="false">名称</button>
+                </div>
+              </div>
+
+              <div class="toolbar-spacer"></div>
+
+              <div class="toolbar-group toolbar-group--right" role="group" aria-label="目录、新建与视图">
+                <button id="folderPillBtn" type="button" class="btn-sm-outline btn-sm-outline--folder" popovertarget="folderPopover" title="切换游戏目录">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                    <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path>
+                  </svg>
+                  <span id="activeFolderName" class="folder-name-text">mc</span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="m6 9 6 6 6-6"></path>
+                  </svg>
+                </button>
+
+                <button id="importPackBtn" type="button" class="btn-sm-outline" data-toast="导入整合包：支持 .mrpack / .zip 拖入或选择">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                    <path d="M16.5 9.4 7.5 4.21M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                    <path d="M3.27 6.96 12 12.01l8.73-5.05M12 22.08V12"></path>
+                  </svg>
+                  <span>导入整合包</span>
+                </button>
+
+                <button id="addFolderToolbarBtn" type="button" class="btn-sm-outline" data-toast="添加文件夹：可挂载额外的 .minecraft 目录">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                    <path d="M12 10v6M9 13h6M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path>
+                  </svg>
+                  <span>添加文件夹</span>
+                </button>
+
+                <div class="segmented-box" role="group" aria-label="列表视图切换">
+                  <button type="button" class="seg-btn seg-btn--icon" data-view="grid" aria-pressed="true" aria-label="卡片网格" title="卡片网格">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                      <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                      <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                      <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                      <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+                    </svg>
+                  </button>
+                  <button type="button" class="seg-btn seg-btn--icon" data-view="list" aria-pressed="false" aria-label="紧凑列表" title="紧凑列表">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                      <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"></path>
+                    </svg>
+                  </button>
+                </div>
+
+                <button id="refreshBtn" type="button" class="btn-sm-outline btn-sm-outline--icon" aria-label="刷新实例列表" title="刷新实例列表">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+                    <path d="M21 3v6h-6"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <p id="statusRegion" role="status" class="visually-hidden"></p>
+
+            <!-- 实例容器 -->
+            <div id="instancesStage" class="instances-stage">
+              <div id="instancesScroller" class="instances-scroller">
+                <div id="instancesContainer" class="instances-grid"></div>
+              </div>
+
+              <!-- 空目录态 -->
+              <div id="emptyDirState" class="empty-state">
+                <svg width="36" height="36" viewBox="0 0 24 24" fill="currentColor" style="color: #3f3f46" aria-hidden="true">
+                  <path d="M11.99 18.54 4.62 12.81 3 14.07l9 7 9-7-1.63-1.27-7.38 5.74zM12 16l7.36-5.73L21 9l-9-7-9 7 1.63 1.27L12 16z"></path>
+                </svg>
+                <div style="color: #a1a1aa">还没有实例</div>
+                <div class="empty-actions">
+                  <button type="button" class="btn-sm-primary" data-toast="导入整合包：选择本地 .mrpack / .zip">导入整合包</button>
+                  <button type="button" class="btn-sm-outline" command="show-modal" commandfor="installDialog">安装新版本</button>
+                </div>
+              </div>
+
+              <!-- 无匹配筛选项态 -->
+              <div id="emptyFilterState" class="empty-state">
+                <div style="color: #a1a1aa">没有匹配的实例</div>
+                <div id="emptyFilterHint" style="font-size: 12px; color: #71717a"></div>
+                <button id="clearFiltersBtn" type="button" class="btn-sm-outline">清除筛选</button>
+              </div>
+
+              <!-- 右下角悬浮按钮 -->
+              <button id="fabInstallBtn" type="button" class="fab-install" command="show-modal" commandfor="installDialog">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14"></path>
+                </svg>
+                <span>安装新版本</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- 页面 2.5：实例配置占位 -->
+          <section class="page" data-page="instance_manage" aria-label="实例配置">
+            <div class="page-header">
+              <h1 id="managePageTitle" class="page-title">实例配置</h1>
+            </div>
+            <div class="subpage-card">
+              <h2 id="manageMetaTitle">配置概览</h2>
+              <p id="manageMetaDesc">这里模拟点击齿轮后进入的实例配置页，可快速返回实例页继续调整卡片或列表设计。</p>
+              <button type="button" class="btn-sm-primary" data-goto="instances">返回实例列表</button>
+            </div>
+          </section>
+
+          <!-- 页面 3：下载（版本浏览器 + 右侧分类栏 + 任务圆钮） -->
+          <section class="page" data-page="download" aria-label="下载">
+            <div class="page-header dl-page-header">
+              <h1 class="page-title">下载</h1>
+              <button id="dlRefreshBtn" type="button" class="dl-header-refresh" aria-label="刷新版本列表" title="刷新版本列表">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+                  <path d="M21 3v6h-6"></path>
+                </svg>
+              </button>
+              <span id="dlCountPill" class="dl-count-pill"></span>
+            </div>
+
+            <div class="dl-workspace">
+              <!-- 左列：筛选工具条 + 版本列表 -->
+              <div class="dl-main">
+                <div id="dlGameView" class="dl-game-view">
+                  <div class="dl-listhead" role="toolbar" aria-label="版本筛选工具栏">
+                    <div class="dl-seg-box" role="group" aria-label="版本类型">
+                      <button type="button" class="dl-seg-btn" data-dl-kind="release" aria-pressed="true">正式版</button>
+                      <button type="button" class="dl-seg-btn" data-dl-kind="snapshot" aria-pressed="false">快照</button>
+                      <button type="button" class="dl-seg-btn" data-dl-kind="old" aria-pressed="false">远古</button>
+                      <button type="button" class="dl-seg-btn" data-dl-kind="april" aria-pressed="false">愚人节</button>
+                    </div>
+
+                    <div class="search-box dl-search-box">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <circle cx="11" cy="11" r="7"></circle>
+                        <path d="m21 21-4.3-4.3"></path>
+                      </svg>
+                      <input id="dlSearchInput" type="search" placeholder="搜索版本号" aria-label="搜索版本号">
+                      <button id="dlSearchClearBtn" type="button" class="search-clear" aria-label="清空搜索" title="清空搜索">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                          <path d="M18 6 6 18M6 6l12 12"></path>
+                        </svg>
+                      </button>
+                    </div>
+
+                    <div class="toolbar-spacer"></div>
+
+                    <div class="dl-sort-group">
+                      <span class="dl-sort-label">排序</span>
+                      <button id="dlSortBtn" type="button" class="dl-select-btn" popovertarget="dlSortPopover">
+                        <span id="dlSortLabel">最新发布</span>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                          <path d="m6 9 6 6 6-6"></path>
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- 版本滚动列表卡 -->
+                  <div id="dlListCard" class="dl-list-card">
+                    <div id="dlVersionScroller" class="dl-list-scroller">
+                      <div id="dlVersionList" class="dl-version-list"></div>
+                    </div>
+                  </div>
+
+                  <!-- 无匹配版本空态 -->
+                  <div id="dlEmptyBox" class="dl-empty-box" hidden>
+                    <p id="dlEmptyText" class="dl-empty-text">这个筛选下没有版本</p>
+                  </div>
+                </div>
+
+                <!-- 其余分类占位（模组 / 整合包 / 资源包 / 光影） -->
+                <div id="dlPlaceholderBox" class="dl-placeholder-box" hidden>
+                  <div class="dl-placeholder-inner">
+                    <p id="dlPlaceholderText" class="dl-placeholder-text">这个分类还没接到新页面。</p>
+                    <p id="dlPlaceholderSub" class="dl-placeholder-sub">点击右侧「游戏版本」可浏览完整列表与安装弹窗原型；此处预留为资源搜索 + 筛选侧栏结构。</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 右列：资源分类轨道 (.catrail) -->
+              <aside class="dl-catrail" aria-label="资源分类">
+                <button type="button" class="dl-rail-btn" data-dl-cat="game" aria-current="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                    <path d="M3.27 6.96 12 12.01l8.73-5.05M12 22.08V12"></path>
+                  </svg>
+                  <span class="dl-rail-text">游戏版本</span>
+                  <span id="dlGameRailCount" class="dl-rail-count">24</span>
+                </button>
+                <button type="button" class="dl-rail-btn" data-dl-cat="mod">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                    <path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.23 8.77c.24-.24.581-.353.917-.303.515.077.877.528 1.073 1.01a2.5 2.5 0 1 0 3.259-3.259c-.482-.196-.933-.558-1.01-1.073-.05-.336.062-.676.303-.917l1.525-1.525A2.402 2.402 0 0 1 12 1.998c.617 0 1.234.236 1.704.706l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z"></path>
+                  </svg>
+                  <span class="dl-rail-text">模组</span>
+                </button>
+                <button type="button" class="dl-rail-btn" data-dl-cat="pack">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                    <path d="M16.5 9.4 7.5 4.21M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                    <path d="M3.27 6.96 12 12.01l8.73-5.05M12 22.08V12"></path>
+                  </svg>
+                  <span class="dl-rail-text">整合包</span>
+                </button>
+                <button type="button" class="dl-rail-btn" data-dl-cat="rp">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                    <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                    <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                    <path d="m21 15-5-5L5 21"></path>
+                  </svg>
+                  <span class="dl-rail-text">资源包</span>
+                </button>
+                <button type="button" class="dl-rail-btn" data-dl-cat="shader">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4"></circle>
+                    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+                  </svg>
+                  <span class="dl-rail-text">光影</span>
+                </button>
+              </aside>
+            </div>
+
+            <!-- 下载任务右下角圆钮 + 计数徽标 -->
+            <div class="dl-task-fab-wrap">
+              <button id="dlTaskFabBtn" type="button" class="dl-task-fab" popovertarget="dlTaskPopover" aria-label="下载任务" title="下载任务">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"></path>
+                </svg>
+              </button>
+              <span id="dlTaskBadge" class="dl-task-badge">2</span>
+            </div>
+          </section>
+
+          <!-- 页面 4：设置 -->
+          <section class="page" data-page="settings" aria-label="设置">
+            <div class="page-header">
+              <h1 class="page-title">设置</h1>
+            </div>
+            <div class="subpage-card">
+              <h2>启动器外观与全局设置</h2>
+              <p>高饱和或浅色壁纸下可在此微调背景压暗强度，或使用顶部「换壁纸 / 模糊」实时测试卡片对比度。</p>
+              <div class="settings-dim-row">
+                <label for="settingsBgDimRange">背景压暗</label>
+                <input id="settingsBgDimRange" type="range" min="0" max="60" value="25">
+                <span id="settingsBgDimValue" class="settings-dim-val">25%</span>
+              </div>
+              <button type="button" class="btn-sm-primary" data-goto="instances">返回实例页</button>
+            </div>
+          </section>
+        </div>
+
+        <div id="launchToast" class="launch-toast" role="status" aria-live="polite"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 原生 Popover：主页实例切换 -->
+  <div id="homeInstPopover" popover="auto" class="flyout-panel home-inst-popover">
+    <div id="homeInstSearchWrap" class="home-pop-search-wrap" hidden>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"></circle>
+        <path d="m21 21-4.3-4.3"></path>
+      </svg>
+      <input id="homeInstSearchInput" type="search" placeholder="筛选实例..." aria-label="筛选实例">
+    </div>
+    <div id="homeInstPopScroller" class="home-pop-scroller">
+      <div id="homeInstPopList" class="home-pop-list"></div>
+    </div>
+    <div id="homeInstPopSep" class="flyout-sep"></div>
+    <button id="homeNewInstBtn" type="button" class="flyout-item home-pop-action">
+      <span class="home-pop-action-inner">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M12 5v14M5 12h14"></path>
+        </svg>
+        <span>安装新版本</span>
+      </span>
+    </button>
+  </div>
+
+  <!-- 原生 Popover：侧栏账户列表 -->
+  <div id="homeAccPopover" popover="auto" class="flyout-panel home-acc-popover">
+    <div id="homeAccPopList" class="home-pop-list"></div>
+    <div class="flyout-sep"></div>
+    <button id="homeAddOfflineAccBtn" type="button" class="flyout-item home-pop-action">
+      <span class="home-pop-action-inner">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+          <circle cx="9" cy="7" r="4"></circle>
+          <path d="M19 8v6M16 11h6"></path>
+        </svg>
+        <span>添加离线账户</span>
+      </span>
+    </button>
+    <button id="homeAddMsAccBtn" type="button" class="flyout-item home-pop-action home-pop-action--muted" data-toast="微软登录需配置 Azure Client ID 后可用">
+      <span class="home-pop-action-inner">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z"></path>
+        </svg>
+        <span>添加微软账户</span>
+      </span>
+    </button>
+  </div>
+
+  <!-- 原生 Popover：实例排序下拉 -->
+  <div id="instSortPopover" popover="auto" class="flyout-panel flyout-panel--anchored inst-glass-popover">
+    <button type="button" class="flyout-item" data-inst-sort="recent" aria-current="true">最近游玩</button>
+    <button type="button" class="flyout-item" data-inst-sort="playtime">游玩时长</button>
+    <button type="button" class="flyout-item" data-inst-sort="name">名称</button>
+  </div>
+
+  <!-- 原生 Popover：实例游戏版本筛选 -->
+  <div id="versionFilterPopover" popover="auto" class="flyout-panel flyout-panel--anchored inst-glass-popover"></div>
+
+  <!-- 原生 Popover：实例新建拆分菜单 -->
+  <div id="instNewPopover" popover="auto" class="flyout-panel flyout-panel--anchored-end inst-glass-popover">
+    <button type="button" class="flyout-item" data-inst-new="install">
+      <span>安装新版本</span>
+    </button>
+    <button type="button" class="flyout-item" data-inst-new="import">
+      <span>导入整合包</span>
+    </button>
+  </div>
+
+  <!-- 原生 Popover：加载器筛选 -->
+  <div id="loaderPopover" popover="auto" class="flyout-panel flyout-panel--anchored inst-glass-popover">
+    <button type="button" class="flyout-item" data-loader="全部加载器" aria-current="true">全部加载器</button>
+    <button type="button" class="flyout-item" data-loader="原版">原版</button>
+    <button type="button" class="flyout-item" data-loader="Forge">Forge</button>
+    <button type="button" class="flyout-item" data-loader="Fabric">Fabric</button>
+    <button type="button" class="flyout-item" data-loader="NeoForge">NeoForge</button>
+  </div>
+
+  <!-- 原生 Popover：游戏目录切换 -->
+  <div id="folderPopover" popover="auto" class="flyout-panel flyout-panel--anchored-end inst-folder-popover">
+    <button type="button" class="flyout-item" data-folder="mc" aria-current="true">
+      <span>mc</span>
+      <span style="color:#71717a;font-size:11px">3 个</span>
+    </button>
+    <button type="button" class="flyout-item" data-folder="official">
+      <span>官方启动器 (.minecraft)</span>
+      <span style="color:#71717a;font-size:11px">2 个</span>
+    </button>
+    <button type="button" class="flyout-item" data-folder="empty">
+      <span>新建空目录</span>
+      <span style="color:#71717a;font-size:11px">0 个</span>
+    </button>
+    <div class="flyout-sep flyout-proposed-only"></div>
+    <button id="manageFoldersInSettingsBtn" type="button" class="flyout-item flyout-proposed-only">
+      <span>在设置中管理目录…</span>
+    </button>
+  </div>
+
+  <!-- 原生 Popover：卡片「⋯」/ 右键上下文操作 -->
+  <div id="contextPopover" popover="auto" class="flyout-panel flyout-panel--context">
+    <button type="button" class="flyout-item" data-ctx="make-current">设为当前</button>
+    <button type="button" class="flyout-item" data-ctx="launch">立即启动</button>
+    <button type="button" class="flyout-item" data-ctx="config">实例配置</button>
+    <div class="flyout-sep"></div>
+    <button type="button" class="flyout-item" data-ctx="open-dir">打开游戏目录</button>
+    <button type="button" class="flyout-item" data-ctx="open-saves">打开存档文件夹</button>
+    <button type="button" class="flyout-item" data-ctx="export">导出整合包</button>
+    <div class="flyout-sep"></div>
+    <button type="button" class="flyout-item flyout-item--danger" data-ctx="delete">删除</button>
+  </div>
+
+  <!-- 原生模态 <dialog>：新建/安装示例实例 -->
+  <dialog id="installDialog" class="ncl-dialog" closedby="any" aria-labelledby="installDialogTitle">
+    <h1 id="installDialogTitle" class="dialog-title">安装新版本（原型模拟）</h1>
+    <p class="dialog-desc">快速往当前目录添加一张测试卡片，用来验证长标题、多行滚动或不同加载器标签的排版效果。</p>
+    <form id="installForm" method="dialog">
+      <div class="dialog-field">
+        <label for="newInstName">实例名称</label>
+        <input id="newInstName" type="text" value="All the Mods 10 - ATM10" required autofocus>
+      </div>
+      <div class="dialog-field">
+        <label for="newInstVersion">Minecraft 版本</label>
+        <input id="newInstVersion" type="text" value="1.21.1" required>
+      </div>
+      <div class="dialog-field">
+        <label for="newInstLoader">加载器</label>
+        <select id="newInstLoader">
+          <option value="NeoForge 21.1.72">NeoForge 21.1.72</option>
+          <option value="Fabric 0.16.10">Fabric 0.16.10</option>
+          <option value="Forge 47.3.0">Forge 47.3.0</option>
+          <option value="原版">原版</option>
+        </select>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn-sm-outline" command="close" commandfor="installDialog">取消</button>
+        <button type="submit" class="btn-sm-primary">添加到列表</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 原生 Popover：下载排序 -->
+  <div id="dlSortPopover" popover="auto" class="flyout-panel flyout-panel--anchored-end dl-sort-popover">
+    <button type="button" class="flyout-item" data-dl-sort="date" aria-current="true">最新发布</button>
+    <button type="button" class="flyout-item" data-dl-sort="version">版本号</button>
+    <button type="button" class="flyout-item" data-dl-sort="name">名称</button>
+  </div>
+
+  <!-- 原生 Popover：下载任务弹层 -->
+  <div id="dlTaskPopover" popover="auto" class="flyout-panel dl-task-popover">
+    <div class="dl-task-head">
+      <span class="dl-task-title">下载任务</span>
+      <button id="dlClearTasksBtn" type="button" class="btn-sm-outline dl-clear-btn">清除已完成</button>
+    </div>
+    <div id="dlTaskScroller" class="dl-task-scroller">
+      <div id="dlTaskList"></div>
+    </div>
+    <p id="dlTaskEmpty" class="dl-task-empty" hidden>暂无下载任务</p>
+  </div>
+
+  <!-- 原生模态 <dialog>：安装游戏版本 -->
+  <dialog id="dlInstallDialog" class="ncl-dialog ncl-dialog--install" closedby="any" aria-labelledby="dlInstallHeading">
+    <h1 id="dlInstallHeading" class="visually-hidden">安装游戏版本</h1>
+    <div class="dl-sheet-shell">
+      <div class="dl-sheet-head">
+        <button id="dlInstallIconBtn" type="button" class="dl-icon-btn" popovertarget="dlIconPickerPopover" aria-label="更换图标" title="更换图标">
+          <img id="dlInstallIconPreview" src="./assets/block_grass.png" alt="">
+        </button>
+        <div class="dl-sheet-name-wrap">
+          <span class="dl-sheet-prefix">安装</span>
+          <span id="dlInstallNameText" class="dl-name-text" hidden>1.21.4</span>
+          <button id="dlEditNameBtn" type="button" class="dl-edit-name-btn" aria-label="编辑实例名称" title="编辑名称" hidden>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path>
+            </svg>
+          </button>
+          <label for="dlInstallNameInput" class="visually-hidden">实例名称</label>
+          <input id="dlInstallNameInput" type="text" class="dl-name-input" value="1.21.4">
+        </div>
+        <button type="button" class="dl-sheet-close" command="close" commandfor="dlInstallDialog" aria-label="关闭" title="关闭">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="dl-sheet-body">
+        <div class="dl-sheet-col-left">
+          <div class="dl-loader-sec-head">
+            <div class="dl-sheet-sec-title" style="margin:0">加载器</div>
+            <button id="dlResetVanillaBtn" type="button" class="dl-reset-vanilla-btn" aria-label="重置为原版" title="重置为原版" hidden>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                <path d="M3 3v5h5"></path>
+              </svg>
+            </button>
+          </div>
+
+          <div id="dlCatalogLoadingBar" class="dl-catalog-loading" hidden>
+            <span class="dl-catalog-loading-text">正在读取加载器目录…</span>
+            <div class="dl-loader-marquee" aria-hidden="true"><span></span></div>
+          </div>
+
+          <!-- 现状：3 选 1 网格 -->
+          <div id="dlInstallLoaderGrid" class="dl-loader-grid"></div>
+
+          <!-- 改进方案：HMCL 式可叠加加载器卡片网格 + 内联版本与伴生 API 版本下拉（无弹窗） -->
+          <div id="dlHmclLoaderGrid" class="dl-hmcl-grid" hidden></div>
+          <div id="dlNoLoaderNotice" class="dl-no-loader-notice" hidden>
+            当前游戏版本无可用的模组加载器，将直接安装纯净原版。
+          </div>
+
+          <div id="dlLoaderSelectRows" class="dl-loader-select-rows" hidden></div>
+        </div>
+        <div class="dl-sheet-col-right">
+          <div class="dl-sheet-sec-title">加载器版本</div>
+          <p id="dlLoaderVerHint" class="dl-loader-ver-hint">未选择加载器</p>
+          <div id="dlLoaderVerScroller" class="dl-loader-ver-scroller">
+            <div id="dlLoaderVerList" class="dl-loader-ver-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dl-sheet-foot">
+        <span id="dlInstallSummary" class="dl-install-summary">Minecraft 1.21.4 · 原版</span>
+        <div id="dlInstallFootTags" class="dl-install-foot-tags" hidden></div>
+        <button id="dlConfirmInstallBtn" type="button" class="btn-sm-primary dl-confirm-btn">安装</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 原生 Popover：安装弹窗图标选择（挂载于顶层，可覆盖于模态弹窗之上） -->
+  <div id="dlIconPickerPopover" popover="auto" class="flyout-panel dl-icon-picker-popover">
+    <div id="dlIconPickerGrid" class="dl-icon-picker-grid"></div>
+  </div>
+
+  <!-- 原生模态 <dialog>：删除确认 -->
+  <dialog id="deleteDialog" class="ncl-dialog" closedby="any" aria-labelledby="deleteDialogTitle">
+    <h1 id="deleteDialogTitle" class="dialog-title">移入回收站？</h1>
+    <p id="deleteDialogDesc" class="dialog-desc">确定要删除该实例吗？此操作仅在原型内存中生效，可点击顶部「重置示例」恢复。</p>
+    <form method="dialog">
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" class="btn-sm-outline" autofocus>取消</button>
+        <button type="submit" value="delete" class="btn-danger-solid">删除</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module">
+    if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
+      import("https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js").catch(() => {});
+    }
+    if (!("commandForElement" in HTMLButtonElement.prototype)) {
+      import("https://esm.run/invokers-polyfill").catch(() => {});
+    }
+  </script>
+  <script src="./app.js" defer></script>
+</body>
+</html>

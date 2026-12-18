@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 112" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges">
+  <title>NegiCraft 壁纸 · 方块世界的夜</title>
+
+  <defs>
+    <!-- 草方块：8×8 像素一块 -->
+    <pattern id="grass" width="8" height="8" patternUnits="userSpaceOnUse">
+      <rect width="8" height="8" fill="#3a2a1f"/>
+      <rect x="1" y="4" width="1" height="1" fill="#2e2118"/>
+      <rect x="5" y="5" width="1" height="1" fill="#2e2118"/>
+      <rect x="3" y="6" width="2" height="1" fill="#463325"/>
+      <rect x="6" y="3" width="1" height="1" fill="#463325"/>
+      <rect x="0" y="5" width="1" height="1" fill="#463325"/>
+      <!-- 草顶 + 垂下来的锯齿 -->
+      <rect x="0" y="0" width="8" height="3" fill="#2f6b34"/>
+      <rect x="0" y="0" width="8" height="1" fill="#3d8543"/>
+      <rect x="1" y="3" width="1" height="1" fill="#2f6b34"/>
+      <rect x="4" y="3" width="1" height="2" fill="#2f6b34"/>
+      <rect x="6" y="3" width="1" height="1" fill="#2f6b34"/>
+      <rect x="2" y="1" width="1" height="1" fill="#4a9a50"/>
+      <rect x="5" y="1" width="2" height="1" fill="#27602c"/>
+    </pattern>
+
+    <!-- 树叶：4×4 一个单元 -->
+    <pattern id="leaves" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="4" height="4" fill="#1b3f28"/>
+      <rect x="0" y="0" width="1" height="1" fill="#235030"/>
+      <rect x="2" y="2" width="1" height="1" fill="#235030"/>
+      <rect x="3" y="0" width="1" height="1" fill="#14301f"/>
+      <rect x="1" y="3" width="1" height="1" fill="#14301f"/>
+    </pattern>
+
+    <!-- 原木 -->
+    <pattern id="log" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="4" height="4" fill="#2e2118"/>
+      <rect x="0" y="0" width="1" height="4" fill="#3a2a1f"/>
+      <rect x="2" y="1" width="1" height="2" fill="#221810"/>
+    </pattern>
+  </defs>
+
+  <!-- 夜空：硬边色带，像素画的天空过渡 -->
+  <rect x="0" y="0"  width="200" height="8"  fill="#070b1c"/>
+  <rect x="0" y="8"  width="200" height="8"  fill="#0a1026"/>
+  <rect x="0" y="16" width="200" height="8"  fill="#0d1530"/>
+  <rect x="0" y="24" width="200" height="8"  fill="#111c3c"/>
+  <rect x="0" y="32" width="200" height="8"  fill="#152448"/>
+  <rect x="0" y="40" width="200" height="8"  fill="#1a2c54"/>
+  <rect x="0" y="48" width="200" height="8"  fill="#203560"/>
+  <rect x="0" y="56" width="200" height="8"  fill="#283f6c"/>
+  <rect x="0" y="64" width="200" height="16" fill="#314a78"/>
+
+  <!-- 星星 -->
+  <g fill="#e8f0ff">
+    <rect x="12"  y="6"  width="1" height="1"/>
+    <rect x="29"  y="14" width="1" height="1" opacity="0.6"/>
+    <rect x="44"  y="4"  width="1" height="1" opacity="0.8"/>
+    <rect x="61"  y="19" width="1" height="1"/>
+    <rect x="77"  y="9"  width="1" height="1" opacity="0.5"/>
+    <rect x="93"  y="26" width="1" height="1" opacity="0.7"/>
+    <rect x="108" y="5"  width="1" height="1"/>
+    <rect x="124" y="16" width="1" height="1" opacity="0.6"/>
+    <rect x="141" y="30" width="1" height="1" opacity="0.8"/>
+    <rect x="186" y="12" width="1" height="1" opacity="0.6"/>
+    <rect x="20"  y="30" width="1" height="1" opacity="0.5"/>
+    <rect x="52"  y="38" width="1" height="1" opacity="0.7"/>
+    <rect x="86"  y="40" width="1" height="1" opacity="0.4"/>
+    <rect x="119" y="36" width="1" height="1" opacity="0.6"/>
+    <rect x="192" y="34" width="1" height="1" opacity="0.7"/>
+    <rect x="6"   y="44" width="1" height="1" opacity="0.4"/>
+    <rect x="164" y="22" width="1" height="1" opacity="0.5"/>
+  </g>
+
+  <!-- 不画月亮：页头带只有 116px 高，标题 + 按钮 + 窗口控件已占满，任何亮色焦点都会读成"加载失败的图"。
+       MC 的味道交给地形 / 树 / 草方块 / 星空。月亮留给天空更开阔的页面（主页、实例页）。 -->
+
+  <!-- 远处的云：扁平的方块条 -->
+  <g fill="#2b3d63" opacity="0.8">
+    <rect x="18"  y="46" width="26" height="3"/>
+    <rect x="24"  y="43" width="14" height="3"/>
+    <rect x="96"  y="52" width="32" height="3"/>
+    <rect x="104" y="49" width="18" height="3"/>
+  </g>
+
+  <!-- 远山：阶梯状剪影 -->
+  <path fill="#101a34" d="M0 60h8v-4h12v-4h14v4h12v4h14v-6h14v-4h14v4h12v4h18v4h16v-6h16v-4h16v4h14v4h20v22H0z"/>
+  <path fill="#16223f" d="M0 62h6v-3h10v-3h12v3h10v3h12v-4h12v-3h12v3h12v4h14v-3h14v-3h14v3h12v3h16v-3h12v3h18v18H0z"/>
+
+  <!-- 近处的丘陵 -->
+  <path fill="#0b1426" d="M0 72h12v-4h14v4h20v-6h16v4h20v4h16v-4h16v-4h18v4h20v4h28v20H0z"/>
+
+  <!-- 树 -->
+  <g>
+    <rect x="22" y="64" width="4" height="18" fill="url(#log)"/>
+    <rect x="14" y="50" width="20" height="16" fill="url(#leaves)"/>
+    <rect x="17" y="46" width="14" height="4"  fill="url(#leaves)"/>
+    <rect x="14" y="50" width="20" height="1"  fill="#2b6038"/>
+
+    <rect x="98" y="60" width="4" height="22" fill="url(#log)"/>
+    <rect x="90" y="44" width="20" height="18" fill="url(#leaves)"/>
+    <rect x="93" y="40" width="14" height="4"  fill="url(#leaves)"/>
+    <rect x="90" y="44" width="20" height="1"  fill="#2b6038"/>
+
+    <rect x="172" y="66" width="4" height="16" fill="url(#log)"/>
+    <rect x="165" y="54" width="18" height="14" fill="url(#leaves)"/>
+    <rect x="168" y="51" width="12" height="3"  fill="url(#leaves)"/>
+    <rect x="165" y="54" width="18" height="1"  fill="#2b6038"/>
+  </g>
+
+  <!-- 地面：草方块一路铺过去 -->
+  <rect x="0" y="80" width="200" height="32" fill="url(#grass)"/>
+  <rect x="0" y="80" width="200" height="1"  fill="#4a9a50"/>
+
+  <!-- 火把的光：几处暖色像素 -->
+  <g>
+    <rect x="46"  y="78" width="1" height="2" fill="#5a4226"/>
+    <rect x="46"  y="76" width="1" height="2" fill="#ffcf5a"/>
+    <rect x="45"  y="75" width="3" height="1" fill="#ffe9a8" opacity="0.7"/>
+    <rect x="132" y="78" width="1" height="2" fill="#5a4226"/>
+    <rect x="132" y="76" width="1" height="2" fill="#ffcf5a"/>
+    <rect x="131" y="75" width="3" height="1" fill="#ffe9a8" opacity="0.7"/>
+  </g>
+
+  <!-- 近景压暗，让 UI 在上面读得清 -->
+  <rect x="0" y="64" width="200" height="48" fill="#09090b" opacity="0.35"/>
+</svg>

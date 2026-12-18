@@ -1,0 +1,1483 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NegiCraft Launcher · 下载（可扩展筛选原型）</title>
+<style>
+    :root {
+      --background: #09090b;
+      --foreground: #fafafa;
+      --card: #09090b;
+      --popover: #18181b;
+      --popover-foreground: #fafafa;
+      --primary: #fafafa;
+      --primary-foreground: #18181b;
+      --secondary: #27272a;
+      --secondary-foreground: #fafafa;
+      --muted: #27272a;
+      --muted-foreground: #a1a1aa;
+      --accent: #27272a;
+      --accent-foreground: #fafafa;
+      --destructive: #dc2626;
+      --border: #27272a;
+      --input: #27272a;
+      --ring: #d4d4d8;
+      --radius: 0.5rem;
+
+      --bg-shell: #0b0b0e;
+      --bg-blur: 0px;
+      --bg-dim: 0.34;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; border-color: var(--border); }
+    [hidden] { display: none !important; }
+
+    html, body { margin: 0; height: 100%; }
+    body {
+      background: #050506;
+      color: var(--foreground);
+      font-family: "Inter", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; border: 0; background: transparent; padding: 0; }
+    img { display: block; max-width: 100%; }
+
+    /* ---------- 顶部控制台（原型自用，不属于产品） ---------- */
+    .studio { min-height: 100%; display: flex; flex-direction: column; padding: 16px 24px 0; gap: 14px; }
+    .studio-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+      padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: #0c0c0f;
+    }
+    .studio-brand { display: flex; align-items: center; gap: 10px; }
+    .studio-badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--secondary); color: var(--muted-foreground); }
+    .studio-title { font-size: 13px; font-weight: 600; }
+    .studio-ctl { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .studio-field { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted-foreground); }
+    .studio-field input[type="range"] { width: 88px; accent-color: #d4d4d8; }
+
+    /* ToggleGroup（控制台用） */
+    .toggle-group { display: inline-flex; gap: 2px; padding: 3px; border-radius: calc(var(--radius) + 2px); background: var(--secondary); }
+    .toggle-item { height: 28px; padding: 0 10px; border-radius: calc(var(--radius) - 2px); font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
+    @media (hover: hover) { .toggle-item:hover { color: var(--foreground); } }
+    .toggle-item[aria-pressed="true"] { background: var(--background); color: var(--foreground); box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.25); }
+
+    /* ---------- 外壳：与真机一致 ---------- */
+    .stage-frame { width: 100%; display: flex; justify-content: center; overflow-x: auto; padding-bottom: 12px; }
+
+    .launcher-shell {
+      position: relative;
+      width: 1180px; height: 720px; min-width: 1080px;
+      border-radius: 22px; overflow: hidden;
+      background: var(--bg-shell);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08);
+      display: grid; grid-template-columns: 84px 1fr;
+      flex-shrink: 0;
+    }
+    .launcher-shell[data-size="narrow"] { width: 1080px; height: 740px; }
+    .launcher-shell[data-size="wide"] { width: min(100%, 1360px); height: 780px; }
+
+    .bg-root { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+    .bg-art {
+      position: absolute; inset: -24px;
+      background: url("./assets/wallpaper.svg") center / cover no-repeat;
+      image-rendering: pixelated;
+      filter: blur(var(--bg-blur));
+      transform: scale(1.03);
+    }
+    .bg-dim { position: absolute; inset: 0; background: rgba(0, 0, 0, var(--bg-dim)); }
+    .bg-shade {
+      position: absolute; inset: 0;
+      background:
+        linear-gradient(0deg, rgba(0, 0, 0, 0.45) 0%, rgba(0, 0, 0, 0) 32%),
+        linear-gradient(270deg, rgba(0, 0, 0, 0.2) 0%, rgba(0, 0, 0, 0) 45%);
+    }
+    .bg-top {
+      position: absolute; inset: 0 0 auto 0; height: 210px;
+      background: linear-gradient(to bottom, rgba(9, 9, 11, 0.8), rgba(9, 9, 11, 0.5) 45%, rgba(9, 9, 11, 0));
+    }
+
+    .win-controls { position: absolute; top: 12px; right: 14px; z-index: 30; display: flex; gap: 4px; }
+    .win-btn { width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: #e4e4e7; display: grid; place-items: center; }
+    @media (hover: hover) {
+      .win-btn:hover { background: rgba(255, 255, 255, 0.12); }
+      .win-btn--close:hover { background: #dc2626; color: #fff; }
+    }
+
+    .sidebar-wrap { position: relative; z-index: 20; padding: 12px 0 12px 12px; }
+    .sidebar {
+      width: 60px; height: 100%; border-radius: 18px; padding: 12px 0;
+      display: flex; flex-direction: column; align-items: center;
+      background: rgba(17, 17, 20, 0.56);
+      backdrop-filter: blur(20px) saturate(135%); -webkit-backdrop-filter: blur(20px) saturate(135%);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    .fox-logo-btn { width: 42px; height: 36px; margin-bottom: 10px; border: 0; padding: 0; border-radius: 10px; background: transparent; display: grid; place-items: center; }
+    .fox-logo-btn img { width: 28px; height: 28px; object-fit: contain; }
+    .side-nav { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+    .side-footer { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .nav-btn { width: 40px; height: 40px; border: 0; border-radius: 11px; background: transparent; color: #a1a1aa; display: grid; place-items: center; transition: background-color 140ms ease, color 140ms ease; }
+    @media (hover: hover) { .nav-btn:hover { background: rgba(255, 255, 255, 0.08); color: #fafafa; } }
+    .nav-btn[aria-current="page"] { background: #fafafa; color: #18181b; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25); }
+    .pet-avatar-btn { width: 36px; height: 36px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 10px; padding: 2px; background: rgba(24, 24, 27, 0.72); display: grid; place-items: center; overflow: hidden; }
+    .pet-avatar-btn img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; border-radius: 7px; }
+
+    /* ---------- 内容区 ---------- */
+    .content-area {
+      position: relative; z-index: 10; min-width: 0; min-height: 0;
+      padding: 18px 24px 0 18px;
+      display: flex; flex-direction: column;
+    }
+
+    .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin: 0 84px 14px 0; }
+    .page-title { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; line-height: 32px; }
+    .page-desc { margin: 2px 0 0; font-size: 13px; color: var(--muted-foreground); }
+    .page-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; padding-top: 2px; }
+
+    /* Button */
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 16px; border-radius: var(--radius); font-size: 14px; font-weight: 500; white-space: nowrap; transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease; }
+    .btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+    .btn-sm { height: 32px; padding: 0 12px; font-size: 13px; }
+    .btn-primary { background: var(--primary); color: var(--primary-foreground); }
+    @media (hover: hover) { .btn-primary:hover { background: #e4e4e7; } }
+    .btn-outline { border: 1px solid var(--input); background: color-mix(in srgb, var(--background) 72%, transparent); }
+    @media (hover: hover) { .btn-outline:hover { background: var(--accent); color: var(--accent-foreground); } }
+    .btn-ico { width: 18px; height: 18px; object-fit: contain; flex-shrink: 0; }
+    .btn-label { color: var(--muted-foreground); font-weight: 400; }
+
+    /* Badge */
+    .badge { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: calc(var(--radius) - 2px); border: 1px solid var(--border); font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap; flex-shrink: 0; }
+    .badge-secondary { border-color: transparent; background: var(--secondary); color: var(--secondary-foreground); }
+
+    /* ---------- 右侧类型栏（形态照真机 dl-catrail：竖排、36px 行、图标+文字+计数） ---------- */
+    .kind-rail { padding: 6px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; align-self: start; max-height: 100%; scrollbar-width: thin; scrollbar-color: #3f3f46 transparent; }
+    .kind-btn {
+      width: 100%; height: 36px; padding: 0 10px; border-radius: 9px; flex-shrink: 0;
+      display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px;
+      font-size: 13px; font-weight: 500; color: var(--muted-foreground); text-align: left;
+      transition: background-color 120ms ease, color 120ms ease;
+    }
+    .kind-btn img { width: 18px; height: 18px; object-fit: contain; }
+    .kind-btn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .kind-btn em { font-style: normal; font-size: 11px; color: var(--muted-foreground); opacity: 0.7; font-variant-numeric: tabular-nums; }
+    @media (hover: hover) { .kind-btn:hover { background: var(--accent); color: var(--foreground); } }
+    .kind-btn[aria-selected="true"] { background: var(--accent); color: var(--foreground); font-weight: 600; }
+    .kind-btn[aria-selected="true"] em { opacity: 1; }
+
+    /* ---------- 主体：左筛选栏 + 中间结果 + 右类型栏 ---------- */
+    .body { flex: 1; min-height: 0; display: grid; grid-template-columns: 204px minmax(0, 1fr) 176px; gap: 12px; }
+
+    .card {
+      border-radius: calc(var(--radius) + 4px); border: 1px solid var(--border);
+      background: color-mix(in srgb, var(--card) 76%, transparent);
+      backdrop-filter: blur(22px) saturate(1.15); -webkit-backdrop-filter: blur(22px) saturate(1.15);
+      box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.2);
+    }
+
+    /* 筛选栏 */
+    .facet-rail { overflow-y: auto; padding: 12px 10px 14px; scrollbar-width: thin; scrollbar-color: #3f3f46 transparent; }
+    .facet-head { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 10px; }
+    .facet-head b { font-size: 13px; font-weight: 600; }
+    .facet-reset { font-size: 12px; color: var(--muted-foreground); }
+    @media (hover: hover) { .facet-reset:hover { color: var(--foreground); } }
+    .facet-group { padding: 8px 0; border-top: 1px solid var(--border); }
+    .facet-title {
+      width: 100%; display: flex; align-items: center; gap: 6px; padding: 2px 4px;
+      font-size: 12px; font-weight: 600; color: var(--foreground); text-align: left;
+    }
+    .facet-title svg { width: 12px; height: 12px; flex-shrink: 0; transition: transform 120ms ease; }
+    .facet-title[aria-expanded="false"] svg { transform: rotate(-90deg); }
+    .facet-title span { margin-left: auto; font-weight: 400; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+    .facet-opts { display: flex; flex-direction: column; gap: 1px; margin-top: 6px; }
+    .facet-opt {
+      width: 100%; height: 26px; padding: 0 6px; border-radius: 4px;
+      display: flex; align-items: center; gap: 8px; font-size: 13px; text-align: left; color: var(--muted-foreground);
+    }
+    @media (hover: hover) { .facet-opt:hover { background: var(--accent); color: var(--foreground); } }
+    .facet-opt[aria-pressed="true"] { color: var(--foreground); }
+    .facet-box { width: 14px; height: 14px; border: 1px solid var(--input); border-radius: 3px; display: grid; place-items: center; flex-shrink: 0; }
+    .facet-opt[aria-pressed="true"] .facet-box { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+    .facet-box svg { width: 10px; height: 10px; opacity: 0; }
+    .facet-opt[aria-pressed="true"] .facet-box svg { opacity: 1; }
+    .facet-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .facet-count { font-size: 11px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+    .facet-more { margin-top: 4px; padding: 0 6px; font-size: 12px; color: var(--muted-foreground); text-align: left; }
+    @media (hover: hover) { .facet-more:hover { color: var(--foreground); } }
+    .facet-note { margin-top: 6px; padding: 0 6px; font-size: 11px; color: var(--muted-foreground); }
+
+    /* 右侧面板 */
+    .panel { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+    .cmd-head { display: flex; align-items: center; gap: 10px; padding-right: 12px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+    .cmd-input-wrap { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; }
+    .cmd-input-wrap svg { width: 16px; height: 16px; color: var(--muted-foreground); flex-shrink: 0; }
+    .cmd-input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; font-size: 14px; outline: none; }
+    .cmd-input::placeholder { color: var(--muted-foreground); }
+    .cmd-clear { width: 24px; height: 24px; border-radius: 4px; color: var(--muted-foreground); display: grid; place-items: center; flex-shrink: 0; }
+    @media (hover: hover) { .cmd-clear:hover { background: var(--accent); color: var(--foreground); } }
+    .sort-wrap { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted-foreground); flex-shrink: 0; }
+    .select {
+      height: 30px; padding: 0 8px; border-radius: var(--radius); border: 1px solid var(--input);
+      background: transparent; font-size: 13px; color: var(--foreground); outline: none;
+    }
+    .select:focus-visible { border-color: var(--ring); }
+    .select option { background: #18181b; color: var(--foreground); }
+
+    /* 视图切换：列表 / 矩阵 */
+    .view-switch { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius); border: 1px solid var(--input); flex-shrink: 0; }
+    .view-btn { width: 30px; height: 26px; border-radius: calc(var(--radius) - 2px); display: grid; place-items: center; color: var(--muted-foreground); }
+    .view-btn svg { width: 15px; height: 15px; }
+    @media (hover: hover) { .view-btn:hover { color: var(--foreground); } }
+    .view-btn[aria-pressed="true"] { background: var(--secondary); color: var(--foreground); }
+
+    /* 已选条件 */
+    .chips-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 12px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+    .chip { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 4px 0 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--secondary); font-size: 12px; }
+    .chip em { font-style: normal; color: var(--muted-foreground); }
+    .chip-x { width: 16px; height: 16px; border-radius: 999px; display: grid; place-items: center; color: var(--muted-foreground); }
+    @media (hover: hover) { .chip-x:hover { background: var(--accent); color: var(--foreground); } }
+    .chips-clear { font-size: 12px; color: var(--muted-foreground); margin-left: 2px; }
+    @media (hover: hover) { .chips-clear:hover { color: var(--foreground); } }
+
+    .cmd-list { flex: 1; min-height: 0; overflow-y: auto; padding: 6px; scrollbar-width: thin; scrollbar-color: #3f3f46 transparent; }
+
+    /* 矩阵模式：自适应列数，align-content:start 否则行会被拉伸 */
+    .cmd-grid {
+      flex: 1; min-height: 0; overflow-y: auto; padding: 12px;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+      gap: 10px; align-content: start;
+      scrollbar-width: thin; scrollbar-color: #3f3f46 transparent;
+    }
+    .tile {
+      display: flex; flex-direction: column; gap: 8px; padding: 12px;
+      border-radius: calc(var(--radius) + 2px); border: 1px solid var(--border);
+      background: color-mix(in srgb, var(--secondary) 45%, transparent);
+      text-align: left; min-width: 0;
+      transition: background-color 120ms ease, border-color 120ms ease;
+    }
+    @media (hover: hover) { .tile:hover { background: var(--accent); border-color: var(--input); } }
+    .tile-icon { width: 48px; height: 48px; border-radius: 10px; overflow: hidden; display: grid; place-items: center; flex-shrink: 0; }
+    .tile-icon img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .tile-icon--remote { background: color-mix(in srgb, var(--muted) 70%, transparent); }
+    .tile-icon--remote img { object-fit: cover; }
+    .tile-title { font-size: 14px; font-weight: 500; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .tile-desc { font-size: 12px; color: var(--muted-foreground); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .tile-foot { margin-top: auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+
+    .row { width: 100%; min-height: 56px; padding: 8px 10px; border-radius: calc(var(--radius) - 2px); display: flex; align-items: center; gap: 12px; text-align: left; transition: background-color 100ms ease; }
+    .row--ver { min-height: 48px; }
+    @media (hover: hover) { .row:hover { background: var(--accent); } }
+    .row-icon { width: 40px; height: 40px; border-radius: 8px; flex-shrink: 0; overflow: hidden; display: grid; place-items: center; }
+    .row--ver .row-icon { width: 32px; height: 32px; }
+    .row-icon img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .row-icon--remote { background: color-mix(in srgb, var(--muted) 70%, transparent); }
+    .row-icon--remote img { object-fit: cover; }
+    .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    .row-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .row-title { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .row-desc { font-size: 12px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row-meta { font-size: 12px; color: var(--muted-foreground); white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+
+    .cmd-empty { flex: 1; min-height: 0; display: grid; place-items: center; padding: 40px 16px; text-align: center; font-size: 13px; color: var(--muted-foreground); }
+
+    /* Dialog */
+    dialog { padding: 0; border: 1px solid var(--border); border-radius: calc(var(--radius) + 4px); background: var(--background); color: var(--foreground); box-shadow: 0 10px 15px -3px rgb(0, 0, 0, 0.5), 0 4px 6px -4px rgb(0, 0, 0, 0.5); }
+    dialog::backdrop { background: rgb(0 0 0 / 0.6); }
+    .dlg-header { display: flex; flex-direction: column; gap: 6px; padding: 24px 24px 0; text-align: left; }
+    .dlg-title { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+    .dlg-desc { margin: 0; font-size: 14px; color: var(--muted-foreground); }
+    .dlg-body { padding: 20px 24px 0; }
+    .dlg-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 24px; }
+    .dlg-x { position: absolute; top: 16px; right: 16px; width: 28px; height: 28px; border-radius: var(--radius); color: var(--muted-foreground); display: grid; place-items: center; }
+    @media (hover: hover) { .dlg-x:hover { background: var(--accent); color: var(--foreground); } }
+    .label { font-size: 13px; font-weight: 500; margin-bottom: 8px; display: block; }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .input { height: 36px; width: 100%; padding: 0 10px; border-radius: var(--radius); border: 1px solid var(--input); background: transparent; font-size: 14px; color: var(--foreground); outline: none; }
+    .input:focus-visible { border-color: var(--ring); }
+
+    /* Popover */
+    .popover {
+      position: fixed; z-index: 100; inset: auto; margin: 0; width: 320px; padding: 16px;
+      border-radius: calc(var(--radius) + 2px); border: 1px solid var(--border);
+      background: var(--popover); color: var(--popover-foreground);
+      box-shadow: 0 10px 15px -3px rgb(0, 0, 0 / 0.5), 0 4px 6px -4px rgb(0, 0, 0 / 0.5);
+      display: none; flex-direction: column; gap: 12px;
+    }
+    .popover.open { display: flex; }
+    .popover-title { font-size: 14px; font-weight: 600; }
+    .popover-head { font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
+    .popover-item { width: 100%; min-height: 40px; padding: 6px 8px; border-radius: calc(var(--radius) - 2px); font-size: 13px; text-align: left; display: flex; align-items: center; gap: 10px; }
+    .popover-item img { width: 24px; height: 24px; object-fit: contain; flex-shrink: 0; }
+    .popover-item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .popover-item-text b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .popover-item small { font-size: 11px; color: var(--muted-foreground); font-weight: 400; }
+    @media (hover: hover) { .popover-item:hover { background: var(--accent); color: var(--accent-foreground); } }
+    .popover-item[aria-current="true"] { background: var(--accent); font-weight: 600; }
+
+    /* tab 溢出菜单 */
+
+    .task-row { display: flex; flex-direction: column; gap: 6px; }
+    .task-row-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+    .task-row-top b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .task-bar { height: 6px; border-radius: 999px; background: var(--secondary); overflow: hidden; }
+    .task-bar i { display: block; height: 100%; border-radius: 999px; background: var(--foreground); }
+    .task-row small { font-size: 11px; color: var(--muted-foreground); }
+
+    .toast { position: absolute; left: 50%; bottom: 24px; transform: translate(-50%, 8px); z-index: 60; padding: 8px 14px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--popover); font-size: 13px; box-shadow: 0 10px 15px -3px rgb(0, 0, 0, 0.5); opacity: 0; pointer-events: none; transition: opacity 160ms ease, transform 160ms ease; max-width: 80%; text-align: center; }
+    .toast.open { opacity: 1; transform: translate(-50%, 0); }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+  <div class="studio">
+    <header class="studio-bar">
+      <div class="studio-brand">
+        <span class="studio-badge">shadcn/ui</span>
+        <span class="studio-title">NegiCraft Launcher · 下载（可扩展筛选）</span>
+      </div>
+      <div class="studio-ctl">
+        <div class="studio-field">
+          <span>窗体</span>
+          <div class="toggle-group" role="group">
+            <button type="button" class="toggle-item" data-size="default" aria-pressed="true">1180×720</button>
+            <button type="button" class="toggle-item" data-size="narrow" aria-pressed="false">1080×740</button>
+            <button type="button" class="toggle-item" data-size="wide" aria-pressed="false">宽屏</button>
+          </div>
+        </div>
+        <div class="studio-field">
+          <span>状态</span>
+          <div class="toggle-group" role="group">
+            <button type="button" class="toggle-item" data-force="normal" aria-pressed="true">正常</button>
+            <button type="button" class="toggle-item" data-force="loading" aria-pressed="false">加载中</button>
+            <button type="button" class="toggle-item" data-force="empty" aria-pressed="false">空</button>
+          </div>
+        </div>
+        <label class="studio-field"><span>模糊</span><input id="blur" type="range" min="0" max="24" value="0"></label>
+        <label class="studio-field"><span>压暗</span><input id="dim" type="range" min="0" max="75" value="34"></label>
+        <button id="reset" type="button" class="btn btn-outline btn-sm">重置</button>
+      </div>
+    </header>
+
+    <main class="stage-frame">
+      <section id="win" class="launcher-shell" data-size="default" aria-label="NegiCraft Launcher 窗口">
+        <div class="bg-root" aria-hidden="true">
+          <div id="bgArt" class="bg-art"></div>
+          <div class="bg-dim"></div>
+          <div class="bg-shade"></div>
+          <div class="bg-top"></div>
+        </div>
+
+        <div class="win-controls">
+          <button type="button" class="win-btn" aria-label="最小化" title="最小化" data-toast="最小化">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14"/></svg>
+          </button>
+          <button type="button" class="win-btn win-btn--close" aria-label="关闭" title="关闭" data-toast="关闭 / 收进托盘">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <aside class="sidebar-wrap" aria-label="主导航">
+          <nav class="sidebar">
+            <button type="button" class="fox-logo-btn" aria-label="NegiCraft Launcher" title="NegiCraft Launcher" data-toast="NegiCraft Launcher">
+              <img src="./assets/app.png" alt="NegiCraft 狐狸图标">
+            </button>
+            <div class="side-nav">
+              <button type="button" class="nav-btn" aria-label="主页" title="主页" data-toast="主页">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+              </button>
+              <button type="button" class="nav-btn" aria-label="实例" title="实例" data-toast="实例">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11.99 18.54 4.62 12.81 3 14.07l9 7 9-7-1.63-1.27-7.38 5.74zM12 16l7.36-5.73L21 9l-9-7-9 7 1.63 1.27L12 16z"/></svg>
+              </button>
+              <button type="button" class="nav-btn" aria-label="下载" title="下载" aria-current="page">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"/></svg>
+              </button>
+            </div>
+            <div class="side-footer">
+              <button type="button" class="nav-btn" aria-label="设置" title="设置" data-toast="设置">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09A1.65 1.65 0 0 0 15 4.6a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              </button>
+              <button type="button" class="pet-avatar-btn" aria-label="桌宠开关" title="桌宠 / 皮肤" data-toast="桌宠">
+                <img src="./assets/skin_miku_mew.png" alt="角色头像">
+              </button>
+            </div>
+          </nav>
+        </aside>
+
+        <div class="content-area">
+          <div class="page-head">
+            <div>
+              <h1 class="page-title">下载</h1>
+              <p class="page-desc">装新版本，或往已有实例里加模组、资源包和光影。</p>
+            </div>
+            <div class="page-actions">
+              <button id="targetBtn" type="button" class="btn btn-outline btn-sm" aria-haspopup="true" aria-expanded="false">
+                <img id="targetIcon" class="btn-ico" src="./assets/block_crafting.png" alt="">
+                <span class="btn-label">装到</span>
+                <span id="targetText"></span>
+              </button>
+              <button id="importBtn" type="button" class="btn btn-outline btn-sm" data-toast="导入整合包：.mrpack / .zip">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                导入整合包
+              </button>
+              <button id="taskBtn" type="button" class="btn btn-outline btn-sm" aria-haspopup="true" aria-expanded="false">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/></svg>
+                任务
+                <span id="taskCount" class="badge badge-secondary">1</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="body">
+            <aside id="facetRail" class="card facet-rail" aria-label="筛选"></aside>
+
+            <div class="card panel">
+              <div class="cmd-head">
+                <div class="cmd-input-wrap">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                  <input id="q" class="cmd-input" type="text" placeholder="搜索版本号" autocomplete="off">
+                  <button id="qClear" type="button" class="cmd-clear" aria-label="清空" hidden>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                  </button>
+                </div>
+                <label class="sort-wrap">排序
+                  <select id="sort" class="select"></select>
+                </label>
+                <div class="view-switch" role="group" aria-label="视图">
+                  <button type="button" class="view-btn" data-view="list" aria-pressed="true" aria-label="列表" title="列表">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+                  </button>
+                  <button type="button" class="view-btn" data-view="grid" aria-pressed="false" aria-label="矩阵" title="矩阵">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div id="chips" class="chips-row" hidden></div>
+              <div id="list" class="cmd-list" aria-label="结果列表"></div>
+              <div id="grid" class="cmd-grid" aria-label="结果矩阵" hidden></div>
+              <div id="empty" class="cmd-empty" hidden></div>
+            </div>
+
+            <aside id="kindRail" class="card kind-rail" role="tablist" aria-label="下载类型"></aside>
+          </div>
+        </div>
+
+        <div id="toast" class="toast" role="status"></div>
+        <div id="live" class="sr" aria-live="polite"></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="targetPop" class="popover" role="dialog" aria-label="选择目标实例">
+    <div class="popover-title">装到哪个实例</div>
+    <div class="popover-head">模组、资源包和光影要按实例的版本与加载器来筛。</div>
+    <div id="targetList" style="display:flex;flex-direction:column;gap:2px"></div>
+  </div>
+
+  <div id="taskPop" class="popover" role="dialog" aria-label="下载任务">
+    <div class="popover-title">任务</div>
+    <div id="taskList" style="display:flex;flex-direction:column;gap:14px"></div>
+    <div id="taskNone" class="popover-head" hidden>没有进行中的任务。</div>
+  </div>
+
+  <dialog id="dlg" aria-labelledby="dlgTitle">
+    <button type="button" class="dlg-x" data-close aria-label="关闭">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+    <div class="dlg-header">
+      <h2 id="dlgTitle" class="dlg-title"></h2>
+      <p id="dlgDesc" class="dlg-desc"></p>
+    </div>
+    <div class="dlg-body">
+      <div class="field-row">
+        <div>
+          <label class="label" for="dlgName">实例名称</label>
+          <input id="dlgName" class="input" type="text">
+        </div>
+        <div>
+          <label class="label" for="dlgLoader">加载器</label>
+          <select id="dlgLoader" class="select"></select>
+        </div>
+      </div>
+    </div>
+    <div class="dlg-footer">
+      <button type="button" class="btn btn-outline" data-close>取消</button>
+      <button id="dlgGo" type="button" class="btn btn-primary">安装</button>
+    </div>
+  </dialog>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const VERSIONS = [
+        { id: "1.21.5", type: "release", date: "2025-03-25", java: 21, latest: true },
+        { id: "1.21.4", type: "release", date: "2024-12-03", java: 21 },
+        { id: "1.21.3", type: "release", date: "2024-10-23", java: 21 },
+        { id: "1.21.1", type: "release", date: "2024-08-08", java: 21 },
+        { id: "1.21", type: "release", date: "2024-06-13", java: 21 },
+        { id: "1.20.6", type: "release", date: "2024-04-29", java: 21 },
+        { id: "1.20.4", type: "release", date: "2023-12-07", java: 17 },
+        { id: "1.20.1", type: "release", date: "2023-06-12", java: 17 },
+        { id: "1.19.2", type: "release", date: "2022-08-05", java: 17 },
+        { id: "1.18.2", type: "release", date: "2022-02-28", java: 17 },
+        { id: "1.16.5", type: "release", date: "2021-01-15", java: 8 },
+        { id: "1.12.2", type: "release", date: "2017-09-18", java: 8 },
+        { id: "1.8.9", type: "release", date: "2015-09-02", java: 8 },
+        { id: "25w14a", type: "snapshot", date: "2025-04-03", java: 21 },
+        { id: "25w10a", type: "snapshot", date: "2025-03-05", java: 21 },
+        { id: "1.21.5-rc2", type: "snapshot", date: "2025-03-20", java: 21 },
+        { id: "24w45a", type: "snapshot", date: "2024-11-06", java: 21 },
+        { id: "24w33a", type: "snapshot", date: "2024-08-15", java: 21 },
+        { id: "b1.7.3", type: "old", date: "2011-07-08", java: 8 },
+        { id: "a1.2.6", type: "old", date: "2010-12-03", java: 8 },
+        { id: "rd-132211", type: "old", date: "2009-05-13", java: 8 },
+        { id: "25w14craftmine", type: "april", date: "2025-04-01", java: 21 },
+        { id: "24w14potato", type: "april", date: "2024-04-01", java: 21 },
+        { id: "23w13a_or_b", type: "april", date: "2023-04-01", java: 17 },
+      ];
+
+      const INSTANCES = [
+        { id: "atm10", name: "All the Mods 10 - ATM10", version: "1.21.1", loader: "NeoForge", icon: "block_crafting" },
+        { id: "opt", name: "1.21.4 优化整合", version: "1.21.4", loader: "Fabric", icon: "block_diamond" },
+        { id: "1206", name: "1.20.6", version: "1.20.6", loader: "原版", icon: "block_grass" },
+      ];
+
+      const LOADER_OPTS = {
+        "1.21.5": ["原版", "Fabric 0.20.1", "NeoForge 21.5.66", "Forge 55.0.9"],
+        "1.21.4": ["原版", "Fabric 0.20.1", "NeoForge 21.4.137", "Forge 54.1.0"],
+        "1.21.3": ["原版", "Fabric 0.20.1", "NeoForge 21.3.78"],
+        "1.21.1": ["原版", "Fabric 0.20.1", "NeoForge 21.1.268", "Forge 52.1.21"],
+        "1.21": ["原版", "Fabric 0.20.1", "NeoForge 21.0.167", "Forge 51.0.33"],
+        "1.20.6": ["原版", "Fabric 0.16.10", "NeoForge 20.6.134", "Forge 50.1.32"],
+        "1.20.4": ["原版", "Fabric 0.16.10", "NeoForge 20.4.248", "Forge 49.1.18"],
+        "1.20.1": ["原版", "Fabric 0.16.10", "Forge 47.3.12"],
+        "1.19.2": ["原版", "Fabric 0.16.10", "Forge 43.4.2"],
+        "1.18.2": ["原版", "Fabric 0.16.10", "Forge 40.2.21"],
+        "1.16.5": ["原版", "Fabric 0.15.11", "Forge 36.2.42"],
+        "1.12.2": ["原版", "Forge 14.23.5.2860"],
+        "1.8.9": ["原版", "Forge 11.15.1.2318"],
+      };
+
+      // Modrinth /v2/tag/loader（mod 可用的 24 个）与 /v2/tag/category 的 header 分组，
+      // 全部来自接口 —— 分组名是 header 的中文直译，不是我编的分类。
+      const LOADER_SLUGS = new Set(["babric", "bta-babric", "bukkit", "bungeecord", "datapack", "fabric", "folia", "forge", "geyser", "java-agent", "legacy-fabric", "liteloader", "modloader", "neoforge", "nilloader", "ornithe", "paper", "purpur", "quilt", "rift", "spigot", "sponge", "velocity", "waterfall"]);
+      const TAG_GROUPS = {
+        mod: {
+          "分类": new Set(["adventure", "cursed", "decoration", "economy", "equipment", "food", "game-mechanics", "library", "magic", "management", "minigame", "mobs", "optimization", "social", "storage", "technology", "transportation", "utility", "worldgen"]),
+          "加载器": new Set(["babric", "bta-babric", "bukkit", "bungeecord", "datapack", "fabric", "folia", "forge", "geyser", "java-agent", "legacy-fabric", "liteloader", "modloader", "neoforge", "nilloader", "ornithe", "paper", "purpur", "quilt", "rift", "spigot", "sponge", "velocity", "waterfall"]),
+        },
+        rp: {
+          "分辨率": new Set(["128x", "16x", "256x", "32x", "48x", "512x+", "64x", "8x-"]),
+          "特性": new Set(["audio", "blocks", "core-shaders", "entities", "environment", "equipment", "fonts", "gui", "items", "locale", "models"]),
+          "分类": new Set(["combat", "cursed", "decoration", "modded", "realistic", "simplistic", "themed", "tweaks", "utility", "vanilla-like"]),
+        },
+        shader: {
+          "特性": new Set(["atmosphere", "bloom", "colored-lighting", "foliage", "path-tracing", "pbr", "reflections", "shadows"]),
+          "分类": new Set(["cartoon", "cursed", "fantasy", "realistic", "semi-realistic", "vanilla-like"]),
+          "性能档": new Set(["high", "low", "medium", "potato", "screenshot"]),
+        },
+      };
+      const RES = {
+        mod: [
+          { id: "P7dR8mSH", title: "Fabric API", desc: "Lightweight and modular API providing common hooks and intercompatibility ", dl: 297449262, follows: 38328, author: "modmuss50",
+            icon: "https://cdn.modrinth.com/data/P7dR8mSH/icon.png",
+            categories: ["fabric", "library"],
+            versions: ["1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.4", "1.20.5", "1.20.6", "1.21", "1.21.1", "1.21.10"], environment: ["client_or_server_prefers_both"],
+            created: "2021-01-22", modified: "2026-12-07" },
+          { id: "AANobbMI", title: "Sodium", desc: "A high-performance rendering engine replacement for Minecraft, which great", dl: 261367075, follows: 43396, author: "jellysquid3",
+            icon: "https://cdn.modrinth.com/data/AANobbMI/295862f4724dc3f78df3447ad6072b2dcd3ef0c9_96.webp",
+            categories: ["fabric", "neoforge", "optimization", "quilt"],
+            versions: ["1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.4", "1.20.5", "1.20.6", "1.21", "1.21.1", "1.21.10"], environment: ["client_only"],
+            created: "2021-01-03", modified: "2026-12-08" },
+          { id: "YL57xq9U", title: "Iris Shaders", desc: "A modern shader pack loader for Minecraft intended to be compatible with e", dl: 200547852, follows: 31191, author: "coderbot",
+            icon: "https://cdn.modrinth.com/data/YL57xq9U/18d0e7f076d3d6ed5bedd472b853909aac5da202_96.webp",
+            categories: ["decoration", "fabric", "neoforge", "optimization", "quilt"],
+            versions: ["1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.4", "1.20.5", "1.20.6", "1.21", "1.21.1", "1.21.10"], environment: ["client_only"],
+            created: "2021-05-27", modified: "2026-12-05" },
+          { id: "NNAgCjsB", title: "Entity Culling", desc: "Using async path-tracing to hide Block-/Entities that are not visible", dl: 196709439, follows: 18534, author: "tr7zw",
+            icon: "https://cdn.modrinth.com/data/NNAgCjsB/7873452d6cede4daed12da3d7d8c193ab88b4fd6_96.webp",
+            categories: ["babric", "fabric", "forge", "neoforge", "optimization", "quilt"],
+            versions: ["1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.4", "1.20.5", "1.20.6", "1.21", "1.21.1", "1.21.10"], environment: ["client_only"],
+            created: "2022-05-25", modified: "2026-11-22" },
+          { id: "9s6osm5g", title: "Cloth Config API", desc: "Configuration Library for Minecraft Mods", dl: 192279461, follows: 17314, author: "shedaniel",
+            icon: "https://cdn.modrinth.com/data/9s6osm5g/ed8a2316cbb6f4fc5f510e8e13a59a85cbbbff4d_96.webp",
+            categories: ["fabric", "forge", "library", "neoforge"],
+            versions: ["1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.4", "1.20.5", "1.20.6", "1.21", "1.21.1", "1.21.10"], environment: ["client_or_server_prefers_both"],
+            created: "2022-04-21", modified: "2026-11-25" },
+          { id: "uXXizFIs", title: "FerriteCore", desc: "Memory usage optimizations", dl: 173339713, follows: 17215, author: "malte0811",
+            icon: "https://cdn.modrinth.com/data/uXXizFIs/222a126f26f8f9ae1eb339f3b767677f18bff31f_96.webp",
+            categories: ["fabric", "forge", "neoforge", "optimization", "quilt", "utility"],
+            versions: ["1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.4", "1.20.5", "1.20.6", "1.21", "1.21.1", "1.21.10"], environment: ["client_or_server"],
+            created: "2021-04-03", modified: "2026-03-24" },
+          { id: "mOgUt4GM", title: "Mod Menu", desc: "Adds a mod menu to view the list of mods you have installed.", dl: 166900314, follows: 28555, author: "Prospector",
+            icon: "https://cdn.modrinth.com/data/mOgUt4GM/5a20ed1450a0e1e79a1fe04e61bb4e5878bf1d20.png",
+            categories: ["fabric", "quilt", "utility"],
+            versions: ["1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.4", "1.20.5", "1.20.6", "1.21", "1.21.1", "1.21.10"], environment: ["client_only"],
+            created: "2020-11-06", modified: "2026-12-06" },
+          { id: "gvQqBUqZ", title: "Lithium", desc: "No-compromises game logic optimization mod, useful for both single-player ", dl: 149406285, follows: 24616, author: "jellysquid3",
+            icon: "https://cdn.modrinth.com/data/gvQqBUqZ/bcc8686c13af0143adf4285d741256af824f70b7_96.webp",
+            categories: ["fabric", "neoforge", "optimization", "quilt"],
+            versions: ["1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.4", "1.20.5", "1.20.6", "1.21", "1.21.1", "1.21.10"], environment: ["client_or_server_prefers_both"],
+            created: "2021-01-03", modified: "2026-12-06" },
+          { id: "5ZwdcRci", title: "ImmediatelyFast", desc: "Speed up immediate mode rendering in Minecraft", dl: 142826793, follows: 12159, author: "RaphiMC",
+            icon: "https://cdn.modrinth.com/data/5ZwdcRci/e57b6b451425692ac17ad322d5e14bea686a383a_96.webp",
+            categories: ["fabric", "forge", "neoforge", "optimization", "quilt"],
+            versions: ["1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.4", "1.20.5", "1.20.6", "1.21", "1.21.1", "1.21.10"], environment: ["client_only"],
+            created: "2022-10-01", modified: "2026-10-13" },
+          { id: "1eAoo2KR", title: "YetAnotherConfigLib (YACL)", desc: "A builder-based configuration library for Minecraft!", dl: 139523425, follows: 10061, author: "isxander",
+            icon: "https://cdn.modrinth.com/data/1eAoo2KR/08c0cd32515e260f4bb20bbc0696510041523f9a_96.webp",
+            categories: ["fabric", "forge", "library", "management", "neoforge", "quilt", "utility"],
+            versions: ["1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.4", "1.20.5", "1.20.6", "1.21", "1.21.1", "1.21.10"], environment: ["client_or_server"],
+            created: "2022-09-05", modified: "2026-11-26" },
+          { id: "Ha28R6CL", title: "Fabric Language Kotlin", desc: "This is a mod that enables usage of the Kotlin programming language for Fa", dl: 135087398, follows: 11533, author: "modmuss50",
+            icon: "https://cdn.modrinth.com/data/Ha28R6CL/72c3d74aeb665e45aea93a945a01474cbce3b7da_96.webp",
+            categories: ["fabric", "library"],
+            versions: ["1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.4", "1.20.5", "1.20.6", "1.21", "1.21.1", "1.21.10"], environment: ["client_or_server"],
+            created: "2021-08-25", modified: "2026-12-02" },
+          { id: "1bokaNcj", title: "Xaero's Minimap", desc: "Displays a map of the nearby world terrain, players, mobs, entities in the", dl: 123713003, follows: 19750, author: "thexaero",
+            icon: "https://cdn.modrinth.com/data/1bokaNcj/354080f65407e49f486fcf9c4580e82c45ae63b8_96.webp",
+            categories: ["adventure", "fabric", "forge", "neoforge", "quilt", "transportation", "utility"],
+            versions: ["1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.4", "1.20.5", "1.20.6", "1.21", "1.21.1", "1.21.10"], environment: ["client_only_server_optional"],
+            created: "2023-04-22", modified: "2026-10-25" },
+          { id: "BVzZfTc1", title: "[ETF] Entity Texture Features", desc: "Emissive, Random & Custom texture support for entities in resourcepacks ju", dl: 115046155, follows: 10970, author: "Traben",
+            icon: "https://cdn.modrinth.com/data/BVzZfTc1/af683d206d50b05258d865b0d6e4aa2f2cee12f2_96.webp",
+            categories: ["decoration", "fabric", "forge", "neoforge", "quilt", "utility"],
+            versions: ["1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.4", "1.20.5", "1.20.6", "1.21", "1.21.1", "1.21.10"], environment: ["client_only", "unknown"],
+            created: "2022-01-26", modified: "2026-11-29" },
+          { id: "lhGA9TYQ", title: "Architectury API", desc: "An intermediary api aimed to ease developing multiplatform mods.", dl: 111973597, follows: 7869, author: "shedaniel",
+            icon: "https://cdn.modrinth.com/data/lhGA9TYQ/05fe3a61c28faaccaec3533b92e1b321edde7bf6_96.webp",
+            categories: ["fabric", "forge", "library", "neoforge", "quilt"],
+            versions: ["1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.4", "1.20.5", "1.20.6", "1.21", "1.21.1", "1.21.10"], environment: ["client_and_server"],
+            created: "2020-11-16", modified: "2026-11-24" },
+          { id: "OhduvhIc", title: "VeinMiner", desc: "Mine the whole vein on mining a single ore/block. Make the tedious mining ", dl: 111285306, follows: 7279, author: "Miraculixx",
+            icon: "https://cdn.modrinth.com/data/OhduvhIc/5ea1f538e66ee4d4e5e571ad952cba0e06e0bd5c.png",
+            categories: ["bukkit", "cursed", "datapack", "equipment", "fabric", "folia", "forge", "game-mechanics", "neoforge", "paper", "purpur", "quilt", "spigot", "technology", "utility"],
+            versions: ["1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.4", "1.20.5", "1.20.6", "1.21", "1.21.1", "1.21.10"], environment: ["server_only", "server_only_client_optional", "unknown"],
+            created: "2023-05-27", modified: "2026-12-01" },
+          { id: "PtjYWJkn", title: "Sodium Extra", desc: "A Sodium addon that adds features that shouldn't be in Sodium.", dl: 110904089, follows: 14063, author: "FlashyReese",
+            icon: "https://cdn.modrinth.com/data/PtjYWJkn/0df4fb22a11e1dcb5e83cb0aadd275b571aca7a9_96.webp",
+            categories: ["cursed", "fabric", "neoforge", "optimization", "quilt", "utility"],
+            versions: ["1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.4", "1.20.5", "1.20.6", "1.21", "1.21.1", "1.21.10"], environment: ["client_only"],
+            created: "2021-02-17", modified: "2026-12-07" },
+          { id: "4I1XuqiY", title: "[EMF] Entity Model Features", desc: "EMF is an, OptiFine format, Custom Entity Model replacement mod available ", dl: 109095132, follows: 10490, author: "Traben",
+            icon: "https://cdn.modrinth.com/data/4I1XuqiY/6e5bbd0d06b1741bfdab6c0cfab6de8fdaf0064c_96.webp",
+            categories: ["decoration", "fabric", "forge", "mobs", "neoforge", "quilt", "utility"],
+            versions: ["1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.4", "1.20.5", "1.20.6", "1.21", "1.21.1", "1.21.10"], environment: ["client_only"],
+            created: "2023-04-03", modified: "2026-11-29" },
+          { id: "NcUtCpym", title: "Xaero's World Map", desc: "Adds a full screen world map which shows you what you have explored in the", dl: 108715333, follows: 14891, author: "thexaero",
+            icon: "https://cdn.modrinth.com/data/NcUtCpym/354080f65407e49f486fcf9c4580e82c45ae63b8_96.webp",
+            categories: ["adventure", "fabric", "forge", "neoforge", "quilt", "transportation", "utility"],
+            versions: ["1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.4", "1.20.5", "1.20.6", "1.21", "1.21.1", "1.21.10"], environment: ["client_only_server_optional"],
+            created: "2023-04-22", modified: "2026-10-25" },
+          { id: "EsAfCjCV", title: "AppleSkin", desc: "Food/hunger-related HUD improvements", dl: 102254138, follows: 19059, author: "squeek502",
+            icon: "https://cdn.modrinth.com/data/EsAfCjCV/icon.png",
+            categories: ["fabric", "food", "forge", "neoforge", "quilt", "utility"],
+            versions: ["1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.4", "1.20.5", "1.20.6", "1.21", "1.21.1", "1.21.10"], environment: ["client_or_server_prefers_both"],
+            created: "2021-11-20", modified: "2026-09-17" },
+          { id: "MPCX6s5C", title: "Not Enough Animations", desc: "Bringing first-person animations to the third-person", dl: 97198556, follows: 9407, author: "tr7zw",
+            icon: "https://cdn.modrinth.com/data/MPCX6s5C/b97fd5f7a893165052408b747286d6eb38d57abb_96.webp",
+            categories: ["adventure", "decoration", "fabric", "forge", "neoforge"],
+            versions: ["1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.4", "1.20.5", "1.20.6", "1.21", "1.21.1", "1.21.10"], environment: ["client_only"],
+            created: "2022-05-25", modified: "2026-11-01" },
+        ],
+        rp: [
+          { id: "50dA9Sha", title: "Fresh Animations", desc: "Make your game like the trailers! Dynamic animated entities to freshen you", dl: 53864866, follows: 15123, author: "FreshLX",
+            icon: "https://cdn.modrinth.com/data/50dA9Sha/3132c10e9e3c73fde9799720fd3da5561071708c_96.webp",
+            categories: ["16x", "entities", "minecraft", "models", "realistic", "tweaks", "vanilla-like"],
+            versions: ["1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.20.6", "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4"], environment: ["unknown"],
+            created: "2023-07-19", modified: "2026-11-01" },
+          { id: "yfDziwn1", title: "Translations for Sodium", desc: "Unofficial translations for the Sodium Minecraft mod", dl: 24094334, follows: 1720, author: "robotkoer",
+            icon: "https://cdn.modrinth.com/data/yfDziwn1/907581019df45903df237952ce8d10ac37134cb5_96.webp",
+            categories: ["locale", "minecraft", "modded", "tweaks", "utility"],
+            versions: ["1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.20.6", "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4"], environment: ["unknown"],
+            created: "2023-06-01", modified: "2026-12-05" },
+          { id: "uvpymuxq", title: "Motschen's Better Leaves", desc: "Improves the appearance of leaves with high mod compatibility and performa", dl: 22353464, follows: 5716, author: "Motschen",
+            icon: "https://cdn.modrinth.com/data/uvpymuxq/fe1a61998ae57dc6ad1a4bb028334c3c3925d22f_96.webp",
+            categories: ["minecraft", "modded", "models", "realistic", "tweaks", "vanilla-like"],
+            versions: ["1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.20.6", "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4"], environment: ["unknown"],
+            created: "2022-09-08", modified: "2026-09-14" },
+          { id: "tN4E9NfV", title: "Chat Reporting Helper", desc: "Adjusts game phrases to explain the player reporting functionality in a cl", dl: 18690737, follows: 291, author: "robotkoer",
+            icon: "https://cdn.modrinth.com/data/tN4E9NfV/bfc2171527ac0d61843ec88ca9793dd0cb6fbd13_96.webp",
+            categories: ["locale", "minecraft", "realistic", "simplistic", "tweaks", "vanilla-like"],
+            versions: ["1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.20.6", "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4"], environment: ["unknown"],
+            created: "2023-05-01", modified: "2026-12-06" },
+          { id: "RRxvWKNC", title: "Low On Fire", desc: "Low fire on your screen! Vanilla Friendly", dl: 18390257, follows: 4016, author: "Haikis",
+            icon: "https://cdn.modrinth.com/data/RRxvWKNC/06a7e7691a6da41798c255108a8563d7ffea171d.png",
+            categories: ["16x", "combat", "minecraft", "tweaks", "utility", "vanilla-like"],
+            versions: ["1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.20.6", "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4"], environment: ["unknown"],
+            created: "2023-06-25", modified: "2026-06-19" },
+          { id: "slufHzC2", title: "Fresh Moves", desc: "This is EMF Player Animation resource pack. Gives fancy animations to the ", dl: 16095198, follows: 4053, author: "IthanMendoza",
+            icon: "https://cdn.modrinth.com/data/slufHzC2/02b78db6655ad8dd6cfd847f99c76f7552c053ec_96.webp",
+            categories: ["16x", "equipment", "minecraft", "modded", "models"],
+            versions: ["1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.20.6", "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4"], environment: [],
+            created: "2024-03-23", modified: "2025-01-20" },
+          { id: "dspVZXKP", title: "Fast Better Grass", desc: "Makes grass and related blocks use the top texture on the sides. Works wit", dl: 14576634, follows: 2809, author: "robotkoer",
+            icon: "https://cdn.modrinth.com/data/dspVZXKP/5de0774f423d220fcd4e635b91f2bdfcb8a2b910.png",
+            categories: ["128x", "16x", "256x", "32x", "48x", "512x+", "64x", "8x-", "decoration", "minecraft", "models", "realistic", "simplistic", "tweaks", "vanilla-like"],
+            versions: ["1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.20.6", "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4"], environment: ["unknown"],
+            created: "2023-01-28", modified: "2026-09-15" },
+          { id: "ItHr72Fy", title: "Fullbright UB", desc: "Experience Fullbright UB in Sodium, Optifine and Vanilla", dl: 12902043, follows: 2857, author: "worldresourcepack",
+            icon: "https://cdn.modrinth.com/data/ItHr72Fy/c28c5e4ae4e1e5ac726ff192855d16d2c15c83e2_96.webp",
+            categories: ["core-shaders", "environment", "minecraft", "simplistic", "utility", "vanilla-like"],
+            versions: ["1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.20.6", "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4"], environment: ["unknown"],
+            created: "2023-05-13", modified: "2026-09-19" },
+          { id: "YAVTU8mK", title: "Fresh Animations: Extensions", desc: "A combination of offical extension packs for Fresh Animations", dl: 12413579, follows: 3701, author: "FreshLX",
+            icon: "https://cdn.modrinth.com/data/YAVTU8mK/2e83da75469cdec6d4558023cba611443b105c9e_96.webp",
+            categories: ["16x", "entities", "minecraft", "models", "realistic", "themed", "tweaks", "vanilla-like"],
+            versions: ["1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.20.6", "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4"], environment: [],
+            created: "2024-06-27", modified: "2026-12-05" },
+          { id: "2YyNMled", title: "Dramatic Skys", desc: "Dramatic Skys is an add on pack that will make the skies in your game HD w", dl: 11805823, follows: 3888, author: "thebaum64",
+            icon: "https://cdn.modrinth.com/data/2YyNMled/75af81c8e31ad9b2848bff6fc40c9d7232f3c3b0_96.webp",
+            categories: ["128x", "16x", "256x", "32x", "48x", "512x+", "64x", "decoration", "environment", "minecraft", "realistic", "tweaks", "vanilla-like"],
+            versions: ["1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.20.6", "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4"], environment: ["unknown"],
+            created: "2023-05-04", modified: "2026-09-18" },
+          { id: "gfiYlQU0", title: "Cobblemon Interface", desc: "Cobblemon inspired GUI Textures and Sounds", dl: 10259866, follows: 404, author: "VinnyStalck",
+            icon: "https://cdn.modrinth.com/data/gfiYlQU0/d3797ea2a31bc002182554d1e1957c3aa27aa877.png",
+            categories: ["16x", "audio", "core-shaders", "gui", "minecraft", "modded", "themed"],
+            versions: ["1.20", "1.20.1", "1.21", "1.21.1"], environment: ["unknown"],
+            created: "2023-04-13", modified: "2025-11-14" },
+          { id: "oL18adaQ", title: "New Glowing Ores", desc: "Makes ores glow to make them more visible, and also adds connected outline", dl: 9060767, follows: 4046, author: "GridExpert",
+            icon: "https://cdn.modrinth.com/data/oL18adaQ/2bb2608c4f8c4801cbbdd3c60673b3c2228c5027.png",
+            categories: ["16x", "blocks", "decoration", "minecraft", "modded", "tweaks", "utility", "vanilla-like"],
+            versions: ["1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.20.6", "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4"], environment: ["unknown"],
+            created: "2023-03-04", modified: "2024-10-23" },
+          { id: "UGEVQ6t9", title: "(Bee's) Fancy Crops", desc: "My take on prettier farming, compatible with mods", dl: 8713844, follows: 4749, author: "bebebea_loste",
+            icon: "https://cdn.modrinth.com/data/UGEVQ6t9/5c1e966b2b67c21750875d8517c994d975a729de_96.webp",
+            categories: ["16x", "blocks", "items", "minecraft", "modded", "models", "themed", "tweaks", "utility", "vanilla-like"],
+            versions: ["1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.20.6", "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4"], environment: ["unknown"],
+            created: "2023-07-07", modified: "2026-11-08" },
+          { id: "Va3BanZa", title: "E19 - Cobblemon Minimap Icons", desc: "Cobblemon icons from MBCMechachu for Xaero's Minimap.", dl: 8696768, follows: 429, author: "Emery319",
+            icon: "https://cdn.modrinth.com/data/Va3BanZa/cc0f6a4a8f279148d4e8b65212d67fe47000d6e7.png",
+            categories: ["64x", "entities", "gui", "minecraft", "modded"],
+            versions: ["1.20", "1.20.1", "1.21", "1.21.1"], environment: [],
+            created: "2024-01-16", modified: "2026-12-04" },
+          { id: "6SLU7tS5", title: "Default Dark Mode", desc: "🌙 The Dark Mode Resource Pack for Minecraft: Java Edition", dl: 8650134, follows: 4227, author: "nebulr",
+            icon: "https://cdn.modrinth.com/data/6SLU7tS5/f90001e4ebed860e7ae913f34c85d745f516a89b.png",
+            categories: ["16x", "core-shaders", "gui", "minecraft", "modded", "simplistic", "themed", "tweaks", "utility", "vanilla-like"],
+            versions: ["1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.20.6", "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4"], environment: ["unknown"],
+            created: "2022-08-16", modified: "2026-09-19" },
+          { id: "1jZGHJ05", title: "Low Fire", desc: "Lower your first-person fire to enhance visibility!", dl: 8528110, follows: 859, author: "Oculie",
+            icon: "https://cdn.modrinth.com/data/1jZGHJ05/f5121ce9e464ff6dc20b5de0127c52bfea6eb9f3_96.webp",
+            categories: ["16x", "blocks", "combat", "minecraft", "tweaks", "utility", "vanilla-like"],
+            versions: ["1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.20.6", "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4"], environment: [],
+            created: "2023-08-13", modified: "2026-06-17" },
+          { id: "A32gwfe8", title: "Enchantment Outlines", desc: "Adds an outline to all enchantable tools.", dl: 8206276, follows: 2428, author: "tixul",
+            icon: "https://cdn.modrinth.com/data/A32gwfe8/9f4bd3edfdb3df167c64757f66b828eba664a616_96.webp",
+            categories: ["16x", "core-shaders", "equipment", "items", "minecraft", "simplistic", "tweaks", "vanilla-like"],
+            versions: ["1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.20.6", "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4"], environment: [],
+            created: "2025-04-25", modified: "2026-10-29" },
+          { id: "rox3U8B6", title: "Bare Bones", desc: "Minecraft with the style of the trailers", dl: 8197621, follows: 3443, author: "RobotPants",
+            icon: "https://cdn.modrinth.com/data/rox3U8B6/b502bd8b2a6048f635230da8e8a66eeb4383874b_96.webp",
+            categories: ["16x", "blocks", "entities", "environment", "equipment", "gui", "items", "minecraft", "simplistic", "vanilla-like"],
+            versions: ["1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.20.6", "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4"], environment: ["unknown"],
+            created: "2023-11-07", modified: "2025-12-20" },
+          { id: "d1nRD7RG", title: "Programmer Art Fix", desc: "A patch for Programmer Art / classic texture", dl: 7954085, follows: 757, author: "THGABS",
+            icon: "https://cdn.modrinth.com/data/d1nRD7RG/73267422faa3188aed5be6c4445015157fc765a4_96.webp",
+            categories: ["16x", "blocks", "entities", "items", "minecraft", "vanilla-like"],
+            versions: ["1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.20.6", "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4"], environment: ["unknown"],
+            created: "2023-06-12", modified: "2026-10-25" },
+          { id: "r4GILswZ", title: "Faithful 64x", desc: "An even more detailed experience with quadruple-resolution textures!", dl: 7900740, follows: 2300, author: "Faithful-Resource-Pack",
+            icon: "https://cdn.modrinth.com/data/r4GILswZ/9ff7d3c66d6a263c158c2ef034b0361fdfbf354b.png",
+            categories: ["64x", "minecraft", "vanilla-like"],
+            versions: ["1.19.4", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.20.6", "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4"], environment: ["unknown"],
+            created: "2022-08-14", modified: "2026-09-15" },
+        ],
+        shader: [
+          { id: "HVnmMxH1", title: "Complementary Shaders - Reimagined", desc: "Preserving the elements of Minecraft with exceptional quality, detail, and", dl: 75261204, follows: 11831, author: "EminGT",
+            icon: "https://cdn.modrinth.com/data/HVnmMxH1/79cb7c8123bbc54945305b2ebad6b8881efdf5f8_96.webp",
+            categories: ["atmosphere", "bloom", "cartoon", "colored-lighting", "fantasy", "foliage", "high", "iris", "low", "medium", "optifine", "pbr", "potato", "reflections", "shadows", "vanilla-like"],
+            versions: ["1.17", "1.17.1", "1.18", "1.18.1", "1.18.2", "1.19", "1.19.1", "1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1"], environment: ["unknown"],
+            created: "2022-12-22", modified: "2026-12-03" },
+          { id: "R6NEzAwj", title: "Complementary Shaders - Unbound", desc: "Transforming the visuals of Minecraft with exceptional quality, detail, an", dl: 49284282, follows: 6270, author: "EminGT",
+            icon: "https://cdn.modrinth.com/data/R6NEzAwj/c85ce4049aac76360d2cd24fd9a7003de01ef312_96.webp",
+            categories: ["atmosphere", "bloom", "cartoon", "colored-lighting", "fantasy", "foliage", "high", "iris", "low", "medium", "optifine", "pbr", "potato", "reflections", "semi-realistic", "shadows"],
+            versions: ["1.17", "1.17.1", "1.18", "1.18.1", "1.18.2", "1.19", "1.19.1", "1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1"], environment: ["unknown"],
+            created: "2022-12-22", modified: "2026-12-03" },
+          { id: "Q1vvjJYV", title: "BSL Shaders", desc: "Shaderpack for Minecraft: Java Edition. It's bright, colorful, and distinc", dl: 32853116, follows: 6457, author: "CaptTatsu",
+            icon: "https://cdn.modrinth.com/data/Q1vvjJYV/2a611a3cb434fb52fb81fa5dace13c5d8b67e55d_96.webp",
+            categories: ["atmosphere", "bloom", "cartoon", "colored-lighting", "foliage", "iris", "low", "optifine", "pbr", "reflections", "shadows"],
+            versions: ["1.17", "1.17.1", "1.18", "1.18.1", "1.18.2", "1.19", "1.19.1", "1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1"], environment: ["unknown"],
+            created: "2022-12-22", modified: "2026-09-21" },
+          { id: "lLqFfGNs", title: "Photon Shaders", desc: "A gameplay-focused shader pack with a semi-realistic style", dl: 30119593, follows: 4555, author: "sixthsurge",
+            icon: "https://cdn.modrinth.com/data/lLqFfGNs/39cb5f12e7dcc68d6cb666f225fcb2b801dd70fb_96.webp",
+            categories: ["atmosphere", "bloom", "colored-lighting", "foliage", "high", "iris", "low", "medium", "optifine", "pbr", "reflections", "semi-realistic", "shadows"],
+            versions: ["1.17", "1.17.1", "1.18", "1.18.1", "1.18.2", "1.19", "1.19.1", "1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1"], environment: [],
+            created: "2024-04-09", modified: "2026-10-19" },
+          { id: "EpQFjzrQ", title: "Solas Shader", desc: "A modern fantasy stylized shaderpack with colored lighting and stunning vi", dl: 19421465, follows: 3662, author: "Septonious",
+            icon: "https://cdn.modrinth.com/data/EpQFjzrQ/e3efc6ba7a63f9e1cf473a794d0224a6daf243c7_96.webp",
+            categories: ["atmosphere", "bloom", "cartoon", "colored-lighting", "fantasy", "foliage", "high", "iris", "low", "medium", "optifine", "pbr", "reflections", "semi-realistic", "shadows"],
+            versions: ["1.17", "1.17.1", "1.18", "1.18.1", "1.18.2", "1.19", "1.19.1", "1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1"], environment: ["unknown"],
+            created: "2022-12-14", modified: "2026-11-02" },
+          { id: "ZvMtQlho", title: "Bliss Shaders", desc: "A well performing fantasy styled shaderpack with emphasis on scene variati", dl: 16288096, follows: 3078, author: "Xonk",
+            icon: "https://cdn.modrinth.com/data/ZvMtQlho/90145c971ea24387775108fc86c89bed9bd2c8f1_96.webp",
+            categories: ["atmosphere", "bloom", "colored-lighting", "fantasy", "foliage", "high", "iris", "low", "medium", "optifine", "pbr", "reflections", "screenshot", "semi-realistic", "shadows"],
+            versions: ["1.17", "1.17.1", "1.18", "1.18.1", "1.18.2", "1.19", "1.19.1", "1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1"], environment: ["unknown"],
+            created: "2023-07-14", modified: "2025-11-23" },
+          { id: "izsIPI7a", title: "MakeUp - Ultra Fast", desc: "MakeUp aims to provide the best quality / performance ratio, building a sh", dl: 14908812, follows: 2510, author: "KDXavier",
+            icon: "https://cdn.modrinth.com/data/izsIPI7a/a08432baa86b8ffd58c08f4b3a001ef976ff764d_96.webp",
+            categories: ["atmosphere", "bloom", "fantasy", "foliage", "iris", "low", "medium", "optifine", "potato", "reflections", "semi-realistic", "shadows"],
+            versions: ["1.17", "1.17.1", "1.18", "1.18.1", "1.18.2", "1.19", "1.19.1", "1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1"], environment: ["unknown"],
+            created: "2023-01-28", modified: "2026-11-28" },
+          { id: "kmwfVOoi", title: "Rethinking Voxels", desc: "[WIP] A gameplay shaderpack based on complementary reimagined that has col", dl: 14020806, follows: 4451, author: "gri573",
+            icon: "https://cdn.modrinth.com/data/kmwfVOoi/fc89eadad417dd376b14c3b31e1a2b87acaca034_96.webp",
+            categories: ["atmosphere", "bloom", "colored-lighting", "fantasy", "foliage", "high", "iris", "medium", "optifine", "pbr", "reflections", "screenshot", "shadows"],
+            versions: ["1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1"], environment: ["unknown"],
+            created: "2023-01-08", modified: "2025-06-19" },
+          { id: "BUxf36AP", title: "Mellow", desc: "Shaderpack with a painterly aesthetic made for people who want to actually", dl: 8600440, follows: 1484, author: "TheCMK",
+            icon: "https://cdn.modrinth.com/data/BUxf36AP/b2cc2e9b97e5e0c4c7fcd89b7e295f29a29b9c6d_96.webp",
+            categories: ["atmosphere", "bloom", "fantasy", "iris", "optifine", "potato"],
+            versions: ["1.17", "1.17.1", "1.18", "1.18.1", "1.18.2", "1.19", "1.19.1", "1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1"], environment: [],
+            created: "2024-01-24", modified: "2026-10-31" },
+          { id: "LMIZZNxZ", title: "Super Duper Vanilla", desc: "A shader pack created to convey the style of the cancelled Super Duper Gra", dl: 8545831, follows: 2706, author: "Eldeston",
+            icon: "https://cdn.modrinth.com/data/LMIZZNxZ/5d09a380b6da014dcbca683879cdfb4a94603cf8_96.webp",
+            categories: ["bloom", "foliage", "iris", "low", "optifine", "pbr", "reflections", "shadows", "vanilla-like"],
+            versions: ["1.17", "1.17.1", "1.18", "1.18.1", "1.18.2", "1.19", "1.19.1", "1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1"], environment: ["unknown"],
+            created: "2022-12-13", modified: "2026-12-03" },
+          { id: "EQWX2WiO", title: "Insanity Shader", desc: "A stylized, horror themed Iris shaderpack with high customizability and pe", dl: 8286579, follows: 1301, author: "ElocinDev",
+            icon: "https://cdn.modrinth.com/data/EQWX2WiO/cc7a7e0bb758af1ed4208d297ab14c92e695c999_96.webp",
+            categories: ["atmosphere", "bloom", "fantasy", "foliage", "iris", "low", "optifine", "pbr", "shadows"],
+            versions: ["1.17", "1.17.1", "1.18", "1.18.1", "1.18.2", "1.19", "1.19.1", "1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1"], environment: ["unknown"],
+            created: "2023-04-27", modified: "2024-06-13" },
+          { id: "RphJSnEs", title: "AstraLex Shaders", desc: "Shaderpack with very high customization. If you like effects, this shaderp", dl: 5940014, follows: 1240, author: "LexBoosT",
+            icon: "https://cdn.modrinth.com/data/RphJSnEs/3e25ea407447bf2ff8ffa8926cd2db295307cf68_96.webp",
+            categories: ["atmosphere", "bloom", "cartoon", "colored-lighting", "fantasy", "foliage", "iris", "medium", "optifine", "pbr", "reflections", "shadows"],
+            versions: ["1.17", "1.17.1", "1.18", "1.18.1", "1.18.2", "1.19", "1.19.1", "1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1"], environment: ["unknown"],
+            created: "2023-03-01", modified: "2024-06-16" },
+          { id: "UaS8ROxa", title: "Miniature Shader", desc: "Extremely lightweight with shadows and reflections", dl: 5381275, follows: 1960, author: "ukrech",
+            icon: "https://cdn.modrinth.com/data/UaS8ROxa/85f373314addaf840d9c8667c797da6e0f7e7034_96.webp",
+            categories: ["atmosphere", "iris", "low", "optifine", "path-tracing", "potato", "reflections", "shadows", "vanilla-like"],
+            versions: ["1.17", "1.17.1", "1.18", "1.18.1", "1.18.2", "1.19", "1.19.1", "1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1"], environment: ["unknown"],
+            created: "2023-12-13", modified: "2026-07-29" },
+          { id: "BkTdFBUU", title: "Pastel Shaders", desc: "An aesthetic, performant pastel-colored shaderpack with multiple color pre", dl: 5274458, follows: 505, author: "ElocinDev",
+            icon: "https://cdn.modrinth.com/data/BkTdFBUU/4db932c7cf82784b517f138b3c0f184522777d12.png",
+            categories: ["iris", "optifine"],
+            versions: ["1.17", "1.17.1", "1.18", "1.18.1", "1.18.2", "1.19", "1.19.1", "1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1"], environment: ["unknown"],
+            created: "2023-11-25", modified: "2024-06-13" },
+          { id: "xEItlMn3", title: "Nostalgia Shader", desc: "Capturing the essence of old shaderpacks to create a stylized and modern M", dl: 4675217, follows: 1180, author: "RRe36",
+            icon: "https://cdn.modrinth.com/data/xEItlMn3/49ba53348dd4902ad2a3ae49cc643550ead201bc.png",
+            categories: ["atmosphere", "bloom", "colored-lighting", "fantasy", "foliage", "iris", "medium", "optifine", "reflections", "shadows", "vanilla-like"],
+            versions: ["1.17", "1.17.1", "1.18", "1.18.1", "1.18.2", "1.19", "1.19.1", "1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1"], environment: ["unknown"],
+            created: "2023-05-13", modified: "2025-02-28" },
+          { id: "iHC8BZn4", title: "Hysteria Shaders", desc: "Atmospheric, highly customizable horror shaderpack, successor of Insanity ", dl: 3795705, follows: 656, author: "ElocinDev",
+            icon: "https://cdn.modrinth.com/data/iHC8BZn4/51440f1ed2fc1472aa3e5edcdd32d547058d8649_96.webp",
+            categories: ["atmosphere", "bloom", "colored-lighting", "fantasy", "foliage", "iris", "medium", "optifine", "pbr", "potato", "reflections", "shadows"],
+            versions: ["1.17", "1.17.1", "1.18", "1.18.1", "1.18.2", "1.19", "1.19.1", "1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1"], environment: [],
+            created: "2024-07-03", modified: "2024-08-02" },
+          { id: "Y8161YLz", title: "Kappa Shader", desc: "A high-quality realistic, yet also somewhat stylized shaderpack.", dl: 3519406, follows: 1363, author: "RRe36",
+            icon: "https://cdn.modrinth.com/data/Y8161YLz/d3f1efa4f96391ccb139b34264a58c51988384aa_96.webp",
+            categories: ["atmosphere", "bloom", "colored-lighting", "foliage", "high", "iris", "optifine", "pbr", "realistic", "reflections", "semi-realistic", "shadows"],
+            versions: ["1.17", "1.17.1", "1.18", "1.18.1", "1.18.2", "1.19", "1.19.1", "1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1"], environment: ["unknown"],
+            created: "2023-05-11", modified: "2025-02-28" },
+          { id: "WX4iF5Cj", title: "Potato Shaders", desc: "A very lightweight shaderpack that is still fancy in its own way.", dl: 3498961, follows: 589, author: "RRe36",
+            icon: "https://cdn.modrinth.com/data/WX4iF5Cj/9debf0377e80ac9bb34bdefab6cf77272c1a6830_96.webp",
+            categories: ["bloom", "fantasy", "foliage", "iris", "optifine", "potato", "vanilla-like"],
+            versions: ["1.17", "1.17.1", "1.18", "1.18.1", "1.18.2", "1.19", "1.19.1", "1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1"], environment: ["unknown"],
+            created: "2023-05-11", modified: "2023-06-13" },
+          { id: "W3QK7DQz", title: "VanillAA", desc: "Vanilla rendering, but with TAA", dl: 3466153, follows: 268, author: "vriska",
+            icon: "https://cdn.modrinth.com/data/W3QK7DQz/678a321328dceea1bbc3e91b0ecdbd6bb5cd275f.png",
+            categories: ["iris", "optifine", "potato", "vanilla-like"],
+            versions: ["1.18.2", "1.19.2", "1.19.3", "1.20.1"], environment: ["unknown"],
+            created: "2023-01-03", modified: "2023-08-31" },
+          { id: "6uJCfiCH", title: "Spooklementary", desc: "A Spooky, very moody and atmospheric Complementary Shaders Edit", dl: 3448206, follows: 895, author: "SpacEagle17",
+            icon: "https://cdn.modrinth.com/data/6uJCfiCH/d99992fa45df7ab13ec3b20e357fe1930c10f381_96.webp",
+            categories: ["atmosphere", "bloom", "fantasy", "foliage", "high", "iris", "low", "medium", "optifine", "pbr", "reflections", "shadows"],
+            versions: ["1.17", "1.17.1", "1.18", "1.18.1", "1.18.2", "1.19", "1.19.1", "1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1"], environment: ["unknown"],
+            created: "2023-10-12", modified: "2025-12-05" },
+        ],
+      };
+      const RES_META = {"mod": 498, "rp": 251, "shader": 85};
+
+      const TYPE_NAME = { release: "正式版", snapshot: "快照", old: "远古", april: "愚人节" };
+      const ENV_NAME = {
+        client_and_server: "客户端 + 服务端",
+        client_only: "仅客户端",
+        client_only_server_optional: "客户端（服务端可选）",
+        singleplayer_only: "仅单人",
+        server_only: "仅服务端",
+        server_only_client_optional: "服务端（客户端可选）",
+        dedicated_server_only: "仅专用服务端",
+        client_or_server: "客户端或服务端",
+        client_or_server_prefers_both: "客户端或服务端（优先双端）",
+        unknown: "未标注",
+      };
+
+      const MODRINTH_SORTS = [
+        { id: "relevance", label: "相关度" },
+        { id: "downloads", label: "下载量" },
+        { id: "follows", label: "关注数" },
+        { id: "newest", label: "最新发布" },
+        { id: "updated", label: "最近更新" },
+      ];
+
+      // ------------------------------------------------------------------
+      // 每个 tab 声明自己的筛选维度。加一个维度 = 加一条配置，布局不动。
+      //   field   读行上的哪个字段
+      //   group   只认 TAG_GROUPS[kind][group] 里的标签（把 categories 拆成多组）
+      //   fixed   固定选项（本地数据源用）；不给就从当前结果里聚合
+      //   order   "count" 按命中数排，默认按字母
+      //   cap     只显示前 N 个（MC 版本有几百个）
+      // ------------------------------------------------------------------
+      const KINDS = {
+        game: {
+          label: "游戏版本", icon: "block_grass", source: "local",
+          placeholder: "搜索版本号",
+          facets: [
+            { id: "type", label: "版本类型", field: "type", fixed: () => ["release", "snapshot", "old", "april"], labelOf: (v) => TYPE_NAME[v] },
+            { id: "java", label: "Java 版本", field: "java", fixed: () => [21, 17, 8], labelOf: (v) => `Java ${v}` },
+          ],
+          sorts: [{ id: "newest", label: "最新发布" }],
+        },
+        mod: {
+          label: "模组", icon: "block_crafting", source: "modrinth", projectType: "mod",
+          placeholder: "搜索模组",
+          facets: [
+            { id: "loader", label: "加载器", field: "categories", group: "加载器" },
+            { id: "cat", label: "分类", field: "categories", group: "分类" },
+            { id: "version", label: "MC 版本", field: "versions", order: "count", cap: 12 },
+            { id: "env", label: "运行环境", field: "environment", labelOf: (v) => ENV_NAME[v] || v },
+          ],
+          sorts: MODRINTH_SORTS,
+        },
+        rp: {
+          label: "资源包", icon: "block_bookshelf", source: "modrinth", projectType: "resourcepack",
+          placeholder: "搜索资源包",
+          facets: [
+            { id: "res", label: "分辨率", field: "categories", group: "分辨率" },
+            { id: "feat", label: "特性", field: "categories", group: "特性" },
+            { id: "cat", label: "分类", field: "categories", group: "分类" },
+            { id: "version", label: "MC 版本", field: "versions", order: "count", cap: 12 },
+          ],
+          sorts: MODRINTH_SORTS,
+        },
+        shader: {
+          label: "光影", icon: "block_glowstone", source: "modrinth", projectType: "shader",
+          placeholder: "搜索光影",
+          facets: [
+            { id: "perf", label: "性能档", field: "categories", group: "性能档" },
+            { id: "feat", label: "特性", field: "categories", group: "特性" },
+            { id: "cat", label: "分类", field: "categories", group: "分类" },
+            { id: "version", label: "MC 版本", field: "versions", order: "count", cap: 12 },
+          ],
+          sorts: MODRINTH_SORTS,
+        },
+      };
+
+      const VER_ICON = { release: "block_diamond", snapshot: "block_redstone", old: "block_cobble", april: "block_tnt" };
+      const asset = (n) => `./assets/${n}.png`;
+
+      const s = {
+        kind: "game",
+        force: "normal",
+        q: "",
+        view: "list",
+        targetId: "atm10",
+        sort: { game: "newest", mod: "relevance", rp: "relevance", shader: "relevance" },
+        sel: {},
+        open: {},
+        expanded: new Set(),
+        tasks: [
+          { id: "t1", name: "安装 1.21.4 · Fabric 0.16.10", status: "下载资源文件中", pct: 68, detail: "312 / 458 个文件 · 4.2 MB/s", running: true },
+          { id: "t2", name: "Sodium", status: "已完成", pct: 100, detail: "已放入 mods", running: false },
+        ],
+        dlgVer: "",
+      };
+      for (const [k, cfg] of Object.entries(KINDS)) {
+        s.sel[k] = {};
+        for (const f of cfg.facets) s.sel[k][f.id] = new Set();
+      }
+
+      const $ = (sel, root = document) => root.querySelector(sel);
+      const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+      const el = {
+        win: $("#win"), q: $("#q"), qClear: $("#qClear"), list: $("#list"), grid: $("#grid"), empty: $("#empty"),
+        sort: $("#sort"), chips: $("#chips"), facetRail: $("#facetRail"), kindRail: $("#kindRail"), live: $("#live"),
+        targetBtn: $("#targetBtn"), targetText: $("#targetText"), targetIcon: $("#targetIcon"),
+        targetPop: $("#targetPop"), targetList: $("#targetList"),
+        taskBtn: $("#taskBtn"), taskCount: $("#taskCount"), taskPop: $("#taskPop"), taskList: $("#taskList"), taskNone: $("#taskNone"),
+        toast: $("#toast"),
+        dlg: $("#dlg"), dlgTitle: $("#dlgTitle"), dlgDesc: $("#dlgDesc"), dlgName: $("#dlgName"), dlgLoader: $("#dlgLoader"),
+      };
+
+      function fmt(n) {
+        if (n >= 100000000) return `${(n / 100000000).toFixed(1)} 亿`;
+        if (n >= 10000) return `${Math.round(n / 10000)} 万`;
+        return String(n);
+      }
+
+      function h(tag, cls, text) {
+        const node = document.createElement(tag);
+        if (cls) node.className = cls;
+        if (text != null) node.textContent = text;
+        return node;
+      }
+
+      let toastTimer = null;
+      function toast(msg) {
+        el.toast.textContent = msg;
+        el.toast.classList.add("open");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.toast.classList.remove("open"), 2400);
+      }
+
+      function target() { return INSTANCES.find((i) => i.id === s.targetId) || null; }
+
+      /* ---------- 数据与筛选（全部带 kind 参数：右侧类型栏要按各 tab 自己的筛选算计数） ---------- */
+      function dataOf(kind) { return kind === "game" ? VERSIONS : RES[kind]; }
+
+      function rowValues(kind, row, f) {
+        const raw = row[f.field];
+        const arr = Array.isArray(raw) ? raw : [raw];
+        if (!f.group) return arr;
+        const g = TAG_GROUPS[kind] && TAG_GROUPS[kind][f.group];
+        return g ? arr.filter((v) => g.has(v)) : [];
+      }
+
+      function facetMatch(kind, row, f) {
+        const sel = s.sel[kind][f.id];
+        if (sel.size === 0) return true;
+        return rowValues(kind, row, f).some((v) => sel.has(v));
+      }
+
+      function baseRows(kind) {
+        const q = s.q.trim().toLowerCase();
+        const all = dataOf(kind);
+        if (!q) return all;
+        return all.filter((r) =>
+          r.id.toLowerCase().includes(q) ||
+          (r.title || "").toLowerCase().includes(q) ||
+          (r.desc || "").toLowerCase().includes(q) ||
+          (r.author || "").toLowerCase().includes(q));
+      }
+
+      // 经典分面计数：算某个 facet 的选项时，先按「其它 facet + 关键字」过滤
+      function rowsExcluding(kind, skipId) {
+        return baseRows(kind).filter((r) => KINDS[kind].facets.every((f) => f.id === skipId || facetMatch(kind, r, f)));
+      }
+
+      function facetOptions(f) {
+        const kind = s.kind;
+        const sel = s.sel[kind][f.id];
+        const cnt = new Map();
+        for (const r of rowsExcluding(kind, f.id)) for (const v of rowValues(kind, r, f)) cnt.set(v, (cnt.get(v) || 0) + 1);
+        let vals = f.fixed ? f.fixed() : [...cnt.keys()];
+        for (const v of sel) if (!vals.includes(v)) vals.push(v);
+        vals = vals.filter((v) => cnt.has(v) || sel.has(v));
+        if (f.order === "count") vals.sort((a, b) => (cnt.get(b) || 0) - (cnt.get(a) || 0) || String(b).localeCompare(String(a)));
+        else vals.sort((a, b) => String(a).localeCompare(String(b), "en"));
+        const total = vals.length;
+        const shown = f.cap ? vals.slice(0, f.cap) : vals;
+        return { total, opts: shown.map((v) => ({ value: v, label: f.labelOf ? f.labelOf(v) : String(v), count: cnt.get(v) || 0 })) };
+      }
+
+      function sortRows(rows) {
+        const id = s.sort[s.kind];
+        const a = rows.slice();
+        if (id === "downloads") a.sort((x, y) => (y.dl || 0) - (x.dl || 0));
+        else if (id === "follows") a.sort((x, y) => (y.follows || 0) - (x.follows || 0));
+        else if (id === "newest") a.sort((x, y) => String(y.date || y.created || "").localeCompare(String(x.date || x.created || "")));
+        else if (id === "updated") a.sort((x, y) => String(y.modified || y.date || "").localeCompare(String(x.modified || x.date || "")));
+        return a;
+      }
+
+      function selectedCount(kind) {
+        return KINDS[kind].facets.reduce((n, f) => n + s.sel[kind][f.id].size, 0);
+      }
+
+      /* ---------- 渲染 ---------- */
+      const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+      const CARET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
+
+      function renderFacets() {
+        const k = KINDS[s.kind];
+        el.facetRail.replaceChildren();
+
+        const head = h("div", "facet-head");
+        head.append(h("b", "", "筛选"));
+        if (selectedCount(s.kind) > 0) {
+          const r = h("button", "facet-reset", "重置");
+          r.type = "button";
+          r.addEventListener("click", clearSelection);
+          head.append(r);
+        }
+        el.facetRail.append(head);
+
+        for (const [idx, f] of k.facets.entries()) {
+          const key = `${s.kind}.${f.id}`;
+          // 默认只展开前两组：720 高的窗口里 4 组 facet 全开会把后面的整组挤出可视区
+          const isOpen = s.open[key] ?? idx < 2;
+          const { opts, total } = facetOptions(f);
+          const sel = s.sel[s.kind][f.id];
+
+          const group = h("div", "facet-group");
+          const title = h("button", "facet-title");
+          title.type = "button";
+          title.setAttribute("aria-expanded", String(isOpen));
+          title.innerHTML = CARET;
+          title.append(document.createTextNode(f.label));
+          title.append(h("span", "", sel.size ? `${sel.size} / ${total}` : String(total)));
+          title.addEventListener("click", () => { s.open[key] = !isOpen; renderFacets(); });
+          group.append(title);
+
+          if (isOpen) {
+            const box = h("div", "facet-opts");
+            const expanded = s.expanded.has(key);
+            const visible = expanded ? opts : opts.slice(0, 6);
+            for (const o of visible) {
+              const b = h("button", "facet-opt");
+              b.type = "button";
+              b.setAttribute("aria-pressed", String(sel.has(o.value)));
+              const cb = h("span", "facet-box");
+              cb.innerHTML = CHECK;
+              b.append(cb, h("span", "facet-name", o.label), h("span", "facet-count", String(o.count)));
+              b.addEventListener("click", () => {
+                if (sel.has(o.value)) sel.delete(o.value); else sel.add(o.value);
+                render();
+              });
+              box.append(b);
+            }
+            group.append(box);
+            if (opts.length > 6) {
+              const m = h("button", "facet-more", expanded ? "收起" : `展开全部 ${opts.length} 个`);
+              m.type = "button";
+              m.addEventListener("click", () => {
+                if (expanded) s.expanded.delete(key); else s.expanded.add(key);
+                renderFacets();
+              });
+              group.append(m);
+            }
+            if (f.cap && total > opts.length) {
+              const total2 = RES_META[s.kind] ? RES_META[s.kind] : total;
+              group.append(h("div", "facet-note", `显示前 ${opts.length} 个，共 ${total2} 个`));
+            }
+          }
+          el.facetRail.append(group);
+        }
+      }
+
+      function renderChips() {
+        const k = KINDS[s.kind];
+        const items = [];
+        for (const f of k.facets) for (const v of s.sel[s.kind][f.id]) items.push({ f, v });
+        el.chips.hidden = items.length === 0;
+        if (items.length === 0) return;
+        el.chips.replaceChildren();
+        for (const { f, v } of items) {
+          const c = h("span", "chip");
+          c.append(h("em", "", `${f.label}：`), document.createTextNode(f.labelOf ? f.labelOf(v) : String(v)));
+          const x = h("button", "chip-x");
+          x.type = "button";
+          x.setAttribute("aria-label", `移除 ${f.label} ${v}`);
+          x.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+          x.addEventListener("click", () => { s.sel[s.kind][f.id].delete(v); render(); });
+          c.append(x);
+          el.chips.append(c);
+        }
+        const clear = h("button", "chips-clear", "清除全部");
+        clear.type = "button";
+        clear.addEventListener("click", clearSelection);
+        el.chips.append(clear);
+      }
+
+      function renderSort() {
+        const k = KINDS[s.kind];
+        el.sort.replaceChildren();
+        for (const o of k.sorts) {
+          const opt = document.createElement("option");
+          opt.value = o.id; opt.textContent = o.label;
+          el.sort.append(opt);
+        }
+        el.sort.value = s.sort[s.kind];
+      }
+
+      function render() {
+        const isGame = s.kind === "game";
+        const k = KINDS[s.kind];
+        for (const b of $$("[data-kind]")) b.setAttribute("aria-selected", String(b.dataset.kind === s.kind));
+        el.q.placeholder = k.placeholder;
+
+        const rows = sortRows(rowsExcluding(s.kind, null));
+        const shown = s.force === "empty" ? 0 : rows.length;
+        el.live.textContent = `${k.label}：${shown} 条`;
+        renderSort();
+        renderFacets();
+        renderChips();
+        renderKindCounts();
+
+        const needTarget = !isGame && !target();
+        let emptyText = "";
+        if (s.force === "loading") emptyText = isGame ? "正在加载版本列表…" : "正在搜索…";
+        else if (needTarget) emptyText = "先选一个实例 —— 模组和光影要按实例的版本与加载器来筛。";
+        else if (s.q.trim()) emptyText = `没有和「${s.q.trim()}」匹配的${k.label}`;
+        else if (s.force === "empty" || rows.length === 0) emptyText = isGame ? "没有符合条件的版本" : `没有符合条件的${k.label}`;
+
+        const grid = s.view === "grid";
+        el.list.hidden = emptyText !== "" || grid;
+        el.grid.hidden = emptyText !== "" || !grid;
+        el.empty.hidden = emptyText === "";
+        el.empty.textContent = emptyText;
+        if (emptyText) return;
+
+        const box = grid ? el.grid : el.list;
+        box.replaceChildren();
+        for (const r of rows) box.append(grid ? (isGame ? verTile(r) : resTile(r)) : (isGame ? verRow(r) : resRow(r)));
+      }
+
+      function verRow(v) {
+        const b = h("button", "row row--ver");
+        b.type = "button";
+        const ico = h("span", "row-icon");
+        const img = h("img"); img.src = asset(VER_ICON[v.type]); img.alt = "";
+        ico.append(img);
+        const main = h("span", "row-main");
+        const top = h("span", "row-top");
+        top.append(h("span", "row-title", v.id));
+        if (v.latest) top.append(h("span", "badge", "最新"));
+        top.append(h("span", "badge badge-secondary", TYPE_NAME[v.type]));
+        top.append(h("span", "badge badge-secondary", `Java ${v.java}`));
+        main.append(top);
+        b.append(ico, main, h("span", "row-meta", v.date));
+        b.addEventListener("click", () => openDlg(v.id));
+        return b;
+      }
+
+      function resRow(r) {
+        const b = h("button", "row");
+        b.type = "button";
+        const ico = h("span", "row-icon row-icon--remote");
+        const img = h("img");
+        img.alt = "";
+        img.addEventListener("error", () => {
+          img.src = asset(KINDS[s.kind].icon);
+          ico.classList.remove("row-icon--remote");
+        }, { once: true });
+        img.src = r.icon || asset(KINDS[s.kind].icon);
+        ico.append(img);
+        const main = h("span", "row-main");
+        const top = h("span", "row-top");
+        top.append(h("span", "row-title", r.title));
+        main.append(top, h("span", "row-desc", r.desc));
+        b.append(ico, main, h("span", "row-meta", `${fmt(r.dl)} 下载`));
+        b.addEventListener("click", () => {
+          const t = target();
+          toast(t ? `把「${r.title}」装进 ${t.name}` : "先选一个实例");
+        });
+        return b;
+      }
+
+      /* ---------- 矩阵模式：卡片 ---------- */
+      function verTile(v) {
+        const b = h("button", "tile");
+        b.type = "button";
+        const ico = h("span", "tile-icon");
+        const img = h("img"); img.src = asset(VER_ICON[v.type]); img.alt = "";
+        ico.append(img);
+        const foot = h("span", "tile-foot");
+        if (v.latest) foot.append(h("span", "badge", "最新"));
+        foot.append(h("span", "badge", TYPE_NAME[v.type]), h("span", "badge badge-secondary", `Java ${v.java}`), h("span", "", v.date));
+        b.append(ico, h("span", "tile-title", v.id), foot);
+        b.addEventListener("click", () => openDlg(v.id));
+        return b;
+      }
+
+      function resTile(r) {
+        const b = h("button", "tile");
+        b.type = "button";
+        const ico = h("span", "tile-icon tile-icon--remote");
+        const img = h("img");
+        img.alt = "";
+        img.addEventListener("error", () => {
+          img.src = asset(KINDS[s.kind].icon);
+          ico.classList.remove("tile-icon--remote");
+        }, { once: true });
+        img.src = r.icon || asset(KINDS[s.kind].icon);
+        ico.append(img);
+        const foot = h("span", "tile-foot");
+        foot.append(h("span", "", `${fmt(r.dl)} 下载`));
+        b.append(ico, h("span", "tile-title", r.title), h("span", "tile-desc", r.desc), foot);
+        b.addEventListener("click", () => {
+          const t = target();
+          toast(t ? `把「${r.title}」装进 ${t.name}` : "先选一个实例");
+        });
+        return b;
+      }
+
+      function clearSelection() {
+        for (const f of KINDS[s.kind].facets) s.sel[s.kind][f.id].clear();
+        render();
+      }
+
+      /* ---------- 右侧类型栏：竖排，多了直接纵向滚动，不需要溢出菜单 ---------- */
+      function buildKinds() {
+        for (const [key, cfg] of Object.entries(KINDS)) {
+          const b = h("button", "kind-btn");
+          b.type = "button";
+          b.setAttribute("role", "tab");
+          b.dataset.kind = key;
+          const img = h("img"); img.src = asset(cfg.icon); img.alt = "";
+          b.append(img, h("span", "", cfg.label), h("em", "", ""));
+          b.addEventListener("click", () => { s.kind = key; closeAll(); render(); });
+          el.kindRail.append(b);
+        }
+      }
+
+      // 每类显示「该 tab 自己的筛选 + 关键字」下的条数
+      function renderKindCounts() {
+        for (const b of $$("[data-kind]")) {
+          const key = b.dataset.kind;
+          const n = s.force === "empty" ? 0 : rowsExcluding(key, null).length;
+          b.querySelector("em").textContent = String(n);
+        }
+      }
+
+      /* ---------- 弹层 ---------- */
+      function renderTarget() {
+        const t = target();
+        el.targetText.textContent = t ? t.name : "选择实例";
+        if (t) el.targetIcon.src = asset(t.icon);
+        el.targetList.replaceChildren();
+        for (const i of INSTANCES) {
+          const b = h("button", "popover-item");
+          b.type = "button";
+          b.setAttribute("aria-current", String(i.id === s.targetId));
+          const img = h("img"); img.src = asset(i.icon); img.alt = "";
+          const text = h("span", "popover-item-text");
+          text.append(h("b", "", i.name), h("small", "", `${i.version} · ${i.loader}`));
+          b.append(img, text);
+          b.addEventListener("click", () => { s.targetId = i.id; renderTarget(); render(); closeAll(); });
+          el.targetList.append(b);
+        }
+      }
+
+      function renderTasks() {
+        const running = s.tasks.filter((t) => t.running).length;
+        el.taskCount.textContent = String(running);
+        el.taskCount.hidden = running === 0;
+        el.taskList.replaceChildren();
+        el.taskNone.hidden = s.tasks.length > 0;
+        for (const t of s.tasks) {
+          const row = h("div", "task-row");
+          const top = h("div", "task-row-top");
+          top.append(h("b", "", t.name), h("span", "badge badge-secondary", t.status));
+          const bar = h("div", "task-bar");
+          const fill = h("i"); fill.style.width = `${t.pct}%`;
+          bar.append(fill);
+          row.append(top, bar, h("small", "", t.detail));
+          el.taskList.append(row);
+        }
+      }
+
+      function openDlg(ver) {
+        s.dlgVer = ver;
+        el.dlgTitle.textContent = `安装 Minecraft ${ver}`;
+        el.dlgDesc.textContent = "装成一个新实例。加载器可以不选，那就是纯净原版。";
+        el.dlgName.value = ver;
+        const opts = LOADER_OPTS[ver] || ["原版"];
+        el.dlgLoader.replaceChildren();
+        for (const o of opts) {
+          const opt = document.createElement("option");
+          opt.value = o; opt.textContent = o;
+          el.dlgLoader.append(opt);
+        }
+        el.dlg.showModal();
+        el.dlgName.select();
+      }
+
+      function open(pop, anchor) {
+        closeAll();
+        pop.classList.add("open");
+        anchor.setAttribute("aria-expanded", "true");
+        const r = pop.getBoundingClientRect();
+        const a = anchor.getBoundingClientRect();
+        pop.style.left = `${Math.max(8, Math.min(a.right - r.width, window.innerWidth - r.width - 8))}px`;
+        pop.style.top = `${Math.min(a.bottom + 6, window.innerHeight - r.height - 8)}px`;
+      }
+
+      function closeAll() {
+        for (const p of $$(".popover")) p.classList.remove("open");
+        for (const b of $$('[aria-expanded="true"]')) b.setAttribute("aria-expanded", "false");
+      }
+
+      /* ---------- 事件 ---------- */
+      el.q.addEventListener("input", () => { s.q = el.q.value; el.qClear.hidden = !s.q; render(); });
+      el.qClear.addEventListener("click", () => { s.q = ""; el.q.value = ""; el.qClear.hidden = true; render(); el.q.focus(); });
+      el.sort.addEventListener("change", () => { s.sort[s.kind] = el.sort.value; render(); });
+
+      el.targetBtn.addEventListener("click", (e) => {
+        if (el.targetPop.classList.contains("open")) closeAll(); else open(el.targetPop, e.currentTarget);
+      });
+      el.taskBtn.addEventListener("click", (e) => {
+        if (el.taskPop.classList.contains("open")) closeAll(); else open(el.taskPop, e.currentTarget);
+      });
+      for (const b of $$("[data-view]")) {
+        b.addEventListener("click", () => {
+          s.view = b.dataset.view;
+          for (const x of $$("[data-view]")) x.setAttribute("aria-pressed", String(x === b));
+          render();
+        });
+      }
+      document.addEventListener("click", (e) => {
+        if (e.target.closest(".popover") || e.target.closest("#targetBtn") || e.target.closest("#taskBtn")) return;
+        closeAll();
+      });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAll(); });
+
+      for (const b of $$("[data-close]")) b.addEventListener("click", () => el.dlg.close());
+      $("#dlgGo").addEventListener("click", () => {
+        const name = el.dlgName.value.trim() || s.dlgVer;
+        s.tasks.unshift({ id: `t${Date.now()}`, name: `安装 ${name} · ${el.dlgLoader.value}`, status: "准备中", pct: 0, detail: "正在创建实例…", running: true });
+        renderTasks();
+        el.dlg.close();
+        toast(`已开始安装 ${name}`);
+      });
+
+      for (const b of $$("[data-toast]")) b.addEventListener("click", () => toast(b.dataset.toast));
+
+      for (const b of $$("[data-size]")) {
+        b.addEventListener("click", () => {
+          el.win.dataset.size = b.dataset.size;
+          for (const x of $$("[data-size]")) x.setAttribute("aria-pressed", String(x === b));
+        });
+      }
+
+      for (const b of $$("[data-force]")) {
+        b.addEventListener("click", () => {
+          s.force = b.dataset.force;
+          for (const x of $$("[data-force]")) x.setAttribute("aria-pressed", String(x === b));
+          render();
+        });
+      }
+
+      $("#blur").addEventListener("input", (e) => {
+        document.documentElement.style.setProperty("--bg-blur", `${e.target.value}px`);
+      });
+      $("#dim").addEventListener("input", (e) => {
+        document.documentElement.style.setProperty("--bg-dim", String(Number(e.target.value) / 100));
+      });
+
+      $("#reset").addEventListener("click", () => {
+        $("#blur").value = "0"; $("#dim").value = "34";
+        document.documentElement.style.setProperty("--bg-blur", "0px");
+        document.documentElement.style.setProperty("--bg-dim", "0.34");
+        s.kind = "game"; s.force = "normal"; s.q = ""; s.view = "list"; s.targetId = "atm10";
+        for (const k of Object.keys(KINDS)) { s.sort[k] = KINDS[k].sorts[0].id; for (const f of KINDS[k].facets) s.sel[k][f.id].clear(); }
+        s.open = {}; s.expanded.clear();
+        el.q.value = ""; el.qClear.hidden = true;
+        for (const x of $$("[data-force]")) x.setAttribute("aria-pressed", String(x.dataset.force === "normal"));
+        for (const x of $$("[data-view]")) x.setAttribute("aria-pressed", String(x.dataset.view === "list"));
+        renderTarget();
+        render();
+        toast("已重置");
+      });
+
+      buildKinds();
+      renderTarget();
+      renderTasks();
+      render();
+    })();
+  </script>
+</body>
+</html>
