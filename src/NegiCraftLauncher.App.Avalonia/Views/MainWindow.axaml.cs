@@ -252,6 +252,7 @@ public partial class MainWindow : Window
             _vm.BackgroundFramingChanged += ApplyBackgroundFraming;
             ApplyCustomBackgroundImage();
             LayoutHomeSkinPreview();
+            ApplyWallpaperSurfaceTokens(_vm.WallpaperDominantRgb);
         }
 
         OnDebugSectionAttach(_vm);
@@ -276,6 +277,12 @@ public partial class MainWindow : Window
         if (e.PropertyName == nameof(MainWindowViewModel.BgCustomArt))
         {
             ApplyCustomBackgroundImage();
+            return;
+        }
+
+        if (e.PropertyName == nameof(MainWindowViewModel.WallpaperDominantRgb) && _vm is not null)
+        {
+            ApplyWallpaperSurfaceTokens(_vm.WallpaperDominantRgb);
             return;
         }
 
@@ -305,6 +312,30 @@ public partial class MainWindow : Window
             DialogInputBox.Focus();
             DialogInputBox.SelectAll();
         }, DispatcherPriority.Input);
+    }
+
+    private void ApplyWallpaperSurfaceTokens(uint dominantRgb)
+    {
+        var domR = (byte)((dominantRgb >> 16) & 0xFF);
+        var domG = (byte)((dominantRgb >> 8) & 0xFF);
+        var domB = (byte)(dominantRgb & 0xFF);
+
+        var tintR = (byte)Math.Clamp((int)Math.Round(domR * 0.10 + 12 * 0.90), 0, 255);
+        var tintG = (byte)Math.Clamp((int)Math.Round(domG * 0.10 + 12 * 0.90), 0, 255);
+        var tintB = (byte)Math.Clamp((int)Math.Round(domB * 0.10 + 14 * 0.90), 0, 255);
+
+        var selR = (byte)Math.Clamp((int)Math.Round(tintR * 0.88 + 255 * 0.12), 0, 255);
+        var selG = (byte)Math.Clamp((int)Math.Round(tintG * 0.88 + 255 * 0.12), 0, 255);
+        var selB = (byte)Math.Clamp((int)Math.Round(tintB * 0.88 + 255 * 0.12), 0, 255);
+
+        var hoverR = (byte)Math.Clamp((int)Math.Round(tintR * 0.94 + 255 * 0.06), 0, 255);
+        var hoverG = (byte)Math.Clamp((int)Math.Round(tintG * 0.94 + 255 * 0.06), 0, 255);
+        var hoverB = (byte)Math.Clamp((int)Math.Round(tintB * 0.94 + 255 * 0.06), 0, 255);
+
+        Resources["InstCardBaseBrush"] = new SolidColorBrush(Color.FromArgb(0xC7, tintR, tintG, tintB));
+        Resources["InstCardSelectedBrush"] = new SolidColorBrush(Color.FromArgb(0xC7, selR, selG, selB));
+        Resources["InstCardHoverTintBrush"] = new SolidColorBrush(Color.FromArgb(0xD4, hoverR, hoverG, hoverB));
+        Resources["InstCardNewBrush"] = new SolidColorBrush(Color.FromArgb(0x73, tintR, tintG, tintB));
     }
 
     private void OnDialogInputKeyDown(object? sender, KeyEventArgs e)

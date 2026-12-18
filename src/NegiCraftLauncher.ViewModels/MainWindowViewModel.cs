@@ -703,11 +703,55 @@ public partial class MainWindowViewModel : ViewModelBase
         return output;
     }
 
+    [ObservableProperty]
+    private uint _wallpaperDominantRgb = 0x122026u;
+
     private void PublishGraded(PixelBuffer? art)
     {
         if (ReferenceEquals(_bgGraded, art)) return;
         _bgGraded = art;
+        WallpaperDominantRgb = SampleDominantRgb(art);
         OnPropertyChanged(nameof(BgCustomArt));
+    }
+
+    private static uint SampleDominantRgb(PixelBuffer? buffer)
+    {
+        if (buffer is null || buffer.Width <= 0 || buffer.Height <= 0 || buffer.Pixels.Length == 0)
+        {
+            return 0x122026u;
+        }
+
+        double wR = 0, wG = 0, wB = 0, wTotal = 0;
+        var stepX = Math.Max(1, buffer.Width / 16);
+        var stepY = Math.Max(1, buffer.Height / 16);
+        for (var y = 0; y < buffer.Height; y += stepY)
+        {
+            var rowOffset = y * buffer.Width;
+            for (var x = 0; x < buffer.Width; x += stepX)
+            {
+                var px = buffer.Pixels[rowOffset + x];
+                var r8 = (px >> 16) & 0xFF;
+                var g8 = (px >> 8) & 0xFF;
+                var b8 = px & 0xFF;
+                var r = r8 / 255.0;
+                var g = g8 / 255.0;
+                var b = b8 / 255.0;
+                var max = Math.Max(r, Math.Max(g, b));
+                var min = Math.Min(r, Math.Min(g, b));
+                var sat = max == 0 ? 0 : (max - min) / max;
+                var weight = 0.25 + sat * 1.5;
+                wR += r8 * weight;
+                wG += g8 * weight;
+                wB += b8 * weight;
+                wTotal += weight;
+            }
+        }
+
+        if (wTotal <= 0) return 0x122026u;
+        var dr = (uint)Math.Clamp((int)Math.Round(wR / wTotal), 0, 255);
+        var dg = (uint)Math.Clamp((int)Math.Round(wG / wTotal), 0, 255);
+        var db = (uint)Math.Clamp((int)Math.Round(wB / wTotal), 0, 255);
+        return (dr << 16) | (dg << 8) | db;
     }
 
     [RelayCommand]
@@ -1110,6 +1154,9 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private string _instanceSort = "最近游玩";
 
+    [ObservableProperty]
+    private string _instanceVersion = VersionOptionModel.AllName;
+
     /// <summary>
     /// 视图按页宽算出来的列数 —— UniformGrid 吃它才能既自适应拉伸又保证同一行的卡片等高。
     /// 这是个布局量，不是设置，不落盘。
@@ -1122,32 +1169,43 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>筛选下拉的选项：「全部」+ 实例里真出现过的加载器（去重、按名字排）。</summary>
     public ObservableCollection<LoaderOptionModel> LoaderChoices { get; } = new();
 
+    /// <summary>游戏版本筛选下拉的选项：「全部版本」+ 实例里出现过的版本（倒序）。</summary>
+    public ObservableCollection<VersionOptionModel> VersionChoices { get; } = new();
+
     /// <summary>有没有条件在筛（决定空状态说哪句话）。</summary>
-    public bool HasInstanceFilter => InstanceSearch.Trim().Length > 0 || InstanceLoader != LoaderOptionModel.AllName;
+    public bool HasInstanceFilter =>
+        InstanceSearch.Trim().Length > 0 ||
+        InstanceLoader != LoaderOptionModel.AllName ||
+        InstanceVersion != VersionOptionModel.AllName;
 
     /// <summary>有实例，但被搜索/筛选筛到一条不剩 —— 空状态要换一套话术。</summary>
     public bool HasNoInstanceMatches => HasInstances && VisibleInstances.Count == 0;
 
-    /// <summary>筛空了的一句话提示：跟着筛法走，只点了加载器时说「换关键词」就是瞎指挥。</summary>
+    /// <summary>筛空了的一句话提示：跟着筛法走，只点了筛选时给出准确提示。</summary>
     public string InstanceEmptyHint
     {
         get
         {
             var hasQuery = InstanceSearch.Trim().Length > 0;
             var hasLoader = InstanceLoader != LoaderOptionModel.AllName;
-            if (hasQuery && hasLoader) return "这个加载器下没有叫这个名字的实例";
+            var hasVersion = InstanceVersion != VersionOptionModel.AllName;
+            if (hasQuery && (hasLoader || hasVersion)) return "当前筛选条件下没有叫这个名字的实例";
             if (hasQuery) return "换个关键词试试";
+            if (hasVersion && hasLoader) return "当前版本与加载器组合下还没有实例";
+            if (hasVersion) return "这个游戏版本下还没有实例";
             return "这个加载器下还没有实例";
         }
     }
 
-    /// <summary>一键清掉搜索词和加载器筛选。空态里光出主意不给出口，等于没说。</summary>
+    /// <summary>一键清掉搜索词、版本筛选和加载器筛选。空态里光出主意不给出口，等于没说。</summary>
     [RelayCommand]
     private void ClearInstanceFilters()
     {
         InstanceLoader = LoaderOptionModel.AllName;
+        InstanceVersion = VersionOptionModel.AllName;
         InstanceSearch = "";
         MarkLoaderSelected();
+        MarkVersionSelected();
     }
 
     /// <summary>实例页工具条那颗刷新：外部装的版本不用等游戏退出或切目录才出现。</summary>
@@ -1158,13 +1216,48 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private bool _isLoaderPopOpen;
 
-    /// <summary>筛选下拉显示的那句：「全部加载器」而不是光秃秃一个「全部」。</summary>
-    public string InstanceLoaderLabel => InstanceLoader == LoaderOptionModel.AllName ? "全部加载器" : InstanceLoader;
+    [ObservableProperty]
+    private bool _isVersionPopOpen;
+
+    [ObservableProperty]
+    private bool _isInstSortPopOpen;
+
+    /// <summary>按钮前缀已有「加载器:」「版本:」，值文本直接显示「全部」或具体选项。</summary>
+    public string InstanceLoaderLabel => InstanceLoader == LoaderOptionModel.AllName ? "全部" : InstanceLoader;
+
+    public string InstanceVersionLabel => InstanceVersion == VersionOptionModel.AllName ? "全部" : InstanceVersion;
 
     [RelayCommand]
     private void ToggleLoaderPop()
     {
         IsLoaderPopOpen = !IsLoaderPopOpen;
+        IsVersionPopOpen = false;
+        IsInstSortPopOpen = false;
+        IsFolderPopOpen = false;
+        IsAccPopOpen = false;
+        IsInstPopOpen = false;
+        IsDlPopOpen = false;
+    }
+
+    [RelayCommand]
+    private void ToggleVersionPop()
+    {
+        IsVersionPopOpen = !IsVersionPopOpen;
+        IsLoaderPopOpen = false;
+        IsInstSortPopOpen = false;
+        IsFolderPopOpen = false;
+        IsAccPopOpen = false;
+        IsInstPopOpen = false;
+        IsDlPopOpen = false;
+    }
+
+    [RelayCommand]
+    private void ToggleInstSortPop()
+    {
+        IsInstSortPopOpen = !IsInstSortPopOpen;
+        IsLoaderPopOpen = false;
+        IsVersionPopOpen = false;
+        IsFolderPopOpen = false;
         IsAccPopOpen = false;
         IsInstPopOpen = false;
         IsDlPopOpen = false;
@@ -1172,7 +1265,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     /// <summary>Drives the transparent overlay that closes a popover when the user clicks elsewhere.</summary>
     public bool HasOpenPopover =>
-        IsAccPopOpen || IsInstPopOpen || IsDlPopOpen || IsLoaderPopOpen || IsFolderPopOpen || IsGameSortPopOpen;
+        IsAccPopOpen || IsInstPopOpen || IsDlPopOpen || IsLoaderPopOpen || IsVersionPopOpen || IsInstSortPopOpen || IsFolderPopOpen || IsGameSortPopOpen;
 
     partial void OnIsAccPopOpenChanged(bool value) => OnPropertyChanged(nameof(HasOpenPopover));
 
@@ -1181,6 +1274,10 @@ public partial class MainWindowViewModel : ViewModelBase
     partial void OnIsDlPopOpenChanged(bool value) => OnPropertyChanged(nameof(HasOpenPopover));
 
     partial void OnIsLoaderPopOpenChanged(bool value) => OnPropertyChanged(nameof(HasOpenPopover));
+
+    partial void OnIsVersionPopOpenChanged(bool value) => OnPropertyChanged(nameof(HasOpenPopover));
+
+    partial void OnIsInstSortPopOpenChanged(bool value) => OnPropertyChanged(nameof(HasOpenPopover));
 
     partial void OnCurrentInstanceChanged(InstanceModel? value)
     {
@@ -1198,9 +1295,21 @@ public partial class MainWindowViewModel : ViewModelBase
         MarkLoaderSelected();
     }
 
+    partial void OnInstanceVersionChanged(string value)
+    {
+        ApplyInstanceFilter();
+        OnPropertyChanged(nameof(InstanceVersionLabel));
+        MarkVersionSelected();
+    }
+
     private void MarkLoaderSelected()
     {
         foreach (var option in LoaderChoices) option.IsSelected = option.Name == InstanceLoader;
+    }
+
+    private void MarkVersionSelected()
+    {
+        foreach (var option in VersionChoices) option.IsSelected = option.Version == InstanceVersion;
     }
 
     partial void OnInstanceSortChanged(string value) => ApplyInstanceFilter();
@@ -1252,8 +1361,16 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    private void SelectInstanceVersion(string version)
+    {
+        IsVersionPopOpen = false;
+        if (!string.IsNullOrEmpty(version)) InstanceVersion = version;
+    }
+
+    [RelayCommand]
     private void SelectInstanceSort(string sort)
     {
+        IsInstSortPopOpen = false;
         if (!string.IsNullOrEmpty(sort)) InstanceSort = sort;
     }
 
@@ -1281,6 +1398,8 @@ public partial class MainWindowViewModel : ViewModelBase
         IsInstPopOpen = false;
         IsDlPopOpen = false;
         IsLoaderPopOpen = false;
+        IsVersionPopOpen = false;
+        IsInstSortPopOpen = false;
         IsFolderPopOpen = false;
         IsInstConfigOpen = false;
         IsVolumePopOpen = false;
@@ -1307,6 +1426,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public string ActiveFolderPath => _launcher.ActiveFolder.Path;
 
+    public bool HasMultipleFolders => Folders.Count > 1;
+
     [RelayCommand]
     private void ToggleFolderPop()
     {
@@ -1315,6 +1436,8 @@ public partial class MainWindowViewModel : ViewModelBase
         IsInstPopOpen = false;
         IsDlPopOpen = false;
         IsLoaderPopOpen = false;
+        IsVersionPopOpen = false;
+        IsInstSortPopOpen = false;
     }
 
     /// <summary>切目录 = 换一份实例列表；当前实例跟着这个目录自己记的那一个走。</summary>
@@ -1690,6 +1813,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         OnPropertyChanged(nameof(ActiveFolderName));
         OnPropertyChanged(nameof(ActiveFolderPath));
+        OnPropertyChanged(nameof(HasMultipleFolders));
         OnPropertyChanged(nameof(GameRoot));
         MarkPackTargetSelected();
     }
@@ -2983,21 +3107,53 @@ public partial class MainWindowViewModel : ViewModelBase
 
         CurrentInstance = Instances.FirstOrDefault(i => i.Id == currentId) ?? Instances.FirstOrDefault();
 
-        // 下拉只列真出现过的加载器**种类**：tag 上写的是「Fabric 0.16.10」这种带版本的一整串，
-        // 按整串列就是装了五个 Fabric 出五个选项，撑爆工具条。
+        // 下拉只列真出现过的加载器**种类**，并附带对应实例数。
         LoaderChoices.Clear();
-        LoaderChoices.Add(new LoaderOptionModel(LoaderOptionModel.AllName));
-        foreach (var loader in Instances.Select(i => i.LoaderKind)
-                     .Distinct(StringComparer.Ordinal)
-                     .Where(x => x != LoaderOptionModel.AllName)
-                     .OrderBy(x => x, StringComparer.CurrentCulture))
+        LoaderChoices.Add(new LoaderOptionModel(LoaderOptionModel.AllName, Instances.Count));
+        foreach (var group in Instances.GroupBy(i => i.LoaderKind, StringComparer.Ordinal)
+                     .Where(g => g.Key != LoaderOptionModel.AllName)
+                     .OrderBy(g => g.Key, StringComparer.CurrentCulture))
         {
-            LoaderChoices.Add(new LoaderOptionModel(loader));
+            LoaderChoices.Add(new LoaderOptionModel(group.Key, group.Count()));
+        }
+        if (InstanceLoader != LoaderOptionModel.AllName && LoaderChoices.All(c => c.Name != InstanceLoader))
+        {
+            InstanceLoader = LoaderOptionModel.AllName;
         }
         MarkLoaderSelected();
+
+        // 版本筛选下拉按版本号倒序排列。
+        VersionChoices.Clear();
+        VersionChoices.Add(new VersionOptionModel(VersionOptionModel.AllName, Instances.Count));
+        foreach (var group in Instances.GroupBy(i => i.VersionId, StringComparer.Ordinal)
+                     .Where(g => !string.IsNullOrWhiteSpace(g.Key))
+                     .OrderByDescending(g => g.Key, Comparer<string>.Create(CompareMcVersions)))
+        {
+            VersionChoices.Add(new VersionOptionModel(group.Key, group.Count()));
+        }
+        if (InstanceVersion != VersionOptionModel.AllName && VersionChoices.All(c => c.Version != InstanceVersion))
+        {
+            InstanceVersion = VersionOptionModel.AllName;
+        }
+        MarkVersionSelected();
+
         OnPropertyChanged(nameof(HasInstances));
         ApplyInstanceFilter();
         RefreshFolders();
+    }
+
+    private static int CompareMcVersions(string a, string b)
+    {
+        var pa = a.Split('.');
+        var pb = b.Split('.');
+        var len = Math.Max(pa.Length, pb.Length);
+        for (var i = 0; i < len; i++)
+        {
+            var va = i < pa.Length && int.TryParse(pa[i], out var na) ? na : 0;
+            var vb = i < pb.Length && int.TryParse(pb[i], out var nb) ? nb : 0;
+            if (va != vb) return va.CompareTo(vb);
+        }
+        return string.Compare(a, b, StringComparison.OrdinalIgnoreCase);
     }
 
     private void ApplyInstanceFilter()
@@ -3006,6 +3162,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         var hits = Instances.Where(m =>
             (InstanceLoader == LoaderOptionModel.AllName || m.LoaderKind == InstanceLoader) &&
+            (InstanceVersion == VersionOptionModel.AllName || m.VersionId == InstanceVersion) &&
             (query.Length == 0 ||
              m.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
              m.MetaText.Contains(query, StringComparison.OrdinalIgnoreCase)));
