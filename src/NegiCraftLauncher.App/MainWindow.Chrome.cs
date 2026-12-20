@@ -581,6 +581,41 @@ public partial class MainWindow
         return $"hit by={(on.Any() ? string.Join(",", on) : "none")} ht={ResizeHitCode(point)}";
     }
 
+    /// <summary>
+    /// 调试桥的 <c>hover</c>：把指针"移"到窗口内某个点（DIP，<c>hover 640,517</c>；<c>hover leave</c> 挪到左上角）。
+    /// 物理光标一动不动，别的窗口也收不到任何东西；悬停态的截图全靠它。
+    ///
+    /// <para><b>做法是反射调 <c>MouseDevice.ChangeMouseOver</c></b>。两条正路都走不通：投 <c>WM_MOUSEMOVE</c>
+    /// 会被 WPF 直接丢弃（实测投完 <c>Mouse.GetPosition</c> 不变 —— 光标不在这扇窗口上时它不认这条消息）；
+    /// 想学 <c>HwndMouseInputProvider</c> 那样喂一份原始鼠标报告，<c>RawMouseInputReport</c> 在 .NET 里是
+    /// internal。<c>ChangeMouseOver</c> 就是命中测试之后改"指针底下是谁"的那一步，IsMouseOver 和
+    /// MouseEnter / MouseLeave 都由它发。internal 成员，名字对不上就回 ERR，不影响别的动词。</para>
+    /// </summary>
+    public string HoverDebug(string arg)
+    {
+        var local = new Point(1, 1);
+        if (arg != "leave")
+        {
+            var bits = arg.Split(',', StringSplitOptions.RemoveEmptyEntries);
+            if (bits.Length < 2 ||
+                !double.TryParse(bits[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var x) ||
+                !double.TryParse(bits[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var y))
+            {
+                return "ERR usage: hover <x>,<y> | hover leave";
+            }
+
+            local = new Point(x, y);
+        }
+
+        var changeMouseOver = typeof(MouseDevice).GetMethod("ChangeMouseOver",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        if (changeMouseOver is null) return "ERR MouseDevice.ChangeMouseOver not found";
+
+        var hit = InputHitTest(local);
+        changeMouseOver.Invoke(InputManager.Current.PrimaryMouseDevice, [hit, Environment.TickCount]);
+        return $"OK over={hit?.GetType().Name ?? "null"}";
+    }
+
     /// <summary>元素在窗口 DIP 坐标系里的矩形。<c>TranslatePoint</c> 是带上 RenderTransform 的，
     /// 所以浮层开着时读到的是它真正停住的位置（Pop.Pin 那次平移也算在内）。</summary>
     private Rect WindowRect(FrameworkElement? element)

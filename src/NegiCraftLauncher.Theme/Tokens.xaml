@@ -72,17 +72,39 @@
     <SolidColorBrush x:Key="DangerBorderHoverBrush" Color="#5B1A22" />
     <SolidColorBrush x:Key="DangerTextBrush" Color="#F87171" />
 
-    <!-- 实例页同源壁纸混色材质与柔和 Tag Token -->
-    <SolidColorBrush x:Key="InstCardBaseBrush" Color="#C70D1012" />
-    <SolidColorBrush x:Key="InstCardSelectedBrush" Color="#C72A2D30" />
-    <SolidColorBrush x:Key="InstCardNewBrush" Color="#730D1012" />
-    <SolidColorBrush x:Key="InstCardHoverTintBrush" Color="#D41B1E21" />
-    <SolidColorBrush x:Key="InstSurfaceBorderBrush" Color="#0FFFFFFF" />
+    <!-- 实例页同源壁纸混色材质与柔和 Tag Token（Panel 24% 壁纸混色 / 84% 不透明度 / Control #0E1214 58%） -->
+    <SolidColorBrush x:Key="InstCardBaseBrush" Color="#D60D1114" />
+    <SolidColorBrush x:Key="InstCardSelectedBrush" Color="#D62A2E30" />
+    <SolidColorBrush x:Key="InstCardNewBrush" Color="#730D1114" />
+    <SolidColorBrush x:Key="InstCardHoverTintBrush" Color="#E01C1F22" />
+    <SolidColorBrush x:Key="InstSurfaceBorderBrush" Color="#14FFFFFF" />
     <SolidColorBrush x:Key="InstCardSelectedBorderBrush" Color="#2EFFFFFF" />
     <SolidColorBrush x:Key="InstCardSelectedHoverBorderBrush" Color="#3DFFFFFF" />
-    <SolidColorBrush x:Key="InstViewActiveBrush" Color="#2EFFFFFF" />
-    <SolidColorBrush x:Key="InstCurrentPillBgBrush" Color="#29FFFFFF" />
+    <SolidColorBrush x:Key="InstViewActiveBrush" Color="#29FFFFFF" />
+    <SolidColorBrush x:Key="InstCurrentPillBgBrush" Color="#24FFFFFF" />
     <SolidColorBrush x:Key="InstPopGlassBrush" Color="#DB101618" />
+
+    <!-- 下载页 / 实例页共用 Panel、Control、玻璃文本、安静徽标与侧栏 Token -->
+    <SolidColorBrush x:Key="SidebarBgBrush" Color="#B30D1114" />
+    <SolidColorBrush x:Key="ControlBgBrush" Color="#940E1214" />
+    <SolidColorBrush x:Key="ControlHoverBgBrush" Color="#A31E2224" />
+    <SolidColorBrush x:Key="ControlActiveBgBrush" Color="#AD272B2D" />
+    <SolidColorBrush x:Key="ControlBorderBrush" Color="#1FFFFFFF" />
+    <SolidColorBrush x:Key="ControlBorderHoverBrush" Color="#38FFFFFF" />
+    <SolidColorBrush x:Key="ControlBorderActiveBrush" Color="#47FFFFFF" />
+    <SolidColorBrush x:Key="GlassTextPrimaryBrush" Color="#F2FFFFFF" />
+    <SolidColorBrush x:Key="GlassTextSecondaryBrush" Color="#A6FFFFFF" />
+    <SolidColorBrush x:Key="GlassRowHoverBrush" Color="#0DFFFFFF" />
+    <SolidColorBrush x:Key="GlassRowDividerBrush" Color="#0DFFFFFF" />
+    <SolidColorBrush x:Key="GlassIconTileBrush" Color="#0FFFFFFF" />
+    <SolidColorBrush x:Key="GlassSegActiveBrush" Color="#29FFFFFF" />
+    <SolidColorBrush x:Key="GlassRailSelectedBrush" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="QuietTagBgBrush" Color="#24FFFFFF" />
+    <SolidColorBrush x:Key="QuietTagFgBrush" Color="#D9FFFFFF" />
+    <SolidColorBrush x:Key="DlTagOldBgBrush" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="DlTagOldFgBrush" Color="#B8FFFFFF" />
+    <SolidColorBrush x:Key="DlTagAprilBgBrush" Color="#2EEC4899" />
+    <SolidColorBrush x:Key="DlTagAprilFgBrush" Color="#F9A8D4" />
 
     <SolidColorBrush x:Key="InstTagVersionBgBrush" Color="#2E4CAF50" />
     <SolidColorBrush x:Key="InstTagVersionFgBrush" Color="#8FD9A0" />
@@ -102,8 +124,8 @@
     <SolidColorBrush x:Key="InstTagModsFgBrush" Color="#9BC8FB" />
 
     <!-- 实例页选中态文字与启动键（深色玻璃 +12% 均匀提亮 + 白底黑字启动键） -->
-    <SolidColorBrush x:Key="InstCurrentBgBrush" Color="#C72A2D30" />
-    <SolidColorBrush x:Key="InstCurrentHoverBgBrush" Color="#D42F3235" />
+    <SolidColorBrush x:Key="InstCurrentBgBrush" Color="#D62A2E30" />
+    <SolidColorBrush x:Key="InstCurrentHoverBgBrush" Color="#E02F3235" />
     <SolidColorBrush x:Key="InstCurrentBorderBrush" Color="#2EFFFFFF" />
     <SolidColorBrush x:Key="InstCurrentIconWrapBgBrush" Color="Transparent" />
     <SolidColorBrush x:Key="InstNameBrush" Color="#E0FAFAFA" />

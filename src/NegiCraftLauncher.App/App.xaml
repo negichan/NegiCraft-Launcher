@@ -17,6 +17,7 @@
             </ResourceDictionary.MergedDictionaries>
 
             <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
+            <conv:HexToColorConverter x:Key="HexToColor" />
 
             <!-- BoxShadow 的等价物。x:Shared="False" 是必须的：Freezable 不能被两个元素共用。
                  ⚠️ 用在哪里，那层就必须挂 BitmapCache（见 MainWindow 的 PopoverStyle）：

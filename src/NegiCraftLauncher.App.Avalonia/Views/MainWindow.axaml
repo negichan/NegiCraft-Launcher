@@ -177,10 +177,11 @@
                     ZIndex="9"/>
 
             <!-- Top Right: ONLY Minimize & Close (1:1 with Material Icons) -->
-            <!-- 这排也参与首页小人的绕障碍夹位（见 MainWindow.axaml.cs 的 ClampHomeSkinPlace）。 -->
+            <!-- 这排也参与首页小人的绕障碍夹位（见 MainWindow.axaml.cs 的 ClampHomeSkinPlace）。
+                 上边距 12 与 WPF 端同值：图标中心落在窗口上沿下 28，放到 20 时贴着页头那一行，看着像掉下去了。 -->
             <StackPanel x:Name="TopRightControls" Orientation="Horizontal" Spacing="4"
                         HorizontalAlignment="Right" VerticalAlignment="Top"
-                        Margin="0,20,14,0" ZIndex="30">
+                        Margin="0,12,14,0" ZIndex="30">
                 <Button Classes="WinCtrl" ToolTip.Tip="最小化" Click="OnMinimizeClick">
                     <materialIcons:MaterialIcon Kind="WindowMinimize" Width="17" Height="17"/>
                 </Button>
@@ -454,9 +455,10 @@
                         <Grid Grid.Row="0" Height="36" Margin="0,0,96,14">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <TextBlock Text="实例" FontSize="24" Height="36" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="#fafafa" Padding="0,2,0,0"/>
+                                <!-- 图标 22 同下载页刷新：两处页头都是「32 按钮里放 22 的图标」，看着才是一套。 -->
                                 <Button Classes="IconBtn" Width="32" Height="32" Margin="8,0,0,0"
                                         Command="{Binding RefreshInstancesListCommand}" ToolTip.Tip="刷新实例列表">
-                                    <materialIcons:MaterialIcon Kind="Refresh" Width="18" Height="18" Foreground="#D1FAFAFA"/>
+                                    <materialIcons:MaterialIcon Kind="Refresh" Width="22" Height="22" Foreground="#D1FAFAFA"/>
                                 </Button>
                                 <Button x:Name="FolderPillBtn" Classes="FolderPill"
                                         Height="32" Margin="4,0,0,0"
@@ -464,7 +466,8 @@
                                         Command="{Binding ToggleFolderPopCommand}"
                                         ToolTip.Tip="{Binding ActiveFolderPath}">
                                     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                        <materialIcons:MaterialIcon Kind="FolderOutline" Width="14" Height="14" Foreground="#D1FAFAFA" VerticalAlignment="Center"/>
+                                        <!-- 文件夹图标 22 = 下载页刷新图标：胶囊本体 32 高但默认透明，可见的只有这颗图标，小了整颗胶囊就显得瘪。 -->
+                                        <materialIcons:MaterialIcon Kind="FolderOutline" Width="22" Height="22" Foreground="#D1FAFAFA" VerticalAlignment="Center"/>
                                         <TextBlock Text="{Binding ActiveFolderName}" FontSize="13" Foreground="#D1FAFAFA"
                                                    MaxWidth="140" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                                         <Panel IsVisible="{Binding HasMultipleFolders}" VerticalAlignment="Center">
@@ -604,8 +607,12 @@
                                                                        Width="44" Height="44"
                                                                        RenderOptions.BitmapInterpolationMode="HighQuality"/>
                                                             </Border>
-                                                            <StackPanel Grid.Column="1" VerticalAlignment="Top" Spacing="6" Margin="12,1,4,0">
-                                                                <Grid ColumnDefinitions="* Auto">
+                                                            <!-- 行距 4、上边距 0（与 WPF 端同值）：标题行 20 + 4 + 标签 20 = 44，正好是图标的高度 ——
+                                                                 标题行顶、标签底分别贴着图标的上下边，两行相对图标中心对称。
+                                                                 原来 1 + 20 + 6 + 20 = 50，标签吊到图标底下，logo 显得偏高。
+                                                                 标题行 MinHeight 20：没带「当前」胶囊的卡片也要占满 20，不然标签比旁边高 1.4。 -->
+                                                            <StackPanel Grid.Column="1" VerticalAlignment="Top" Spacing="4" Margin="12,0,4,0">
+                                                                <Grid ColumnDefinitions="* Auto" MinHeight="20">
                                                                     <TextBlock Grid.Column="0" Text="{Binding Name}" Classes="InstName" Classes.Current="{Binding IsCurrent}"
                                                                                FontWeight="SemiBold" FontSize="14"
                                                                                TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
@@ -662,12 +669,15 @@
                                                                     IsEnabled="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CanQuickLaunch}"
                                                                     Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LaunchInstanceCommand}"
                                                                     CommandParameter="{Binding .}">
-                                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                                <StackPanel Orientation="Horizontal">
                                                                     <materialIcons:MaterialIcon Kind="Play" Width="16" Height="16"
                                                                                                 Foreground="{Binding $parent[Button].Foreground}"/>
-                                                                    <TextBlock Text="启动" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"
-                                                                               IsVisible="{Binding IsCurrent}"
-                                                                               Foreground="{Binding $parent[Button].Foreground}"/>
+                                                                    <!-- 「启动」平时收成 0 宽；当前实例常驻，其余悬停时展开再收起（CardPlayLabel 的 Transitions）。
+                                                                        间距写在文字的左边距上、跟着壳一起收放，所以这里不再用 Spacing。 -->
+                                                                    <Border Classes="CardPlayLabel">
+                                                                        <TextBlock Text="启动" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,0,0"
+                                                                           Foreground="{Binding $parent[Button].Foreground}"/>
+                                                                    </Border>
                                                                 </StackPanel>
                                                             </Button>
                                                         </Grid>
@@ -805,12 +815,15 @@
                                                                     IsEnabled="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CanQuickLaunch}"
                                                                     Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LaunchInstanceCommand}"
                                                                     CommandParameter="{Binding .}">
-                                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                                <StackPanel Orientation="Horizontal">
                                                                     <materialIcons:MaterialIcon Kind="Play" Width="16" Height="16"
                                                                                                 Foreground="{Binding $parent[Button].Foreground}"/>
-                                                                    <TextBlock Text="启动" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"
-                                                                               IsVisible="{Binding IsCurrent}"
-                                                                               Foreground="{Binding $parent[Button].Foreground}"/>
+                                                                    <!-- 「启动」平时收成 0 宽；当前实例常驻，其余悬停时展开再收起（CardPlayLabel 的 Transitions）。
+                                                                        间距写在文字的左边距上、跟着壳一起收放，所以这里不再用 Spacing。 -->
+                                                                    <Border Classes="CardPlayLabel">
+                                                                        <TextBlock Text="启动" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,0,0"
+                                                                           Foreground="{Binding $parent[Button].Foreground}"/>
+                                                                    </Border>
                                                                 </StackPanel>
                                                             </Button>
                                                             <Button Classes="InstCardIconBtn" Width="34" Height="34"
@@ -1255,7 +1268,7 @@
                                                         </StackPanel>
                                                     </Grid>
                                                 </Border>
-                                                <Border Height="54">
+                                                <Border Height="54" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                                     <Grid ColumnDefinitions="* Auto">
                                                         <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
                                                             <TextBlock Text="内存预分配 (Xms)" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13"/>
@@ -1263,6 +1276,37 @@
                                                                        FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
                                                         </StackPanel>
                                                         <CheckBox Grid.Column="1" Classes="Tick" IsChecked="{Binding ConfigInstPreallocate}"/>
+                                                    </Grid>
+                                                </Border>
+                                                <!-- 窗口分辨率：关着走默认（1920×1080、不超过屏幕），开着两个框各管一边（见 GameWindowSize）。 -->
+                                                <Border Height="54" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
+                                                    <Grid ColumnDefinitions="* Auto">
+                                                        <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
+                                                            <TextBlock Text="窗口分辨率" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13"/>
+                                                            <TextBlock Text="关闭后默认 1920×1080，不超过屏幕大小"
+                                                                       FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
+                                                        </StackPanel>
+                                                        <CheckBox Grid.Column="1" Classes="Tick" IsChecked="{Binding ConfigInstCustomResolution}"/>
+                                                    </Grid>
+                                                </Border>
+                                                <Border Height="54" IsVisible="{Binding ConfigInstCustomResolution}">
+                                                    <Grid ColumnDefinitions="* Auto">
+                                                        <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
+                                                            <TextBlock Text="启动时的窗口大小" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13"/>
+                                                            <TextBlock Text="填像素值；留空的那一边用默认值"
+                                                                       FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
+                                                        </StackPanel>
+                                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                            <TextBox Width="76" Height="32" VerticalAlignment="Center" MaxLength="5"
+                                                                     CornerRadius="8" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}"
+                                                                     FontSize="12" TextAlignment="Center"
+                                                                     Text="{Binding ConfigInstWidthText, Mode=TwoWay, Delay=500}"/>
+                                                            <TextBlock Text="×" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource SubtleForegroundBrush}"/>
+                                                            <TextBox Width="76" Height="32" VerticalAlignment="Center" MaxLength="5"
+                                                                     CornerRadius="8" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}"
+                                                                     FontSize="12" TextAlignment="Center"
+                                                                     Text="{Binding ConfigInstHeightText, Mode=TwoWay, Delay=500}"/>
+                                                        </StackPanel>
                                                     </Grid>
                                                 </Border>
                                             </StackPanel>

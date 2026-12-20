@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using NegiCraftLauncher.Core.Launch;
 using NegiCraftLauncher.Core.Versions;
 
 namespace NegiCraftLauncher.Core.Instances;
@@ -54,7 +55,7 @@ public sealed class InstanceManager
                 RefreshStaleVersionTags(existing);
             }
 
-            // 图标路径是「盘上有没有 icon.png」推出来的，不进 instances.json —— 所以已经存过的
+            // 图标路径是「盘上有哪个图标文件」推出来的，不进 instances.json —— 所以已经存过的
             // 实例每次启动都得重算一遍。只在 Describe 里设的话，图标会永远停在实例第一次入库时
             // 的样子：后来换的图标不显示，删掉的图标也还挂着。
             AttachIconPath(instance);
@@ -189,7 +190,7 @@ public sealed class InstanceManager
     }
 
     public bool Update(string id, string displayName, bool isolated, string? javaPath, int? maxMemoryMb,
-        string? extraJvmArguments, bool preallocateMemory)
+        string? extraJvmArguments, bool preallocateMemory, int? windowWidth = null, int? windowHeight = null)
     {
         var instance = Find(id);
         if (instance is null || string.IsNullOrWhiteSpace(displayName)) return false;
@@ -200,6 +201,8 @@ public sealed class InstanceManager
         instance.MaxMemoryMb = maxMemoryMb;
         instance.ExtraJvmArguments = string.IsNullOrWhiteSpace(extraJvmArguments) ? null : extraJvmArguments.Trim();
         instance.PreallocateMemory = preallocateMemory;
+        instance.WindowWidth = GameWindowSize.Sanitise(windowWidth);
+        instance.WindowHeight = GameWindowSize.Sanitise(windowHeight);
         Save();
         return true;
     }
@@ -230,14 +233,38 @@ public sealed class InstanceManager
         instance.Isolated ? _repository.DirectoryOf(instance.Id) : _gameRoot;
 
     /// <summary>
-    /// 实例自定义图标的位置 —— 实例自己目录下的 <c>icon.png</c>（不是游戏数据目录：
+    /// 我们自己的图标位置 —— 实例自己目录下的 <c>icon.png</c>，也是 HMCL 认的那个（不是游戏数据目录：
     /// 没开隔离时后者是整个根目录，把图标放那儿就成了所有实例共用一张）。
     ///
-    /// <para>这个文件存在就优先用它，不存在才回落到加载器标志 / 方块，所以「恢复默认」
-    /// 就是把它删掉，不需要任何额外的状态位。</para>
+    /// <para>显示时它压过 <see cref="PclLogoPathFor"/>；删得掉的也只有它，所以「恢复默认」
+    /// 动的是这个文件。</para>
     /// </summary>
     public string IconPathFor(Instance instance) =>
         Path.Combine(_repository.DirectoryOf(instance.Id), "icon.png");
+
+    /// <summary>
+    /// PCL 存的实例图标：<c>PCL\Logo.png</c>，整合包安装或用户在 PCL 里选图时写下的。
+    /// <b>只读</b> —— 那个目录归 PCL 管，我们不写不删，所以 <c>icon.png</c> 不在时才轮到它。
+    /// </summary>
+    public string PclLogoPathFor(Instance instance) =>
+        Path.Combine(_repository.DirectoryOf(instance.Id), "PCL", "Logo.png");
+
+    /// <summary>
+    /// 文件指纹：长度 + 修改时间。用来认「还是不是刚才那一份」—— 别的启动器换了图，指纹就变了。
+    /// 读不到（刚好被删、没权限）返回 <c>null</c>：调用方最多因此多显示一次图标，不该因此出错。
+    /// </summary>
+    public static string? IconStamp(string path)
+    {
+        try
+        {
+            var info = new FileInfo(path);
+            return $"{info.Length}:{info.LastWriteTimeUtc.Ticks}";
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
 
     /// <summary>
     /// 把预设方块设成实例图标，顺手清掉旧的 <c>icon.png</c> —— 两种来源只留一个，
@@ -268,7 +295,10 @@ public sealed class InstanceManager
         return true;
     }
 
-    /// <summary>清掉实例图标，回落到加载器标志 / 方块。本来就没有也算成功。</summary>
+    /// <summary>
+    /// 清掉实例图标，回落到加载器标志 / 方块。<c>icon.png</c> 删掉；PCL 的 <c>Logo.png</c> 删不得，
+    /// 改成记下它现在的指纹（见 <see cref="Instance.DismissedIcon"/>）。本来就没有也算成功。
+    /// </summary>
     public bool ClearIcon(Instance instance)
     {
         try
@@ -280,8 +310,12 @@ public sealed class InstanceManager
             return false;
         }
 
-        instance.IconPath = null;
         instance.IconPreset = null;
+
+        var pclLogo = PclLogoPathFor(instance);
+        instance.DismissedIcon = File.Exists(pclLogo) ? IconStamp(pclLogo) : null;
+
+        AttachIconPath(instance);
         Save();
         return true;
     }
@@ -332,9 +366,6 @@ public sealed class InstanceManager
             // A half-written JSON still deserves a card so the user can delete it.
         }
 
-        var icon = Path.Combine(_repository.DirectoryOf(id), "icon.png");
-        if (File.Exists(icon)) instance.IconPath = icon;
-
         return instance;
     }
 
@@ -373,13 +404,24 @@ public sealed class InstanceManager
     }
 
     /// <summary>
-    ///     把 <see cref="IconPathFor"/> 那个位置上的文件挂成实例图标；没有就清空，让界面回落到
+    ///     把盘上的图标文件挂到实例上；没有（或那一份正是用户「恢复默认」掉的）就清空，让界面回落到
     ///     加载器标志 / 方块。文件是唯一状态，所以这里每次都按盘上的情况重算，不做缓存。
     /// </summary>
-    private void AttachIconPath(Instance instance)
+    private void AttachIconPath(Instance instance) => instance.IconPath = ResolveIconPath(instance);
+
+    /// <summary>
+    ///     盘上该当图标的那个文件：<c>icon.png</c> 优先，没有才是 PCL 的 <c>Logo.png</c>。
+    ///     都没有、或者找到的那一份已被「恢复默认」掉，返回 <c>null</c>。
+    /// </summary>
+    private string? ResolveIconPath(Instance instance)
     {
         var icon = IconPathFor(instance);
-        instance.IconPath = File.Exists(icon) ? icon : null;
+        if (!File.Exists(icon)) icon = PclLogoPathFor(instance);
+        if (!File.Exists(icon)) return null;
+
+        // 指纹只会是 PCL 那份的（见 ClearIcon）；icon.png 恢复默认就被删了，重生的是新文件。
+        var current = IconStamp(icon);
+        return current is not null && current == instance.DismissedIcon ? null : icon;
     }
 
     /// <summary>
