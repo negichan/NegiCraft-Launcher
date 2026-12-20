@@ -1,6 +1,7 @@
 ﻿using System.Reflection;
 using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -63,6 +64,18 @@ internal static class Program
             if (Environment.GetCommandLineArgs().Contains("--fox-only"))
             {
                 await CheckFoxSqueeze();
+                return;
+            }
+
+            if (Environment.GetCommandLineArgs().Contains("--icons-only"))
+            {
+                CheckInstanceIcons();
+                return;
+            }
+
+            if (Environment.GetCommandLineArgs().Contains("--catalog-only"))
+            {
+                await CheckLoaderCatalogCache();
                 return;
             }
 
@@ -198,6 +211,8 @@ internal static class Program
             await CheckMenuSeparator();
             await CheckInstanceExport();
             CheckInstanceDeletion();
+            CheckInstanceIcons();
+            await CheckLoaderCatalogCache();
             CheckInstanceUiGuards();
             CheckModMetaReader();
             CheckOfficialLocator();
@@ -703,6 +718,294 @@ internal static class Program
             {
                 // 临时目录删不掉不影响检查结果。
             }
+        }
+    }
+
+    /// <summary>
+    /// 实例图标认两处盘上文件：我们和 HMCL 约定的 icon.png 优先，其次 PCL 的 PCL\Logo.png。
+    /// PCL 那份只读 ——「恢复默认」删不得，只能记指纹；PCL 之后换了图，新图标要重新出现。
+    /// 这里只断言 Core 认哪个文件；解码在 VM 那头（要平台解码器），不在此列。
+    /// </summary>
+    private static void CheckInstanceIcons()
+    {
+        var sandbox = Path.Combine(Path.GetTempPath(), "NCL", "icon-check", Guid.NewGuid().ToString("N"));
+        var game = Path.Combine(sandbox, "game");
+
+        string Make(string id)
+        {
+            var dir = Path.Combine(game, "versions", id);
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, id + ".json"), $$"""
+                {
+                  "id": "{{id}}",
+                  "clientVersion": "1.20.1",
+                  "type": "release",
+                  "mainClass": "net.minecraft.client.main.Main"
+                }
+                """);
+            return dir;
+        }
+
+        try
+        {
+            File.WriteAllText(Path.Combine(Make("Own"), "icon.png"), "own");
+
+            var pclLogo = Path.Combine(Make("Pcl"), "PCL", "Logo.png");
+            Directory.CreateDirectory(Path.GetDirectoryName(pclLogo)!);
+            File.WriteAllText(pclLogo, "pcl logo");
+
+            var both = Make("Both");
+            File.WriteAllText(Path.Combine(both, "icon.png"), "both own");
+            Directory.CreateDirectory(Path.Combine(both, "PCL"));
+            File.WriteAllText(Path.Combine(both, "PCL", "Logo.png"), "both pcl");
+
+            Make("None");
+
+            var manager = new InstanceManager(game, Path.Combine(sandbox, "instances.json"));
+            manager.Load();
+
+            Check("icon: icon.png alone is the icon", manager.Find("Own")?.IconPath?.EndsWith(@"Own\icon.png") == true);
+            Check("icon: PCL's Logo.png is read when there is no icon.png",
+                manager.Find("Pcl")?.IconPath?.EndsWith(@"Pcl\PCL\Logo.png") == true);
+            Check("icon: no file means no icon", manager.Find("None")?.IconPath is null);
+            Check("icon: icon.png outranks PCL's Logo.png", manager.Find("Both")?.IconPath?.EndsWith(@"Both\icon.png") == true);
+
+            // 恢复默认：PCL 的文件必须原样留着，只是不再当图标。
+            var pcl = manager.Find("Pcl")!;
+            Check("icon: reset on a PCL icon succeeds", manager.ClearIcon(pcl));
+            Check("icon: reset on a PCL icon drops the icon", pcl.IconPath is null);
+            Check("icon: reset never deletes PCL's Logo.png",
+                File.Exists(pclLogo) && File.ReadAllText(pclLogo) == "pcl logo");
+
+            // PCL 换了图（文件变了）→ 指纹对不上，新图标重新出现。
+            File.WriteAllText(pclLogo, "pcl logo, replaced");
+            manager.Load();
+            Check("icon: a replaced PCL logo shows up again",
+                manager.Find("Pcl")?.IconPath?.EndsWith(@"Pcl\PCL\Logo.png") == true);
+
+            // 两个都有时恢复默认：自己的删掉，PCL 的留下但不再显示。
+            var bothInstance = manager.Find("Both")!;
+            Check("icon: reset with both files succeeds", manager.ClearIcon(bothInstance));
+            Check("icon: reset deletes our own icon.png", !File.Exists(Path.Combine(both, "icon.png")));
+            Check("icon: reset leaves PCL's Logo.png alone", File.Exists(Path.Combine(both, "PCL", "Logo.png")));
+            Check("icon: reset with both files drops the icon", bothInstance.IconPath is null);
+
+            // 选预设照旧：压过盘上文件，并清掉我们自己的 icon.png。
+            var own = manager.Find("Own")!;
+            Check("icon: picking a preset succeeds", manager.SetIconPreset(own, "tnt"));
+            Check("icon: picking a preset is remembered", own.IconPreset == "tnt");
+            Check("icon: picking a preset clears our icon.png", !File.Exists(Path.Combine(game, "versions", "Own", "icon.png")));
+        }
+        finally
+        {
+            try
+            {
+                if (Directory.Exists(sandbox)) Directory.Delete(sandbox, recursive: true);
+            }
+            catch (Exception)
+            {
+                // 临时目录删不掉不影响检查结果。
+            }
+        }
+    }
+
+    /// <summary>
+    /// 加载器目录：首拉落盘、之后只发条件请求（没变回 304 不重下）、重启直接读盘、上游变了才换数据、
+    /// 拉不到时保留旧数据。全程走一个假的 HTTP 处理器 —— 不碰网络，也不碰真实的缓存目录。
+    /// </summary>
+    private static async Task CheckLoaderCatalogCache()
+    {
+        var sandbox = Path.Combine(Path.GetTempPath(), "NCL", "catalog-check", Guid.NewGuid().ToString("N"));
+        var cache = Path.Combine(sandbox, "cache");
+
+        try
+        {
+            using var server = new FakeLoaderServer();
+            using var http = new HttpClient(server);
+            var source = NegiCraftLauncher.Core.Net.OfficialDownloadSource.Instance;
+
+            // 1.21.1 这个游戏版本有几个 NeoForge 构建。
+            static int NeoForgeBuilds()
+            {
+                LoaderCatalog.TryGetCachedEntries("neoforge", "1.21.1", out var builds);
+                return builds.Count;
+            }
+
+            LoaderCatalog.ResetForTests(cache);
+
+            // 1. 头一回：每个端点各拉一次，七类全部就绪并落盘。
+            var changed = await LoaderCatalog.RefreshAsync(source, http);
+            Check("catalog: first refresh reports a change", changed);
+            Check("catalog: first refresh fetches every endpoint once", server.Requests == 9);
+            Check("catalog: all kinds ready after the first refresh", LoaderCatalog.IsSessionCatalogReady());
+            Check("catalog: one cache file per kind is written",
+                Directory.Exists(cache) && Directory.GetFiles(cache, "*.json").Length == 7);
+            Check("catalog: forge builds resolve, newest first",
+                LoaderCatalog.TryGetCachedEntries("forge", "1.20.1", out var forge) &&
+                forge.Count == 2 && forge[0].Version == "47.3.0");
+            Check("catalog: a version without neoforge is 'ready and empty', not 'unknown'",
+                LoaderCatalog.TryGetCachedEntries("neoforge", "1.20.1", out var none) && none.Count == 0);
+
+            // 2. 再刷一次：全带验证头，服务器回 304，数据不变，不再有新的无条件请求。
+            var unconditionalBefore = server.UnconditionalRequests;
+            changed = await LoaderCatalog.RefreshAsync(source, http);
+            Check("catalog: unchanged refresh reports no change", !changed);
+            Check("catalog: unchanged refresh sends only conditional requests",
+                server.UnconditionalRequests == unconditionalBefore && server.NotModifiedResponses == 9);
+
+            // 3. 模拟重启：内存清空、只读盘 —— 一个请求都不发就有数据，验证头也还在。
+            LoaderCatalog.ResetForTests(cache);
+            LoaderCatalog.LoadPersistentCache();
+            var requestsBefore = server.Requests;
+            Check("catalog: restart restores the catalog from disk without any request",
+                LoaderCatalog.IsSessionCatalogReady() && server.Requests == requestsBefore && NeoForgeBuilds() == 1);
+            Check("catalog: validators survive the restart",
+                !await LoaderCatalog.RefreshAsync(source, http) && server.NotModifiedResponses == 18);
+
+            // 4. 上游出了新版本：这一次才真的换数据。
+            server.Replace("https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml", """
+                <metadata><versioning><versions>
+                  <version>20.4.237</version>
+                  <version>21.1.77</version>
+                  <version>21.1.90</version>
+                </versions></versioning></metadata>
+                """);
+            changed = await LoaderCatalog.RefreshAsync(source, http);
+            Check("catalog: an upstream change is picked up",
+                changed && LoaderCatalog.TryGetCachedEntries("neoforge", "1.21.1", out var latest) &&
+                latest.Count == 2 && latest[0].Version == "21.1.90");
+
+            // 5. 服务器挂了：不抛，旧数据原样留着。
+            server.Down = true;
+            changed = false;
+            var threw = false;
+            try { changed = await LoaderCatalog.RefreshAsync(source, http); }
+            catch (Exception) { threw = true; }
+            Check("catalog: refresh with the server down neither throws nor reports a change", !threw && !changed);
+            Check("catalog: stale data survives an outage", NeoForgeBuilds() == 2);
+
+            // 6. 从来没拿到过 + 服务器挂着：是「没就绪」，不是「没有」。
+            LoaderCatalog.ResetForTests(Path.Combine(sandbox, "cache-empty"));
+            var entries = await LoaderCatalog.ListEntriesAsync("fabric", "1.20.1", source, http);
+            Check("catalog: a kind that was never fetched is not ready", !LoaderCatalog.IsKindReady("fabric"));
+            Check("catalog: a failed fetch returns an empty list without throwing", entries.Count == 0);
+            Check("catalog: a failed fetch reports not-ready rather than ready-and-empty",
+                !LoaderCatalog.TryGetCachedEntries("fabric", "1.20.1", out _));
+        }
+        finally
+        {
+            LoaderCatalog.ResetForTests();
+            try
+            {
+                if (Directory.Exists(sandbox)) Directory.Delete(sandbox, recursive: true);
+            }
+            catch (Exception)
+            {
+                // 临时目录删不掉不影响检查结果。
+            }
+        }
+    }
+
+    /// <summary>
+    /// 假的加载器上游：按 URL 存正文和验证头，认得 If-None-Match / If-Modified-Since。
+    /// 每个端点给的验证头种类照着真实上游来（Forge / Fabric 只有 Last-Modified，NeoForge 只有 ETag，Quilt 两个都有）。
+    /// </summary>
+    private sealed class FakeLoaderServer : HttpMessageHandler
+    {
+        private sealed record Reply(string Body, string? ETag, string? LastModified);
+
+        private readonly Dictionary<string, Reply> _replies = new(StringComparer.Ordinal);
+
+        public bool Down { get; set; }
+        public int Requests { get; private set; }
+        public int NotModifiedResponses { get; private set; }
+        public int UnconditionalRequests { get; private set; }
+
+        public FakeLoaderServer()
+        {
+            const string Modified = "Sat, 19 Dec 2026 04:40:20 GMT";
+            Add("https://maven.minecraftforge.net/net/minecraftforge/forge/maven-metadata.xml", """
+                <metadata><versioning><versions>
+                  <version>1.12.2-14.23.5.2859</version>
+                  <version>1.20.1-47.2.0</version>
+                  <version>1.20.1-47.3.0</version>
+                </versions></versioning></metadata>
+                """, LastModified: Modified);
+            Add("https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml", """
+                <metadata><versioning><versions>
+                  <version>20.4.237</version>
+                  <version>21.1.77</version>
+                </versions></versioning></metadata>
+                """, ETag: "\"neo-1\"");
+            Add("https://bmclapi2.bangbang93.com/optifine/versionList",
+                """[{"mcversion":"1.20.1","type":"HD_U","patch":"I6","filename":"OptiFine_1.20.1_HD_U_I6.jar"}]""",
+                ETag: "W/\"opti-1\"");
+            Add("https://meta.fabricmc.net/v2/versions/game",
+                """[{"version":"1.20.1","stable":true},{"version":"1.21"}]""", LastModified: Modified);
+            Add("https://meta.fabricmc.net/v2/versions/loader",
+                """[{"version":"0.16.9"},{"version":"0.15.11"}]""", LastModified: Modified);
+            Add("https://meta.quiltmc.org/v3/versions/game",
+                """[{"version":"1.20.1"}]""", ETag: "\"quilt-g-1\"", LastModified: Modified);
+            Add("https://meta.quiltmc.org/v3/versions/loader",
+                """[{"version":"0.26.0"}]""", ETag: "\"quilt-l-1\"", LastModified: Modified);
+            Add("https://api.modrinth.com/v2/project/P7dR8mSH/version",
+                """[{"version_number":"0.100.0+1.20.1","loaders":["fabric"],"game_versions":["1.20.1"],"files":[{"url":"https://example.invalid/fapi.jar","filename":"fapi.jar","size":1,"hashes":{"sha1":"ab"},"primary":true}]}]""",
+                LastModified: Modified);
+            Add("https://api.modrinth.com/v2/project/qvIfYCYJ/version",
+                """[{"version_number":"1.0.0","loaders":["quilt"],"game_versions":["1.20.1"],"files":[{"url":"https://example.invalid/qsl.jar","filename":"qsl.jar","primary":true}]}]""",
+                LastModified: Modified);
+        }
+
+        private void Add(string url, string body, string? ETag = null, string? LastModified = null) =>
+            _replies[url] = new Reply(body, ETag, LastModified);
+
+        /// <summary>换了正文就得换验证头，否则按 HTTP 语义还是「没变」。</summary>
+        public void Replace(string url, string body)
+        {
+            var old = _replies[url];
+            _replies[url] = new Reply(body,
+                old.ETag is null ? null : old.ETag.TrimEnd('"') + "-2\"",
+                old.LastModified is null ? null : "Sun, 20 Dec 2026 04:40:20 GMT");
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests++;
+            if (Down) throw new HttpRequestException("server down");
+
+            var url = request.RequestUri!.ToString();
+            if (!_replies.TryGetValue(url, out var reply))
+            {
+                return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.NotFound));
+            }
+
+            var noneMatch = request.Headers.TryGetValues("If-None-Match", out var e) ? e.FirstOrDefault() : null;
+            var modifiedSince = request.Headers.TryGetValues("If-Modified-Since", out var m) ? m.FirstOrDefault() : null;
+            if (noneMatch is null && modifiedSince is null) UnconditionalRequests++;
+
+            var unchanged = reply.ETag is not null
+                ? noneMatch == reply.ETag
+                : reply.LastModified is not null && modifiedSince == reply.LastModified;
+            if (unchanged)
+            {
+                NotModifiedResponses++;
+                return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.NotModified));
+            }
+
+            var response = new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent(reply.Body, System.Text.Encoding.UTF8, "text/plain"),
+            };
+            if (reply.ETag is not null)
+            {
+                response.Headers.ETag = System.Net.Http.Headers.EntityTagHeaderValue.Parse(reply.ETag);
+            }
+            if (reply.LastModified is not null)
+            {
+                response.Content.Headers.LastModified = DateTimeOffset.ParseExact(
+                    reply.LastModified, "R", System.Globalization.CultureInfo.InvariantCulture);
+            }
+            return Task.FromResult(response);
         }
     }
 

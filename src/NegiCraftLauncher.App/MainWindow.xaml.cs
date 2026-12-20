@@ -172,24 +172,25 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// 下载列表卡片同理：行的 hover 底色是满幅矩形，不裁圆角就会在卡片四角顶出直角。
-    /// 半径和 XAML 里的 <c>CornerRadius="14"</c> 一致。
+    /// 半径和 XAML 里的 <c>CornerRadius="20"</c> 一致。
     /// </summary>
     private void OnDlListCardSizeChanged(object sender, SizeChangedEventArgs e)
     {
         if (sender is Border card)
-            card.Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 14, 14);
+            card.Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 20, 20);
     }
 
     // ==========================================================
-    // 下载列表：卡片外面那根 4px 滚动条
+    // 下载列表：卡片内部 6px 滚动条（闲置淡出，悬停/滚动显形）
     // ==========================================================
 
     private ScrollViewer? _dlListViewer;
     private bool _dlScrollSyncing;
+    private DispatcherTimer? _dlScrollIdleTimer;
 
     /// <summary>
-    /// ListBox 自己的滚动条藏在卡片里，稿子要的是卡片外面一根独立的细条。
-    /// 这里把内部 ScrollViewer 的四个数抄给外面那根 ScrollBar；条要不要露头由可滚高度决定。
+    /// ListBox 自己的滚动条藏在卡片里，这里在卡片内右侧盖一根无箭头的 6px 细滑块。
+    /// 把内部 ScrollViewer 的四个数抄给它；闲置 800ms 自动收起。
     /// </summary>
     private void OnDlListScrollChanged(object sender, ScrollChangedEventArgs e)
     {
@@ -204,12 +205,99 @@ public partial class MainWindow : Window
             ? Visibility.Visible
             : Visibility.Collapsed;
         _dlScrollSyncing = false;
+
+        if (Math.Abs(e.VerticalChange) > 0.1)
+        {
+            Negi.SetOn(DlListScrollBar, true);
+            _dlScrollIdleTimer ??= CreateDlScrollIdleTimer();
+            _dlScrollIdleTimer.Stop();
+            _dlScrollIdleTimer.Start();
+        }
+    }
+
+    private DispatcherTimer CreateDlScrollIdleTimer()
+    {
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            if (DlListScrollBar is not null) Negi.SetOn(DlListScrollBar, false);
+        };
+        return timer;
     }
 
     private void OnDlListScrollBarValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (_dlScrollSyncing) return;
         _dlListViewer?.ScrollToVerticalOffset(e.NewValue);
+    }
+
+    private void OnDlResSearchKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        _vm?.SearchResourcesCommand.Execute(null);
+    }
+
+    private void OnDlResFilterBtnClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement btn || btn.Tag is not string slot) return;
+        if (DlResFilterPop is not null) Controls.Pop.SetTrigger(DlResFilterPop, btn);
+        _vm?.ToggleResFilterPopCommand.Execute(slot);
+    }
+
+    private void OnDlResPageBtnClick(object sender, RoutedEventArgs e)
+    {
+        DlResScrollViewer?.ScrollToTop();
+    }
+
+    private void OnDlResIconSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is Border tile && e.NewSize.Width > 0 && e.NewSize.Height > 0)
+            tile.Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 10, 10);
+    }
+
+    private void OnDlResCardContentSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is FrameworkElement el && e.NewSize.Width > 0 && e.NewSize.Height > 0)
+            el.Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 14, 14);
+    }
+
+    /// <summary>绘制右下角下载圆钮外圈 3px 白色进度弧（50×50，中心 25,25，半径 23.5）。</summary>
+    private void UpdateDlTaskProgressRing(double percent)
+    {
+        if (DlTaskRingArc is null) return;
+
+        var clamped = Math.Clamp(percent, 0, 100);
+        if (clamped <= 0.1)
+        {
+            DlTaskRingArc.Data = null;
+            return;
+        }
+
+        const double cx = 25.0;
+        const double cy = 25.0;
+        const double r = 23.5;
+
+        if (clamped >= 99.9)
+        {
+            var full = new EllipseGeometry(new Point(cx, cy), r, r);
+            full.Freeze();
+            DlTaskRingArc.Data = full;
+            return;
+        }
+
+        var angle = clamped / 100.0 * Math.PI * 2.0;
+        var start = new Point(cx, cy - r);
+        var end = new Point(cx + r * Math.Sin(angle), cy - r * Math.Cos(angle));
+
+        var figure = new PathFigure { StartPoint = start, IsClosed = false, IsFilled = false };
+        figure.Segments.Add(new ArcSegment(end, new Size(r, r), 0, clamped > 50.0, SweepDirection.Clockwise, true));
+
+        var geometry = new PathGeometry();
+        geometry.Figures.Add(figure);
+        geometry.Freeze();
+        DlTaskRingArc.Data = geometry;
     }
 
     // ==========================================================
@@ -411,6 +499,7 @@ public partial class MainWindow : Window
             ApplyCustomBackgroundImage();
             ApplyBackgroundFraming();
             ApplyWallpaperSurfaceTokens(_vm.WallpaperDominantRgb);
+            UpdateDlTaskProgressRing(_vm.ActiveDownloadProgress);
         }
 
         OnDebugSectionAttach(_vm);
@@ -466,6 +555,12 @@ public partial class MainWindow : Window
         if (e.PropertyName == nameof(MainWindowViewModel.WallpaperDominantRgb) && _vm is not null)
         {
             ApplyWallpaperSurfaceTokens(_vm.WallpaperDominantRgb);
+            return;
+        }
+
+        if (e.PropertyName == nameof(MainWindowViewModel.ActiveDownloadProgress) && _vm is not null)
+        {
+            UpdateDlTaskProgressRing(_vm.ActiveDownloadProgress);
             return;
         }
 
@@ -529,7 +624,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// 按当前壁纸主色调混合出实例页统一深色玻璃 Token（10% 主色 + 90% #0C0C0E），
+    /// 按当前壁纸主色调混合出统一深色玻璃 Token（24% 主色 + 76% #0C0C0E，84% 不透明度；侧栏 70%），
     /// 选中态叠加 12% 白色均匀提亮。
     /// </summary>
     private void ApplyWallpaperSurfaceTokens(uint dominantRgb)
@@ -538,10 +633,10 @@ public partial class MainWindow : Window
         var domG = (byte)((dominantRgb >> 8) & 0xFF);
         var domB = (byte)(dominantRgb & 0xFF);
 
-        // 10% dominant + 90% #0C0C0E (12, 12, 14)
-        var tintR = (byte)Math.Clamp((int)Math.Round(domR * 0.10 + 12 * 0.90), 0, 255);
-        var tintG = (byte)Math.Clamp((int)Math.Round(domG * 0.10 + 12 * 0.90), 0, 255);
-        var tintB = (byte)Math.Clamp((int)Math.Round(domB * 0.10 + 14 * 0.90), 0, 255);
+        // 24% dominant + 76% #0C0C0E (12, 12, 14)
+        var tintR = (byte)Math.Clamp((int)Math.Round(domR * 0.24 + 12 * 0.76), 0, 255);
+        var tintG = (byte)Math.Clamp((int)Math.Round(domG * 0.24 + 12 * 0.76), 0, 255);
+        var tintB = (byte)Math.Clamp((int)Math.Round(domB * 0.24 + 14 * 0.76), 0, 255);
 
         // 选中卡：同色底座叠加 12% 纯白平铺提亮
         var selR = (byte)Math.Clamp((int)Math.Round(tintR * 0.88 + 255 * 0.12), 0, 255);
@@ -552,12 +647,14 @@ public partial class MainWindow : Window
         var hoverG = (byte)Math.Clamp((int)Math.Round(tintG * 0.94 + 255 * 0.06), 0, 255);
         var hoverB = (byte)Math.Clamp((int)Math.Round(tintB * 0.94 + 255 * 0.06), 0, 255);
 
-        Resources["InstCardBaseBrush"] = FreezeBrush(Color.FromArgb(0xC7, tintR, tintG, tintB));
-        Resources["InstCardSelectedBrush"] = FreezeBrush(Color.FromArgb(0xC7, selR, selG, selB));
-        Resources["InstCardHoverTintBrush"] = FreezeBrush(Color.FromArgb(0xD4, hoverR, hoverG, hoverB));
+        Resources["InstCardBaseBrush"] = FreezeBrush(Color.FromArgb(0xD6, tintR, tintG, tintB));
+        Resources["InstCardSelectedBrush"] = FreezeBrush(Color.FromArgb(0xD6, selR, selG, selB));
+        Resources["InstCardHoverTintBrush"] = FreezeBrush(Color.FromArgb(0xE0, hoverR, hoverG, hoverB));
         Resources["InstCardNewBrush"] = FreezeBrush(Color.FromArgb(0x73, tintR, tintG, tintB));
+        Resources["SidebarBgBrush"] = FreezeBrush(Color.FromArgb(0xB3, tintR, tintG, tintB));
+        Resources["InstPopGlassBrush"] = FreezeBrush(Color.FromArgb(0xDB, tintR, tintG, tintB));
         Resources["InstCurrentBgBrush"] = Resources["InstCardSelectedBrush"];
-        Resources["InstCurrentHoverBgBrush"] = FreezeBrush(Color.FromArgb(0xD4, selR, selG, selB));
+        Resources["InstCurrentHoverBgBrush"] = FreezeBrush(Color.FromArgb(0xE0, selR, selG, selB));
     }
 
     private static SolidColorBrush FreezeBrush(Color color)
