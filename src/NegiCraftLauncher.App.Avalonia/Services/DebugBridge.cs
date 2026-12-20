@@ -145,6 +145,7 @@ public sealed class DebugBridge
                             {
                                 _vm.ConfigInstCustomJava = true;
                                 _vm.ConfigInstCustomMemory = true;
+                                _vm.ConfigInstCustomResolution = true;
                             }
                         }
                     });
@@ -492,6 +493,9 @@ public sealed class DebugBridge
         var preview = _window.GetVisualDescendants().OfType<MinecraftSkinPreview>().FirstOrDefault();
         sb.Append($"player={preview?.PlayerName ?? "n/a"} user={preview?.CurrentLoadedUser ?? "n/a"} ");
         sb.Append($"skintype={preview?.LiveSkinType?.ToString() ?? "n/a"} top={preview?.LiveTopLayer?.ToString() ?? "n/a"} stats=[{preview?.RenderStats ?? "n/a"}] ");
+
+        // 游戏窗口的默认大小按主屏封顶：这边读到的屏幕有多大得能看见，不然"窗口怎么小了一圈"只能靠猜。
+        sb.Append($"screen={(_vm.PrimaryScreenProvider?.Invoke() is { } screen ? $"{screen.Width}x{screen.Height}@{screen.Scale:0.##}" : "n/a")} ");
 
         sb.Append($"downloads={_vm.Downloads.Count}");
         foreach (var t in _vm.Downloads)

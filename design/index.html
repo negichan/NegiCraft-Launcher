@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>NegiCraft Launcher — UI 设计原型</title>
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=20261221-4">
 </head>
 <body data-design-mode="proposed">
   <div class="studio-shell">
@@ -368,25 +368,35 @@
           <section class="page" data-page="download" aria-label="下载">
             <div class="page-header dl-page-header">
               <h1 class="page-title">下载</h1>
-              <button id="dlRefreshBtn" type="button" class="dl-header-refresh" aria-label="刷新版本列表" title="刷新版本列表">
+              <button id="dlRefreshBtn" type="button" class="dl-header-refresh" aria-label="刷新列表" title="刷新列表">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
                   <path d="M21 3v6h-6"></path>
                 </svg>
               </button>
-              <span id="dlCountPill" class="dl-count-pill"></span>
+
+              <!-- 整合包：页头轻量导入入口（先保留） -->
+              <button id="dlImportPackHeaderBtn" type="button" class="header-folder-chip dl-header-import-chip" hidden>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+                <span>导入整合包</span>
+              </button>
             </div>
 
             <div class="dl-workspace">
               <!-- 左列：筛选工具条 + 版本列表 -->
               <div class="dl-main">
                 <div id="dlGameView" class="dl-game-view">
-                  <div class="dl-listhead" role="toolbar" aria-label="版本筛选工具栏">
+                  <div class="dl-listhead" role="toolbar" aria-label="版本筛选工具栏" aria-controls="dlVersionList">
                     <div class="dl-seg-box" role="group" aria-label="版本类型">
                       <button type="button" class="dl-seg-btn" data-dl-kind="release" aria-pressed="true">正式版</button>
                       <button type="button" class="dl-seg-btn" data-dl-kind="snapshot" aria-pressed="false">快照</button>
-                      <button type="button" class="dl-seg-btn" data-dl-kind="old" aria-pressed="false">远古</button>
-                      <button type="button" class="dl-seg-btn" data-dl-kind="april" aria-pressed="false">愚人节</button>
+                      <button type="button" class="dl-seg-btn dl-kind-current-only" data-dl-kind="old" aria-pressed="false">远古</button>
+                      <button type="button" class="dl-seg-btn dl-kind-current-only" data-dl-kind="april" aria-pressed="false">愚人节</button>
+                      <button type="button" class="dl-seg-btn dl-kind-proposed-only" data-dl-kind="other" aria-pressed="false">其他</button>
                     </div>
 
                     <div class="search-box dl-search-box">
@@ -406,7 +416,8 @@
 
                     <div class="dl-sort-group">
                       <span class="dl-sort-label">排序</span>
-                      <button id="dlSortBtn" type="button" class="dl-select-btn" popovertarget="dlSortPopover">
+                      <button id="dlSortBtn" type="button" class="dl-select-btn" popovertarget="dlSortPopover" aria-haspopup="menu" aria-expanded="false">
+                        <span class="sort-prefix dl-sort-prefix">排序:</span>
                         <span id="dlSortLabel">最新发布</span>
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                           <path d="m6 9 6 6 6-6"></path>
@@ -428,7 +439,50 @@
                   </div>
                 </div>
 
-                <!-- 其余分类占位（模组 / 整合包 / 资源包 / 光影） -->
+                <!-- 模组 / 整合包 / 资源包 / 光影（采纳改进模式） -->
+                <div id="dlResView" class="dl-res-view" hidden>
+                  <div class="dl-listhead dl-res-toolbar" role="toolbar" aria-label="资源筛选工具栏" aria-controls="dlResList">
+                    <div class="search-box dl-search-box dl-res-search-box">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <circle cx="11" cy="11" r="7"></circle>
+                        <path d="m21 21-4.3-4.3"></path>
+                      </svg>
+                      <input id="dlResSearchInput" type="search" placeholder="搜索模组" aria-label="搜索资源">
+                      <button id="dlResSearchClearBtn" type="button" class="search-clear" aria-label="清空搜索" title="清空搜索">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                          <path d="M18 6 6 18M6 6l12 12"></path>
+                        </svg>
+                      </button>
+                    </div>
+
+                    <button id="dlResSearchBtn" type="button" class="dl-res-search-btn">搜索</button>
+
+                    <div class="dl-sort-group">
+                      <button id="dlResSortBtn" type="button" class="dl-select-btn" data-res-sort-trigger aria-haspopup="menu" aria-expanded="false">
+                        <span class="sort-prefix">排序:</span>
+                        <span id="dlResSortLabel">下载量</span>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                          <path d="m6 9 6 6 6-6"></path>
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div id="dlResListCard" class="dl-list-card">
+                    <div id="dlResScroller" class="dl-list-scroller">
+                      <div id="dlResList" class="dl-version-list"></div>
+                    </div>
+                  </div>
+
+                  <nav id="dlResPagination" class="dl-pagination" aria-label="分页" hidden></nav>
+
+                  <div id="dlResEmptyBox" class="dl-empty-box dl-res-empty-box" hidden>
+                    <p id="dlResEmptyText" class="dl-empty-text">当前筛选下没有匹配的资源</p>
+                    <button id="dlResResetFiltersBtn" type="button" class="dl-empty-reset-btn">重置筛选</button>
+                  </div>
+                </div>
+
+                <!-- 其余分类占位（仅在「原始现状」模式下显示） -->
                 <div id="dlPlaceholderBox" class="dl-placeholder-box" hidden>
                   <div class="dl-placeholder-inner">
                     <p id="dlPlaceholderText" class="dl-placeholder-text">这个分类还没接到新页面。</p>
@@ -437,55 +491,93 @@
                 </div>
               </div>
 
-              <!-- 右列：资源分类轨道 (.catrail) -->
-              <aside class="dl-catrail" aria-label="资源分类">
-                <button type="button" class="dl-rail-btn" data-dl-cat="game" aria-current="true">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
-                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-                    <path d="M3.27 6.96 12 12.01l8.73-5.05M12 22.08V12"></path>
-                  </svg>
-                  <span class="dl-rail-text">游戏版本</span>
-                  <span id="dlGameRailCount" class="dl-rail-count">24</span>
-                </button>
-                <button type="button" class="dl-rail-btn" data-dl-cat="mod">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
-                    <path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.23 8.77c.24-.24.581-.353.917-.303.515.077.877.528 1.073 1.01a2.5 2.5 0 1 0 3.259-3.259c-.482-.196-.933-.558-1.01-1.073-.05-.336.062-.676.303-.917l1.525-1.525A2.402 2.402 0 0 1 12 1.998c.617 0 1.234.236 1.704.706l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z"></path>
-                  </svg>
-                  <span class="dl-rail-text">模组</span>
-                </button>
-                <button type="button" class="dl-rail-btn" data-dl-cat="pack">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
-                    <path d="M16.5 9.4 7.5 4.21M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-                    <path d="M3.27 6.96 12 12.01l8.73-5.05M12 22.08V12"></path>
-                  </svg>
-                  <span class="dl-rail-text">整合包</span>
-                </button>
-                <button type="button" class="dl-rail-btn" data-dl-cat="rp">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
-                    <rect x="3" y="3" width="18" height="18" rx="2"></rect>
-                    <circle cx="8.5" cy="8.5" r="1.5"></circle>
-                    <path d="m21 15-5-5L5 21"></path>
-                  </svg>
-                  <span class="dl-rail-text">资源包</span>
-                </button>
-                <button type="button" class="dl-rail-btn" data-dl-cat="shader">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
-                    <circle cx="12" cy="12" r="4"></circle>
-                    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
-                  </svg>
-                  <span class="dl-rail-text">光影</span>
-                </button>
-              </aside>
+              <!-- 右列：分类轨道 + 资源筛选卡（仅非「游戏版本」tab 显示） -->
+              <div class="dl-right-col">
+                <aside class="dl-catrail" aria-label="资源分类">
+                  <button type="button" class="dl-rail-btn" data-dl-cat="game" aria-current="true">
+                    <svg class="dl-rail-current-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                      <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                      <path d="M3.27 6.96 12 12.01l8.73-5.05M12 22.08V12"></path>
+                    </svg>
+                    <img class="dl-rail-img dl-rail-proposed-icon" src="./assets/block_grass.png" alt="">
+                    <span class="dl-rail-text">游戏版本</span>
+                    <span id="dlGameRailCount" class="dl-rail-count">24</span>
+                  </button>
+                  <button type="button" class="dl-rail-btn" data-dl-cat="mod">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                      <path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.23 8.77c.24-.24.581-.353.917-.303.515.077.877.528 1.073 1.01a2.5 2.5 0 1 0 3.259-3.259c-.482-.196-.933-.558-1.01-1.073-.05-.336.062-.676.303-.917l1.525-1.525A2.402 2.402 0 0 1 12 1.998c.617 0 1.234.236 1.704.706l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z"></path>
+                    </svg>
+                    <span class="dl-rail-text">模组</span>
+                  </button>
+                  <button type="button" class="dl-rail-btn" data-dl-cat="pack">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                      <path d="M16.5 9.4 7.5 4.21M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                      <path d="M3.27 6.96 12 12.01l8.73-5.05M12 22.08V12"></path>
+                    </svg>
+                    <span class="dl-rail-text">整合包</span>
+                  </button>
+                  <button type="button" class="dl-rail-btn" data-dl-cat="rp">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                      <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                      <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                      <path d="m21 15-5-5L5 21"></path>
+                    </svg>
+                    <span class="dl-rail-text">资源包</span>
+                  </button>
+                  <button type="button" class="dl-rail-btn" data-dl-cat="shader">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                      <circle cx="12" cy="12" r="4"></circle>
+                      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+                    </svg>
+                    <span class="dl-rail-text">光影</span>
+                  </button>
+                </aside>
+
+                <!-- 右侧筛选面板（方案 B：仅模组 / 整合包 / 资源包 / 光影显示） -->
+                <aside id="dlResFilterCard" class="dl-filter-card" aria-label="资源筛选" hidden>
+                  <div class="dl-filter-card-head">
+                    <span class="dl-filter-card-title">筛选</span>
+                  </div>
+
+                  <button id="dlResFilter1Btn" type="button" class="dl-select-btn dl-res-chip dl-rail-filter-chip" data-filter-slot="0" aria-haspopup="menu" aria-expanded="false">
+                    <span class="sort-prefix" id="dlResFilter1Prefix">来源:</span>
+                    <span class="dl-rail-filter-val" id="dlResFilter1Label">全部</span>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6"></path>
+                    </svg>
+                  </button>
+
+                  <button id="dlResFilter2Btn" type="button" class="dl-select-btn dl-res-chip dl-rail-filter-chip" data-filter-slot="1" aria-haspopup="menu" aria-expanded="false">
+                    <span class="sort-prefix" id="dlResFilter2Prefix">版本:</span>
+                    <span class="dl-rail-filter-val" id="dlResFilter2Label">全部</span>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6"></path>
+                    </svg>
+                  </button>
+
+                  <button id="dlResFilter3Btn" type="button" class="dl-select-btn dl-res-chip dl-rail-filter-chip" data-filter-slot="2" aria-haspopup="menu" aria-expanded="false">
+                    <span class="sort-prefix" id="dlResFilter3Prefix">类型:</span>
+                    <span class="dl-rail-filter-val" id="dlResFilter3Label">全部</span>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6"></path>
+                    </svg>
+                  </button>
+
+                  <button id="dlResRailResetBtn" type="button" class="dl-filter-action-btn dl-filter-action-btn--ghost dl-filter-reset-full" aria-disabled="true">重置条件</button>
+                </aside>
+              </div>
             </div>
 
-            <!-- 下载任务右下角圆钮 + 计数徽标 -->
-            <div class="dl-task-fab-wrap">
+            <!-- 下载任务右下角圆钮 + 进度环 + 计数徽标 -->
+            <div id="dlTaskFabWrap" class="dl-task-fab-wrap" data-state="downloading">
+              <progress id="dlTaskRing" class="visually-hidden" value="68" max="100" aria-label="下载总进度"></progress>
+              <span id="dlTaskRingVisual" class="dl-task-ring-visual" aria-hidden="true"></span>
               <button id="dlTaskFabBtn" type="button" class="dl-task-fab" popovertarget="dlTaskPopover" aria-label="下载任务" title="下载任务">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"></path>
                 </svg>
               </button>
-              <span id="dlTaskBadge" class="dl-task-badge">2</span>
+              <span id="dlTaskBadge" class="dl-task-badge">1</span>
             </div>
           </section>
 
@@ -657,6 +749,71 @@
     <button type="button" class="flyout-item" data-dl-sort="name">名称</button>
   </div>
 
+  <!-- 原生 Popover：资源 tab 通用筛选下拉 -->
+  <div id="dlResFilterPopover" popover="auto" class="flyout-panel flyout-panel--context dl-res-filter-popover"></div>
+
+  <!-- 原生 Popover：资源 tab 排序（由左侧或右侧排序按钮共享触发） -->
+  <div id="dlResSortPopover" popover="auto" class="flyout-panel flyout-panel--context dl-sort-popover">
+    <button type="button" class="flyout-item" data-res-sort="downloads" aria-current="true">下载量</button>
+    <button type="button" class="flyout-item" data-res-sort="follows">收藏数</button>
+    <button type="button" class="flyout-item" data-res-sort="modified">最近更新</button>
+    <button type="button" class="flyout-item" data-res-sort="name">名称</button>
+  </div>
+
+  <!-- 原生模态 <dialog>：资源详情与版本安装 -->
+  <dialog id="dlResDialog" class="ncl-dialog ncl-dialog--res" closedby="any" aria-labelledby="dlResDialogTitle">
+    <div class="dl-res-sheet">
+      <div class="dl-res-sheet-head">
+        <div id="dlResDialogIcon" class="dl-res-dialog-icon"></div>
+        <div class="dl-res-dialog-head-info">
+          <h2 id="dlResDialogTitle" class="dl-res-dialog-title">Sodium</h2>
+          <div id="dlResDialogMeta" class="dl-res-dialog-meta">jellysquid3 · 2.6亿 下载 · 4.3万 收藏</div>
+        </div>
+        <button type="button" class="dl-sheet-close" command="close" commandfor="dlResDialog" aria-label="关闭" title="关闭">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="dl-res-sheet-body">
+        <p id="dlResDialogDesc" class="dl-res-dialog-desc"></p>
+        <div id="dlResDialogTags" class="dl-res-dialog-tags"></div>
+
+        <!-- 模组 / 资源包 / 光影：安装目标实例 -->
+        <div id="dlResTargetSection" class="dl-res-section">
+          <div class="dl-res-sec-head">
+            <span class="dl-sheet-sec-title" style="margin:0">安装到实例</span>
+            <span id="dlResCompatBadge" class="dl-res-compat-badge">已匹配</span>
+          </div>
+          <div id="dlResTargetRow" class="dl-res-target-row"></div>
+        </div>
+
+        <!-- 整合包：新实例名称 -->
+        <div id="dlResPackNameSection" class="dl-res-section" hidden>
+          <label for="dlResPackNameInput" class="dl-sheet-sec-title">新实例名称</label>
+          <input id="dlResPackNameInput" type="text" class="dl-res-pack-input" placeholder="输入实例名称">
+        </div>
+
+        <!-- 可选版本列表 -->
+        <div class="dl-res-section dl-res-section--versions">
+          <div class="dl-sheet-sec-title">选择版本</div>
+          <div id="dlResVerScroller" class="dl-res-ver-scroller">
+            <div id="dlResVerList" class="dl-res-ver-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dl-sheet-foot dl-res-sheet-foot">
+        <button id="dlResOpenSourceBtn" type="button" class="dl-res-source-btn">在 Modrinth 查看</button>
+        <div class="dl-res-foot-actions">
+          <button type="button" class="dl-res-cancel-btn" command="close" commandfor="dlResDialog">取消</button>
+          <button id="dlResConfirmInstallBtn" type="button" class="btn-sm-primary dl-confirm-btn">安装</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
   <!-- 原生 Popover：下载任务弹层 -->
   <div id="dlTaskPopover" popover="auto" class="flyout-panel dl-task-popover">
     <div class="dl-task-head">
@@ -765,6 +922,6 @@
       import("https://esm.run/invokers-polyfill").catch(() => {});
     }
   </script>
-  <script src="./app.js" defer></script>
+  <script src="./app.js?v=20261221-4" defer></script>
 </body>
 </html>

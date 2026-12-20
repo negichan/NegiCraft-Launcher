@@ -176,6 +176,7 @@ public sealed class DebugBridge
                             {
                                 _vm.ConfigInstCustomJava = true;
                                 _vm.ConfigInstCustomMemory = true;
+                                _vm.ConfigInstCustomResolution = true;
                             }
                         }
                     });
@@ -543,6 +544,10 @@ public sealed class DebugBridge
                 // `hit 160,40`（窗口内 DIP）回最上面一层的元素链，以及拖拽带跳过自己之后底下的按钮。
                 case "hit":
                     return await PetDebugMailbox.Ui(() => (_window as MainWindow)?.HitDebug(arg) ?? "ERR not main window");
+                // 造悬停：`hover <x>,<y>`（窗口内 DIP）/ `hover leave`。只投消息不摸鼠标，理由同 hit ——
+                // 悬停才出现的界面（展开的启动键、浮出的按钮）得有办法让它停住再截图。
+                case "hover":
+                    return await PetDebugMailbox.Ui(() => (_window as MainWindow)?.HoverDebug(arg) ?? "ERR not main window");
                 case "skinsnap":
                     return await PetDebugMailbox.Ui(() =>
                     {
@@ -628,6 +633,9 @@ public sealed class DebugBridge
         // 音量条"点哪儿跳到哪儿"的那套换算：拿真实排出来的钮中心反查，差应当是 0。
         sb.Append($"volbar=[{(_window as MainWindow)?.VolumeBarDebug ?? "n/a"}] ");
         sb.Append($"tone=[{(_window as MainWindow)?.WindowToneDebug ?? "n/a"}] ");
+
+        // 游戏窗口的默认大小按主屏封顶：这边读到的屏幕有多大得能看见，不然"窗口怎么小了一圈"只能靠猜。
+        sb.Append($"screen={(_vm.PrimaryScreenProvider?.Invoke() is { } screen ? $"{screen.Width}x{screen.Height}@{screen.Scale:0.##}" : "n/a")} ");
 
         var preview = (_window as MainWindow)?.SkinPreview;
         sb.Append($"player={preview?.PlayerName ?? "n/a"} user={preview?.CurrentLoadedUser ?? "n/a"} ");

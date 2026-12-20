@@ -607,11 +607,15 @@
         </Style>
 
         <!-- 卡片底行那颗「启动」：当前实例是主色实心，其余是灰图标暗底按钮。
-             顺序不能调 —— .Current 必须排在 :pointerover 之后，两者同时命中时后写的赢。 -->
+             顺序不能调 —— .Current 必须排在 :pointerover 之后，两者同时命中时后写的赢。
+             宽度只有两个值 —— 非当前 34（图标钮）、当前 74（胶囊）—— 按键自己只定 MinWidth，
+             剩下的交给 padding：非当前那颗悬停时也会长成 74，走的正是稿子上那三条过渡
+             （padding 9→13、gap 0→6、标签 max-width 0→44，160ms；底色字色 140ms）。 -->
         <Style Selector="Button.CardPlay">
-            <Setter Property="Width" Value="34"/>
+            <Setter Property="MinWidth" Value="34"/>
             <Setter Property="Height" Value="34"/>
-            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Padding" Value="9,0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
             <Setter Property="CornerRadius" Value="9"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="BorderBrush" Value="#1AFFFFFF"/>
@@ -621,24 +625,56 @@
             <Setter Property="Foreground" Value="#B3FAFAFA"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="MinWidth" Duration="0:0:0.16" Easing="CubicEaseOut"/>
+                    <ThicknessTransition Property="Padding" Duration="0:0:0.16" Easing="CubicEaseOut"/>
+                    <BrushTransition Property="Background" Duration="0:0:0.14" Easing="CubicEaseOut"/>
+                    <BrushTransition Property="Foreground" Duration="0:0:0.14" Easing="CubicEaseOut"/>
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.14" Easing="CubicEaseOut"/>
+                </Transitions>
+            </Setter>
         </Style>
         <Style Selector="Button.CardPlay:pointerover">
-            <Setter Property="Background" Value="#FAFAFA"/>
-            <Setter Property="BorderBrush" Value="#FAFAFA"/>
-            <Setter Property="Foreground" Value="#18181B"/>
+            <!-- 悬停 = 完全体：白底胶囊 +「启动」，和当前实例常驻的那颗一样。 -->
+            <Setter Property="MinWidth" Value="74"/>
+            <Setter Property="Padding" Value="13,0"/>
+            <Setter Property="Background" Value="{DynamicResource InstCurrentPlayBgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource InstCurrentPlayBgBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource InstCurrentPlayFgBrush}"/>
         </Style>
         <Style Selector="Button.CardPlay.Current">
+            <Setter Property="MinWidth" Value="74"/>
+            <Setter Property="Padding" Value="13,0"/>
             <Setter Property="Background" Value="{DynamicResource InstCurrentPlayBgBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource InstCurrentPlayFgBrush}"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="MinWidth" Value="74"/>
-            <Setter Property="Padding" Value="13,0"/>
         </Style>
         <Style Selector="Button.CardPlay.Current:pointerover">
             <Setter Property="Background" Value="{DynamicResource InstCurrentPlayHoverBgBrush}"/>
             <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+
+        <!-- 「启动」两个字的壳。平时 MaxWidth=0、全透明：收在图标右边，不占位。
+             按键悬停时或者按键是当前实例，就放开上限常驻 —— 移开鼠标自动过渡回去。
+             图标和字之间那 6 的间距写在里面文字的左边距上，跟着壳一起收放（对应稿子的 gap）：
+             放到外层 StackPanel 的 Spacing 上，壳收到 0 它还在，图标会偏离按键中心 3 像素。
+             上限 50 = 间距 6 + 稿子的 max-width 44：只是"够放"，文字实宽到了就不再长。 -->
+        <Style Selector="Border.CardPlayLabel">
+            <Setter Property="MaxWidth" Value="0"/>
+            <Setter Property="Opacity" Value="0"/>
+            <Setter Property="ClipToBounds" Value="True"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="MaxWidth" Duration="0:0:0.16" Easing="CubicEaseOut"/>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button.CardPlay:pointerover Border.CardPlayLabel, Button.CardPlay.Current Border.CardPlayLabel">
+            <Setter Property="MaxWidth" Value="50"/>
+            <Setter Property="Opacity" Value="1"/>
         </Style>
 
         <Style Selector="Button.FolderPill">

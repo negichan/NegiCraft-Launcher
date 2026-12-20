@@ -78,6 +78,11 @@ public partial class InstanceModel : ObservableObject
 
     public bool PreallocateMemory => Source.PreallocateMemory;
 
+    /// <summary>实例自己定的窗口大小；<c>null</c> ＝ 没设，启动时用默认的 1920×1080、不超过屏幕。</summary>
+    public int? WindowWidth => Source.WindowWidth;
+
+    public int? WindowHeight => Source.WindowHeight;
+
     /// <summary>
     /// 卡片底行那句「最近游玩 2 小时前」。启动时 <c>GameLauncher</c> 会 <c>Touch()</c> 写下
     /// <see cref="Instance.LastPlayed" />，所以这边只读不写。
@@ -285,8 +290,50 @@ public partial class ResourceModel : ObservableObject
     /// <summary>Set on the game tab.</summary>
     public string? VersionId { get; init; }
 
-    /// <summary>Modrinth project id, set on the mod / resource pack / shader tabs.</summary>
+    /// <summary>Modrinth project id, set on the mod / modpack / resource pack / shader tabs.</summary>
     public string? ProjectId { get; init; }
+
+    public string Author { get; init; } = "";
+
+    public string? IconUrl { get; init; }
+
+    public string? CoverUrl { get; init; }
+
+    public string CoverStartHex { get; init; } = "#3C4355";
+
+    public string CoverEndHex { get; init; } = "#1D222C";
+
+    public string DownloadsShortText { get; init; } = "";
+
+    public string ModifiedDateText { get; init; } = "";
+
+    public string PrimaryLoader { get; init; } = "";
+
+    public string McVersionBadge { get; init; } = "";
+
+    public string ResolutionBadge { get; init; } = "";
+
+    public string CompatBadge { get; init; } = "";
+
+    public int LoadLevel { get; init; } = 2;
+
+    public string LoadLabel { get; init; } = "";
+
+    public string Initial { get; init; } = "?";
+
+    public IReadOnlyList<ResourceTagModel> Tags { get; init; } = Array.Empty<ResourceTagModel>();
+
+    public bool HasPrimaryLoader => PrimaryLoader.Length > 0;
+
+    public bool HasMcVersionBadge => McVersionBadge.Length > 0;
+
+    public bool HasResolutionBadge => ResolutionBadge.Length > 0;
+
+    public bool HasCompatBadge => CompatBadge.Length > 0;
+
+    public bool LoadBar2On => LoadLevel >= 2;
+
+    public bool LoadBar3On => LoadLevel >= 3;
 
     [ObservableProperty]
     private string _actionText = "安装";
@@ -294,6 +341,12 @@ public partial class ResourceModel : ObservableObject
     [ObservableProperty]
     private bool _isActionEnabled = true;
 }
+
+public sealed record ResourceTagModel(string Text, string Kind);
+
+public sealed record ResFilterOptionModel(string Value, string Label, bool IsSelected);
+
+public sealed record ResPageButtonModel(int Page, string Label, bool IsCurrent, bool IsEllipsis, bool IsEnabled);
 
 /// <summary>A row on the download page. Install and launch work both report into it.</summary>
 public partial class DownloadTaskModel : ObservableObject
@@ -428,6 +481,9 @@ public sealed class GameVersionModel
 
     /// <summary>精确到秒的发布时间。</summary>
     public required string ReleaseText { get; init; }
+
+    /// <summary>日期短文本（列表右侧展示，完整时间放 ToolTip）。</summary>
+    public string ReleaseDateText { get; init; } = "";
 
     /// <summary>启动这个版本需要的 Java 主版本；旧版本或认不出来时为空。</summary>
     public required string JavaText { get; init; }

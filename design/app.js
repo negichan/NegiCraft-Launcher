@@ -84,31 +84,31 @@
   };
 
   const GAME_VERSIONS = [
-    { id: "1.21.5", kind: "release", kindLabel: "正式版", releasedAt: "2025-03-25", javaVersion: 21, isLatest: true, icon: "./assets/block_grass.png" },
-    { id: "1.21.4", kind: "release", kindLabel: "正式版", releasedAt: "2024-12-03", javaVersion: 21, isLatest: false, icon: "./assets/block_grass.png" },
-    { id: "1.21.3", kind: "release", kindLabel: "正式版", releasedAt: "2024-10-23", javaVersion: 21, isLatest: false, icon: "./assets/block_grass.png" },
-    { id: "1.21.1", kind: "release", kindLabel: "正式版", releasedAt: "2024-08-08", javaVersion: 21, isLatest: false, icon: "./assets/block_grass.png" },
-    { id: "1.21", kind: "release", kindLabel: "正式版", releasedAt: "2024-06-13", javaVersion: 21, isLatest: false, icon: "./assets/block_grass.png" },
-    { id: "1.20.6", kind: "release", kindLabel: "正式版", releasedAt: "2024-04-29", javaVersion: 21, isLatest: false, icon: "./assets/block_grass.png" },
-    { id: "1.20.4", kind: "release", kindLabel: "正式版", releasedAt: "2023-12-07", javaVersion: 17, isLatest: false, icon: "./assets/block_grass.png" },
-    { id: "1.20.1", kind: "release", kindLabel: "正式版", releasedAt: "2023-06-12", javaVersion: 17, isLatest: false, icon: "./assets/block_grass.png" },
-    { id: "1.19.2", kind: "release", kindLabel: "正式版", releasedAt: "2022-08-05", javaVersion: 17, isLatest: false, icon: "./assets/block_grass.png" },
-    { id: "1.18.2", kind: "release", kindLabel: "正式版", releasedAt: "2022-02-28", javaVersion: 17, isLatest: false, icon: "./assets/block_grass.png" },
-    { id: "1.16.5", kind: "release", kindLabel: "正式版", releasedAt: "2021-01-15", javaVersion: 8, isLatest: false, icon: "./assets/block_grass.png" },
-    { id: "1.12.2", kind: "release", kindLabel: "正式版", releasedAt: "2017-09-18", javaVersion: 8, isLatest: false, icon: "./assets/block_grass.png" },
-    { id: "1.8.9", kind: "release", kindLabel: "正式版", releasedAt: "2015-12-09", javaVersion: 8, isLatest: false, icon: "./assets/block_grass.png" },
-    { id: "1.7.10", kind: "release", kindLabel: "正式版", releasedAt: "2014-05-14", javaVersion: 8, isLatest: false, icon: "./assets/block_grass.png" },
-    { id: "25w14a", kind: "snapshot", kindLabel: "快照", releasedAt: "2025-04-03", javaVersion: 21, isLatest: false, icon: "./assets/block_grass.png" },
-    { id: "25w10a", kind: "snapshot", kindLabel: "快照", releasedAt: "2025-03-05", javaVersion: 21, isLatest: false, icon: "./assets/block_grass.png" },
-    { id: "1.21.5-rc2", kind: "snapshot", kindLabel: "快照", releasedAt: "2025-03-20", javaVersion: 21, isLatest: false, icon: "./assets/block_grass.png" },
-    { id: "24w45a", kind: "snapshot", kindLabel: "快照", releasedAt: "2024-11-06", javaVersion: 21, isLatest: false, icon: "./assets/block_grass.png" },
-    { id: "24w33a", kind: "snapshot", kindLabel: "快照", releasedAt: "2024-08-15", javaVersion: 21, isLatest: false, icon: "./assets/block_grass.png" },
-    { id: "b1.7.3", kind: "old", kindLabel: "远古", releasedAt: "2011-07-08", javaVersion: 8, isLatest: false, icon: "./assets/block_grass.png" },
-    { id: "a1.2.6", kind: "old", kindLabel: "远古", releasedAt: "2010-12-03", javaVersion: 8, isLatest: false, icon: "./assets/block_grass.png" },
-    { id: "rd-132211", kind: "old", kindLabel: "远古", releasedAt: "2009-05-13", javaVersion: 8, isLatest: false, icon: "./assets/block_grass.png" },
-    { id: "25w14craftmine", kind: "april", kindLabel: "愚人节", releasedAt: "2025-04-01", javaVersion: 21, isLatest: false, icon: "./assets/block_grass.png" },
-    { id: "24w14potato", kind: "april", kindLabel: "愚人节", releasedAt: "2024-04-01", javaVersion: 21, isLatest: false, icon: "./assets/block_grass.png" },
-    { id: "23w13a_or_b", kind: "april", kindLabel: "愚人节", releasedAt: "2023-04-01", javaVersion: 17, isLatest: false, icon: "./assets/block_grass.png" },
+    { id: "1.21.5", kind: "release", kindLabel: "正式版", releasedAt: "2025-03-25", releasedTime: "16:12:04", javaVersion: 21, isLatest: true, icon: "./assets/block_grass.png" },
+    { id: "1.21.4", kind: "release", kindLabel: "正式版", releasedAt: "2024-12-03", releasedTime: "16:18:32", javaVersion: 21, isLatest: false, icon: "./assets/block_grass.png" },
+    { id: "1.21.3", kind: "release", kindLabel: "正式版", releasedAt: "2024-10-23", releasedTime: "14:40:11", javaVersion: 21, isLatest: false, icon: "./assets/block_grass.png" },
+    { id: "1.21.1", kind: "release", kindLabel: "正式版", releasedAt: "2024-08-08", releasedTime: "12:24:45", javaVersion: 21, isLatest: false, icon: "./assets/block_grass.png" },
+    { id: "1.21", kind: "release", kindLabel: "正式版", releasedAt: "2024-06-13", releasedTime: "08:24:03", javaVersion: 21, isLatest: false, icon: "./assets/block_grass.png" },
+    { id: "1.20.6", kind: "release", kindLabel: "正式版", releasedAt: "2024-04-29", releasedTime: "10:15:18", javaVersion: 21, isLatest: false, icon: "./assets/block_grass.png" },
+    { id: "1.20.4", kind: "release", kindLabel: "正式版", releasedAt: "2023-12-07", releasedTime: "12:56:20", javaVersion: 17, isLatest: false, icon: "./assets/block_grass.png" },
+    { id: "1.20.1", kind: "release", kindLabel: "正式版", releasedAt: "2023-06-12", releasedTime: "13:25:51", javaVersion: 17, isLatest: false, icon: "./assets/block_grass.png" },
+    { id: "1.19.2", kind: "release", kindLabel: "正式版", releasedAt: "2022-08-05", releasedTime: "11:57:05", javaVersion: 17, isLatest: false, icon: "./assets/block_grass.png" },
+    { id: "1.18.2", kind: "release", kindLabel: "正式版", releasedAt: "2022-02-28", releasedTime: "10:42:45", javaVersion: 17, isLatest: false, icon: "./assets/block_grass.png" },
+    { id: "1.16.5", kind: "release", kindLabel: "正式版", releasedAt: "2021-01-15", releasedTime: "10:05:32", javaVersion: 8, isLatest: false, icon: "./assets/block_grass.png" },
+    { id: "1.12.2", kind: "release", kindLabel: "正式版", releasedAt: "2017-09-18", releasedTime: "08:39:46", javaVersion: 8, isLatest: false, icon: "./assets/block_grass.png" },
+    { id: "1.8.9", kind: "release", kindLabel: "正式版", releasedAt: "2015-12-09", releasedTime: "09:24:31", javaVersion: 8, isLatest: false, icon: "./assets/block_grass.png" },
+    { id: "1.7.10", kind: "release", kindLabel: "正式版", releasedAt: "2014-05-14", releasedTime: "17:29:23", javaVersion: 8, isLatest: false, icon: "./assets/block_grass.png" },
+    { id: "25w14a", kind: "snapshot", kindLabel: "快照", releasedAt: "2025-04-03", releasedTime: "15:20:09", javaVersion: 21, isLatest: false, icon: "./assets/block_grass.png" },
+    { id: "25w10a", kind: "snapshot", kindLabel: "快照", releasedAt: "2025-03-05", releasedTime: "13:05:44", javaVersion: 21, isLatest: false, icon: "./assets/block_grass.png" },
+    { id: "1.21.5-rc2", kind: "snapshot", kindLabel: "快照", releasedAt: "2025-03-20", releasedTime: "14:48:17", javaVersion: 21, isLatest: false, icon: "./assets/block_grass.png" },
+    { id: "24w45a", kind: "snapshot", kindLabel: "快照", releasedAt: "2024-11-06", releasedTime: "12:11:36", javaVersion: 21, isLatest: false, icon: "./assets/block_grass.png" },
+    { id: "24w33a", kind: "snapshot", kindLabel: "快照", releasedAt: "2024-08-15", releasedTime: "13:52:28", javaVersion: 21, isLatest: false, icon: "./assets/block_grass.png" },
+    { id: "b1.7.3", kind: "old", kindLabel: "远古", releasedAt: "2011-07-08", releasedTime: "00:00:00", javaVersion: 8, isLatest: false, icon: "./assets/block_grass.png" },
+    { id: "a1.2.6", kind: "old", kindLabel: "远古", releasedAt: "2010-12-03", releasedTime: "00:00:00", javaVersion: 8, isLatest: false, icon: "./assets/block_grass.png" },
+    { id: "rd-132211", kind: "old", kindLabel: "远古", releasedAt: "2009-05-13", releasedTime: "20:11:00", javaVersion: 8, isLatest: false, icon: "./assets/block_grass.png" },
+    { id: "25w14craftmine", kind: "april", kindLabel: "愚人节", releasedAt: "2025-04-01", releasedTime: "14:00:00", javaVersion: 21, isLatest: false, icon: "./assets/block_grass.png" },
+    { id: "24w14potato", kind: "april", kindLabel: "愚人节", releasedAt: "2024-04-01", releasedTime: "13:30:00", javaVersion: 21, isLatest: false, icon: "./assets/block_grass.png" },
+    { id: "23w13a_or_b", kind: "april", kindLabel: "愚人节", releasedAt: "2023-04-01", releasedTime: "13:00:00", javaVersion: 17, isLatest: false, icon: "./assets/block_grass.png" },
   ];
 
   const LOADER_ORDER = ["forge", "neoforge", "optifine", "fabric", "fabricapi", "quilt", "qsl"];
@@ -333,6 +333,19 @@
     dlKind: "release",
     dlSort: "date",
     dlSearch: "",
+    dlTargetInstId: "1.21.4-fabric",
+    dlRes: {
+      mod: { search: "", f0: "全部", f1: "全部", f2: "全部", sort: "downloads", page: 1 },
+      pack: { search: "", f0: "全部", f1: "全部", f2: "全部", sort: "downloads", page: 1 },
+      rp: { search: "", f0: "全部", f1: "全部", f2: "全部", sort: "downloads", page: 1 },
+      shader: { search: "", f0: "全部", f1: "全部", f2: "全部", sort: "downloads", page: 1 },
+    },
+    dlResDialog: {
+      category: null,
+      itemId: null,
+      versionId: null,
+      packName: "",
+    },
     dlTasks: structuredClone(INITIAL_TASKS),
     dlInstall: {
       versionId: "1.21.5",
@@ -826,14 +839,22 @@
         `;
       }
     } else if (state.activePage === "download") {
-      title.textContent = "NegiCraft Launcher · 下载页设计沙盒";
-      strip.innerHTML = `
-        <strong>当前展示调整提案：</strong>
-        <span class="proposal-chip">1. 右侧分类栏选中改反色（与主侧栏统一，告别 hover 同色）</span>
-        <span class="proposal-chip">2. 版本行去重（去掉第二行重复类型字样）+ 补当前筛选数</span>
-        <span class="proposal-chip">3. 安装弹窗方案 A（460px 单栏 + 4 选 1 横排 + 按需版本下拉）</span>
-        <span class="proposal-chip">4. 统一深色语义 Token 替代硬编码色值</span>
-      `;
+      if (state.designMode === "proposed") {
+        title.textContent = "NegiCraft Launcher · 下载页设计沙盒（同源毛玻璃材质 + 行内下载）";
+        strip.innerHTML = `
+          <strong>当前展示（与实例页同源材质系统）：</strong>
+          <span class="proposal-chip">1. Panel / Control 材质与压暗层全站统一，主侧栏升至 70%</span>
+          <span class="proposal-chip">2. 内嵌圆角行 + 36px 图标磁贴 + Java 合并进副标题 + 悬停右箭头</span>
+          <span class="proposal-chip">3. 安静圆点徽标（「最新」/「当前」共用）+ 合并「排序:」与「其他」筛选</span>
+          <span class="proposal-chip">4. 分类栏 8% 选中态 + 草方块图标；悬浮圆钮区分待机/进度环下载态</span>
+        `;
+      } else {
+        title.textContent = "NegiCraft Launcher · 下载页设计沙盒（原始现状）";
+        strip.innerHTML = `
+          <strong>当前展示（原始现状）：</strong>
+          <span class="proposal-chip">实心黑面板 + 独立 Java 标签 + 蓝色最新徽标 + 右侧分类计数</span>
+        `;
+      }
     } else {
       if (state.designMode === "proposed") {
         title.textContent = "NegiCraft Launcher · 实例页设计沙盒（同源提亮选中态）";
@@ -1174,11 +1195,17 @@
       const mode = modeBtn.dataset.modeBtn;
       state.designMode = mode;
       document.body.dataset.designMode = mode;
+      if (mode === "proposed" && (state.dlKind === "old" || state.dlKind === "april")) {
+        state.dlKind = "other";
+      } else if (mode === "current" && state.dlKind === "other") {
+        state.dlKind = "old";
+      }
       for (const b of $$("[data-mode-btn]")) {
         b.setAttribute("aria-pressed", String(b.dataset.modeBtn === mode));
       }
       renderInstances();
       renderDownloadPage();
+      renderDownloadTasks();
       updateStudioChrome();
       if (typeof syncToolbarTabStop === "function") syncToolbarTabStop();
     });
@@ -1600,7 +1627,6 @@
   const dlGameView = $("#dlGameView");
   const dlPlaceholderBox = $("#dlPlaceholderBox");
   const dlRefreshBtn = $("#dlRefreshBtn");
-  const dlCountPill = $("#dlCountPill");
   const dlSearchInput = $("#dlSearchInput");
   const dlSearchClearBtn = $("#dlSearchClearBtn");
   const dlSortBtn = $("#dlSortBtn");
@@ -1611,7 +1637,11 @@
   const dlEmptyBox = $("#dlEmptyBox");
   const dlEmptyText = $("#dlEmptyText");
   const dlGameRailCount = $("#dlGameRailCount");
+  const dlTaskFabWrap = $("#dlTaskFabWrap");
+  const dlTaskRing = $("#dlTaskRing");
+  const dlTaskRingVisual = $("#dlTaskRingVisual");
   const dlTaskFabBtn = $("#dlTaskFabBtn");
+  const dlVersionScroller = $("#dlVersionScroller");
   const dlTaskBadge = $("#dlTaskBadge");
   const dlTaskPopover = $("#dlTaskPopover");
   const dlTaskList = $("#dlTaskList");
@@ -1653,39 +1683,56 @@
   function getFilteredVersions() {
     const q = state.dlSearch.trim().toLowerCase();
     const list = GAME_VERSIONS.filter((v) => {
-      if (v.kind !== state.dlKind) return false;
+      if (state.dlKind === "other") {
+        if (v.kind !== "old" && v.kind !== "april") return false;
+      } else if (v.kind !== state.dlKind) {
+        return false;
+      }
       if (q && !v.id.toLowerCase().includes(q)) return false;
       return true;
     });
     return list.sort((a, b) => {
       if (state.dlSort === "name") return a.id.localeCompare(b.id, "en", { sensitivity: "base" });
       if (state.dlSort === "version") return compareVersionIds(b.id, a.id);
-      return b.releasedAt.localeCompare(a.releasedAt);
+      return `${b.releasedAt} ${b.releasedTime || ""}`.localeCompare(`${a.releasedAt} ${a.releasedTime || ""}`);
     });
   }
 
   function renderDownloadPage() {
-    if (state.designMode === "proposed") {
+    const isProposed = state.designMode === "proposed";
+    if (isProposed) {
       ensureSessionCatalog();
     }
     const isGame = state.dlCategory === "game";
+    const isRes = !isGame && isProposed;
+    const isPack = state.dlCategory === "pack";
+
     dlGameView.hidden = !isGame;
-    dlPlaceholderBox.hidden = isGame;
-    dlRefreshBtn.hidden = !isGame;
+    if (dlResView) dlResView.hidden = !isRes;
+    if (dlResFilterCard) dlResFilterCard.hidden = !isRes;
+    dlPlaceholderBox.hidden = isGame || isRes;
+    dlRefreshBtn.hidden = !isGame && !isRes;
+    if (dlImportPackHeaderBtn) dlImportPackHeaderBtn.hidden = !(isRes && isPack);
     dlGameRailCount.textContent = String(GAME_VERSIONS.length);
+
+    for (const btn of $$("[data-dl-kind]")) {
+      btn.setAttribute("aria-pressed", String(btn.dataset.dlKind === state.dlKind));
+    }
 
     for (const btn of $$("[data-dl-cat]")) {
       btn.setAttribute("aria-current", String(btn.dataset.dlCat === state.dlCategory));
     }
 
+    if (isRes) {
+      renderDownloadResources(state.dlCategory);
+      return;
+    }
+
     if (!isGame) {
-      dlCountPill.textContent = "";
       return;
     }
 
     const filtered = getFilteredVersions();
-    const kindLabels = { release: "正式版", snapshot: "快照", old: "远古", april: "愚人节" };
-    dlCountPill.textContent = `${kindLabels[state.dlKind]} · ${filtered.length} 个`;
 
     dlVersionList.replaceChildren();
     dlListCard.hidden = filtered.length === 0;
@@ -1698,41 +1745,89 @@
     }
 
     for (const ver of filtered) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "dl-row";
-      btn.dataset.verId = ver.id;
       const showKindTag = ver.kind !== "release";
       const kindClass = ver.kind === "snapshot" ? "dl-tag--snapshot" : ver.kind === "april" ? "dl-tag--april" : "";
-      btn.innerHTML = `
-        <img class="dl-row-icon" src="${ver.icon}" alt="">
-        <div class="dl-row-info">
-          <div class="dl-row-top">
-            <span class="dl-row-id">${escapeHtml(ver.id)}</span>
-            ${ver.isLatest ? `<span class="dl-tag dl-tag--accent">最新</span>` : ""}
-            ${showKindTag ? `<span class="dl-tag ${kindClass}">${escapeHtml(ver.kindLabel)}</span>` : ""}
-            <span class="dl-tag">Java ${ver.javaVersion}</span>
+      if (isProposed) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "dl-row";
+        btn.dataset.verId = ver.id;
+        const fullTimestamp = ver.releasedTime ? `${ver.releasedAt} ${ver.releasedTime}` : ver.releasedAt;
+        btn.innerHTML = `
+          <div class="dl-row-icon-tile">
+            <img class="dl-row-icon" src="${ver.icon}" alt="">
           </div>
-          <div class="dl-row-sub">
-            <span>${escapeHtml(ver.releasedAt)}</span>
-            ${showKindTag ? `<span class="dl-row-dot dl-row-dup-kind" aria-hidden="true"></span><span class="dl-row-dup-kind">${escapeHtml(ver.kindLabel)}</span>` : ""}
+          <div class="dl-row-info">
+            <div class="dl-row-top">
+              <span class="dl-row-id" title="${escapeAttr(ver.id)}">${escapeHtml(ver.id)}</span>
+              ${ver.isLatest ? `<span class="dl-tag dl-tag--accent">最新</span>` : ""}
+              ${showKindTag ? `<span class="dl-tag ${kindClass}">${escapeHtml(ver.kindLabel)}</span>` : ""}
+            </div>
+            <div class="dl-row-sub">
+              <span>Java ${ver.javaVersion}</span>
+            </div>
           </div>
-        </div>
-        <span class="dl-row-arrow" aria-hidden="true">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M5 12h14M13 5l7 7-7 7"></path>
-          </svg>
-        </span>
-      `;
-      dlVersionList.append(btn);
+          <span class="dl-row-date" title="发布时间：${escapeAttr(fullTimestamp)}">${escapeHtml(ver.releasedAt)}</span>
+          <span class="dl-row-arrow" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M5 12h14M13 5l7 7-7 7"></path>
+            </svg>
+          </span>
+        `;
+        dlVersionList.append(btn);
+      } else {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "dl-row";
+        btn.dataset.verId = ver.id;
+        btn.innerHTML = `
+          <img class="dl-row-icon" src="${ver.icon}" alt="">
+          <div class="dl-row-info">
+            <div class="dl-row-top">
+              <span class="dl-row-id">${escapeHtml(ver.id)}</span>
+              ${ver.isLatest ? `<span class="dl-tag dl-tag--accent">最新</span>` : ""}
+              ${showKindTag ? `<span class="dl-tag ${kindClass}">${escapeHtml(ver.kindLabel)}</span>` : ""}
+              <span class="dl-tag">Java ${ver.javaVersion}</span>
+            </div>
+            <div class="dl-row-sub">
+              <span>${escapeHtml(ver.releasedAt)}</span>
+              ${showKindTag ? `<span class="dl-row-dot dl-row-dup-kind" aria-hidden="true"></span><span class="dl-row-dup-kind">${escapeHtml(ver.kindLabel)}</span>` : ""}
+            </div>
+          </div>
+          <span class="dl-row-arrow" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M5 12h14M13 5l7 7-7 7"></path>
+            </svg>
+          </span>
+        `;
+        dlVersionList.append(btn);
+      }
     }
   }
 
   function renderDownloadTasks() {
     const tasks = state.dlTasks;
-    const activeCount = tasks.filter((t) => t.state !== "done").length;
-    dlTaskBadge.textContent = String(tasks.length);
-    dlTaskBadge.hidden = tasks.length === 0;
+    const isProposed = state.designMode === "proposed";
+    const activeTasks = tasks.filter((t) => t.state !== "done");
+    const activeCount = activeTasks.length;
+    const avgPercent = activeCount > 0
+      ? Math.round(activeTasks.reduce((sum, t) => sum + (Number(t.percent) || 0), 0) / activeCount)
+      : 0;
+    const badgeCount = isProposed ? activeCount : tasks.length;
+
+    if (dlTaskFabWrap) {
+      dlTaskFabWrap.dataset.state = activeCount > 0 ? "downloading" : "idle";
+    }
+    if (dlTaskRing) {
+      dlTaskRing.value = avgPercent;
+      dlTaskRing.setAttribute("aria-valuetext", activeCount > 0 ? `${activeCount} 个任务进行中，平均进度 ${avgPercent}%` : "当前无下载任务");
+    }
+    if (dlTaskRingVisual) {
+      dlTaskRingVisual.style.setProperty("--value", String(avgPercent));
+    }
+
+    dlTaskBadge.textContent = String(badgeCount);
+    dlTaskBadge.hidden = badgeCount === 0;
     dlTaskScroller.hidden = tasks.length === 0;
     dlTaskEmpty.hidden = tasks.length > 0;
     dlTaskBadge.title = `${activeCount} 个进行中 / 共 ${tasks.length} 个任务`;
@@ -2249,8 +2344,26 @@
     void dlRefreshBtn.offsetWidth;
     dlRefreshBtn.classList.add("is-spinning");
     renderDownloadPage();
-    showToast("已刷新官方版本清单（原型模拟）");
+    const refreshLabels = {
+      game: "已刷新官方版本清单（原型模拟）",
+      mod: "已刷新模组列表（原型模拟）",
+      pack: "已刷新整合包列表（原型模拟）",
+      rp: "已刷新资源包列表（原型模拟）",
+      shader: "已刷新光影列表（原型模拟）",
+    };
+    showToast(refreshLabels[state.dlCategory] || "已刷新列表（原型模拟）");
   });
+
+  let dlScrollTimer = null;
+  if (dlVersionScroller) {
+    dlVersionScroller.addEventListener("scroll", () => {
+      dlVersionScroller.classList.add("is-scrolling");
+      clearTimeout(dlScrollTimer);
+      dlScrollTimer = setTimeout(() => {
+        dlVersionScroller.classList.remove("is-scrolling");
+      }, 800);
+    }, { passive: true });
+  }
 
   dlVersionList.addEventListener("click", (e) => {
     const row = e.target.closest("[data-ver-id]");
@@ -2469,6 +2582,809 @@
   wireAnchoredPopover(dlSortBtn, dlSortPopover, true);
   wireAnchoredPopover(dlTaskFabBtn, dlTaskPopover, true, true);
   wireAnchoredPopover(dlInstallIconBtn, dlIconPickerPopover, false);
+
+  // =========================================================
+  // 下载页：其余 4 个分类（模组 / 整合包 / 资源包 / 光影）
+  // =========================================================
+  const dlImportPackHeaderBtn = $("#dlImportPackHeaderBtn");
+  const dlResView = $("#dlResView");
+  const dlResFilterCard = $("#dlResFilterCard");
+  const dlResRailResetBtn = $("#dlResRailResetBtn");
+  const dlResSearchBtn = $("#dlResSearchBtn");
+  const dlResSearchInput = $("#dlResSearchInput");
+  const dlResSearchClearBtn = $("#dlResSearchClearBtn");
+  const dlResFilterBtns = [$("#dlResFilter1Btn"), $("#dlResFilter2Btn"), $("#dlResFilter3Btn")];
+  const dlResFilterPrefixes = [$("#dlResFilter1Prefix"), $("#dlResFilter2Prefix"), $("#dlResFilter3Prefix")];
+  const dlResFilterLabels = [$("#dlResFilter1Label"), $("#dlResFilter2Label"), $("#dlResFilter3Label")];
+  const dlResFilterPopover = $("#dlResFilterPopover");
+  const dlResSortBtn = $("#dlResSortBtn");
+  const dlResSortLabel = $("#dlResSortLabel");
+  const dlResSortPopover = $("#dlResSortPopover");
+  const dlResListCard = $("#dlResListCard");
+  const dlResScroller = $("#dlResScroller");
+  const dlResList = $("#dlResList");
+  const dlResPagination = $("#dlResPagination");
+  const dlResEmptyBox = $("#dlResEmptyBox");
+  const dlResEmptyText = $("#dlResEmptyText");
+  const dlResResetFiltersBtn = $("#dlResResetFiltersBtn");
+  const dlResDialog = $("#dlResDialog");
+  const dlResDialogIcon = $("#dlResDialogIcon");
+  const dlResDialogTitle = $("#dlResDialogTitle");
+  const dlResDialogMeta = $("#dlResDialogMeta");
+  const dlResDialogDesc = $("#dlResDialogDesc");
+  const dlResDialogTags = $("#dlResDialogTags");
+  const dlResTargetSection = $("#dlResTargetSection");
+  const dlResCompatBadge = $("#dlResCompatBadge");
+  const dlResTargetRow = $("#dlResTargetRow");
+  const dlResPackNameSection = $("#dlResPackNameSection");
+  const dlResPackNameInput = $("#dlResPackNameInput");
+  const dlResVerList = $("#dlResVerList");
+  const dlResOpenSourceBtn = $("#dlResOpenSourceBtn");
+  const dlResConfirmInstallBtn = $("#dlResConfirmInstallBtn");
+
+  const RES_CATEGORY_META = {
+    mod: {
+      name: "模组",
+      placeholder: "搜索模组",
+      filters: [
+        { key: "f0", prefix: "来源:", options: ["全部", "Modrinth", "CurseForge"] },
+        { key: "f1", prefix: "版本:", options: ["全部", "1.21.5", "1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.2"] },
+        { key: "f2", prefix: "类型:", options: ["全部", "优化", "前置库", "实用", "装饰", "冒险", "科技", "食物"] },
+      ],
+    },
+    pack: {
+      name: "整合包",
+      placeholder: "搜索整合包",
+      filters: [
+        { key: "f0", prefix: "来源:", options: ["全部", "Modrinth", "CurseForge"] },
+        { key: "f1", prefix: "版本:", options: ["全部", "1.21.4", "1.21.1", "1.20.4", "1.20.1", "1.19.2", "1.16.5", "1.12.2"] },
+        { key: "f2", prefix: "类型:", options: ["全部", "优化", "冒险", "科技", "魔法", "轻量", "生存"] },
+      ],
+    },
+    rp: {
+      name: "资源包",
+      placeholder: "搜索资源包",
+      filters: [
+        { key: "f0", prefix: "来源:", options: ["全部", "Modrinth", "CurseForge"] },
+        { key: "f1", prefix: "版本:", options: ["全部", "1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.2"] },
+        { key: "f2", prefix: "类型:", options: ["全部", "原版风格", "写实", "简约", "界面", "实体", "方框", "汉化"] },
+      ],
+    },
+    shader: {
+      name: "光影",
+      placeholder: "搜索光影",
+      filters: [
+        { key: "f0", prefix: "来源:", options: ["全部", "Modrinth", "CurseForge"] },
+        { key: "f1", prefix: "版本:", options: ["全部", "1.21.4", "1.21.1", "1.20.4", "1.20.1", "1.19.2", "1.18.2"] },
+        { key: "f2", prefix: "类型:", options: ["全部", "原版风格", "奇幻", "半写实", "卡通"] },
+      ],
+    },
+  };
+
+  const RES_SORT_LABELS = {
+    downloads: "下载量",
+    follows: "收藏数",
+    modified: "最近更新",
+    name: "名称",
+  };
+
+  const RES_PAGE_SIZES = {
+    mod: 6,
+    pack: 6,
+    rp: 8,
+    shader: 4,
+  };
+
+  const DOWNLOAD_RESOURCES = {
+    mod: [
+      { id: "P7dR8mSH", title: "Fabric API", author: "modmuss50", sources: ["Modrinth", "CurseForge"], desc: "Fabric 生态核心前置库，为大多数 Fabric 模组提供通用挂钩与兼容接口。", dl: 297449262, follows: 38328, modified: "2026-12-07", icon: "https://cdn.modrinth.com/data/P7dR8mSH/icon.png", loaders: ["Fabric"], cats: ["前置库"], versions: ["1.21.5", "1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.2"], env: "客户端 / 服务端", builds: [{ ver: "0.119.2+1.21.4", mc: "1.21.4", loader: "Fabric", date: "2026-12-07" }, { ver: "0.116.1+1.21.1", mc: "1.21.1", loader: "Fabric", date: "2026-11-18" }, { ver: "0.92.5+1.20.1", mc: "1.20.1", loader: "Fabric", date: "2026-09-02" }] },
+      { id: "AANobbMI", title: "Sodium", author: "jellysquid3", sources: ["Modrinth", "CurseForge"], desc: "高性能渲染引擎替代方案，大幅提升帧率并修复原版渲染卡顿问题。", dl: 261367075, follows: 43396, modified: "2026-12-08", icon: "https://cdn.modrinth.com/data/AANobbMI/295862f4724dc3f78df3447ad6072b2dcd3ef0c9_96.webp", loaders: ["Fabric", "NeoForge", "Quilt"], cats: ["优化"], versions: ["1.21.5", "1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.2"], env: "仅客户端", builds: [{ ver: "0.6.5+mc1.21.4", mc: "1.21.4", loader: "Fabric", date: "2026-12-08" }, { ver: "0.6.5+mc1.21.4-nf", mc: "1.21.4", loader: "NeoForge", date: "2026-12-08" }, { ver: "0.6.3+mc1.21.1", mc: "1.21.1", loader: "Fabric", date: "2026-11-04" }, { ver: "0.5.11+mc1.20.1", mc: "1.20.1", loader: "Fabric", date: "2025-10-12" }] },
+      { id: "YL57xq9U", title: "Iris Shaders", author: "coderbot", sources: ["Modrinth", "CurseForge"], desc: "现代光影加载器，完美兼容 Sodium 并支持 OptiFine 格式光影包。", dl: 200547852, follows: 31191, modified: "2026-12-05", icon: "https://cdn.modrinth.com/data/YL57xq9U/18d0e7f076d3d6ed5bedd472b853909aac5da202_96.webp", loaders: ["Fabric", "NeoForge", "Quilt"], cats: ["优化", "装饰"], versions: ["1.21.5", "1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.2"], env: "仅客户端", builds: [{ ver: "1.8.8+mc1.21.4", mc: "1.21.4", loader: "Fabric", date: "2026-12-05" }, { ver: "1.8.6+mc1.21.1", mc: "1.21.1", loader: "NeoForge", date: "2026-11-11" }, { ver: "1.7.5+mc1.20.1", mc: "1.20.1", loader: "Fabric", date: "2025-09-20" }] },
+      { id: "NNAgCjsB", title: "Entity Culling", author: "tr7zw", sources: ["Modrinth", "CurseForge"], desc: "通过异步射线追踪跳过视野外被遮挡的实体与方块实体，减轻 CPU 负担。", dl: 196709439, follows: 18534, modified: "2026-11-22", icon: "https://cdn.modrinth.com/data/NNAgCjsB/7873452d6cede4daed12da3d7d8c193ab88b4fd6_96.webp", loaders: ["Fabric", "NeoForge", "Forge", "Quilt"], cats: ["优化"], versions: ["1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.2"], env: "仅客户端", builds: [{ ver: "1.7.3-mc1.21.4", mc: "1.21.4", loader: "Fabric", date: "2026-11-22" }, { ver: "1.7.2-mc1.21.1", mc: "1.21.1", loader: "NeoForge", date: "2026-10-15" }, { ver: "1.6.7-mc1.20.1", mc: "1.20.1", loader: "Forge", date: "2025-08-30" }] },
+      { id: "9s6osm5g", title: "Cloth Config API", author: "shedaniel", sources: ["Modrinth", "CurseForge"], desc: "通用模组配置界面库，为众多模组提供统一的配置面板与数据序列化。", dl: 192279461, follows: 17314, modified: "2026-11-25", icon: "https://cdn.modrinth.com/data/9s6osm5g/ed8a2316cbb6f4fc5f510e8e13a59a85cbbbff4d_96.webp", loaders: ["Fabric", "NeoForge", "Forge"], cats: ["前置库"], versions: ["1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.2"], env: "客户端 / 服务端", builds: [{ ver: "17.0.144+fabric", mc: "1.21.4", loader: "Fabric", date: "2026-11-25" }, { ver: "15.0.140+neoforge", mc: "1.21.1", loader: "NeoForge", date: "2026-10-08" }] },
+      { id: "uXXizFIs", title: "FerriteCore", author: "malte0811", sources: ["Modrinth", "CurseForge"], desc: "显著降低方块状态与模型缓存的内存占用，大型整合包必备优化。", dl: 173339713, follows: 17215, modified: "2026-03-24", icon: "https://cdn.modrinth.com/data/uXXizFIs/222a126f26f8f9ae1eb339f3b767677f18bff31f_96.webp", loaders: ["Fabric", "NeoForge", "Forge", "Quilt"], cats: ["优化", "实用"], versions: ["1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.2"], env: "客户端 / 服务端", builds: [{ ver: "7.1.1-fabric", mc: "1.21.4", loader: "Fabric", date: "2026-03-24" }, { ver: "7.0.2-neoforge", mc: "1.21.1", loader: "NeoForge", date: "2025-12-10" }] },
+      { id: "mOgUt4GM", title: "Mod Menu", author: "Prospector", sources: ["Modrinth"], desc: "在游戏主菜单中添加模组列表入口，方便查看已装模组与打开设置。", dl: 166900314, follows: 28555, modified: "2026-12-06", icon: "https://cdn.modrinth.com/data/mOgUt4GM/5a20ed1450a0e1e79a1fe04e61bb4e5878bf1d20.png", loaders: ["Fabric", "Quilt"], cats: ["实用"], versions: ["1.21.5", "1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1"], env: "仅客户端", builds: [{ ver: "13.0.3", mc: "1.21.4", loader: "Fabric", date: "2026-12-06" }, { ver: "11.0.3", mc: "1.21.1", loader: "Fabric", date: "2026-06-14" }] },
+      { id: "gvQqBUqZ", title: "Lithium", author: "jellysquid3", sources: ["Modrinth"], desc: "不改变原版机制的服务端与物理逻辑优化模组，提升 TPS 与区块加载速度。", dl: 149406285, follows: 24616, modified: "2026-12-06", icon: "https://cdn.modrinth.com/data/gvQqBUqZ/bcc8686c13af0143adf4285d741256af824f70b7_96.webp", loaders: ["Fabric", "NeoForge", "Quilt"], cats: ["优化"], versions: ["1.21.5", "1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.2"], env: "客户端 / 服务端", builds: [{ ver: "mc1.21.4-0.14.8", mc: "1.21.4", loader: "Fabric", date: "2026-12-06" }, { ver: "mc1.21.1-0.14.6", mc: "1.21.1", loader: "NeoForge", date: "2026-10-19" }] },
+      { id: "1bokaNcj", title: "Xaero's Minimap", author: "thexaero", sources: ["Modrinth", "CurseForge"], desc: "清爽的实时小地图，支持实体雷达、路径点与地形高度显示。", dl: 123713003, follows: 19750, modified: "2026-10-25", icon: "https://cdn.modrinth.com/data/1bokaNcj/354080f65407e49f486fcf9c4580e82c45ae63b8_96.webp", loaders: ["Fabric", "NeoForge", "Forge", "Quilt"], cats: ["冒险", "实用"], versions: ["1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.2"], env: "客户端（服务端可选）", builds: [{ ver: "25.1.0_Fabric_1.21.4", mc: "1.21.4", loader: "Fabric", date: "2026-10-25" }, { ver: "25.1.0_NeoForge_1.21.1", mc: "1.21.1", loader: "NeoForge", date: "2026-10-25" }] },
+      { id: "EsAfCjCV", title: "AppleSkin", author: "squeek502", sources: ["Modrinth", "CurseForge"], desc: "在饥饿条上直观显示饱和度、消耗预览以及手持食物的回复量。", dl: 102254138, follows: 19059, modified: "2026-09-17", icon: "https://cdn.modrinth.com/data/EsAfCjCV/icon.png", loaders: ["Fabric", "NeoForge", "Forge", "Quilt"], cats: ["食物", "实用"], versions: ["1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.2"], env: "客户端 / 服务端", builds: [{ ver: "3.0.6+mc1.21.4", mc: "1.21.4", loader: "Fabric", date: "2026-09-17" }, { ver: "3.0.5+mc1.21.1", mc: "1.21.1", loader: "NeoForge", date: "2026-07-02" }] },
+      { id: "OhduvhIc", title: "VeinMiner", author: "Miraculixx", sources: ["Modrinth"], desc: "按住快捷键一次性连锁开采整条矿脉或伐倒整棵树木，省去重复操作。", dl: 111285306, follows: 7279, modified: "2026-12-01", icon: "https://cdn.modrinth.com/data/OhduvhIc/5ea1f538e66ee4d4e5e571ad952cba0e06e0bd5c.png", loaders: ["Fabric", "NeoForge", "Forge", "Quilt"], cats: ["科技", "实用"], versions: ["1.21.4", "1.21.1", "1.20.4", "1.20.1"], env: "服务端 / 客户端", builds: [{ ver: "2.3.1+1.21.4", mc: "1.21.4", loader: "Fabric", date: "2026-12-01" }, { ver: "2.2.8+1.21.1", mc: "1.21.1", loader: "NeoForge", date: "2026-08-29" }] },
+      { id: "MPCX6s5C", title: "Not Enough Animations", author: "tr7zw", sources: ["Modrinth", "CurseForge"], desc: "把第一人称吃东西、挥图、划船等动作同步到第三人称视角。", dl: 97198556, follows: 9407, modified: "2026-11-01", icon: "https://cdn.modrinth.com/data/MPCX6s5C/b97fd5f7a893165052408b747286d6eb38d57abb_96.webp", loaders: ["Fabric", "NeoForge", "Forge"], cats: ["装饰", "冒险"], versions: ["1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.2"], env: "仅客户端", builds: [{ ver: "1.9.2-mc1.21.4", mc: "1.21.4", loader: "Fabric", date: "2026-11-01" }, { ver: "1.9.0-mc1.20.1", mc: "1.20.1", loader: "Forge", date: "2026-09-14" }] },
+    ],
+    pack: [
+      { id: "1KVo5zza", title: "Fabulously Optimized", author: "robotkoer", sources: ["Modrinth", "CurseForge"], desc: "性能优先的轻量优化整合，开箱即用光影、缩放与动态光源。", dl: 38240120, follows: 14920, modified: "2026-12-08", icon: "https://cdn.modrinth.com/data/1KVo5zza/icon.png", cover: "linear-gradient(135deg, #2fb35a 0%, #2b6f63 100%)", loaders: ["Fabric"], cats: ["优化", "轻量"], versions: ["1.21.4", "1.21.1", "1.20.4", "1.20.1", "1.19.2"], env: "新实例安装", builds: [{ ver: "6.4.0", mc: "1.21.4", loader: "Fabric", date: "2026-12-08" }, { ver: "6.1.2", mc: "1.21.1", loader: "Fabric", date: "2026-10-02" }, { ver: "5.11.4", mc: "1.20.1", loader: "Fabric", date: "2025-11-18" }] },
+      { id: "atm10", title: "All the Mods 10", author: "ATMTeam", sources: ["CurseForge"], desc: "大型综合整合包，汇集数百个科技、魔法与探索模组及完整进度。", dl: 24890500, follows: 11240, modified: "2026-12-04", icon: "./assets/block_diamond.png", cover: "linear-gradient(135deg, #8b46d6 0%, #7d2f5d 100%)", loaders: ["NeoForge"], cats: ["科技", "魔法", "冒险"], versions: ["1.21.1"], env: "新实例安装", builds: [{ ver: "2.38", mc: "1.21.1", loader: "NeoForge", date: "2026-12-04" }, { ver: "2.32", mc: "1.21.1", loader: "NeoForge", date: "2026-11-01" }] },
+      { id: "better-mc-fab", title: "Better MC [FABRIC]", author: "LunaPixelStudios", sources: ["Modrinth", "CurseForge"], desc: "在原版基础上平衡扩展的探索整合包，新增群系、Boss 与地牢。", dl: 19450300, follows: 9830, modified: "2026-11-28", icon: "./assets/block_emerald.png", cover: "linear-gradient(135deg, #6b389d 0%, #4d2859 100%)", loaders: ["Fabric"], cats: ["冒险", "生存"], versions: ["1.21.1", "1.20.4", "1.20.1", "1.19.2"], env: "新实例安装", builds: [{ ver: "BMC4 v34", mc: "1.21.1", loader: "Fabric", date: "2026-11-28" }, { ver: "BMC2 v29.5", mc: "1.20.1", loader: "Fabric", date: "2026-08-19" }] },
+      { id: "prominence2", title: "Prominence II: Hasturian Era", author: "LunaPixelStudios", sources: ["Modrinth", "CurseForge"], desc: "以 RPG 为核心的冒险整合，含职业天赋树、武器技能与大型副本。", dl: 16210400, follows: 7650, modified: "2026-12-01", icon: "./assets/block_redstone.png", cover: "linear-gradient(135deg, #c25b2d 0%, #7d6721 100%)", loaders: ["Fabric"], cats: ["冒险", "魔法"], versions: ["1.20.1"], env: "新实例安装", builds: [{ ver: "v3.1.8", mc: "1.20.1", loader: "Fabric", date: "2026-12-01" }, { ver: "v3.1.2", mc: "1.20.1", loader: "Fabric", date: "2026-10-11" }] },
+      { id: "cobblemon-pack", title: "Cobblemon Official Modpack", author: "Cobblemon", sources: ["Modrinth"], desc: "官方宝可梦主题轻量化整合包，预装性能优化、小地图与界面增强。", dl: 14730200, follows: 6910, modified: "2026-11-19", icon: "./assets/block_crafting.png", cover: "linear-gradient(135deg, #2b83a8 0%, #3b4f91 100%)", loaders: ["Fabric", "NeoForge"], cats: ["冒险", "轻量"], versions: ["1.21.1", "1.20.1"], env: "新实例安装", builds: [{ ver: "1.6.1-fabric", mc: "1.21.1", loader: "Fabric", date: "2026-11-19" }, { ver: "1.6.1-neoforge", mc: "1.21.1", loader: "NeoForge", date: "2026-11-19" }] },
+      { id: "create-ab", title: "Create: Above and Beyond", author: "simibubi", sources: ["CurseForge"], desc: "围绕机械动力展开的科技冒险，附带完整任务线与工业流水线。", dl: 12840000, follows: 8420, modified: "2025-10-14", icon: "./assets/block_anvil.png", cover: "linear-gradient(135deg, #95c033 0%, #3f7c27 100%)", loaders: ["Forge"], cats: ["科技", "生存"], versions: ["1.16.5"], env: "新实例安装", builds: [{ ver: "1.3.1", mc: "1.16.5", loader: "Forge", date: "2025-10-14" }, { ver: "1.3.0", mc: "1.16.5", loader: "Forge", date: "2024-09-21" }] },
+      { id: "rlcraft", title: "RLCraft", author: "Shivaxi", sources: ["CurseForge"], desc: "高难度硬核生存整合包，新增龙、瘟疫、季节与极端环境挑战。", dl: 24100800, follows: 10540, modified: "2024-11-12", icon: "./assets/block_tnt.png", cover: "linear-gradient(135deg, #b6472c 0%, #6d5521 100%)", loaders: ["Forge"], cats: ["生存", "冒险"], versions: ["1.12.2"], env: "新实例安装", builds: [{ ver: "v2.9.3", mc: "1.12.2", loader: "Forge", date: "2024-11-12" }] },
+      { id: "remarkably-opt", title: "Remarkably Optimized", author: "Qwerty", sources: ["Modrinth"], desc: "专注于极致低配流畅运行与内存控制的精简优化整合包。", dl: 9120800, follows: 4210, modified: "2026-11-26", icon: "./assets/block_glowstone.png", cover: "linear-gradient(135deg, #32946d 0%, #2a5f72 100%)", loaders: ["Fabric", "Quilt"], cats: ["优化", "轻量"], versions: ["1.21.4", "1.21.1", "1.20.4"], env: "新实例安装", builds: [{ ver: "1.12.0", mc: "1.21.4", loader: "Fabric", date: "2026-11-26" }, { ver: "1.11.3", mc: "1.21.1", loader: "Quilt", date: "2026-09-28" }] },
+      { id: "skyblock-enh", title: "All in One: Skyblock", author: "ModpackLab", sources: ["CurseForge"], desc: "节奏紧凑的现代空岛生存整合，从一棵树逐步解锁自动化工厂。", dl: 6480500, follows: 3180, modified: "2026-10-09", icon: "./assets/block_cobble.png", cover: "linear-gradient(135deg, #4f6ba8 0%, #2c4a59 100%)", loaders: ["NeoForge", "Forge"], cats: ["生存", "科技"], versions: ["1.21.1", "1.20.1"], env: "新实例安装", builds: [{ ver: "2.1.4", mc: "1.21.1", loader: "NeoForge", date: "2026-10-09" }, { ver: "1.8.2", mc: "1.20.1", loader: "Forge", date: "2026-05-15" }] },
+      { id: "additive", title: "Additive", author: "intergrav", sources: ["Modrinth"], desc: "紧跟官方版本更新的纯优化整合，兼容全部主流 Fabric 生态。", dl: 5830200, follows: 2940, modified: "2026-12-06", icon: "./assets/block_grass.png", cover: "linear-gradient(135deg, #4da343 0%, #295d38 100%)", loaders: ["Fabric", "Quilt"], cats: ["优化", "轻量"], versions: ["1.21.4", "1.21.1", "1.20.4"], env: "新实例安装", builds: [{ ver: "1.27.3", mc: "1.21.4", loader: "Fabric", date: "2026-12-06" }] },
+      { id: "dawncraft", title: "DawnCraft - Echoes of Legends", author: "bstylia14", sources: ["CurseForge"], desc: "魂系战斗与开放世界任务整合，包含数十位首领与自定义动作。", dl: 8940100, follows: 5620, modified: "2025-12-18", icon: "./assets/block_bookshelf.png", cover: "linear-gradient(135deg, #913f59 0%, #4b3158 100%)", loaders: ["Forge"], cats: ["冒险", "魔法"], versions: ["1.19.2"], env: "新实例安装", builds: [{ ver: "2.0.13", mc: "1.19.2", loader: "Forge", date: "2025-12-18" }] },
+      { id: "vault-hunters", title: "Vault Hunters 3rd Edition", author: "Iskall85", sources: ["CurseForge"], desc: "刷宝地牢与技能流派结合的长期生存整合，支持单人与联机。", dl: 7350400, follows: 4890, modified: "2026-06-02", icon: "./assets/block_diamond.png", cover: "linear-gradient(135deg, #c28e2d 0%, #6d3a3a 100%)", loaders: ["Forge"], cats: ["冒险", "科技"], versions: ["1.20.1", "1.19.2"], env: "新实例安装", builds: [{ ver: "3.16.2", mc: "1.20.1", loader: "Forge", date: "2026-06-02" }] },
+    ],
+    rp: [
+      { id: "50dA9Sha", title: "Fresh Animations", author: "FreshLX", sources: ["Modrinth", "CurseForge"], desc: "让生物拥有宣传片般生动流畅的动态表情与动作，需配合 EMF/ETF 使用。", dl: 53864866, follows: 15123, modified: "2026-11-01", icon: "https://cdn.modrinth.com/data/50dA9Sha/3132c10e9e3c73fde9799720fd3da5561071708c_96.webp", cover: "linear-gradient(135deg, #2fb36c 0%, #245764 100%)", res: "16x", cats: ["实体", "原版风格"], versions: ["1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.2"], env: "资源包", builds: [{ ver: "1.9.3", mc: "1.21.4", loader: "原版", date: "2026-11-01" }, { ver: "1.9.2", mc: "1.21.1", loader: "原版", date: "2026-07-19" }] },
+      { id: "yfDziwn1", title: "Translations for Sodium", author: "robotkoer", sources: ["Modrinth"], desc: "Sodium 设置界面及扩展选项的社区多语言汉化与翻译补全包。", dl: 24094334, follows: 1720, modified: "2026-12-05", icon: "https://cdn.modrinth.com/data/yfDziwn1/907581019df45903df237952ce8d10ac37134cb5_96.webp", cover: "linear-gradient(135deg, #3278b8 0%, #2a3e72 100%)", res: "16x", cats: ["汉化", "界面"], versions: ["1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1"], env: "资源包", builds: [{ ver: "v4.9.1", mc: "1.21.4", loader: "原版", date: "2026-12-05" }] },
+      { id: "uvpymuxq", title: "Better Leaves", author: "Motschen", sources: ["Modrinth", "CurseForge"], desc: "让树叶变得蓬松自然且保持高模组兼容性，对帧率影响极小。", dl: 22353464, follows: 5716, modified: "2026-09-14", icon: "https://cdn.modrinth.com/data/uvpymuxq/fe1a61998ae57dc6ad1a4bb028334c3c3925d22f_96.webp", cover: "linear-gradient(135deg, #4f9e44 0%, #2d6235 100%)", res: "16x", cats: ["方框", "原版风格"], versions: ["1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.2"], env: "资源包", builds: [{ ver: "9.2", mc: "1.21.4", loader: "原版", date: "2026-09-14" }] },
+      { id: "RRxvWKNC", title: "Low On Fire", author: "Haikis", sources: ["Modrinth", "CurseForge"], desc: "降低第一人称着火时的火焰高度，避免遮挡视线，原版友好。", dl: 18390257, follows: 4016, modified: "2026-06-19", icon: "https://cdn.modrinth.com/data/RRxvWKNC/06a7e7691a6da41798c255108a8563d7ffea171d.png", cover: "linear-gradient(135deg, #bf5831 0%, #7d362d 100%)", res: "16x", cats: ["原版风格", "简约"], versions: ["1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1"], env: "资源包", builds: [{ ver: "1.21.4", mc: "1.21.4", loader: "原版", date: "2026-06-19" }] },
+      { id: "faithful-32x", title: "Faithful 32x", author: "Faithful Team", sources: ["Modrinth", "CurseForge"], desc: "经典双倍分辨率高清原版材质，细节翻倍同时保留熟悉画风。", dl: 14120000, follows: 8930, modified: "2026-11-18", icon: "./assets/block_grass.png", cover: "linear-gradient(135deg, #b85d2d 0%, #6f6c27 100%)", res: "32x", cats: ["原版风格", "写实"], versions: ["1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1"], env: "资源包", builds: [{ ver: "1.21.4-R2", mc: "1.21.4", loader: "原版", date: "2026-11-18" }] },
+      { id: "2YyNMled", title: "Dramatic Skys", author: "thebaum64", sources: ["Modrinth", "CurseForge"], desc: "为昼夜与天气替换高清云层与真实感星空贴图，氛围提升明显。", dl: 11805823, follows: 3888, modified: "2026-09-18", icon: "https://cdn.modrinth.com/data/2YyNMled/75af81c8e31ad9b2848bff6fc40c9d7232f3c3b0_96.webp", cover: "linear-gradient(135deg, #326b9a 0%, #4b387d 100%)", res: "128x+", cats: ["写实", "方框"], versions: ["1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1"], env: "资源包", builds: [{ ver: "1.5.3.34", mc: "1.21.4", loader: "原版", date: "2026-09-18" }] },
+      { id: "oL18adaQ", title: "New Glowing Ores", author: "GridExpert", sources: ["CurseForge"], desc: "给所有矿石添加发光描边，在昏暗洞穴中一眼即可分辨。", dl: 9060767, follows: 4046, modified: "2024-10-23", icon: "https://cdn.modrinth.com/data/oL18adaQ/2bb2608c4f8c4801cbbdd3c60673b3c2228c5027.png", cover: "linear-gradient(135deg, #563e9e 0%, #2d4c85 100%)", res: "32x", cats: ["方框", "原版风格"], versions: ["1.21.4", "1.21.1", "1.20.4", "1.20.1"], env: "资源包", builds: [{ ver: "1.21.1-v2", mc: "1.21.1", loader: "原版", date: "2024-10-23" }] },
+      { id: "6SLU7tS5", title: "Default Dark Mode", author: "nebulr", sources: ["Modrinth", "CurseForge"], desc: "干净护眼的深色风格原版 UI 界面贴图，兼容主流模组界面。", dl: 8650134, follows: 4227, modified: "2026-09-19", icon: "https://cdn.modrinth.com/data/6SLU7tS5/f90001e4ebed860e7ae913f34c85d745f516a89b.png", cover: "linear-gradient(135deg, #3e455c 0%, #232837 100%)", res: "16x", cats: ["界面", "简约"], versions: ["1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1"], env: "资源包", builds: [{ ver: "1.21.4-v1", mc: "1.21.4", loader: "原版", date: "2026-09-19" }] },
+      { id: "rox3U8B6", title: "Bare Bones", author: "RobotPants", sources: ["Modrinth", "CurseForge"], desc: "还原官方宣传片质感，极简色块搭配明快线条。", dl: 8197621, follows: 3443, modified: "2025-12-20", icon: "https://cdn.modrinth.com/data/rox3U8B6/b502bd8b2a6048f635230da8e8a66eeb4383874b_96.webp", cover: "linear-gradient(135deg, #a8377c 0%, #5c2e6b 100%)", res: "16x", cats: ["简约", "方框"], versions: ["1.21.4", "1.21.1", "1.20.4", "1.20.1"], env: "资源包", builds: [{ ver: "1.10.2", mc: "1.21.4", loader: "原版", date: "2025-12-20" }] },
+      { id: "r4GILswZ", title: "Faithful 64x", author: "Faithful Team", sources: ["Modrinth", "CurseForge"], desc: "保持原版韵味的四倍高清分辨率材质包，细节更加细腻锐利。", dl: 7900740, follows: 2300, modified: "2026-09-15", icon: "https://cdn.modrinth.com/data/r4GILswZ/9ff7d3c66d6a263c158c2ef034b0361fdfbf354b.png", cover: "linear-gradient(135deg, #b8662d 0%, #8b5b2a 100%)", res: "64x", cats: ["原版风格", "写实"], versions: ["1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1"], env: "资源包", builds: [{ ver: "1.21.4-R1", mc: "1.21.4", loader: "原版", date: "2026-09-15" }] },
+      { id: "sphax-bd", title: "Sphax PureBDcraft", author: "Sphax", sources: ["CurseForge"], desc: "极具辨识度的漫画五边形风格高清材质，支持大量热门模组。", dl: 3920500, follows: 2980, modified: "2026-04-08", icon: "./assets/block_glowstone.png", cover: "linear-gradient(135deg, #a64a28 0%, #7d7425 100%)", res: "64x", cats: ["写实", "方框"], versions: ["1.21.1", "1.20.4", "1.20.1"], env: "资源包", builds: [{ ver: "BD128-1.21", mc: "1.21.1", loader: "原版", date: "2026-04-08" }] },
+      { id: "john-smith", title: "John Smith Legacy", author: "JohnSmith", sources: ["CurseForge"], desc: "沉稳复古的中世纪奇幻写实材质包，适合城堡与村庄建筑。", dl: 2710400, follows: 2150, modified: "2026-07-12", icon: "./assets/block_cobble.png", cover: "linear-gradient(135deg, #5d329e 0%, #44276e 100%)", res: "32x", cats: ["写实", "原版风格"], versions: ["1.21.1", "1.20.4", "1.20.1", "1.19.2"], env: "资源包", builds: [{ ver: "v1.21.1", mc: "1.21.1", loader: "原版", date: "2026-07-12" }] },
+      { id: "mizunos-16", title: "Mizunos 16 Craft", author: "Mizuno", sources: ["CurseForge"], desc: "温柔治愈的日系手绘建筑材质包，内饰细节丰富耐看。", dl: 2140900, follows: 3420, modified: "2026-08-22", icon: "./assets/block_bookshelf.png", cover: "linear-gradient(135deg, #a84d32 0%, #6d552b 100%)", res: "16x", cats: ["原版风格", "方框"], versions: ["1.21.1", "1.20.4", "1.20.1"], env: "资源包", builds: [{ ver: "1.21.1_r1", mc: "1.21.1", loader: "原版", date: "2026-08-22" }] },
+      { id: "stay-true", title: "Stay True", author: "Stay True", sources: ["CurseForge"], desc: "在完全忠于原版的基础上丰富植被变化、方块随机纹理与色彩。", dl: 1930600, follows: 4610, modified: "2026-05-14", icon: "./assets/block_emerald.png", cover: "linear-gradient(135deg, #27809e 0%, #264878 100%)", res: "16x", cats: ["原版风格", "方框"], versions: ["1.20.4", "1.20.1", "1.19.2"], env: "资源包", builds: [{ ver: "1.20.4-v1", mc: "1.20.4", loader: "原版", date: "2026-05-14" }] },
+      { id: "vanilla-tweaks", title: "Vanilla Tweaks", author: "VT Team", sources: ["Modrinth"], desc: "按需定制的小巧实用原版改良合集，涵盖界面、音效与方块细节。", dl: 1620300, follows: 3110, modified: "2026-11-30", icon: "./assets/block_crafting.png", cover: "linear-gradient(135deg, #64399d 0%, #4b3175 100%)", res: "16x", cats: ["简约", "界面"], versions: ["1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1"], env: "资源包", builds: [{ ver: "1.21.4-pack", mc: "1.21.4", loader: "原版", date: "2026-11-30" }] },
+      { id: "mandala-gui", title: "Mandala's GUI Dark", author: "cesarzorak", sources: ["Modrinth", "CurseForge"], desc: "精致复古暗金纹样深色界面材质，赋予背包与菜单更强仪式感。", dl: 1290400, follows: 1840, modified: "2026-10-03", icon: "./assets/block_anvil.png", cover: "linear-gradient(135deg, #5d4558 0%, #2e293d 100%)", res: "16x", cats: ["界面", "简约"], versions: ["1.21.4", "1.21.1", "1.20.1"], env: "资源包", builds: [{ ver: "v2.5", mc: "1.21.4", loader: "原版", date: "2026-10-03" }] },
+    ],
+    shader: [
+      { id: "HVnmMxH1", title: "Complementary Reimagined", author: "EminGT", sources: ["Modrinth", "CurseForge"], desc: "自然柔和的光照与水面，保留方块云美学并兼顾画质与性能。", dl: 75261204, follows: 11831, modified: "2026-12-03", icon: "https://cdn.modrinth.com/data/HVnmMxH1/79cb7c8123bbc54945305b2ebad6b8881efdf5f8_96.webp", cover: "linear-gradient(180deg, #86cf28 0%, #438b2e 55%, #16301b 100%)", tier: "中等", loadLevel: 2, loadLabel: "中负载", style: "原版风格", loaders: ["Iris", "OptiFine"], versions: ["1.21.4", "1.21.1", "1.20.4", "1.20.1", "1.19.2", "1.18.2"], env: "光影包", builds: [{ ver: "r5.3", mc: "1.21.4", loader: "Iris / OptiFine", date: "2026-12-03" }, { ver: "r5.2.2", mc: "1.21.1", loader: "Iris / OptiFine", date: "2026-08-14" }] },
+      { id: "R6NEzAwj", title: "Complementary Unbound", author: "EminGT", sources: ["Modrinth", "CurseForge"], desc: "偏向真实云层与动态水面渲染的变体版本，整体氛围通透大气。", dl: 49284282, follows: 6270, modified: "2026-12-03", icon: "https://cdn.modrinth.com/data/R6NEzAwj/c85ce4049aac76360d2cd24fd9a7003de01ef312_96.webp", cover: "linear-gradient(180deg, #e09c46 0%, #8c4d3e 58%, #22172a 100%)", tier: "高画质", loadLevel: 3, loadLabel: "高负载", style: "半写实", loaders: ["Iris", "OptiFine"], versions: ["1.21.4", "1.21.1", "1.20.4", "1.20.1", "1.19.2", "1.18.2"], env: "光影包", builds: [{ ver: "r5.3", mc: "1.21.4", loader: "Iris / OptiFine", date: "2026-12-03" }] },
+      { id: "Q1vvjJYV", title: "BSL Shaders", author: "capttatsu", sources: ["Modrinth", "CurseForge"], desc: "经典全能光影，云层、体积光与泛光细节均可自由微调。", dl: 32853116, follows: 6457, modified: "2026-09-21", icon: "https://cdn.modrinth.com/data/Q1vvjJYV/2a611a3cb434fb52fb81fa5dace13c5d8b67e55d_96.webp", cover: "linear-gradient(180deg, #279fe6 0%, #1d5ba8 55%, #0d1d40 100%)", tier: "轻量", loadLevel: 2, loadLabel: "中负载", style: "卡通", loaders: ["Iris", "OptiFine"], versions: ["1.21.4", "1.21.1", "1.20.4", "1.20.1", "1.19.2", "1.18.2"], env: "光影包", builds: [{ ver: "v8.4", mc: "1.21.4", loader: "Iris / OptiFine", date: "2026-09-21" }] },
+      { id: "lLqFfGNs", title: "Photon Shaders", author: "sixthsurge", sources: ["Modrinth"], desc: "专为日常游玩打造的半写实光影，体积雾与天空散射过渡自然。", dl: 30119593, follows: 4555, modified: "2026-10-19", icon: "https://cdn.modrinth.com/data/lLqFfGNs/39cb5f12e7dcc68d6cb666f225fcb2b801dd70fb_96.webp", cover: "linear-gradient(180deg, #c2d629 0%, #5a8e27 56%, #182b18 100%)", tier: "中等", loadLevel: 2, loadLabel: "中负载", style: "半写实", loaders: ["Iris"], versions: ["1.21.4", "1.21.1", "1.20.4", "1.20.1", "1.19.2"], env: "光影包", builds: [{ ver: "v1.1", mc: "1.21.4", loader: "Iris", date: "2026-10-19" }] },
+      { id: "EpQFjzrQ", title: "Solas Shader", author: "Septonious", sources: ["Modrinth", "CurseForge"], desc: "现代奇幻风格光影，拥有彩色光源、极光夜空与绚丽黄昏色调。", dl: 19421465, follows: 3662, modified: "2026-11-02", icon: "https://cdn.modrinth.com/data/EpQFjzrQ/e3efc6ba7a63f9e1cf473a794d0224a6daf243c7_96.webp", cover: "linear-gradient(180deg, #32a88a 0%, #245e78 55%, #122138 100%)", tier: "高画质", loadLevel: 3, loadLabel: "高负载", style: "奇幻", loaders: ["Iris", "OptiFine"], versions: ["1.21.4", "1.21.1", "1.20.4", "1.20.1", "1.19.2"], env: "光影包", builds: [{ ver: "v2.8", mc: "1.21.4", loader: "Iris / OptiFine", date: "2026-11-02" }] },
+      { id: "izsIPI7a", title: "MakeUp Ultra Fast", author: "javiergcp", sources: ["Modrinth", "CurseForge"], desc: "极致画质性能比，核显与轻薄本也能流畅开启阴影与水面波动。", dl: 14908812, follows: 2510, modified: "2026-11-28", icon: "https://cdn.modrinth.com/data/izsIPI7a/a08432baa86b8ffd58c08f4b3a001ef976ff764d_96.webp", cover: "linear-gradient(180deg, #8b47c9 0%, #562b91 56%, #1f1436 100%)", tier: "极低配", loadLevel: 1, loadLabel: "低负载", style: "半写实", loaders: ["Iris", "OptiFine"], versions: ["1.21.4", "1.21.1", "1.20.4", "1.20.1", "1.19.2", "1.18.2"], env: "光影包", builds: [{ ver: "9.1e", mc: "1.21.4", loader: "Iris / OptiFine", date: "2026-11-28" }] },
+      { id: "kmwfVOoi", title: "Rethinking Voxels", author: "gri573", sources: ["Modrinth"], desc: "体素光追风格光影，支持锐利方块阴影与真实彩色光照传播。", dl: 14020806, follows: 4451, modified: "2025-06-19", icon: "https://cdn.modrinth.com/data/kmwfVOoi/fc89eadad417dd376b14c3b31e1a2b87acaca034_96.webp", cover: "linear-gradient(180deg, #c95f4a 0%, #7d2e5c 56%, #24132a 100%)", tier: "截图级", loadLevel: 3, loadLabel: "高负载", style: "奇幻", loaders: ["Iris", "OptiFine"], versions: ["1.20.4", "1.20.1", "1.19.2"], env: "光影包", builds: [{ ver: "r0.1-beta8", mc: "1.20.1", loader: "Iris / OptiFine", date: "2025-06-19" }] },
+      { id: "BUxf36AP", title: "Mellow", author: "TheCMK", sources: ["CurseForge"], desc: "宛如水彩画般的柔和低开销光影，适合长时间生存游玩。", dl: 8600440, follows: 1484, modified: "2026-10-31", icon: "https://cdn.modrinth.com/data/BUxf36AP/b2cc2e9b97e5e0c4c7fcd89b7e295f29a29b9c6d_96.webp", cover: "linear-gradient(180deg, #e07d9b 0%, #8e4c78 58%, #261830 100%)", tier: "极低配", loadLevel: 1, loadLabel: "低负载", style: "卡通", loaders: ["Iris", "OptiFine"], versions: ["1.21.4", "1.21.1", "1.20.4", "1.20.1", "1.19.2"], env: "光影包", builds: [{ ver: "1.4.2", mc: "1.21.4", loader: "Iris / OptiFine", date: "2026-10-31" }] },
+    ],
+  };
+
+  function formatCompactCount(n) {
+    if (n >= 100000000) return `${(n / 100000000).toFixed(1)}亿`;
+    if (n >= 10000) return `${Math.round(n / 1000) / 10}万`;
+    return String(n);
+  }
+
+  function formatCardDownloads(n) {
+    if (n >= 1000000) {
+      const m = n / 1000000;
+      return `${m >= 10 ? m.toFixed(1).replace(/\.0$/, "") : m.toFixed(1)}M`;
+    }
+    if (n >= 1000) return `${Math.round(n / 1000)}K`;
+    return String(n);
+  }
+
+  function buildPaginationItems(current, total) {
+    if (total <= 7) {
+      return Array.from({ length: total }, (_, i) => i + 1);
+    }
+    const items = [1];
+    if (current > 3) items.push("…");
+    const start = Math.max(2, current - 1);
+    const end = Math.min(total - 1, current + 1);
+    for (let i = start; i <= end; i += 1) items.push(i);
+    if (current < total - 2) items.push("…");
+    items.push(total);
+    return items;
+  }
+
+  function renderResPagination(category, totalItems) {
+    if (!dlResPagination) return;
+    const fs = state.dlRes[category];
+    const pageSize = RES_PAGE_SIZES[category] || 6;
+    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+    if (totalItems === 0 || totalPages <= 1) {
+      dlResPagination.hidden = true;
+      dlResPagination.replaceChildren();
+      return;
+    }
+    fs.page = Math.min(Math.max(1, fs.page || 1), totalPages);
+    const items = buildPaginationItems(fs.page, totalPages);
+    const parts = [
+      `<button type="button" class="dl-page-btn" data-page="${fs.page - 1}" aria-label="上一页"${fs.page <= 1 ? " disabled" : ""}>‹</button>`,
+    ];
+    for (const p of items) {
+      if (p === "…") {
+        parts.push(`<span class="dl-page-ellipsis" aria-hidden="true">…</span>`);
+      } else {
+        parts.push(`<button type="button" class="dl-page-btn" data-page="${p}"${p === fs.page ? ' aria-current="page"' : ""}>${p}</button>`);
+      }
+    }
+    parts.push(`<button type="button" class="dl-page-btn" data-page="${fs.page + 1}" aria-label="下一页"${fs.page >= totalPages ? " disabled" : ""}>›</button>`);
+    dlResPagination.innerHTML = parts.join("");
+    dlResPagination.hidden = false;
+  }
+
+  function getAllInstancesFlat() {
+    const out = [];
+    for (const key of Object.keys(state.folders)) {
+      for (const item of state.folders[key].items) {
+        out.push(item);
+      }
+    }
+    return out;
+  }
+
+  function getTargetInstance() {
+    const all = getAllInstancesFlat();
+    if (all.length === 0) return null;
+    return all.find((x) => x.id === state.dlTargetInstId)
+      || currentFolder().items.find((x) => x.isCurrent)
+      || all[0];
+  }
+
+  function getResTagClass(label) {
+    const low = String(label).toLowerCase();
+    if (low === "fabric") return "dl-res-tag--fabric";
+    if (low === "neoforge") return "dl-res-tag--neoforge";
+    if (low === "forge") return "dl-res-tag--forge";
+    if (low === "quilt") return "dl-res-tag--quilt";
+    return "";
+  }
+
+  function buildResourceTagsHtml(category, item) {
+    const tags = [];
+    if (category === "mod" || category === "pack") {
+      for (const l of (item.loaders || []).slice(0, 2)) {
+        tags.push({ text: l, cls: getResTagClass(l) });
+      }
+      if (item.cats?.[0]) tags.push({ text: item.cats[0], cls: "" });
+    } else if (category === "rp") {
+      if (item.res) tags.push({ text: item.res, cls: "dl-res-tag--accent" });
+      if (item.cats?.[0]) tags.push({ text: item.cats[0], cls: "" });
+    } else if (category === "shader") {
+      if (item.tier) tags.push({ text: item.tier, cls: "dl-res-tag--accent" });
+      if (item.style) tags.push({ text: item.style, cls: "" });
+    }
+    return tags.map((t) => `<span class="dl-res-tag ${t.cls}">${escapeHtml(t.text)}</span>`).join("");
+  }
+
+  function getFilteredResources(category) {
+    const fs = state.dlRes[category];
+    const q = fs.search.trim().toLowerCase();
+    const list = (DOWNLOAD_RESOURCES[category] || []).filter((item) => {
+      if (q && !`${item.title} ${item.author} ${item.desc}`.toLowerCase().includes(q)) return false;
+      if (fs.f0 !== "全部" && !(item.sources || []).includes(fs.f0)) return false;
+      if (fs.f1 !== "全部" && !(item.versions || []).includes(fs.f1)) return false;
+      if (fs.f2 !== "全部") {
+        if (category === "shader") {
+          if (item.style !== fs.f2) return false;
+        } else if (!(item.cats || []).includes(fs.f2)) {
+          return false;
+        }
+      }
+      return true;
+    });
+
+    return list.sort((a, b) => {
+      if (fs.sort === "follows") return b.follows - a.follows;
+      if (fs.sort === "modified") return b.modified.localeCompare(a.modified);
+      if (fs.sort === "name") return a.title.localeCompare(b.title, "en", { sensitivity: "base" });
+      return b.dl - a.dl;
+    });
+  }
+
+  function makeFallbackInitial(title) {
+    const clean = String(title || "?").replace(/^\[.*?\]\s*/, "").trim();
+    return (clean[0] || "?").toUpperCase();
+  }
+
+  function attachIconFallbackHandler(container) {
+    if (!container) return;
+    container.addEventListener("error", (e) => {
+      const img = e.target;
+      if (!(img instanceof HTMLImageElement) || !img.dataset.fallback) return;
+      const span = document.createElement("span");
+      span.className = "dl-res-icon-fallback";
+      span.textContent = img.dataset.fallback;
+      span.setAttribute("aria-hidden", "true");
+      img.replaceWith(span);
+    }, true);
+  }
+
+  function renderDownloadResources(category) {
+    const meta = RES_CATEGORY_META[category];
+    const fs = state.dlRes[category];
+    if (!meta || !fs || !dlResList) return;
+
+    dlResSearchInput.placeholder = meta.placeholder;
+    if (dlResSearchInput.value !== fs.search) dlResSearchInput.value = fs.search;
+    dlResSearchClearBtn.classList.toggle("is-visible", fs.search.length > 0);
+
+    const sortText = RES_SORT_LABELS[fs.sort] || "下载量";
+    dlResSortLabel.textContent = sortText;
+    for (const b of $$("#dlResSortPopover [data-res-sort]")) {
+      b.setAttribute("aria-current", String(b.dataset.resSort === fs.sort));
+    }
+
+    const hasActiveCondition = fs.search.trim().length > 0 || fs.f0 !== "全部" || fs.f1 !== "全部" || fs.f2 !== "全部";
+    dlResRailResetBtn?.setAttribute("aria-disabled", String(!hasActiveCondition));
+
+    meta.filters.forEach((f, idx) => {
+      const btn = dlResFilterBtns[idx];
+      const prefix = dlResFilterPrefixes[idx];
+      const label = dlResFilterLabels[idx];
+      if (!btn || !prefix || !label) return;
+      const val = fs[f.key];
+      prefix.textContent = f.prefix;
+      label.textContent = val;
+      btn.dataset.active = String(val !== "全部");
+    });
+
+    const filtered = getFilteredResources(category);
+    const pageSize = RES_PAGE_SIZES[category] || 6;
+    const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+    fs.page = Math.min(Math.max(1, fs.page || 1), totalPages);
+    const pageStart = (fs.page - 1) * pageSize;
+    const pageItems = filtered.slice(pageStart, pageStart + pageSize);
+
+    dlResList.replaceChildren();
+    dlResList.className = category === "mod" ? "dl-version-list" : `dl-res-list--${category}`;
+    dlResListCard.hidden = filtered.length === 0;
+    dlResEmptyBox.hidden = filtered.length > 0;
+    renderResPagination(category, filtered.length);
+    if (filtered.length === 0) {
+      dlResEmptyText.textContent = fs.search.trim()
+        ? `没有和「${fs.search.trim()}」匹配的${meta.name}`
+        : `当前筛选下没有匹配的${meta.name}`;
+      return;
+    }
+
+    if (category === "mod") {
+      for (const item of pageItems) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "dl-row dl-res-row";
+        btn.dataset.resId = item.id;
+        const fb = makeFallbackInitial(item.title);
+        btn.innerHTML = `
+          <div class="dl-res-icon-tile">
+            <img src="${escapeAttr(item.icon)}" data-fallback="${escapeAttr(fb)}" alt="" loading="lazy">
+          </div>
+          <div class="dl-res-info">
+            <div class="dl-res-top">
+              <span class="dl-res-title" title="${escapeAttr(item.title)}">${escapeHtml(item.title)}</span>
+              <span class="dl-res-tags">${buildResourceTagsHtml(category, item)}</span>
+            </div>
+            <div class="dl-res-desc" title="${escapeAttr(item.desc)}">${escapeHtml(item.desc)}</div>
+          </div>
+          <div class="dl-res-meta">
+            <span class="dl-res-dl-stat">${formatCompactCount(item.dl)} 下载</span>
+            <span class="dl-res-date-stat">${escapeHtml(item.modified)}</span>
+          </div>
+          <span class="dl-row-arrow" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M5 12h14M13 5l7 7-7 7"></path>
+            </svg>
+          </span>
+        `;
+        dlResList.append(btn);
+      }
+      return;
+    }
+
+    for (const item of pageItems) {
+      const card = document.createElement("article");
+      card.className = `dl-res-card dl-res-card--${category}`;
+      card.dataset.resId = item.id;
+      card.setAttribute("role", "button");
+      card.setAttribute("tabindex", "0");
+      card.setAttribute("aria-label", `${item.title}，点击查看详情或安装`);
+      const coverBg = escapeAttr(item.cover || "linear-gradient(135deg, #3c4355 0%, #1d222c 100%)");
+      const dlText = formatCardDownloads(item.dl);
+
+      if (category === "pack") {
+        const loader = item.loaders?.[0] || "Fabric";
+        const mcVer = item.builds?.[0]?.mc || item.versions?.[0] || "";
+        card.innerHTML = `
+          <div class="dl-res-card-cover dl-res-card-cover--pack dl-res-card-cover--checker" style="background: ${coverBg}">
+            <div class="dl-cover-badges dl-cover-badges--bl">
+              <span class="dl-cover-pill">${escapeHtml(loader)}</span>
+              ${mcVer ? `<span class="dl-cover-pill">${escapeHtml(mcVer)}</span>` : ""}
+            </div>
+          </div>
+          <div class="dl-res-card-body">
+            <div class="dl-res-card-title" title="${escapeAttr(item.title)}">${escapeHtml(item.title)}</div>
+            <div class="dl-res-card-author">${escapeHtml(item.author)}</div>
+            <div class="dl-res-card-desc" title="${escapeAttr(item.desc)}">${escapeHtml(item.desc)}</div>
+            <div class="dl-res-card-foot">
+              <span class="dl-card-dl-stat">↓ ${dlText}</span>
+              <button type="button" class="dl-card-install-btn" data-install-id="${escapeAttr(item.id)}">安装</button>
+            </div>
+          </div>
+        `;
+      } else if (category === "rp") {
+        card.innerHTML = `
+          <div class="dl-res-card-cover dl-res-card-cover--rp dl-res-card-cover--checker" style="background: ${coverBg}">
+            ${item.res ? `<div class="dl-cover-badges dl-cover-badges--tl"><span class="dl-cover-pill">${escapeHtml(item.res)}</span></div>` : ""}
+          </div>
+          <div class="dl-res-card-body dl-res-card-body--rp">
+            <div class="dl-res-card-title" title="${escapeAttr(item.title)}">${escapeHtml(item.title)}</div>
+            <div class="dl-res-card-author">${escapeHtml(item.author)}</div>
+            <div class="dl-res-card-foot">
+              <span class="dl-card-dl-stat">↓ ${dlText}</span>
+              <button type="button" class="dl-card-install-btn" data-install-id="${escapeAttr(item.id)}">安装</button>
+            </div>
+          </div>
+        `;
+      } else if (category === "shader") {
+        const compatText = (item.loaders || ["Iris", "OptiFine"]).join(" · ");
+        const loadLevel = item.loadLevel || 2;
+        const loadLabel = item.loadLabel || "中负载";
+        card.innerHTML = `
+          <div class="dl-res-card-cover dl-res-card-cover--shader dl-res-card-cover--sky" style="background: ${coverBg}">
+            <div class="dl-cover-badges dl-cover-badges--bl">
+              <span class="dl-cover-pill">${escapeHtml(compatText)}</span>
+            </div>
+          </div>
+          <div class="dl-res-card-body">
+            <div class="dl-res-card-title" title="${escapeAttr(item.title)}">${escapeHtml(item.title)}</div>
+            <div class="dl-res-card-author">${escapeHtml(item.author)}</div>
+            <div class="dl-res-card-desc" title="${escapeAttr(item.desc)}">${escapeHtml(item.desc)}</div>
+            <div class="dl-res-card-foot">
+              <span class="dl-load-meter">
+                <span class="dl-load-bars" aria-hidden="true">
+                  <i class="${loadLevel >= 1 ? "is-on" : ""}"></i>
+                  <i class="${loadLevel >= 2 ? "is-on" : ""}"></i>
+                  <i class="${loadLevel >= 3 ? "is-on" : ""}"></i>
+                </span>
+                <span>${escapeHtml(loadLabel)}</span>
+              </span>
+              <span class="dl-card-meta-right">
+                <span class="dl-card-dl-stat">↓ ${dlText}</span>
+                <button type="button" class="dl-card-install-btn" data-install-id="${escapeAttr(item.id)}">安装</button>
+              </span>
+            </div>
+          </div>
+        `;
+      }
+      dlResList.append(card);
+    }
+  }
+
+  function positionPopoverNearTrigger(popover, trigger, alignEnd = false) {
+    const t = trigger.getBoundingClientRect();
+    const p = popover.getBoundingClientRect();
+    const top = t.bottom + 6 + p.height <= window.innerHeight ? t.bottom + 6 : t.top - p.height - 6;
+    const rawLeft = alignEnd ? t.right - p.width : t.left;
+    popover.style.top = `${Math.max(8, top)}px`;
+    popover.style.left = `${Math.max(8, Math.min(rawLeft, window.innerWidth - p.width - 8))}px`;
+  }
+
+  let activeResFilterSlot = -1;
+  function openResFilterPopover(slotIdx, triggerBtn) {
+    const category = state.dlCategory;
+    const meta = RES_CATEGORY_META[category];
+    const fs = state.dlRes[category];
+    if (!meta || !fs || !dlResFilterPopover) return;
+    const filter = meta.filters[slotIdx];
+    if (!filter) return;
+
+    if (activeResFilterSlot === slotIdx && dlResFilterPopover.matches(":popover-open")) {
+      closePopover(dlResFilterPopover);
+      return;
+    }
+
+    activeResFilterSlot = slotIdx;
+    dlResFilterPopover.innerHTML = filter.options.map((opt) => `
+      <button type="button" class="flyout-item" data-filter-key="${escapeAttr(filter.key)}" data-filter-val="${escapeAttr(opt)}" aria-current="${String(fs[filter.key] === opt)}">
+        <span>${escapeHtml(opt)}</span>
+      </button>
+    `).join("");
+
+    for (const b of dlResFilterBtns) b?.setAttribute("aria-expanded", String(b === triggerBtn));
+    if (typeof dlResFilterPopover.showPopover === "function") {
+      dlResFilterPopover.showPopover();
+    } else {
+      dlResFilterPopover.classList.add(":popover-open");
+    }
+
+    positionPopoverNearTrigger(dlResFilterPopover, triggerBtn, true);
+  }
+
+  let activeResSortTrigger = null;
+  function openResSortPopover(triggerBtn) {
+    if (!dlResSortPopover) return;
+    if (activeResSortTrigger === triggerBtn && dlResSortPopover.matches(":popover-open")) {
+      closePopover(dlResSortPopover);
+      return;
+    }
+    activeResSortTrigger = triggerBtn;
+    for (const b of $$("[data-res-sort-trigger]")) b.setAttribute("aria-expanded", String(b === triggerBtn));
+    if (typeof dlResSortPopover.showPopover === "function") {
+      dlResSortPopover.showPopover();
+    } else {
+      dlResSortPopover.classList.add(":popover-open");
+    }
+    positionPopoverNearTrigger(dlResSortPopover, triggerBtn, true);
+  }
+
+  function evaluateCompat(category, item, targetInst) {
+    if (!targetInst || category === "pack") return { ok: true, label: "将创建新实例" };
+    const instLoader = getLoaderKind(targetInst.loader);
+    const verOk = (item.versions || []).includes(targetInst.mcVersion);
+    const loaderOk = category !== "mod" || (item.loaders || []).includes(instLoader);
+    if (verOk && loaderOk) {
+      return { ok: true, label: `已匹配 ${targetInst.mcVersion} · ${instLoader}` };
+    }
+    if (!loaderOk && !verOk) {
+      return { ok: false, label: `不匹配：${targetInst.mcVersion} · ${instLoader}` };
+    }
+    if (!loaderOk) {
+      return { ok: false, label: `加载器不匹配（当前 ${instLoader}）` };
+    }
+    return { ok: false, label: `可能不支持 ${targetInst.mcVersion}` };
+  }
+
+  function renderResDialog() {
+    const { category, itemId } = state.dlResDialog;
+    const item = (DOWNLOAD_RESOURCES[category] || []).find((x) => x.id === itemId);
+    if (!item || !dlResDialog) return;
+
+    const fb = makeFallbackInitial(item.title);
+    dlResDialogIcon.innerHTML = `<img src="${escapeAttr(item.icon)}" data-fallback="${escapeAttr(fb)}" alt="">`;
+    dlResDialogTitle.textContent = item.title;
+    const sourceText = (item.sources || ["Modrinth"]).join(" / ");
+    dlResDialogMeta.textContent = `${item.author} · ${sourceText} · ${formatCompactCount(item.dl)} 下载 · ${formatCompactCount(item.follows)} 收藏 · ${item.env}`;
+    dlResDialogDesc.textContent = item.desc;
+    if (dlResOpenSourceBtn) {
+      const primarySource = item.sources?.[0] || "Modrinth";
+      dlResOpenSourceBtn.textContent = `在 ${primarySource} 查看`;
+    }
+
+    const fullTags = [];
+    if (item.loaders) {
+      for (const l of item.loaders) fullTags.push({ text: l, cls: getResTagClass(l) });
+    }
+    if (item.res) fullTags.push({ text: item.res, cls: "dl-res-tag--accent" });
+    if (item.tier) fullTags.push({ text: item.tier, cls: "dl-res-tag--accent" });
+    if (item.style) fullTags.push({ text: item.style, cls: "" });
+    if (item.cats) {
+      for (const c of item.cats) fullTags.push({ text: c, cls: "" });
+    }
+    dlResDialogTags.innerHTML = fullTags.map((t) => `<span class="dl-res-tag ${t.cls}">${escapeHtml(t.text)}</span>`).join("");
+
+    const isPack = category === "pack";
+    dlResTargetSection.hidden = isPack;
+    dlResPackNameSection.hidden = !isPack;
+
+    if (isPack) {
+      dlResPackNameInput.value = state.dlResDialog.packName || item.title;
+    } else {
+      const target = getTargetInstance();
+      const compat = evaluateCompat(category, item, target);
+      dlResCompatBadge.textContent = compat.label;
+      dlResCompatBadge.dataset.tone = compat.ok ? "ok" : "warn";
+      const all = getAllInstancesFlat();
+      dlResTargetRow.innerHTML = all.map((inst) => `
+        <button type="button" class="dl-res-inst-pill" data-dlg-inst="${escapeAttr(inst.id)}" aria-pressed="${String(target?.id === inst.id)}">
+          <img src="${escapeAttr(inst.icon)}" alt="">
+          <span>${escapeHtml(inst.name)}</span>
+        </button>
+      `).join("");
+    }
+
+    const builds = item.builds || [];
+    if (!builds.some((b) => b.ver === state.dlResDialog.versionId) && builds.length > 0) {
+      state.dlResDialog.versionId = builds[0].ver;
+    }
+    dlResVerList.innerHTML = builds.map((b, idx) => `
+      <button type="button" class="dl-res-ver-row" role="radio" data-dlg-ver="${escapeAttr(b.ver)}" aria-checked="${String(b.ver === state.dlResDialog.versionId)}">
+        <span class="dl-res-ver-main">
+          <span class="dl-res-ver-name">${escapeHtml(b.ver)}${idx === 0 ? "（最新）" : ""}</span>
+          <span class="dl-res-ver-sub">MC ${escapeHtml(b.mc)} · ${escapeHtml(b.loader)}</span>
+        </span>
+        <span class="dl-res-ver-date">${escapeHtml(b.date)}</span>
+      </button>
+    `).join("");
+  }
+
+  function openResDialog(category, itemId) {
+    const item = (DOWNLOAD_RESOURCES[category] || []).find((x) => x.id === itemId);
+    if (!item) return;
+    state.dlResDialog = {
+      category,
+      itemId,
+      versionId: item.builds?.[0]?.ver || null,
+      packName: item.title,
+    };
+    renderResDialog();
+    dlResDialog.showModal();
+  }
+
+  attachIconFallbackHandler(dlResList);
+  attachIconFallbackHandler(dlResDialogIcon);
+
+  function syncResSearch(value) {
+    const fs = state.dlRes[state.dlCategory];
+    if (!fs) return;
+    fs.search = value;
+    fs.page = 1;
+    renderDownloadResources(state.dlCategory);
+  }
+
+  function resetCurrentResFilters() {
+    const fs = state.dlRes[state.dlCategory];
+    if (!fs) return;
+    fs.search = "";
+    fs.f0 = "全部";
+    fs.f1 = "全部";
+    fs.f2 = "全部";
+    fs.page = 1;
+    renderDownloadResources(state.dlCategory);
+  }
+
+  dlResSearchInput?.addEventListener("input", () => syncResSearch(dlResSearchInput.value));
+  dlResSearchInput?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      syncResSearch(dlResSearchInput.value);
+    }
+  });
+  dlResSearchClearBtn?.addEventListener("click", () => {
+    syncResSearch("");
+    dlResSearchInput.focus();
+  });
+
+  dlResSearchBtn?.addEventListener("click", () => {
+    const fs = state.dlRes[state.dlCategory];
+    if (!fs) return;
+    fs.search = dlResSearchInput ? dlResSearchInput.value : fs.search;
+    fs.page = 1;
+    renderDownloadResources(state.dlCategory);
+    const meta = RES_CATEGORY_META[state.dlCategory];
+    showToast(`已筛选 ${meta?.name || "资源"}：共 ${getFilteredResources(state.dlCategory).length} 项`);
+  });
+
+  for (const btn of $$("[data-res-sort-trigger]")) {
+    btn.addEventListener("click", () => openResSortPopover(btn));
+  }
+
+  dlResSortPopover?.addEventListener("toggle", ({ newState }) => {
+    if (newState !== "open") {
+      activeResSortTrigger = null;
+      for (const b of $$("[data-res-sort-trigger]")) b.setAttribute("aria-expanded", "false");
+    }
+  });
+
+  dlResFilterBtns.forEach((btn, idx) => {
+    btn?.addEventListener("click", () => openResFilterPopover(idx, btn));
+  });
+
+  dlResFilterPopover?.addEventListener("toggle", ({ newState }) => {
+    if (newState !== "open") {
+      activeResFilterSlot = -1;
+      for (const b of dlResFilterBtns) b?.setAttribute("aria-expanded", "false");
+    }
+  });
+
+  dlResFilterPopover?.addEventListener("click", (e) => {
+    const opt = e.target.closest("[data-filter-key]");
+    if (!opt) return;
+    const fs = state.dlRes[state.dlCategory];
+    if (!fs) return;
+    fs[opt.dataset.filterKey] = opt.dataset.filterVal;
+    fs.page = 1;
+    closePopover(dlResFilterPopover);
+    renderDownloadResources(state.dlCategory);
+  });
+
+  dlResSortPopover?.addEventListener("click", (e) => {
+    const opt = e.target.closest("[data-res-sort]");
+    if (!opt) return;
+    const fs = state.dlRes[state.dlCategory];
+    if (!fs) return;
+    fs.sort = opt.dataset.resSort;
+    fs.page = 1;
+    closePopover(dlResSortPopover);
+    renderDownloadResources(state.dlCategory);
+  });
+
+  dlResPagination?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-page]");
+    if (!btn || btn.disabled) return;
+    const fs = state.dlRes[state.dlCategory];
+    if (!fs) return;
+    const nextPage = Number(btn.dataset.page);
+    if (!Number.isFinite(nextPage) || nextPage === fs.page) return;
+    fs.page = nextPage;
+    renderDownloadResources(state.dlCategory);
+    if (dlResScroller) dlResScroller.scrollTop = 0;
+  });
+
+  dlImportPackHeaderBtn?.addEventListener("click", () => {
+    showToast("导入整合包：支持拖入或选择 .mrpack / .zip 文件（原型模拟）");
+  });
+
+  dlResResetFiltersBtn?.addEventListener("click", resetCurrentResFilters);
+
+  dlResRailResetBtn?.addEventListener("click", () => {
+    if (dlResRailResetBtn.getAttribute("aria-disabled") === "true") return;
+    resetCurrentResFilters();
+  });
+
+  dlResList?.addEventListener("click", (e) => {
+    const installBtn = e.target.closest("[data-install-id]");
+    if (installBtn) {
+      e.stopPropagation();
+      openResDialog(state.dlCategory, installBtn.dataset.installId);
+      return;
+    }
+    const row = e.target.closest("[data-res-id]");
+    if (!row) return;
+    openResDialog(state.dlCategory, row.dataset.resId);
+  });
+
+  dlResList?.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    if (e.target instanceof HTMLButtonElement) return;
+    const card = e.target.closest("article[data-res-id]");
+    if (!card) return;
+    e.preventDefault();
+    openResDialog(state.dlCategory, card.dataset.resId);
+  });
+
+  let dlResScrollTimer = null;
+  dlResScroller?.addEventListener("scroll", () => {
+    dlResScroller.classList.add("is-scrolling");
+    clearTimeout(dlResScrollTimer);
+    dlResScrollTimer = setTimeout(() => {
+      dlResScroller.classList.remove("is-scrolling");
+    }, 800);
+  }, { passive: true });
+
+  dlResTargetRow?.addEventListener("click", (e) => {
+    const pill = e.target.closest("[data-dlg-inst]");
+    if (!pill) return;
+    state.dlTargetInstId = pill.dataset.dlgInst;
+    renderResDialog();
+  });
+
+  dlResPackNameInput?.addEventListener("input", () => {
+    state.dlResDialog.packName = dlResPackNameInput.value;
+  });
+
+  dlResVerList?.addEventListener("click", (e) => {
+    const row = e.target.closest("[data-dlg-ver]");
+    if (!row) return;
+    state.dlResDialog.versionId = row.dataset.dlgVer;
+    renderResDialog();
+  });
+
+  dlResOpenSourceBtn?.addEventListener("click", () => {
+    const { category, itemId } = state.dlResDialog;
+    const item = (DOWNLOAD_RESOURCES[category] || []).find((x) => x.id === itemId);
+    const primarySource = item?.sources?.[0] || "Modrinth";
+    showToast(`打开 ${primarySource} 页面：${item ? item.title : ""}（原型模拟）`);
+  });
+
+  dlResConfirmInstallBtn?.addEventListener("click", () => {
+    const { category, itemId, versionId } = state.dlResDialog;
+    const item = (DOWNLOAD_RESOURCES[category] || []).find((x) => x.id === itemId);
+    if (!item) return;
+    const isPack = category === "pack";
+    const target = getTargetInstance();
+    const packName = (dlResPackNameInput?.value || item.title).trim() || item.title;
+    const taskName = isPack
+      ? `安装整合包 ${packName} (${versionId || "最新"})`
+      : `安装 ${item.title} (${versionId || "最新"})`;
+    const taskDetail = isPack
+      ? `创建新实例 · 正在下载整合包清单`
+      : `目标实例：${target ? target.name : "默认实例"} · 准备文件`;
+
+    state.dlTasks.unshift({
+      id: `t-${Date.now()}`,
+      name: taskName,
+      status: "正在下载",
+      percent: 18,
+      detail: taskDetail,
+      state: "running",
+    });
+    renderDownloadTasks();
+    dlResDialog.close();
+    showToast(isPack ? `已加入下载队列：创建「${packName}」` : `已加入下载队列：安装「${item.title}」到「${target?.name || "实例"}」`);
+  });
+
+  dlResDialog?.addEventListener("close", () => {
+    dlResDialog.returnValue = "";
+  });
+
+  // dlResSortPopover 已由 openResSortPopover 按触发按钮动态定位
 
   // =========================================================
   // 主页逻辑（停靠栏、实例/账户弹层、启动进度与 3D 皮肤预览）

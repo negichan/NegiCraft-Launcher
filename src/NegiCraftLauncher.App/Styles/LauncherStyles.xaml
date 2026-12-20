@@ -136,7 +136,7 @@
            解得 a=0.2706(0x45)、C=85(0x55) —— 对任意底色都成立。
            实测 y=300/500 与 Avalonia 差 ≤4/255（改前差 44）。 -->
     <Style x:Key="SidebarStyle" TargetType="{x:Type Border}">
-        <Setter Property="Background" Value="#8C0E0E12" />
+        <Setter Property="Background" Value="{DynamicResource SidebarBgBrush}" />
         <!-- ⚠️ 与 Avalonia 的 #17FFFFFF **不等价**（理由见上），别"顺手对齐"回去。 -->
         <Setter Property="BorderBrush" Value="#45555555" />
     </Style>
@@ -688,27 +688,105 @@
         <Setter Property="Height" Value="36" />
         <Setter Property="MinHeight" Value="36" />
         <Setter Property="neg:Negi.CornerRadius" Value="10" />
-        <Setter Property="Background" Value="{DynamicResource InstCardBaseBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource InstSurfaceBorderBrush}" />
-        <Setter Property="Padding" Value="24,0,24,0" />
+        <Setter Property="Background" Value="{DynamicResource ControlBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
+        <Setter Property="Padding" Value="30,0,28,0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type TextBox}">
+                    <Border x:Name="Border"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{Binding Path=(neg:Negi.CornerRadius), RelativeSource={RelativeSource TemplatedParent}}"
+                            Height="{TemplateBinding Height}"
+                            MinHeight="{TemplateBinding MinHeight}">
+                        <Grid>
+                            <Path x:Name="SearchIcon"
+                                  Data="M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z"
+                                  Fill="#9EFFFFFF" Width="14" Height="14" Stretch="Uniform"
+                                  HorizontalAlignment="Left" VerticalAlignment="Center"
+                                  Margin="10,0,0,0" IsHitTestVisible="False" />
+                            <TextBlock x:Name="Watermark"
+                                       Text="{Binding Path=(neg:Negi.Placeholder), RelativeSource={RelativeSource TemplatedParent}}"
+                                       Foreground="#9EFFFFFF"
+                                       FontSize="{TemplateBinding FontSize}"
+                                       HorizontalAlignment="Left"
+                                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                       Margin="{TemplateBinding Padding}"
+                                       IsHitTestVisible="False"
+                                       Visibility="Collapsed" />
+                            <ScrollViewer x:Name="PART_ContentHost"
+                                          Focusable="False"
+                                          Padding="{TemplateBinding Padding}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          HorizontalScrollBarVisibility="Hidden"
+                                          VerticalScrollBarVisibility="Hidden" />
+                            <Button x:Name="PART_ClearButton"
+                                    Command="neg:Negi.ClearTextCommand"
+                                    Focusable="False" IsTabStop="False"
+                                    Cursor="Hand"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    Margin="0,0,6,0"
+                                    Width="20" Height="20"
+                                    ToolTip="清空">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="{x:Type Button}">
+                                        <Border x:Name="BtnBorder" Background="Transparent" CornerRadius="4" Width="20" Height="20">
+                                            <Path x:Name="IconPath"
+                                                  Data="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
+                                                  Fill="#A6FFFFFF" Width="12" Height="12" Stretch="Uniform"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="BtnBorder" Property="Background" Value="#1FFFFFFF" />
+                                                <Setter TargetName="IconPath" Property="Fill" Value="#FFFFFF" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Text" Value="">
+                            <Setter TargetName="Watermark" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="PART_ClearButton" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource ControlBorderHoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                            <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource ControlBorderActiveBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <Style x:Key="InstToolbarChipStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource BtnSmOutlineStyle}">
         <Setter Property="Height" Value="36" />
         <Setter Property="Padding" Value="12,0" />
         <Setter Property="neg:Negi.CornerRadius" Value="10" />
-        <Setter Property="Background" Value="{DynamicResource InstCardBaseBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource InstSurfaceBorderBrush}" />
-        <Setter Property="Foreground" Value="#FAFAFA" />
+        <Setter Property="Background" Value="{DynamicResource ControlBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
         <Setter Property="FontSize" Value="12.5" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="{DynamicResource InstCardHoverTintBrush}" />
-                <Setter Property="BorderBrush" Value="#38FFFFFF" />
+                <Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderHoverBrush}" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
-                <Setter Property="Background" Value="{DynamicResource InstCardSelectedBrush}" />
-                <Setter Property="BorderBrush" Value="#47FFFFFF" />
+                <Setter Property="Background" Value="{DynamicResource ControlActiveBgBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderActiveBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -970,9 +1048,13 @@
 
     <!-- 卡片底行那颗「启动」：当前实例是主色实心，其余是灰图标。
          刻意不从 IconBtnStyle 派生 —— 它那条 IsMouseOver 触发器会和"当前=白底"打架，
-         这里把四种组合按顺序写全。 -->
+         这里把四种组合按顺序写全。
+         宽度只有两个值 —— 非当前 34（图标钮）、当前 74（胶囊）—— 都写在 MinWidth 上，宽度交给内容：
+         非当前那颗悬停时也会长成 74，这段展开/收起由 CardPlayMotion 改的正是同一个 MinWidth。
+         数值取那边的常量，别在这里另写一份。 -->
     <Style x:Key="CardPlayStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Width" Value="34" />
+        <Setter Property="controls:CardPlayMotion.Enabled" Value="True" />
+        <Setter Property="MinWidth" Value="{x:Static controls:CardPlayMotion.CollapsedWidth}" />
         <Setter Property="Height" Value="34" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -988,12 +1070,11 @@
         <Setter Property="VerticalAlignment" Value="Center" />
         <Style.Triggers>
             <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                <Setter Property="controls:CardPlayMotion.Current" Value="True" />
+                <Setter Property="MinWidth" Value="{x:Static controls:CardPlayMotion.ExpandedWidth}" />
                 <Setter Property="Background" Value="{DynamicResource InstCurrentPlayBgBrush}" />
                 <Setter Property="Foreground" Value="{DynamicResource InstCurrentPlayFgBrush}" />
                 <Setter Property="BorderThickness" Value="0" />
-                <Setter Property="Width" Value="Auto" />
-                <Setter Property="MinWidth" Value="74" />
-                <Setter Property="Padding" Value="13,0" />
             </DataTrigger>
             <MultiDataTrigger>
                 <MultiDataTrigger.Conditions>
@@ -1007,10 +1088,27 @@
                     <Condition Binding="{Binding IsCurrent}" Value="False" />
                     <Condition Binding="{Binding RelativeSource={RelativeSource Self}, Path=IsMouseOver}" Value="True" />
                 </MultiDataTrigger.Conditions>
-                <Setter Property="Background" Value="#FAFAFA" />
-                <Setter Property="BorderBrush" Value="#FAFAFA" />
-                <Setter Property="Foreground" Value="#18181B" />
+                <!-- 悬停 = 完全体：和当前实例那颗同样的白底胶囊（底色/字色在这里换，宽度在 CardPlayMotion 里长）。 -->
+                <Setter Property="Background" Value="{DynamicResource InstCurrentPlayBgBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource InstCurrentPlayBgBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource InstCurrentPlayFgBrush}" />
             </MultiDataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 「启动」两个字的壳。平时 MaxWidth=0、全透明：收在图标右边，不占位。
+         当前实例不设上限、常驻展开；非当前那颗的悬停展开/收起由 CardPlayMotion 驱动同一个 MaxWidth。
+         图标和字之间那 6 的间距写在里面文字的左边距上，跟着壳一起收放 —— 放到外层 StackPanel 的
+         Spacing 上的话，壳收到 0 它还在，图标会偏离按键中心 3 像素。 -->
+    <Style x:Key="CardPlayLabelStyle" TargetType="{x:Type Border}">
+        <Setter Property="MaxWidth" Value="0" />
+        <Setter Property="Opacity" Value="0" />
+        <Setter Property="ClipToBounds" Value="True" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                <Setter Property="MaxWidth" Value="Infinity" />
+                <Setter Property="Opacity" Value="1" />
+            </DataTrigger>
         </Style.Triggers>
     </Style>
 
@@ -1125,16 +1223,77 @@
 
     <!-- ================= 下载页 ================= -->
 
-    <!-- 右侧资源类型导航：36 高、圆角 9，选中与 hover 同用 accent 底，
-         选中那格再加一档字重 —— 这里没有别的地方需要区分两者。 -->
+    <!-- 下载列表内部 6px 细滑块滚动条：无上下箭头，闲置透明，悬停卡片或滚动时显 18% 白，悬停滑块提至 32% 白。 -->
+    <Style x:Key="DlScrollThumbStyle" TargetType="{x:Type Thumb}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Thumb}">
+                    <Border x:Name="ThumbBar"
+                            Background="#2EFFFFFF"
+                            CornerRadius="3"
+                            HorizontalAlignment="Center"
+                            Margin="0,2"
+                            Width="6" />
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="ThumbBar" Property="Background" Value="#52FFFFFF" />
+                        </Trigger>
+                        <Trigger Property="IsDragging" Value="True">
+                            <Setter TargetName="ThumbBar" Property="Background" Value="#52FFFFFF" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="DlScrollBarStyle" TargetType="{x:Type ScrollBar}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Width" Value="8" />
+        <Setter Property="Opacity" Value="0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ScrollBar}">
+                    <Border Background="Transparent">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Command="ScrollBar.PageUpCommand" Style="{StaticResource ScrollBarPageButtonStyle}" />
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Command="ScrollBar.PageDownCommand" Style="{StaticResource ScrollBarPageButtonStyle}" />
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb Style="{StaticResource DlScrollThumbStyle}" />
+                            </Track.Thumb>
+                        </Track>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="neg:Negi.On" Value="True">
+                <Setter Property="Opacity" Value="1" />
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Opacity" Value="1" />
+            </Trigger>
+            <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Grid}}" Value="True">
+                <Setter Property="Opacity" Value="1" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 右侧资源类型导航：40 高、圆角 10，选中为白 8% + 100% 白字，未选中 75% 白。 -->
     <Style x:Key="DlRailBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Height" Value="36" />
+        <Setter Property="Height" Value="40" />
         <Setter Property="Padding" Value="10,0" />
-        <Setter Property="neg:Negi.CornerRadius" Value="9" />
+        <Setter Property="neg:Negi.CornerRadius" Value="10" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Foreground" Value="#a1a1aa" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Foreground" Value="#BFFFFFFF" />
+        <Setter Property="FontSize" Value="13.5" />
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -1143,26 +1302,26 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#1c1c21" />
-                <Setter Property="Foreground" Value="#fafafa" />
+                <Setter Property="Background" Value="{DynamicResource GlassRowHoverBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
-                <Setter Property="Background" Value="#1c1c21" />
-                <Setter Property="Foreground" Value="#fafafa" />
+                <Setter Property="Background" Value="{DynamicResource GlassRailSelectedBrush}" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
                 <Setter Property="FontWeight" Value="SemiBold" />
             </Trigger>
         </Style.Triggers>
     </Style>
 
-    <!-- 类型分段（正式版 / 快照 / 远古）：容器是 muted，选中那段落回卡底。 -->
+    <!-- 类型分段（正式版 / 快照 / 其他）：Control 材质容器，选中态 16% 白。 -->
     <Style x:Key="DlSegBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Height" Value="26" />
-        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Padding" Value="12,0" />
         <Setter Property="neg:Negi.CornerRadius" Value="7" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Foreground" Value="#a1a1aa" />
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource GlassTextSecondaryBrush}" />
+        <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -1170,34 +1329,40 @@
         <Setter Property="VerticalAlignment" Value="Center" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Foreground" Value="#fafafa" />
+                <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
-                <Setter Property="Background" Value="#111114" />
-                <Setter Property="Foreground" Value="#fafafa" />
+                <Setter Property="Background" Value="{DynamicResource GlassSegActiveBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
+                <Setter Property="FontWeight" Value="SemiBold" />
             </Trigger>
         </Style.Triggers>
     </Style>
 
-    <!-- 下拉触发器（排序）：固定宽度，字数变了也不跳。 -->
+    <!-- 下拉触发器（排序）：合并「排序: {文本} ⌄」芯片，Control 材质 36 高 / 10 圆角。 -->
     <Style x:Key="DlSelectStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Height" Value="32" />
-        <Setter Property="Padding" Value="10,0,8,0" />
-        <Setter Property="neg:Negi.CornerRadius" Value="9" />
-        <Setter Property="Background" Value="#111114" />
-        <Setter Property="BorderBrush" Value="#26262b" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="Padding" Value="12,0,10,0" />
+        <Setter Property="neg:Negi.CornerRadius" Value="10" />
+        <Setter Property="Background" Value="{DynamicResource ControlBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Foreground" Value="#fafafa" />
-        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#1c1c21" />
-                <Setter Property="BorderBrush" Value="#52525b" />
+                <Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderHoverBrush}" />
+            </Trigger>
+            <Trigger Property="neg:Negi.On" Value="True">
+                <Setter Property="Background" Value="{DynamicResource ControlActiveBgBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderActiveBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -1217,22 +1382,21 @@
         <Setter Property="HorizontalContentAlignment" Value="Left" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#1c1c21" />
+                <Setter Property="Background" Value="{DynamicResource InstPopRowHoverBrush}" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
-                <Setter Property="Background" Value="#1c1c21" />
+                <Setter Property="Background" Value="{DynamicResource InstPopRowSelectedBrush}" />
                 <Setter Property="FontWeight" Value="SemiBold" />
             </Trigger>
         </Style.Triggers>
     </Style>
 
-    <!-- 版本行。刻意不用基础模板：那个模板带 ButtonMotion，整行会跟着 hover 缩一下；
-         这里只需要换底色 + 把右侧箭头露出来。 -->
+    <!-- 版本行：圆角 10 内嵌行 + 5% 白底悬停 + 从文字左列开始的 5% 白细分隔线。 -->
     <Style x:Key="DlRowStyle" TargetType="{x:Type Button}">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="#26262b" />
-        <Setter Property="BorderThickness" Value="0,0,0,1" />
-        <Setter Property="Padding" Value="14,10" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="12,10" />
+        <Setter Property="MinHeight" Value="58" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Cursor" Value="Hand" />
@@ -1241,53 +1405,267 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type Button}">
-                    <Border Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}"
-                            Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
-                    </Border>
+                    <Grid>
+                        <Border x:Name="RowBg"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="10"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                        <Border x:Name="RowDivider"
+                                Height="1" Margin="60,0,12,0"
+                                VerticalAlignment="Bottom"
+                                Background="{DynamicResource GlassRowDividerBrush}"
+                                IsHitTestVisible="False" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="RowBg" Property="Background" Value="{DynamicResource GlassRowHoverBrush}" />
+                            <Setter TargetName="RowDivider" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <!-- 下载列表安静徽标：「最新」与实例页「当前」共用 14% 白底 / 85% 白字 / 12.5px / 3px 9px / 无圆点。 -->
+    <Style x:Key="DlTagStyle" TargetType="{x:Type Border}">
+        <Setter Property="Padding" Value="7,2" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Background" Value="{DynamicResource DlTagOldBgBrush}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="DlTagAccentStyle" TargetType="{x:Type Border}">
+        <Setter Property="Padding" Value="9,3" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Background" Value="{DynamicResource QuietTagBgBrush}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="DlTagTextStyle" TargetType="{x:Type TextBlock}">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="{DynamicResource DlTagOldFgBrush}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="DlTagAccentTextStyle" TargetType="{x:Type TextBlock}">
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="{DynamicResource QuietTagFgBrush}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="DlKindTagStyle" TargetType="{x:Type Border}">
+        <Setter Property="Padding" Value="7,2" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Background" Value="{DynamicResource DlTagOldBgBrush}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Kind}" Value="snapshot">
+                <Setter Property="Background" Value="{DynamicResource InstTagForgeBgBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Kind}" Value="april">
+                <Setter Property="Background" Value="{DynamicResource DlTagAprilBgBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="DlKindTagTextStyle" TargetType="{x:Type TextBlock}">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="{DynamicResource DlTagOldFgBrush}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Kind}" Value="snapshot">
+                <Setter Property="Foreground" Value="{DynamicResource InstTagForgeFgBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Kind}" Value="april">
+                <Setter Property="Foreground" Value="{DynamicResource DlTagAprilFgBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 资源页顶部主搜索按钮（#FAFAFA 实底深字，Control 同高 36 / 10 圆角）。 -->
+    <Style x:Key="DlResSearchBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Height" Value="36" />
+        <Setter Property="Padding" Value="16,0" />
+        <Setter Property="neg:Negi.CornerRadius" Value="10" />
+        <Setter Property="Background" Value="#FAFAFA" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="#141418" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="VerticalAlignment" Value="Center" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#1c1c21" />
+                <Setter Property="Background" Value="#FFFFFF" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Opacity" Value="0.88" />
             </Trigger>
         </Style.Triggers>
     </Style>
 
-    <!-- 下载列表紧凑行内 tag：继承全局 TagCompactStyle / TagCompactTextStyle（实心白字）。 -->
-    <Style x:Key="DlTagStyle" TargetType="{x:Type Border}" BasedOn="{StaticResource TagCompactStyle}">
-        <Setter Property="Background" Value="{DynamicResource TagNeutralBgBrush}" />
-    </Style>
-    <Style x:Key="DlTagAccentStyle" TargetType="{x:Type Border}" BasedOn="{StaticResource TagCompactStyle}">
-        <Setter Property="Background" Value="{DynamicResource TagLatestBgBrush}" />
-    </Style>
-    <Style x:Key="DlTagTextStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource TagCompactTextStyle}" />
-    <Style x:Key="DlTagAccentTextStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource TagCompactTextStyle}" />
-    <Style x:Key="DlKindTagStyle" TargetType="{x:Type Border}" BasedOn="{StaticResource TagCompactStyle}">
-        <Setter Property="Background" Value="{DynamicResource TagNeutralBgBrush}" />
+    <!-- 右侧筛选卡通栏重置按钮。 -->
+    <Style x:Key="DlResFilterResetBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Height" Value="34" />
+        <Setter Property="neg:Negi.CornerRadius" Value="10" />
+        <Setter Property="Background" Value="#0DFFFFFF" />
+        <Setter Property="BorderBrush" Value="#1FFFFFFF" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="#D9FFFFFF" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Focusable" Value="False" />
         <Style.Triggers>
-            <DataTrigger Binding="{Binding Kind}" Value="snapshot">
-                <Setter Property="Background" Value="{DynamicResource TagSnapshotBgBrush}" />
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="#1AFFFFFF" />
+                <Setter Property="BorderBrush" Value="#38FFFFFF" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.4" />
+                <Setter Property="Cursor" Value="Arrow" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 卡片网格单项（整合包 / 资源包 / 光影）。 -->
+    <Style x:Key="DlResCardBtnStyle" TargetType="{x:Type Button}">
+        <Setter Property="Background" Value="#09FFFFFF" />
+        <Setter Property="BorderBrush" Value="#14FFFFFF" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Button}">
+                    <Border x:Name="CardBg"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="14"
+                            ClipToBounds="True">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="CardBg" Property="Background" Value="#11FFFFFF" />
+                            <Setter TargetName="CardBg" Property="BorderBrush" Value="#29FFFFFF" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 卡片底部安静「安装」按钮（视觉按钮，点击同样交由卡片或自身打开详情）。 -->
+    <Style x:Key="DlCardInstallBtnStyle" TargetType="{x:Type Border}">
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Padding" Value="11,0" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Background" Value="#14FFFFFF" />
+        <Setter Property="BorderBrush" Value="#24FFFFFF" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- 资源底部分页按钮。 -->
+    <Style x:Key="DlPageBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="MinWidth" Value="30" />
+        <Setter Property="Height" Value="30" />
+        <Setter Property="Padding" Value="8,0" />
+        <Setter Property="neg:Negi.CornerRadius" Value="8" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="#ADFFFFFF" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Focusable" Value="False" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="#14FFFFFF" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
+            </Trigger>
+            <Trigger Property="neg:Negi.On" Value="True">
+                <Setter Property="Background" Value="#29FFFFFF" />
+                <Setter Property="BorderBrush" Value="#24FFFFFF" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.3" />
+                <Setter Property="Cursor" Value="Arrow" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 资源行标签（fabric / neoforge / forge / quilt / 默认）。 -->
+    <Style x:Key="DlResTagBorderStyle" TargetType="{x:Type Border}">
+        <Setter Property="Padding" Value="6,2" />
+        <Setter Property="CornerRadius" Value="5" />
+        <Setter Property="Background" Value="#14FFFFFF" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Kind}" Value="fabric">
+                <Setter Property="Background" Value="#2E3B8EEB" />
             </DataTrigger>
-            <DataTrigger Binding="{Binding Kind}" Value="april">
-                <Setter Property="Background" Value="{DynamicResource TagAprilBgBrush}" />
+            <DataTrigger Binding="{Binding Kind}" Value="neoforge">
+                <Setter Property="Background" Value="#2EE05D54" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Kind}" Value="forge">
+                <Setter Property="Background" Value="#2EE08A2E" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Kind}" Value="quilt">
+                <Setter Property="Background" Value="#2E8B5CF6" />
             </DataTrigger>
         </Style.Triggers>
     </Style>
-    <Style x:Key="DlKindTagTextStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource TagCompactTextStyle}" />
+    <Style x:Key="DlResTagTextStyle" TargetType="{x:Type TextBlock}">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="#B8FFFFFF" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Kind}" Value="fabric">
+                <Setter Property="Foreground" Value="#FF8CC2F8" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Kind}" Value="neoforge">
+                <Setter Property="Foreground" Value="#FFF59891" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Kind}" Value="forge">
+                <Setter Property="Foreground" Value="#FFF0B36A" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Kind}" Value="quilt">
+                <Setter Property="Foreground" Value="#FFC0A6FA" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
 
-    <!-- 右下角下载任务：40 的圆，图标是深色。投影由宿主里单独一层模糊承担。 -->
+    <!-- 右下角下载任务：40px 深色玻璃 Control 材质圆钮 + 白图标，外圈 3px 进度弧由宿主叠加。 -->
     <Style x:Key="DlFabStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Width" Value="40" />
         <Setter Property="Height" Value="40" />
         <Setter Property="Padding" Value="0" />
-        <Setter Property="Background" Value="#fafafa" />
-        <Setter Property="Foreground" Value="#18181b" />
-        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Background" Value="{DynamicResource ControlBgBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
+        <Setter Property="BorderBrush" Value="#24FFFFFF" />
+        <Setter Property="BorderThickness" Value="1" />
         <Setter Property="neg:Negi.CornerRadius" Value="20" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -1296,7 +1674,8 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Opacity" Value="0.92" />
+                <Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}" />
+                <Setter Property="BorderBrush" Value="#3DFFFFFF" />
             </Trigger>
         </Style.Triggers>
     </Style>

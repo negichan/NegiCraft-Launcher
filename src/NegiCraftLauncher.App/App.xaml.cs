@@ -77,7 +77,10 @@ public partial class App : Application
     // （见 ViewModels/IBitmapDecoder.cs）。必须赶在构造 VM 之前定好 —— 构造里就会去解背景图。
     var vm = new ViewModels.MainWindowViewModel(new Services.WpfBitmapDecoder());
 
-        var window = new MainWindow { DataContext = vm };
+    // 游戏窗口的默认大小要按主屏封顶，而问屏幕只能在这边问。
+    vm.PrimaryScreenProvider = Services.PrimaryScreenProbe.Read;
+
+    var window = new MainWindow { DataContext = vm };
         MainWindow = window;
         window.Show();
 

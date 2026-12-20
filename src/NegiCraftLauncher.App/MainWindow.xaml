@@ -197,25 +197,16 @@
                 <Border Background="#ffffff" Opacity="{Binding BgLightOpacity}" IsHitTestVisible="False" />
                 <Border Background="#000000" Opacity="{Binding BgDarkOpacity}" IsHitTestVisible="False" />
 
-                <!-- .shade 渐变遮罩 -->
-                <Grid>
-                    <Border>
-                        <Border.Background>
-                            <LinearGradientBrush StartPoint="0,1" EndPoint="0,0.68">
-                                <GradientStop Color="#73000000" Offset="0.0" />
-                                <GradientStop Color="#00000000" Offset="1.0" />
-                            </LinearGradientBrush>
-                        </Border.Background>
-                    </Border>
-                    <Border>
-                        <Border.Background>
-                            <LinearGradientBrush StartPoint="1,0" EndPoint="0.55,0">
-                                <GradientStop Color="#33000000" Offset="0.0" />
-                                <GradientStop Color="#00000000" Offset="1.0" />
-                            </LinearGradientBrush>
-                        </Border.Background>
-                    </Border>
-                </Grid>
+                <!-- .shade 统一压暗层：上 32% / 45% 处 10% / 下 30% -->
+                <Border IsHitTestVisible="False">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#52000000" Offset="0.0" />
+                            <GradientStop Color="#1A000000" Offset="0.45" />
+                            <GradientStop Color="#4D000000" Offset="1.0" />
+                        </LinearGradientBrush>
+                    </Border.Background>
+                </Border>
             </Grid>
 
             <!-- ========================================== -->
@@ -234,11 +225,13 @@
 
             <!-- 右上角：视频壁纸时多一个喇叭，然后是常规的最小化与关闭。
                  这排也参与首页小人的绕障碍夹位（见 MainWindow.xaml.cs 的 ClampHomeSkinPlace）——
-                 宽度随喇叭在不在变，所以是量出来的，不是写死的。 -->
+                 宽度随喇叭在不在变，所以是量出来的，不是写死的。
+                 ⚠️ 上边距 12：图标中心落在窗口上沿下 28。放到 20 时贴着页头那一行，看着像掉下去了。
+                 音量浮层的 44 也是按它算的（12 + 32 = 喇叭下边缘），改这里要一起改。 -->
             <neg:NegiStackPanel x:Name="TopRightControls"
                                 Orientation="Horizontal" Spacing="4"
                                 HorizontalAlignment="Right" VerticalAlignment="Top"
-                                Margin="0,20,14,0" Panel.ZIndex="30">
+                                Margin="0,12,14,0" Panel.ZIndex="30">
                 <!-- 喇叭本体。图标看的就是"音量是不是 0"（VideoBackgroundSound 现在就是那个别名）：
                      0 → VolumeOff，非 0 → VolumeHigh。音量在它下面那条竖排浮层里调，点图标 = 归 0 / 回上一格。
                      ⚠️ 刻意**不给 ToolTip**：悬停时音量浮层会出现在正下方，再弹一个提示气泡
@@ -384,12 +377,13 @@
                             <BlurEffect Radius="18" />
                         </Rectangle.Effect>
                     </Rectangle>
-                    <!-- 与背景层同一条底部遮罩，玻璃才不会更亮 -->
-                    <Border>
+                    <!-- 与背景层同一条压暗层，玻璃才不会有接缝 -->
+                    <Border IsHitTestVisible="False">
                         <Border.Background>
-                            <LinearGradientBrush StartPoint="0,1" EndPoint="0,0.68">
-                                <GradientStop Color="#73000000" Offset="0.0" />
-                                <GradientStop Color="#00000000" Offset="1.0" />
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#52000000" Offset="0.0" />
+                                <GradientStop Color="#1A000000" Offset="0.45" />
+                                <GradientStop Color="#4D000000" Offset="1.0" />
                             </LinearGradientBrush>
                         </Border.Background>
                     </Border>
@@ -650,9 +644,10 @@
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <TextBlock Text="实例" FontSize="24" Height="36" FontWeight="SemiBold"
                                            VerticalAlignment="Center" Foreground="#fafafa" Padding="0,2,0,0" />
+                                <!-- 图标 22 同下载页刷新：两处页头都是「32 按钮里放 22 的图标」，看着才是一套。 -->
                                 <Button Style="{StaticResource IconBtnStyle}" Width="32" Height="32" Margin="8,0,0,0"
                                         Command="{Binding RefreshInstancesListCommand}" ToolTip="刷新实例列表">
-                                    <materialIcons:MaterialIcon Kind="Refresh" Width="18" Height="18" Foreground="#D1FAFAFA" />
+                                    <materialIcons:MaterialIcon Kind="Refresh" Width="22" Height="22" Foreground="#D1FAFAFA" />
                                 </Button>
                                 <Button x:Name="FolderPillBtn" Style="{StaticResource FolderPillStyle}"
                                         Height="32" Margin="4,0,0,0"
@@ -660,7 +655,8 @@
                                         Command="{Binding ToggleFolderPopCommand}"
                                         ToolTip="{Binding ActiveFolderPath}">
                                     <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                        <materialIcons:MaterialIcon Kind="FolderOutline" Width="14" Height="14" Foreground="#D1FAFAFA" VerticalAlignment="Center" />
+                                        <!-- 文件夹图标 22 = 下载页刷新图标：胶囊本体 32 高但默认透明，可见的只有这颗图标，小了整颗胶囊就显得瘪。 -->
+                                        <materialIcons:MaterialIcon Kind="FolderOutline" Width="22" Height="22" Foreground="#D1FAFAFA" VerticalAlignment="Center" />
                                         <TextBlock Text="{Binding ActiveFolderName}" FontSize="13" Foreground="#D1FAFAFA"
                                                    MaxWidth="140" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                         <Grid Visibility="{Binding HasMultipleFolders, Converter={StaticResource BoolToVis}}" VerticalAlignment="Center">
@@ -675,7 +671,7 @@
                         </Grid>
 
                         <!-- 第二层工具条：统一 36 高、10 圆角同源深色玻璃材质 -->
-                        <neg:NegiGrid Grid.Row="1" Columns="Auto Auto Auto Auto * Auto" Height="36" Margin="0,0,0,16">
+                        <neg:NegiGrid Grid.Row="1" Columns="Auto Auto Auto Auto * Auto Auto" Height="36" Margin="0,0,0,16">
                             <!-- 搜索框 -->
                             <TextBox Grid.Column="0" x:Name="SearchBox" Style="{StaticResource InstToolbarSearchStyle}"
                                      Width="240" Margin="0,0,8,0"
@@ -715,9 +711,19 @@
                                 </neg:NegiStackPanel>
                             </Button>
 
+                            <!-- 导入整合包（从下载页迁入） -->
+                            <Button Grid.Column="5" Style="{StaticResource InstToolbarChipStyle}"
+                                    Margin="0,0,8,0"
+                                    Command="{Binding BeginPackImportCommand}">
+                                <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <materialIcons:MaterialIcon Kind="TrayArrowUp" Width="14" Height="14" Foreground="#D1FAFAFA" VerticalAlignment="Center" />
+                                    <TextBlock Text="导入整合包" FontSize="12.5" Foreground="#FAFAFA" VerticalAlignment="Center" />
+                                </neg:NegiStackPanel>
+                            </Button>
+
                             <!-- 视图切换：网格 / 列表 -->
-                            <Border Grid.Column="5" Height="36" Padding="3" CornerRadius="10" VerticalAlignment="Center"
-                                    Background="{DynamicResource InstCardBaseBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}" BorderThickness="1">
+                            <Border Grid.Column="6" Height="36" Padding="3" CornerRadius="10" VerticalAlignment="Center"
+                                    Background="{DynamicResource ControlBgBrush}" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1">
                                 <neg:NegiStackPanel Orientation="Horizontal" Spacing="2">
                                     <Button Style="{StaticResource ViewBtnStyle}" ToolTip="卡片网格"
                                             neg:Negi.On="{Binding IsGridView}"
@@ -799,15 +805,19 @@
                                                                    Width="44" Height="44"
                                                                    RenderOptions.BitmapScalingMode="HighQuality" />
                                                         </Border>
-                                                        <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Top" Spacing="6" Margin="12,1,4,0">
-                                                            <neg:NegiGrid Columns="* Auto">
+                                                        <!-- 行距 4、上边距 0：标题行 20 + 4 + 标签 20 = 44，正好是图标的高度 ——
+                                                             标题行顶、标签底分别贴着图标的上下边，两行相对图标中心对称。
+                                                             原来 1 + 20 + 6 + 20 = 50，标签吊到图标底下，logo 显得偏高。
+                                                             标题行 MinHeight 20：没带「当前」胶囊的卡片也要占满 20，不然标签比旁边高 1.4。 -->
+                                                        <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Top" Spacing="4" Margin="12,0,4,0">
+                                                            <neg:NegiGrid Columns="* Auto" MinHeight="23">
                                                                 <TextBlock Grid.Column="0" Text="{Binding Name}" Style="{StaticResource InstNameTextStyle}" FontWeight="SemiBold" FontSize="14"
                                                                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                                                <Border Grid.Column="1" Margin="6,0,0,0" Height="20" Padding="7,0" CornerRadius="6"
+                                                                <Border Grid.Column="1" Margin="6,0,0,0" Padding="9,3" CornerRadius="6"
                                                                         Background="{DynamicResource InstCurrentPillBgBrush}" VerticalAlignment="Center"
                                                                         Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVis}}"
                                                                         ToolTip="主页当前使用的实例">
-                                                                    <TextBlock Text="当前" FontSize="11" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                                                                    <TextBlock Text="当前" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource QuietTagFgBrush}" VerticalAlignment="Center" />
                                                                 </Border>
                                                             </neg:NegiGrid>
                                                             <WrapPanel Orientation="Horizontal" Margin="0,0,4,0">
@@ -849,12 +859,15 @@
                                                                 IsEnabled="{Binding DataContext.CanQuickLaunch, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                 Command="{Binding DataContext.LaunchInstanceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                 CommandParameter="{Binding .}">
-                                                            <neg:NegiStackPanel Orientation="Horizontal" Spacing="6">
+                                                            <neg:NegiStackPanel Orientation="Horizontal">
                                                                 <materialIcons:MaterialIcon Kind="Play" Width="16" Height="16"
                                                                                             Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
-                                                                <TextBlock Text="启动" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"
-                                                                           Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVis}}"
+                                                                <!-- 「启动」平时收成 0 宽；当前实例常驻，其余悬停时展开再收起（CardPlayMotion）。
+                                                                     间距写在文字的左边距上、跟着壳一起收放，所以这里不再用 Spacing。 -->
+                                                                <Border Style="{StaticResource CardPlayLabelStyle}" controls:CardPlayMotion.Label="True">
+                                                                    <TextBlock Text="启动" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,0,0"
                                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
+                                                                </Border>
                                                             </neg:NegiStackPanel>
                                                         </Button>
                                                     </neg:NegiGrid>
@@ -948,11 +961,11 @@
                                                             <TextBlock Grid.Column="0" Text="{Binding Name}" Style="{StaticResource InstNameTextStyle}"
                                                                        FontSize="13.5" FontWeight="SemiBold"
                                                                        TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                                            <Border Grid.Column="1" Margin="6,0,0,0" Height="20" Padding="7,0" CornerRadius="6"
+                                                            <Border Grid.Column="1" Margin="6,0,0,0" Padding="9,3" CornerRadius="6"
                                                                     Background="{DynamicResource InstCurrentPillBgBrush}" VerticalAlignment="Center"
                                                                     Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVis}}"
                                                                     ToolTip="主页当前使用的实例">
-                                                                <TextBlock Text="当前" FontSize="11" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                                                                <TextBlock Text="当前" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource QuietTagFgBrush}" VerticalAlignment="Center" />
                                                             </Border>
                                                         </neg:NegiGrid>
 
@@ -990,12 +1003,15 @@
                                                                     IsEnabled="{Binding DataContext.CanQuickLaunch, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                     Command="{Binding DataContext.LaunchInstanceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                     CommandParameter="{Binding .}">
-                                                                <neg:NegiStackPanel Orientation="Horizontal" Spacing="6">
+                                                                <neg:NegiStackPanel Orientation="Horizontal">
                                                                     <materialIcons:MaterialIcon Kind="Play" Width="16" Height="16"
                                                                                                 Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
-                                                                    <TextBlock Text="启动" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"
-                                                                               Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVis}}"
-                                                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
+                                                                    <!-- 「启动」平时收成 0 宽；当前实例常驻，其余悬停时展开再收起（CardPlayMotion）。
+                                                                     间距写在文字的左边距上、跟着壳一起收放，所以这里不再用 Spacing。 -->
+                                                                    <Border Style="{StaticResource CardPlayLabelStyle}" controls:CardPlayMotion.Label="True">
+                                                                        <TextBlock Text="启动" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,0,0"
+                                                                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
+                                                                    </Border>
                                                                 </neg:NegiStackPanel>
                                                             </Button>
                                                             <Button Style="{StaticResource InstCardIconBtnStyle}" Width="34" Height="34"
@@ -1446,7 +1462,7 @@
                                                         </neg:NegiStackPanel>
                                                     </neg:NegiGrid>
                                                 </Border>
-                                                <Border Height="54">
+                                                <Border Height="54" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                                     <neg:NegiGrid Columns="* Auto">
                                                         <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
                                                             <TextBlock Text="内存预分配 (Xms)" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13" />
@@ -1454,6 +1470,37 @@
                                                                        FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}" />
                                                         </neg:NegiStackPanel>
                                                         <CheckBox Grid.Column="1" IsChecked="{Binding ConfigInstPreallocate}" />
+                                                    </neg:NegiGrid>
+                                                </Border>
+                                                <!-- 窗口分辨率：关着走默认（1920×1080、不超过屏幕），开着两个框各管一边（见 GameWindowSize）。 -->
+                                                <Border Height="54" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
+                                                    <neg:NegiGrid Columns="* Auto">
+                                                        <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
+                                                            <TextBlock Text="窗口分辨率" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13" />
+                                                            <TextBlock Text="关闭后默认 1920×1080，不超过屏幕大小"
+                                                                       FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}" />
+                                                        </neg:NegiStackPanel>
+                                                        <CheckBox Grid.Column="1" IsChecked="{Binding ConfigInstCustomResolution}" />
+                                                    </neg:NegiGrid>
+                                                </Border>
+                                                <Border Height="54" Visibility="{Binding ConfigInstCustomResolution, Converter={StaticResource BoolToVis}}">
+                                                    <neg:NegiGrid Columns="* Auto">
+                                                        <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
+                                                            <TextBlock Text="启动时的窗口大小" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13" />
+                                                            <TextBlock Text="填像素值；留空的那一边用默认值"
+                                                                       FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}" />
+                                                        </neg:NegiStackPanel>
+                                                        <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                            <TextBox Width="76" Height="32" VerticalAlignment="Center" MaxLength="5"
+                                                                     neg:Negi.CornerRadius="8" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}"
+                                                                     FontSize="12" TextAlignment="Center"
+                                                                     Text="{Binding ConfigInstWidthText, Mode=TwoWay, Delay=500}" />
+                                                            <TextBlock Text="×" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource SubtleForegroundBrush}" />
+                                                            <TextBox Width="76" Height="32" VerticalAlignment="Center" MaxLength="5"
+                                                                     neg:Negi.CornerRadius="8" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}"
+                                                                     FontSize="12" TextAlignment="Center"
+                                                                     Text="{Binding ConfigInstHeightText, Mode=TwoWay, Delay=500}" />
+                                                        </neg:NegiStackPanel>
                                                     </neg:NegiGrid>
                                                 </Border>
                                             </neg:NegiStackPanel>
@@ -1853,9 +1900,17 @@
                                      按钮按行框居中时看着会"飘高"；加上这 2 两边留白才一样。
                                      左边 6，别贴着标题。 -->
                                 <Button Style="{StaticResource IconBtnStyle}" Width="32" Height="32" Margin="6,2,0,0"
-                                        Command="{Binding RefreshGameVersionsCommand}" ToolTip="刷新版本列表"
-                                        Visibility="{Binding IsGameTab, Converter={StaticResource BoolToVis}}">
+                                        Command="{Binding RefreshDownloadHeaderCommand}" ToolTip="刷新列表">
                                     <materialIcons:MaterialIcon Kind="Refresh" Width="22" Height="22" Foreground="#a1a1aa" />
+                                </Button>
+                                <Button Style="{StaticResource InstToolbarChipStyle}" Height="32" Margin="8,2,0,0"
+                                        Padding="11,0"
+                                        Visibility="{Binding IsPackTab, Converter={StaticResource BoolToVis}}"
+                                        Command="{Binding BeginPackImportCommand}">
+                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                        <materialIcons:MaterialIcon Kind="TrayArrowUp" Width="14" Height="14" Foreground="#D1FAFAFA" VerticalAlignment="Center" />
+                                        <TextBlock Text="导入整合包" FontSize="12.5" Foreground="#FAFAFA" VerticalAlignment="Center" />
+                                    </neg:NegiStackPanel>
                                 </Button>
                             </StackPanel>
                         </Grid>
@@ -1864,10 +1919,18 @@
                         <neg:NegiGrid Grid.Row="1" Columns="* 12 176">
                             <Grid Grid.Column="0">
                                 <neg:NegiGrid Rows="Auto *" Visibility="{Binding IsGameTab, Converter={StaticResource BoolToVis}}">
-                                    <!-- .listhead：类型分段 | 搜索 | 排序 -->
-                                    <neg:NegiGrid Grid.Row="0" Columns="Auto Auto * Auto" Height="32" Margin="0,0,12,10">
-                                        <Border Grid.Column="0" Background="#27272a" BorderBrush="#26262b" BorderThickness="1"
-                                                CornerRadius="9" Padding="2">
+                                    <!-- .listhead：类型分段 | 搜索（最高 280px） | 空白 | 排序芯片 -->
+                                    <Grid Grid.Row="0" Height="36" Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" MaxWidth="280" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <Border Grid.Column="0" Background="{DynamicResource ControlBgBrush}"
+                                                BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1"
+                                                CornerRadius="10" Padding="3">
                                             <neg:NegiStackPanel Orientation="Horizontal" Spacing="2">
                                                 <Button Style="{StaticResource DlSegBtnStyle}" Content="正式版"
                                                         neg:Negi.On="{Binding GameKind, Converter={StaticResource Equals}, ConverterParameter=release}"
@@ -1875,152 +1938,177 @@
                                                 <Button Style="{StaticResource DlSegBtnStyle}" Content="快照"
                                                         neg:Negi.On="{Binding GameKind, Converter={StaticResource Equals}, ConverterParameter=snapshot}"
                                                         Command="{Binding SelectGameKindCommand}" CommandParameter="snapshot" />
-                                                <Button Style="{StaticResource DlSegBtnStyle}" Content="远古"
-                                                        neg:Negi.On="{Binding GameKind, Converter={StaticResource Equals}, ConverterParameter=old}"
-                                                        Command="{Binding SelectGameKindCommand}" CommandParameter="old" />
-                                                <Button Style="{StaticResource DlSegBtnStyle}" Content="愚人节"
-                                                        neg:Negi.On="{Binding GameKind, Converter={StaticResource Equals}, ConverterParameter=april}"
-                                                        Command="{Binding SelectGameKindCommand}" CommandParameter="april" />
+                                                <Button Style="{StaticResource DlSegBtnStyle}" Content="其他"
+                                                        neg:Negi.On="{Binding GameKind, Converter={StaticResource Equals}, ConverterParameter=other}"
+                                                        Command="{Binding SelectGameKindCommand}" CommandParameter="other" />
                                             </neg:NegiStackPanel>
                                         </Border>
 
-                                        <TextBox Grid.Column="1" Style="{StaticResource SearchBoxStyle}" Width="236"
-                                                 Margin="8,0,0,0"
+                                        <TextBox Grid.Column="1" Style="{StaticResource InstToolbarSearchStyle}"
+                                                 MinWidth="150" Margin="8,0,0,0"
+                                                 HorizontalAlignment="Stretch"
                                                  neg:Negi.Placeholder="搜索版本号"
                                                  Text="{Binding GameSearch, UpdateSourceTrigger=PropertyChanged}" />
 
-                                        <neg:NegiStackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6"
-                                                            VerticalAlignment="Center">
-                                            <TextBlock Text="排序" FontSize="12.5" Foreground="#a1a1aa"
-                                                       VerticalAlignment="Center" />
-                                            <Button x:Name="DlSortBtn" Style="{StaticResource DlSelectStyle}" Width="94"
-                                                    Command="{Binding ToggleGameSortPopCommand}">
-                                                <neg:NegiGrid Columns="* Auto">
-                                                    <TextBlock Text="{Binding GameSortLabel}" FontSize="12.5"
-                                                               VerticalAlignment="Center" />
-                                                    <materialIcons:MaterialIcon Grid.Column="1" Kind="ChevronDown"
-                                                                                Width="13" Height="13" Foreground="#a1a1aa"
-                                                                                VerticalAlignment="Center" />
-                                                </neg:NegiGrid>
-                                            </Button>
-                                        </neg:NegiStackPanel>
-                                    </neg:NegiGrid>
-
-                                    <!-- .vlist：只有这里滚。滚动条挂在卡片外面（和稿子一样一条 4px 细条），
-                                         最后一行下方那条分界线用 -1 外边距塞进卡片描边里。 -->
-                                    <Grid Grid.Row="1"
-                                          Visibility="{Binding IsGameListVisible, Converter={StaticResource BoolToVis}}">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                    <Border x:Name="DlListCard" Grid.Column="0" Background="#111114"
-                                            BorderBrush="#26262b" BorderThickness="1" CornerRadius="14"
-                                            ClipToBounds="True" SizeChanged="OnDlListCardSizeChanged">
-                                        <ListBox x:Name="DlListBox" ItemsSource="{Binding GameVersions}" Margin="0,0,0,-1"
-                                                 Background="Transparent" BorderThickness="0" Padding="0"
-                                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                                 ScrollViewer.VerticalScrollBarVisibility="Hidden"
-                                                 ScrollViewer.CanContentScroll="True"
-                                                 ScrollViewer.ScrollChanged="OnDlListScrollChanged"
-                                                 VirtualizingPanel.IsVirtualizing="True"
-                                                 VirtualizingPanel.VirtualizationMode="Recycling"
-                                                 VirtualizingPanel.ScrollUnit="Pixel">
-                                            <ListBox.ItemContainerStyle>
-                                                <Style TargetType="{x:Type ListBoxItem}">
-                                                    <Setter Property="Padding" Value="0" />
-                                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                                    <Setter Property="Focusable" Value="False" />
-                                                    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-                                                    <Setter Property="Template">
-                                                        <Setter.Value>
-                                                            <ControlTemplate TargetType="{x:Type ListBoxItem}">
-                                                                <ContentPresenter
-                                                                    HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
-                                                            </ControlTemplate>
-                                                        </Setter.Value>
-                                                    </Setter>
-                                                </Style>
-                                            </ListBox.ItemContainerStyle>
-                                            <ListBox.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Button Style="{StaticResource DlRowStyle}" ToolTip="安装这个版本"
-                                                            Command="{Binding DataContext.OpenInstallSheetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                            CommandParameter="{Binding .}">
-                                                        <neg:NegiGrid Columns="Auto * Auto">
-                                                            <Image Grid.Column="0" Width="34" Height="34" Margin="0,0,14,0"
-                                                                   VerticalAlignment="Center"
-                                                                   Source="{Binding Icon, Converter={StaticResource PixelsToBitmap}}"
-                                                                   RenderOptions.BitmapScalingMode="HighQuality" />
-
-                                                            <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
-                                                                <neg:NegiStackPanel Orientation="Horizontal" Spacing="7">
-                                                                    <TextBlock Text="{Binding Id}" FontSize="13.5" FontWeight="SemiBold"
-                                                                               Foreground="#fafafa" VerticalAlignment="Center" />
-                                                                    <Border Style="{StaticResource DlTagAccentStyle}"
-                                                                            Visibility="{Binding ShowLatest, Converter={StaticResource BoolToVis}}">
-                                                                        <TextBlock Style="{StaticResource DlTagAccentTextStyle}" Text="最新" />
-                                                                    </Border>
-                                                                    <Border Style="{StaticResource DlKindTagStyle}"
-                                                                            Visibility="{Binding ShowKindTag, Converter={StaticResource BoolToVis}}">
-                                                                        <TextBlock Style="{StaticResource DlKindTagTextStyle}"
-                                                                                   Text="{Binding KindLabel}" />
-                                                                    </Border>
-                                                                    <Border Style="{StaticResource DlTagStyle}"
-                                                                            Visibility="{Binding ShowJava, Converter={StaticResource BoolToVis}}">
-                                                                        <TextBlock Style="{StaticResource DlTagTextStyle}"
-                                                                                   Text="{Binding JavaText}" />
-                                                                    </Border>
-                                                                </neg:NegiStackPanel>
-                                                                <TextBlock Text="{Binding ReleaseText}" FontSize="11.5"
-                                                                           Foreground="#a1a1aa" />
-                                                            </neg:NegiStackPanel>
-
-                                                            <!-- 只为鼠标悬停准备的「下一步」暗示；点整行也是同一件事。 -->
-                                                            <Border Grid.Column="2" Width="30" Height="30" CornerRadius="9"
-                                                                    Background="#111114" BorderBrush="#26262b" BorderThickness="1"
-                                                                    VerticalAlignment="Center">
-                                                                <Border.Style>
-                                                                    <Style TargetType="{x:Type Border}">
-                                                                        <Setter Property="Opacity" Value="0" />
-                                                                        <Style.Triggers>
-                                                                            <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Button}}"
-                                                                                         Value="True">
-                                                                                <Setter Property="Opacity" Value="1" />
-                                                                            </DataTrigger>
-                                                                        </Style.Triggers>
-                                                                    </Style>
-                                                                </Border.Style>
-                                                                <materialIcons:MaterialIcon Kind="ArrowRight" Width="15" Height="15"
-                                                                                            Foreground="#a1a1aa"
-                                                                                            HorizontalAlignment="Center"
-                                                                                            VerticalAlignment="Center" />
-                                                            </Border>
-                                                        </neg:NegiGrid>
-                                                    </Button>
-                                                </DataTemplate>
-                                            </ListBox.ItemTemplate>
-                                        </ListBox>
-                                    </Border>
-                                        <ScrollBar x:Name="DlListScrollBar" Grid.Column="1" Width="10"
-                                                   Margin="2,0,0,0" Orientation="Vertical"
-                                                   Minimum="0" SmallChange="48" LargeChange="320"
-                                                   ValueChanged="OnDlListScrollBarValueChanged"
-                                                   Visibility="Collapsed" />
+                                        <Button x:Name="DlSortBtn" Grid.Column="3" Style="{StaticResource DlSelectStyle}"
+                                                Margin="8,0,0,0"
+                                                neg:Negi.On="{Binding IsGameSortPopOpen}"
+                                                Command="{Binding ToggleGameSortPopCommand}">
+                                            <neg:NegiStackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                                <TextBlock Text="排序:" FontSize="13" Foreground="#9EFFFFFF" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding GameSortLabel}" FontSize="13"
+                                                           Foreground="{DynamicResource GlassTextPrimaryBrush}" VerticalAlignment="Center" />
+                                                <materialIcons:MaterialIcon Kind="ChevronDown" Width="13" Height="13"
+                                                                            Foreground="#9EFFFFFF" Margin="2,0,0,0"
+                                                                            VerticalAlignment="Center" />
+                                            </neg:NegiStackPanel>
+                                        </Button>
                                     </Grid>
 
+                                    <!-- .vlist：Panel 材质 20px 圆角 + 6px 内边距，滚动条收入面板内部右侧。 -->
+                                    <Border x:Name="DlListCard" Grid.Row="1"
+                                            Background="{DynamicResource InstCardBaseBrush}"
+                                            BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
+                                            BorderThickness="1" CornerRadius="20" Padding="6"
+                                            ClipToBounds="True" SizeChanged="OnDlListCardSizeChanged"
+                                            Visibility="{Binding IsGameListVisible, Converter={StaticResource BoolToVis}}">
+                                        <Grid>
+                                            <ListBox x:Name="DlListBox" ItemsSource="{Binding GameVersions}"
+                                                     Background="Transparent" BorderThickness="0" Padding="2,2,8,2"
+                                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                                     ScrollViewer.VerticalScrollBarVisibility="Hidden"
+                                                     ScrollViewer.CanContentScroll="True"
+                                                     ScrollViewer.ScrollChanged="OnDlListScrollChanged"
+                                                     VirtualizingPanel.IsVirtualizing="True"
+                                                     VirtualizingPanel.VirtualizationMode="Recycling"
+                                                     VirtualizingPanel.ScrollUnit="Pixel">
+                                                <ListBox.ItemContainerStyle>
+                                                    <Style TargetType="{x:Type ListBoxItem}">
+                                                        <Setter Property="Padding" Value="0" />
+                                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                                        <Setter Property="Focusable" Value="False" />
+                                                        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                                                        <Setter Property="Template">
+                                                            <Setter.Value>
+                                                                <ControlTemplate TargetType="{x:Type ListBoxItem}">
+                                                                    <ContentPresenter
+                                                                        HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                                                                </ControlTemplate>
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                    </Style>
+                                                </ListBox.ItemContainerStyle>
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Button Style="{StaticResource DlRowStyle}" ToolTip="安装这个版本"
+                                                                Command="{Binding DataContext.OpenInstallSheetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding .}">
+                                                            <neg:NegiGrid Columns="Auto * Auto Auto">
+                                                                <!-- 36px 图标磁贴（白 6%，圆角 10，内图标 26px） -->
+                                                                <Border Grid.Column="0" Width="36" Height="36" CornerRadius="10"
+                                                                        Margin="0,0,12,0"
+                                                                        Background="{DynamicResource GlassIconTileBrush}"
+                                                                        VerticalAlignment="Center">
+                                                                    <Image Width="26" Height="26"
+                                                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                           Source="{Binding Icon, Converter={StaticResource PixelsToBitmap}}"
+                                                                           RenderOptions.BitmapScalingMode="HighQuality" />
+                                                                </Border>
+
+                                                                <!-- 左列：版本名（超长省略）+ 安静「最新」/ 类型 Tag，副标题仅 Java XX -->
+                                                                <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                                                                    <Grid HorizontalAlignment="Left">
+                                                                        <Grid.ColumnDefinitions>
+                                                                            <ColumnDefinition Width="*" />
+                                                                            <ColumnDefinition Width="Auto" />
+                                                                            <ColumnDefinition Width="Auto" />
+                                                                        </Grid.ColumnDefinitions>
+                                                                        <TextBlock Grid.Column="0" Text="{Binding Id}"
+                                                                                   FontSize="15" FontWeight="SemiBold"
+                                                                                   Foreground="{DynamicResource GlassTextPrimaryBrush}"
+                                                                                   TextTrimming="CharacterEllipsis"
+                                                                                   ToolTip="{Binding Id}"
+                                                                                   VerticalAlignment="Center" />
+                                                                        <Border Grid.Column="1" Style="{StaticResource DlTagAccentStyle}"
+                                                                                Margin="7,0,0,0"
+                                                                                Visibility="{Binding ShowLatest, Converter={StaticResource BoolToVis}}">
+                                                                            <TextBlock Style="{StaticResource DlTagAccentTextStyle}" Text="最新" />
+                                                                        </Border>
+                                                                        <Border Grid.Column="2" Style="{StaticResource DlKindTagStyle}"
+                                                                                Margin="7,0,0,0"
+                                                                                Visibility="{Binding ShowKindTag, Converter={StaticResource BoolToVis}}">
+                                                                            <TextBlock Style="{StaticResource DlKindTagTextStyle}"
+                                                                                       Text="{Binding KindLabel}" />
+                                                                        </Border>
+                                                                    </Grid>
+                                                                    <TextBlock Text="{Binding JavaText}" FontSize="12"
+                                                                               Foreground="{DynamicResource GlassTextSecondaryBrush}"
+                                                                               Visibility="{Binding ShowJava, Converter={StaticResource BoolToVis}}" />
+                                                                </neg:NegiStackPanel>
+
+                                                                <!-- 右列日期（悬停显示完整时间戳） -->
+                                                                <TextBlock Grid.Column="2" Text="{Binding ReleaseDateText}"
+                                                                           ToolTip="{Binding ReleaseText}"
+                                                                           FontSize="12"
+                                                                           Foreground="{DynamicResource GlassTextSecondaryBrush}"
+                                                                           Margin="12,0,12,0"
+                                                                           VerticalAlignment="Center" />
+
+                                                                <!-- 保留原右箭头方钮：平时 38% 柔和提示可点击，悬停升至 100% -->
+                                                                <Border Grid.Column="3" Width="30" Height="30" CornerRadius="9"
+                                                                        BorderThickness="1" VerticalAlignment="Center">
+                                                                    <Border.Style>
+                                                                        <Style TargetType="{x:Type Border}">
+                                                                            <Setter Property="Opacity" Value="0.38" />
+                                                                            <Setter Property="Background" Value="#08FFFFFF" />
+                                                                            <Setter Property="BorderBrush" Value="#14FFFFFF" />
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                                                             Value="True">
+                                                                                    <Setter Property="Opacity" Value="1" />
+                                                                                    <Setter Property="Background" Value="#14FFFFFF" />
+                                                                                    <Setter Property="BorderBrush" Value="{DynamicResource RingBrush}" />
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </Border.Style>
+                                                                    <materialIcons:MaterialIcon Kind="ArrowRight" Width="15" Height="15"
+                                                                                                Foreground="{DynamicResource GlassTextPrimaryBrush}"
+                                                                                                HorizontalAlignment="Center"
+                                                                                                VerticalAlignment="Center" />
+                                                                </Border>
+                                                            </neg:NegiGrid>
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+
+                                            <ScrollBar x:Name="DlListScrollBar"
+                                                       Style="{StaticResource DlScrollBarStyle}"
+                                                       HorizontalAlignment="Right"
+                                                       Margin="0,2,0,2"
+                                                       Orientation="Vertical"
+                                                       Minimum="0" SmallChange="48" LargeChange="320"
+                                                       ValueChanged="OnDlListScrollBarValueChanged"
+                                                       Visibility="Collapsed" />
+                                        </Grid>
+                                    </Border>
+
                                     <!-- 空态 / 加载中 -->
-                                    <Grid Grid.Row="1" Margin="0,0,12,0"
+                                    <Grid Grid.Row="1"
                                           Visibility="{Binding IsGameEmptyVisible, Converter={StaticResource BoolToVis}}">
-                                        <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1"
-                                                CornerRadius="14" Padding="20,64" VerticalAlignment="Top">
+                                        <Border Background="{DynamicResource InstCardBaseBrush}"
+                                                BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
+                                                BorderThickness="1" CornerRadius="20"
+                                                Padding="20,64" VerticalAlignment="Top">
                                             <neg:NegiStackPanel HorizontalAlignment="Center" Spacing="10">
                                                 <ProgressBar IsIndeterminate="True" Width="120" Height="4"
                                                              neg:Negi.CornerRadius="2"
-                                                             Foreground="#fafafa" Background="#26262b"
+                                                             Foreground="#fafafa" Background="#1FFFFFFF"
                                                              HorizontalAlignment="Center"
                                                              Visibility="{Binding IsGameLoading, Converter={StaticResource BoolToVis}}" />
-                                                <TextBlock Text="{Binding GameEmptyText}" FontSize="13" Foreground="#a1a1aa"
+                                                <TextBlock Text="{Binding GameEmptyText}" FontSize="13"
+                                                           Foreground="{DynamicResource GlassTextSecondaryBrush}"
                                                            HorizontalAlignment="Center" TextAlignment="Center"
                                                            MaxWidth="420" TextWrapping="Wrap" />
                                             </neg:NegiStackPanel>
@@ -2028,96 +2116,566 @@
                                     </Grid>
                                 </neg:NegiGrid>
 
-                                <!-- 其余分类还没接上新页面：只留一句话，工具条和列表都不出现。 -->
-                                <TextBlock Text="{Binding DownloadPlaceholderText}" FontSize="13" Foreground="#a1a1aa"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                                           Visibility="{Binding IsDownloadPlaceholder, Converter={StaticResource BoolToVis}}" />
+                                <!-- 模组 / 整合包 / 资源包 / 光影（方案 B：左搜右筛 + 滚底分页 + 三类卡片网格） -->
+                                <neg:NegiGrid Rows="Auto *" Visibility="{Binding IsResTab, Converter={StaticResource BoolToVis}}">
+                                    <!-- 工具栏：搜索框（上限 380）+ 主搜索按钮 + 右侧排序芯片 -->
+                                    <Grid Grid.Row="0" Height="36" Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" MaxWidth="380" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <TextBox Grid.Column="0" Style="{StaticResource InstToolbarSearchStyle}"
+                                                 MinWidth="160" HorizontalAlignment="Stretch"
+                                                 neg:Negi.Placeholder="{Binding ResSearchPlaceholder}"
+                                                 Text="{Binding ResSearch, UpdateSourceTrigger=PropertyChanged}"
+                                                 KeyDown="OnDlResSearchKeyDown" />
+
+                                        <Button Grid.Column="1" Style="{StaticResource DlResSearchBtnStyle}"
+                                                Content="搜索" Margin="8,0,0,0"
+                                                Command="{Binding SearchResourcesCommand}" />
+
+                                        <Button x:Name="DlResSortBtn" Grid.Column="3" Style="{StaticResource DlSelectStyle}"
+                                                Margin="8,0,0,0"
+                                                neg:Negi.On="{Binding IsResSortPopOpen}"
+                                                Command="{Binding ToggleResSortPopCommand}">
+                                            <neg:NegiStackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                                <TextBlock Text="排序:" FontSize="13" Foreground="#9EFFFFFF" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding ResSortLabel}" FontSize="13"
+                                                           Foreground="{DynamicResource GlassTextPrimaryBrush}" VerticalAlignment="Center" />
+                                                <materialIcons:MaterialIcon Kind="ChevronDown" Width="13" Height="13"
+                                                                            Foreground="#9EFFFFFF" Margin="2,0,0,0" VerticalAlignment="Center" />
+                                            </neg:NegiStackPanel>
+                                        </Button>
+                                    </Grid>
+
+                                    <!-- 列表/卡片主面板 -->
+                                    <Border x:Name="DlResListCard" Grid.Row="1"
+                                            Background="{DynamicResource InstCardBaseBrush}"
+                                            BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
+                                            BorderThickness="1" CornerRadius="20" Padding="6"
+                                            ClipToBounds="True" SizeChanged="OnDlListCardSizeChanged"
+                                            Visibility="{Binding IsResListVisible, Converter={StaticResource BoolToVis}}">
+                                        <ScrollViewer x:Name="DlResScrollViewer"
+                                                      HorizontalScrollBarVisibility="Disabled"
+                                                      VerticalScrollBarVisibility="Auto"
+                                                      Padding="2,2,4,2">
+                                            <StackPanel>
+                                            <Grid>
+                                                <!-- 模组：行列表 -->
+                                                <ItemsControl ItemsSource="{Binding FilteredResources}"
+                                                              Visibility="{Binding IsModTab, Converter={StaticResource BoolToVis}}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Button Style="{StaticResource DlRowStyle}" MinHeight="68"
+                                                                    Command="{Binding DataContext.OpenResItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                    CommandParameter="{Binding .}">
+                                                                <neg:NegiGrid Columns="Auto * Auto Auto">
+                                                                    <!-- 44px 圆角图标磁贴（首字母兜底 + 异步加载远程图标） -->
+                                                                    <Border Grid.Column="0" Width="44" Height="44" CornerRadius="10"
+                                                                            Margin="0,0,12,0" Background="#0FFFFFFF"
+                                                                            ClipToBounds="True" VerticalAlignment="Center"
+                                                                            SizeChanged="OnDlResIconSizeChanged">
+                                                                        <Grid>
+                                                                            <TextBlock Text="{Binding Initial}" FontSize="15" FontWeight="Bold"
+                                                                                       Foreground="#D9FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                                            <Image conv:RemoteImage.SourceUrl="{Binding IconUrl}"
+                                                                                   Stretch="UniformToFill"
+                                                                                   RenderOptions.BitmapScalingMode="HighQuality" />
+                                                                        </Grid>
+                                                                    </Border>
+
+                                                                    <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                                                                        <neg:NegiStackPanel Orientation="Horizontal" Spacing="6">
+                                                                            <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold"
+                                                                                       Foreground="{DynamicResource GlassTextPrimaryBrush}"
+                                                                                       TextTrimming="CharacterEllipsis" MaxWidth="360"
+                                                                                       ToolTip="{Binding Name}" VerticalAlignment="Center" />
+                                                                            <ItemsControl ItemsSource="{Binding Tags}" VerticalAlignment="Center">
+                                                                                <ItemsControl.ItemsPanel>
+                                                                                    <ItemsPanelTemplate>
+                                                                                        <StackPanel Orientation="Horizontal" />
+                                                                                    </ItemsPanelTemplate>
+                                                                                </ItemsControl.ItemsPanel>
+                                                                                <ItemsControl.ItemTemplate>
+                                                                                    <DataTemplate>
+                                                                                        <Border Style="{StaticResource DlResTagBorderStyle}" Margin="0,0,5,0">
+                                                                                            <TextBlock Style="{StaticResource DlResTagTextStyle}" Text="{Binding Text}" />
+                                                                                        </Border>
+                                                                                    </DataTemplate>
+                                                                                </ItemsControl.ItemTemplate>
+                                                                            </ItemsControl>
+                                                                        </neg:NegiStackPanel>
+                                                                        <TextBlock Text="{Binding Desc}" FontSize="12.5"
+                                                                                   Foreground="{DynamicResource GlassTextSecondaryBrush}"
+                                                                                   TextTrimming="CharacterEllipsis"
+                                                                                   ToolTip="{Binding Desc}" />
+                                                                    </neg:NegiStackPanel>
+
+                                                                    <neg:NegiStackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                                                                        Margin="12,0,16,0" Spacing="3">
+                                                                        <TextBlock Text="{Binding Stat}" FontSize="12.5" FontWeight="Medium"
+                                                                                   Foreground="#D1FFFFFF" HorizontalAlignment="Right" />
+                                                                        <TextBlock Text="{Binding ModifiedDateText}" FontSize="11.5"
+                                                                                   Foreground="#85FFFFFF" HorizontalAlignment="Right" />
+                                                                    </neg:NegiStackPanel>
+
+                                                                    <Border Grid.Column="3" Width="30" Height="30" CornerRadius="9"
+                                                                            BorderThickness="1" VerticalAlignment="Center">
+                                                                        <Border.Style>
+                                                                            <Style TargetType="{x:Type Border}">
+                                                                                <Setter Property="Opacity" Value="0.38" />
+                                                                                <Setter Property="Background" Value="#08FFFFFF" />
+                                                                                <Setter Property="BorderBrush" Value="#14FFFFFF" />
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                                                                                        <Setter Property="Opacity" Value="1" />
+                                                                                        <Setter Property="Background" Value="#14FFFFFF" />
+                                                                                        <Setter Property="BorderBrush" Value="{DynamicResource RingBrush}" />
+                                                                                    </DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </Border.Style>
+                                                                        <materialIcons:MaterialIcon Kind="ArrowRight" Width="15" Height="15"
+                                                                                                    Foreground="{DynamicResource GlassTextPrimaryBrush}"
+                                                                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                                    </Border>
+                                                                </neg:NegiGrid>
+                                                            </Button>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+
+                                                <!-- 整合包：3 列横向封面卡片网格 -->
+                                                <ItemsControl ItemsSource="{Binding FilteredResources}" Margin="4,4,-8,4"
+                                                              Visibility="{Binding IsPackTab, Converter={StaticResource BoolToVis}}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <UniformGrid Columns="3" VerticalAlignment="Top" />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Button Style="{StaticResource DlResCardBtnStyle}" Margin="0,0,12,12"
+                                                                    Command="{Binding DataContext.OpenResItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                    CommandParameter="{Binding .}">
+                                                                <neg:NegiGrid Rows="Auto *" SizeChanged="OnDlResCardContentSizeChanged">
+                                                                    <!-- 封面区 -->
+                                                                    <Border Grid.Row="0" Height="148" ClipToBounds="True">
+                                                                        <Grid>
+                                                                            <Border>
+                                                                                <Border.Background>
+                                                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                                                        <GradientStop Color="{Binding CoverStartHex, Converter={StaticResource HexToColor}}" Offset="0" />
+                                                                                        <GradientStop Color="{Binding CoverEndHex, Converter={StaticResource HexToColor}}" Offset="1" />
+                                                                                    </LinearGradientBrush>
+                                                                                </Border.Background>
+                                                                            </Border>
+                                                                            <Image conv:RemoteImage.SourceUrl="{Binding CoverUrl}"
+                                                                                   Stretch="UniformToFill"
+                                                                                   RenderOptions.BitmapScalingMode="HighQuality" />
+                                                                            <Border VerticalAlignment="Bottom" Height="56" IsHitTestVisible="False">
+                                                                                <Border.Background>
+                                                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                                                        <GradientStop Color="#00000000" Offset="0" />
+                                                                                        <GradientStop Color="#66000000" Offset="1" />
+                                                                                    </LinearGradientBrush>
+                                                                                </Border.Background>
+                                                                            </Border>
+                                                                            <neg:NegiStackPanel Orientation="Horizontal" Spacing="5"
+                                                                                                HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="10">
+                                                                                <Border CornerRadius="6" Padding="7,2" Background="#B80A0C10" BorderBrush="#24FFFFFF" BorderThickness="1"
+                                                                                        Visibility="{Binding HasPrimaryLoader, Converter={StaticResource BoolToVis}}">
+                                                                                    <TextBlock Text="{Binding PrimaryLoader}" FontSize="11" FontWeight="Medium" Foreground="#EBFFFFFF" />
+                                                                                </Border>
+                                                                                <Border CornerRadius="6" Padding="7,2" Background="#B80A0C10" BorderBrush="#24FFFFFF" BorderThickness="1"
+                                                                                        Visibility="{Binding HasMcVersionBadge, Converter={StaticResource BoolToVis}}">
+                                                                                    <TextBlock Text="{Binding McVersionBadge}" FontSize="11" FontWeight="Medium" Foreground="#EBFFFFFF" />
+                                                                                </Border>
+                                                                            </neg:NegiStackPanel>
+                                                                        </Grid>
+                                                                    </Border>
+                                                                    <!-- 信息区 -->
+                                                                    <neg:NegiGrid Grid.Row="1" Rows="Auto Auto * Auto" Margin="14,12,14,12">
+                                                                        <TextBlock Grid.Row="0" Text="{Binding Name}" FontSize="14.5" FontWeight="SemiBold"
+                                                                                   Foreground="{DynamicResource GlassTextPrimaryBrush}"
+                                                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                                                        <TextBlock Grid.Row="1" Text="{Binding Author}" FontSize="12" Foreground="#8FFFFFFF"
+                                                                                   Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
+                                                                        <TextBlock Grid.Row="2" Text="{Binding Desc}" FontSize="12" LineHeight="17"
+                                                                                   Foreground="#ADFFFFFF" Margin="0,5,0,0"
+                                                                                   MaxHeight="34" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                                                                   ToolTip="{Binding Desc}" />
+                                                                        <Grid Grid.Row="3" Margin="0,10,0,0">
+                                                                            <TextBlock Text="{Binding DownloadsShortText}" FontSize="12" FontWeight="Medium"
+                                                                                       Foreground="#A6FFFFFF" VerticalAlignment="Center" />
+                                                                            <Border Style="{StaticResource DlCardInstallBtnStyle}" HorizontalAlignment="Right">
+                                                                                <TextBlock Text="安装" FontSize="12" FontWeight="Medium" Foreground="#EBFFFFFF" VerticalAlignment="Center" />
+                                                                            </Border>
+                                                                        </Grid>
+                                                                    </neg:NegiGrid>
+                                                                </neg:NegiGrid>
+                                                            </Button>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+
+                                                <!-- 资源包：4 列 1:1 方形卡片网格（无简介） -->
+                                                <ItemsControl ItemsSource="{Binding FilteredResources}" Margin="4,4,-8,4"
+                                                              Visibility="{Binding IsRpTab, Converter={StaticResource BoolToVis}}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <UniformGrid Columns="4" VerticalAlignment="Top" />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Button Style="{StaticResource DlResCardBtnStyle}" Margin="0,0,12,12"
+                                                                    Command="{Binding DataContext.OpenResItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                    CommandParameter="{Binding .}">
+                                                                <neg:NegiGrid Rows="Auto *" SizeChanged="OnDlResCardContentSizeChanged">
+                                                                    <Border Grid.Row="0" ClipToBounds="True"
+                                                                            Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}}">
+                                                                        <Grid>
+                                                                            <Border>
+                                                                                <Border.Background>
+                                                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                                                        <GradientStop Color="{Binding CoverStartHex, Converter={StaticResource HexToColor}}" Offset="0" />
+                                                                                        <GradientStop Color="{Binding CoverEndHex, Converter={StaticResource HexToColor}}" Offset="1" />
+                                                                                    </LinearGradientBrush>
+                                                                                </Border.Background>
+                                                                            </Border>
+                                                                            <Image conv:RemoteImage.SourceUrl="{Binding CoverUrl}"
+                                                                                   Stretch="UniformToFill"
+                                                                                   RenderOptions.BitmapScalingMode="HighQuality" />
+                                                                            <Border CornerRadius="6" Padding="7,2" Background="#B80A0C10" BorderBrush="#24FFFFFF" BorderThickness="1"
+                                                                                    HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10"
+                                                                                    Visibility="{Binding HasResolutionBadge, Converter={StaticResource BoolToVis}}">
+                                                                                <TextBlock Text="{Binding ResolutionBadge}" FontSize="11" FontWeight="Medium" Foreground="#EBFFFFFF" />
+                                                                            </Border>
+                                                                        </Grid>
+                                                                    </Border>
+                                                                    <neg:NegiGrid Grid.Row="1" Rows="Auto Auto Auto" Margin="12,10,12,12">
+                                                                        <TextBlock Grid.Row="0" Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold"
+                                                                                   Foreground="{DynamicResource GlassTextPrimaryBrush}"
+                                                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                                                        <TextBlock Grid.Row="1" Text="{Binding Author}" FontSize="11.5" Foreground="#8FFFFFFF"
+                                                                                   Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
+                                                                        <Grid Grid.Row="2" Margin="0,8,0,0">
+                                                                            <TextBlock Text="{Binding DownloadsShortText}" FontSize="12" FontWeight="Medium"
+                                                                                       Foreground="#A6FFFFFF" VerticalAlignment="Center" />
+                                                                            <Border Style="{StaticResource DlCardInstallBtnStyle}" HorizontalAlignment="Right">
+                                                                                <TextBlock Text="安装" FontSize="12" FontWeight="Medium" Foreground="#EBFFFFFF" VerticalAlignment="Center" />
+                                                                            </Border>
+                                                                        </Grid>
+                                                                    </neg:NegiGrid>
+                                                                </neg:NegiGrid>
+                                                            </Button>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+
+                                                <!-- 光影：2 列宽图卡片网格 -->
+                                                <ItemsControl ItemsSource="{Binding FilteredResources}" Margin="4,4,-8,4"
+                                                              Visibility="{Binding IsShaderTab, Converter={StaticResource BoolToVis}}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <UniformGrid Columns="2" VerticalAlignment="Top" />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Button Style="{StaticResource DlResCardBtnStyle}" Margin="0,0,12,12"
+                                                                    Command="{Binding DataContext.OpenResItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                    CommandParameter="{Binding .}">
+                                                                <neg:NegiGrid Rows="Auto *" SizeChanged="OnDlResCardContentSizeChanged">
+                                                                    <Border Grid.Row="0" Height="192" ClipToBounds="True">
+                                                                        <Grid>
+                                                                            <Border>
+                                                                                <Border.Background>
+                                                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                                                        <GradientStop Color="{Binding CoverStartHex, Converter={StaticResource HexToColor}}" Offset="0" />
+                                                                                        <GradientStop Color="{Binding CoverEndHex, Converter={StaticResource HexToColor}}" Offset="1" />
+                                                                                    </LinearGradientBrush>
+                                                                                </Border.Background>
+                                                                            </Border>
+                                                                            <Image conv:RemoteImage.SourceUrl="{Binding CoverUrl}"
+                                                                                   Stretch="UniformToFill"
+                                                                                   RenderOptions.BitmapScalingMode="HighQuality" />
+                                                                            <Border VerticalAlignment="Bottom" Height="64" IsHitTestVisible="False">
+                                                                                <Border.Background>
+                                                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                                                        <GradientStop Color="#00000000" Offset="0" />
+                                                                                        <GradientStop Color="#70000000" Offset="1" />
+                                                                                    </LinearGradientBrush>
+                                                                                </Border.Background>
+                                                                            </Border>
+                                                                            <Border CornerRadius="6" Padding="7,2" Background="#B80A0C10" BorderBrush="#24FFFFFF" BorderThickness="1"
+                                                                                    HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="10"
+                                                                                    Visibility="{Binding HasCompatBadge, Converter={StaticResource BoolToVis}}">
+                                                                                <TextBlock Text="{Binding CompatBadge}" FontSize="11" FontWeight="Medium" Foreground="#EBFFFFFF" />
+                                                                            </Border>
+                                                                        </Grid>
+                                                                    </Border>
+                                                                    <neg:NegiGrid Grid.Row="1" Rows="Auto Auto * Auto" Margin="14,12,14,12">
+                                                                        <TextBlock Grid.Row="0" Text="{Binding Name}" FontSize="15" FontWeight="SemiBold"
+                                                                                   Foreground="{DynamicResource GlassTextPrimaryBrush}"
+                                                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                                                        <TextBlock Grid.Row="1" Text="{Binding Author}" FontSize="12" Foreground="#8FFFFFFF"
+                                                                                   Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
+                                                                        <TextBlock Grid.Row="2" Text="{Binding Desc}" FontSize="12.5"
+                                                                                   Foreground="#ADFFFFFF" Margin="0,4,0,0"
+                                                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Desc}" />
+                                                                        <Grid Grid.Row="3" Margin="0,10,0,0">
+                                                                            <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                                                <neg:NegiStackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Bottom" Height="11">
+                                                                                    <Border Width="3" Height="5" CornerRadius="1.5" Background="#E6FFFFFF" VerticalAlignment="Bottom" />
+                                                                                    <Border Width="3" Height="8" CornerRadius="1.5" VerticalAlignment="Bottom">
+                                                                                        <Border.Style>
+                                                                                            <Style TargetType="{x:Type Border}">
+                                                                                                <Setter Property="Background" Value="#38FFFFFF" />
+                                                                                                <Style.Triggers>
+                                                                                                    <DataTrigger Binding="{Binding LoadBar2On}" Value="True">
+                                                                                                        <Setter Property="Background" Value="#E6FFFFFF" />
+                                                                                                    </DataTrigger>
+                                                                                                </Style.Triggers>
+                                                                                            </Style>
+                                                                                        </Border.Style>
+                                                                                    </Border>
+                                                                                    <Border Width="3" Height="11" CornerRadius="1.5" VerticalAlignment="Bottom">
+                                                                                        <Border.Style>
+                                                                                            <Style TargetType="{x:Type Border}">
+                                                                                                <Setter Property="Background" Value="#38FFFFFF" />
+                                                                                                <Style.Triggers>
+                                                                                                    <DataTrigger Binding="{Binding LoadBar3On}" Value="True">
+                                                                                                        <Setter Property="Background" Value="#E6FFFFFF" />
+                                                                                                    </DataTrigger>
+                                                                                                </Style.Triggers>
+                                                                                            </Style>
+                                                                                        </Border.Style>
+                                                                                    </Border>
+                                                                                </neg:NegiStackPanel>
+                                                                                <TextBlock Text="{Binding LoadLabel}" FontSize="12" Foreground="#B8FFFFFF" VerticalAlignment="Center" />
+                                                                            </neg:NegiStackPanel>
+                                                                            <neg:NegiStackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                                                <TextBlock Text="{Binding DownloadsShortText}" FontSize="12" FontWeight="Medium"
+                                                                                           Foreground="#A6FFFFFF" VerticalAlignment="Center" />
+                                                                                <Border Style="{StaticResource DlCardInstallBtnStyle}">
+                                                                                    <TextBlock Text="安装" FontSize="12" FontWeight="Medium" Foreground="#EBFFFFFF" VerticalAlignment="Center" />
+                                                                                </Border>
+                                                                            </neg:NegiStackPanel>
+                                                                        </Grid>
+                                                                    </neg:NegiGrid>
+                                                                </neg:NegiGrid>
+                                                            </Button>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </Grid>
+
+                                            <!-- 分页条随内容滚动，放在列表 / 卡片最后面 -->
+                                            <ItemsControl ItemsSource="{Binding ResPaginationItems}"
+                                                          HorizontalAlignment="Center" Margin="0,12,0,10"
+                                                          Visibility="{Binding HasResPagination, Converter={StaticResource BoolToVis}}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <StackPanel Orientation="Horizontal" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid Margin="2,0">
+                                                            <TextBlock Text="…" FontSize="12.5" Foreground="#73FFFFFF"
+                                                                       VerticalAlignment="Center" Margin="4,0"
+                                                                       Visibility="{Binding IsEllipsis, Converter={StaticResource BoolToVis}}" />
+                                                            <Button Style="{StaticResource DlPageBtnStyle}"
+                                                                    Content="{Binding Label}"
+                                                                    IsEnabled="{Binding IsEnabled}"
+                                                                    neg:Negi.On="{Binding IsCurrent}"
+                                                                    Visibility="{Binding IsEllipsis, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                                                                    Click="OnDlResPageBtnClick"
+                                                                    Command="{Binding DataContext.GoResPageCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                    CommandParameter="{Binding Page}" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            </StackPanel>
+                                        </ScrollViewer>
+                                    </Border>
+
+                                    <!-- 资源空态 / 加载中 -->
+                                    <Grid Grid.Row="1"
+                                          Visibility="{Binding IsResEmptyVisible, Converter={StaticResource BoolToVis}}">
+                                        <Border Background="{DynamicResource InstCardBaseBrush}"
+                                                BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
+                                                BorderThickness="1" CornerRadius="20"
+                                                Padding="20,64" VerticalAlignment="Top">
+                                            <neg:NegiStackPanel HorizontalAlignment="Center" Spacing="12">
+                                                <ProgressBar IsIndeterminate="True" Width="120" Height="4"
+                                                             neg:Negi.CornerRadius="2"
+                                                             Foreground="#fafafa" Background="#1FFFFFFF"
+                                                             HorizontalAlignment="Center"
+                                                             Visibility="{Binding IsLoadingResources, Converter={StaticResource BoolToVis}}" />
+                                                <TextBlock Text="{Binding ResourceEmptyText}" FontSize="13"
+                                                           Foreground="{DynamicResource GlassTextSecondaryBrush}"
+                                                           HorizontalAlignment="Center" TextAlignment="Center"
+                                                           MaxWidth="420" TextWrapping="Wrap" />
+                                                <Button Style="{StaticResource DlResFilterResetBtnStyle}" Padding="14,0" Height="32"
+                                                        Content="重置筛选" HorizontalAlignment="Center"
+                                                        Visibility="{Binding HasActiveResFilter, Converter={StaticResource BoolToVis}}"
+                                                        Command="{Binding ResetResFiltersCommand}" />
+                                            </neg:NegiStackPanel>
+                                        </Border>
+                                    </Grid>
+                                </neg:NegiGrid>
                             </Grid>
 
-                            <!-- .catrail -->
-                            <Border Grid.Column="2" Background="#111114" BorderBrush="#26262b" BorderThickness="1"
-                                    CornerRadius="14" Padding="6" VerticalAlignment="Top">
-                                <neg:NegiStackPanel Spacing="2">
-                                    <Button Style="{StaticResource DlRailBtnStyle}"
-                                            neg:Negi.On="{Binding IsGameTab}"
-                                            Command="{Binding SelectResCategoryCommand}" CommandParameter="game">
-                                        <neg:NegiGrid Columns="Auto * Auto">
-                                            <materialIcons:MaterialIcon Kind="CubeOutline" Width="16" Height="16" Opacity="0.8"
-                                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                                                        VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="1" Text="游戏版本" Margin="9,0,0,0" VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="2" Text="{Binding GameRailCount}" FontSize="11"
-                                                       Foreground="#a1a1aa" Opacity="0.65" VerticalAlignment="Center" />
-                                        </neg:NegiGrid>
-                                    </Button>
-                                    <Button Style="{StaticResource DlRailBtnStyle}"
-                                            neg:Negi.On="{Binding CurrentResCategory, Converter={StaticResource Equals}, ConverterParameter=mod}"
-                                            Command="{Binding SelectResCategoryCommand}" CommandParameter="mod">
-                                        <neg:NegiGrid Columns="Auto *">
-                                            <materialIcons:MaterialIcon Kind="PuzzleOutline" Width="16" Height="16" Opacity="0.8"
-                                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                                                        VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="1" Text="模组" Margin="9,0,0,0" VerticalAlignment="Center" />
-                                        </neg:NegiGrid>
-                                    </Button>
-                                    <Button Style="{StaticResource DlRailBtnStyle}"
-                                            neg:Negi.On="{Binding CurrentResCategory, Converter={StaticResource Equals}, ConverterParameter=pack}"
-                                            Command="{Binding SelectResCategoryCommand}" CommandParameter="pack">
-                                        <neg:NegiGrid Columns="Auto *">
-                                            <materialIcons:MaterialIcon Kind="PackageVariantClosed" Width="16" Height="16" Opacity="0.8"
-                                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                                                        VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="1" Text="整合包" Margin="9,0,0,0" VerticalAlignment="Center" />
-                                        </neg:NegiGrid>
-                                    </Button>
-                                    <Button Style="{StaticResource DlRailBtnStyle}"
-                                            neg:Negi.On="{Binding CurrentResCategory, Converter={StaticResource Equals}, ConverterParameter=rp}"
-                                            Command="{Binding SelectResCategoryCommand}" CommandParameter="rp">
-                                        <neg:NegiGrid Columns="Auto *">
-                                            <materialIcons:MaterialIcon Kind="ImageFrame" Width="16" Height="16" Opacity="0.8"
-                                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                                                        VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="1" Text="资源包" Margin="9,0,0,0" VerticalAlignment="Center" />
-                                        </neg:NegiGrid>
-                                    </Button>
-                                    <Button Style="{StaticResource DlRailBtnStyle}"
-                                            neg:Negi.On="{Binding CurrentResCategory, Converter={StaticResource Equals}, ConverterParameter=shader}"
-                                            Command="{Binding SelectResCategoryCommand}" CommandParameter="shader">
-                                        <neg:NegiGrid Columns="Auto *">
-                                            <materialIcons:MaterialIcon Kind="WeatherSunny" Width="16" Height="16" Opacity="0.8"
-                                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                                                        VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="1" Text="光影" Margin="9,0,0,0" VerticalAlignment="Center" />
-                                        </neg:NegiGrid>
-                                    </Button>
-                                </neg:NegiStackPanel>
-                            </Border>
+                            <!-- 右列：分类轨道 + 资源筛选卡（仅非「游戏版本」tab 显示） -->
+                            <neg:NegiStackPanel Grid.Column="2" Spacing="12" VerticalAlignment="Top">
+                                <Border Background="{DynamicResource InstCardBaseBrush}"
+                                        BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
+                                        BorderThickness="1" CornerRadius="20" Padding="8">
+                                    <neg:NegiStackPanel Spacing="2">
+                                        <Button Style="{StaticResource DlRailBtnStyle}"
+                                                neg:Negi.On="{Binding IsGameTab}"
+                                                Command="{Binding SelectResCategoryCommand}" CommandParameter="game">
+                                            <neg:NegiGrid Columns="Auto *">
+                                                <Image Width="18" Height="18" VerticalAlignment="Center"
+                                                       Source="{Binding GameTabIcon, Converter={StaticResource PixelsToBitmap}}"
+                                                       RenderOptions.BitmapScalingMode="HighQuality" />
+                                                <TextBlock Grid.Column="1" Text="游戏版本" Margin="9,0,0,0" VerticalAlignment="Center" />
+                                            </neg:NegiGrid>
+                                        </Button>
+                                        <Button Style="{StaticResource DlRailBtnStyle}"
+                                                neg:Negi.On="{Binding CurrentResCategory, Converter={StaticResource Equals}, ConverterParameter=mod}"
+                                                Command="{Binding SelectResCategoryCommand}" CommandParameter="mod">
+                                            <neg:NegiGrid Columns="Auto *">
+                                                <materialIcons:MaterialIcon Kind="PuzzleOutline" Width="16" Height="16" Opacity="0.8"
+                                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                                            VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="1" Text="模组" Margin="9,0,0,0" VerticalAlignment="Center" />
+                                            </neg:NegiGrid>
+                                        </Button>
+                                        <Button Style="{StaticResource DlRailBtnStyle}"
+                                                neg:Negi.On="{Binding CurrentResCategory, Converter={StaticResource Equals}, ConverterParameter=pack}"
+                                                Command="{Binding SelectResCategoryCommand}" CommandParameter="pack">
+                                            <neg:NegiGrid Columns="Auto *">
+                                                <materialIcons:MaterialIcon Kind="PackageVariantClosed" Width="16" Height="16" Opacity="0.8"
+                                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                                            VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="1" Text="整合包" Margin="9,0,0,0" VerticalAlignment="Center" />
+                                            </neg:NegiGrid>
+                                        </Button>
+                                        <Button Style="{StaticResource DlRailBtnStyle}"
+                                                neg:Negi.On="{Binding CurrentResCategory, Converter={StaticResource Equals}, ConverterParameter=rp}"
+                                                Command="{Binding SelectResCategoryCommand}" CommandParameter="rp">
+                                            <neg:NegiGrid Columns="Auto *">
+                                                <materialIcons:MaterialIcon Kind="ImageFrame" Width="16" Height="16" Opacity="0.8"
+                                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                                            VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="1" Text="资源包" Margin="9,0,0,0" VerticalAlignment="Center" />
+                                            </neg:NegiGrid>
+                                        </Button>
+                                        <Button Style="{StaticResource DlRailBtnStyle}"
+                                                neg:Negi.On="{Binding CurrentResCategory, Converter={StaticResource Equals}, ConverterParameter=shader}"
+                                                Command="{Binding SelectResCategoryCommand}" CommandParameter="shader">
+                                            <neg:NegiGrid Columns="Auto *">
+                                                <materialIcons:MaterialIcon Kind="WeatherSunny" Width="16" Height="16" Opacity="0.8"
+                                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                                            VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="1" Text="光影" Margin="9,0,0,0" VerticalAlignment="Center" />
+                                            </neg:NegiGrid>
+                                        </Button>
+                                    </neg:NegiStackPanel>
+                                </Border>
+
+                                <!-- 右侧资源筛选卡（方案 B：来源 / 版本 / 类型 + 重置条件） -->
+                                <Border Background="{DynamicResource InstCardBaseBrush}"
+                                        BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
+                                        BorderThickness="1" CornerRadius="20" Padding="12"
+                                        Visibility="{Binding IsResTab, Converter={StaticResource BoolToVis}}">
+                                    <neg:NegiStackPanel Spacing="8">
+                                        <TextBlock Text="筛选" FontSize="13" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource GlassTextPrimaryBrush}" Margin="2,0,0,2" />
+
+                                        <Button x:Name="DlResFilterSourceBtn" Style="{StaticResource DlSelectStyle}"
+                                                HorizontalContentAlignment="Stretch" Tag="source"
+                                                Click="OnDlResFilterBtnClick"
+                                                neg:Negi.On="{Binding IsResSourceActive}">
+                                            <neg:NegiGrid Columns="Auto * Auto">
+                                                <TextBlock Grid.Column="0" Text="来源:" FontSize="12.5" Foreground="#9EFFFFFF" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="1" Text="{Binding ResSourceFilter}" FontSize="12.5"
+                                                           Foreground="{DynamicResource GlassTextPrimaryBrush}"
+                                                           HorizontalAlignment="Right" Margin="4,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                <materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronDown" Width="13" Height="13"
+                                                                            Foreground="#9EFFFFFF" VerticalAlignment="Center" />
+                                            </neg:NegiGrid>
+                                        </Button>
+
+                                        <Button x:Name="DlResFilterVersionBtn" Style="{StaticResource DlSelectStyle}"
+                                                HorizontalContentAlignment="Stretch" Tag="version"
+                                                Click="OnDlResFilterBtnClick"
+                                                neg:Negi.On="{Binding IsResVersionActive}">
+                                            <neg:NegiGrid Columns="Auto * Auto">
+                                                <TextBlock Grid.Column="0" Text="版本:" FontSize="12.5" Foreground="#9EFFFFFF" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="1" Text="{Binding ResVersionFilter}" FontSize="12.5"
+                                                           Foreground="{DynamicResource GlassTextPrimaryBrush}"
+                                                           HorizontalAlignment="Right" Margin="4,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                <materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronDown" Width="13" Height="13"
+                                                                            Foreground="#9EFFFFFF" VerticalAlignment="Center" />
+                                            </neg:NegiGrid>
+                                        </Button>
+
+                                        <Button x:Name="DlResFilterTypeBtn" Style="{StaticResource DlSelectStyle}"
+                                                HorizontalContentAlignment="Stretch" Tag="type"
+                                                Click="OnDlResFilterBtnClick"
+                                                neg:Negi.On="{Binding IsResTypeActive}">
+                                            <neg:NegiGrid Columns="Auto * Auto">
+                                                <TextBlock Grid.Column="0" Text="类型:" FontSize="12.5" Foreground="#9EFFFFFF" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="1" Text="{Binding ResTypeFilter}" FontSize="12.5"
+                                                           Foreground="{DynamicResource GlassTextPrimaryBrush}"
+                                                           HorizontalAlignment="Right" Margin="4,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                <materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronDown" Width="13" Height="13"
+                                                                            Foreground="#9EFFFFFF" VerticalAlignment="Center" />
+                                            </neg:NegiGrid>
+                                        </Button>
+
+                                        <Button Style="{StaticResource DlResFilterResetBtnStyle}"
+                                                Content="重置条件" Margin="0,2,0,0"
+                                                IsEnabled="{Binding HasActiveResFilter}"
+                                                Command="{Binding ResetResFiltersCommand}" />
+                                    </neg:NegiStackPanel>
+                                </Border>
+                            </neg:NegiStackPanel>
                         </neg:NegiGrid>
                     </neg:NegiGrid>
 
-                    <!-- 下载任务：窗口右下角的圆钮 + 计数（和稿子一样落在侧栏那一列底下）。
-                         投影单独一层模糊，按钮本体不挂 Effect。 -->
-                    <Grid HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,16"
-                          Panel.ZIndex="55">
-                        <Border Width="40" Height="40" CornerRadius="20" Background="#B0000000"
-                                IsHitTestVisible="False">
-                            <Border.Effect>
-                                <BlurEffect Radius="20" />
-                            </Border.Effect>
-                        </Border>
+                    <!-- 下载任务：40px 深色玻璃圆钮 + 3px 白色进度弧（12% 白轨道）+ 16px 白底深字计数徽标。 -->
+                    <Grid Width="50" Height="50" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                          Margin="0,0,0,12" Panel.ZIndex="55">
+                        <!-- 外圈进度环（仅在有进行中任务时显示） -->
+                        <Grid Width="50" Height="50" IsHitTestVisible="False"
+                              Visibility="{Binding HasActiveDownloads, Converter={StaticResource BoolToVis}}">
+                            <Ellipse Width="50" Height="50" Stroke="#1FFFFFFF" StrokeThickness="3" />
+                            <Path x:Name="DlTaskRingArc" Stroke="#FFFFFF" StrokeThickness="3"
+                                  StrokeStartLineCap="Flat" StrokeEndLineCap="Flat" />
+                        </Grid>
                         <Button x:Name="DlTaskFab" Style="{StaticResource DlFabStyle}"
-                                HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                HorizontalAlignment="Center" VerticalAlignment="Center"
                                 Command="{Binding ToggleDlPopCommand}" ToolTip="下载任务">
                             <materialIcons:MaterialIcon Kind="Download" Width="17" Height="17"
-                                                        Foreground="#18181b" />
+                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                         </Button>
-                        <Border MinWidth="17" Height="17" Padding="4,0" CornerRadius="8.5"
-                                Background="#18181b" BorderBrush="#09090b" BorderThickness="1"
-                                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-5,-5,0"
+                        <Border MinWidth="16" Height="16" Padding="3,0" CornerRadius="8"
+                                Background="#FAFAFA"
+                                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,1,1,0"
                                 IsHitTestVisible="False"
-                                Visibility="{Binding HasDownloads, Converter={StaticResource BoolToVis}}">
-                            <TextBlock Text="{Binding DownloadBadgeText}" FontSize="10" FontWeight="SemiBold"
-                                       Foreground="#fafafa" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                Visibility="{Binding HasActiveDownloads, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding ActiveDownloadBadgeText}" FontSize="10" FontWeight="Bold"
+                                       Foreground="#141418" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Grid>
                 </Grid>
@@ -2561,8 +3119,8 @@
                     pop:Pop.Trigger="{Binding ElementName=DlTaskFab}"
                     pop:Pop.IsOpen="{Binding IsDlPopOpen}"
                     Panel.ZIndex="60">
-                <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
-                        CornerRadius="14" Padding="4" ClipToBounds="True" Effect="{StaticResource ShadowLg}">
+                <Border Background="{DynamicResource InstPopGlassBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}" BorderThickness="1"
+                        CornerRadius="16" Padding="4" ClipToBounds="True" Effect="{StaticResource ShadowLg}">
                 <neg:NegiGrid Rows="Auto *">
                     <neg:NegiGrid Grid.Row="0" Columns="* Auto" Margin="10,8,10,10">
                         <TextBlock Grid.Column="0" Text="下载任务" FontWeight="SemiBold" FontSize="13"
@@ -2596,7 +3154,7 @@
                     pop:Pop.Trigger="{Binding ElementName=DlSortBtn}"
                     pop:Pop.IsOpen="{Binding IsGameSortPopOpen}"
                     Panel.ZIndex="60">
-                <Border Background="#111114" BorderBrush="#26262b" BorderThickness="1"
+                <Border Background="{DynamicResource InstPopGlassBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}" BorderThickness="1"
                         CornerRadius="12" Padding="4" Effect="{StaticResource ShadowLg}">
                     <neg:NegiStackPanel Spacing="2">
                         <Button Style="{StaticResource DlSortItemStyle}" Content="最新发布"
@@ -2609,6 +3167,59 @@
                                 neg:Negi.On="{Binding GameSort, Converter={StaticResource Equals}, ConverterParameter=name}"
                                 Command="{Binding SelectGameSortCommand}" CommandParameter="name" />
                     </neg:NegiStackPanel>
+                </Border>
+            </Grid>
+
+            <!-- 资源页排序下拉 -->
+            <Grid HorizontalAlignment="Left" VerticalAlignment="Top" Width="160"
+                    Style="{StaticResource PopoverStyle}"
+                    pop:Pop.Anchor="TopRight"
+                    pop:Pop.Pin="UnderRight"
+                    pop:Pop.Trigger="{Binding ElementName=DlResSortBtn}"
+                    pop:Pop.IsOpen="{Binding IsResSortPopOpen}"
+                    Panel.ZIndex="60">
+                <Border Background="{DynamicResource InstPopGlassBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}" BorderThickness="1"
+                        CornerRadius="12" Padding="4" Effect="{StaticResource ShadowLg}">
+                    <neg:NegiStackPanel Spacing="2">
+                        <Button Style="{StaticResource DlSortItemStyle}" Content="下载量"
+                                neg:Negi.On="{Binding ResSort, Converter={StaticResource Equals}, ConverterParameter=downloads}"
+                                Command="{Binding SelectResSortCommand}" CommandParameter="downloads" />
+                        <Button Style="{StaticResource DlSortItemStyle}" Content="收藏数"
+                                neg:Negi.On="{Binding ResSort, Converter={StaticResource Equals}, ConverterParameter=follows}"
+                                Command="{Binding SelectResSortCommand}" CommandParameter="follows" />
+                        <Button Style="{StaticResource DlSortItemStyle}" Content="最近更新"
+                                neg:Negi.On="{Binding ResSort, Converter={StaticResource Equals}, ConverterParameter=modified}"
+                                Command="{Binding SelectResSortCommand}" CommandParameter="modified" />
+                        <Button Style="{StaticResource DlSortItemStyle}" Content="名称"
+                                neg:Negi.On="{Binding ResSort, Converter={StaticResource Equals}, ConverterParameter=name}"
+                                Command="{Binding SelectResSortCommand}" CommandParameter="name" />
+                    </neg:NegiStackPanel>
+                </Border>
+            </Grid>
+
+            <!-- 资源页筛选下拉（来源 / 版本 / 类型共用，点击时动态锚定到对应触发按钮） -->
+            <Grid x:Name="DlResFilterPop" HorizontalAlignment="Left" VerticalAlignment="Top" Width="164"
+                    Style="{StaticResource PopoverStyle}"
+                    pop:Pop.Anchor="TopRight"
+                    pop:Pop.Pin="UnderRight"
+                    pop:Pop.Trigger="{Binding ElementName=DlResFilterSourceBtn}"
+                    pop:Pop.IsOpen="{Binding IsResFilterPopOpen}"
+                    Panel.ZIndex="60">
+                <Border Background="{DynamicResource InstPopGlassBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}" BorderThickness="1"
+                        CornerRadius="12" Padding="4" Effect="{StaticResource ShadowLg}">
+                    <ScrollViewer MaxHeight="280" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding ResFilterPopOptions}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource DlSortItemStyle}"
+                                            Content="{Binding Label}"
+                                            neg:Negi.On="{Binding IsSelected}"
+                                            Command="{Binding DataContext.SelectResFilterOptionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            CommandParameter="{Binding Value}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
                 </Border>
             </Grid>
 
@@ -2999,6 +3610,12 @@
 
                                 <!-- 加载器卡片网格（自动隐去当前游戏版本不支持的加载器；不单列 API 磁贴） -->
                                 <neg:NegiStackPanel>
+                                    <!-- 目录还没拿到时（基本只有头一回运行才会看到）：只说一句在拿，不按猜测先摆磁贴 ——
+                                         摆了再撤就是一闪。 -->
+                                    <TextBlock Text="正在获取加载器列表…" FontSize="12.5"
+                                               Foreground="{DynamicResource MutedForegroundBrush}"
+                                               Margin="0,2,0,8"
+                                               Visibility="{Binding IsInstallCatalogLoading, Converter={StaticResource BoolToVis}}" />
                                     <ItemsControl ItemsSource="{Binding InstallLoaders}" Margin="0,0,-8,-8">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
@@ -3049,6 +3666,16 @@
                                             Background="#B8111114"
                                             Visibility="{Binding HasNoAvailableLoaders, Converter={StaticResource BoolToVis}}">
                                         <TextBlock Text="当前游戏版本无可用的模组加载器，将直接安装纯净原版。"
+                                                   FontSize="12.5" Foreground="{DynamicResource MutedForegroundBrush}"
+                                                   HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                                    </Border>
+
+                                    <!-- 和上面那句分开：这是「没拿到」，不是「没有」。 -->
+                                    <Border Margin="0,10,0,0" CornerRadius="10" Padding="14"
+                                            BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
+                                            Background="#B8111114"
+                                            Visibility="{Binding HasInstallCatalogFailure, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="加载器列表没拿到，可能是网络不通。稍后再开一次，或到下载页点刷新。"
                                                    FontSize="12.5" Foreground="{DynamicResource MutedForegroundBrush}"
                                                    HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
                                     </Border>
