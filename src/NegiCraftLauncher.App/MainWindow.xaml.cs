@@ -70,12 +70,11 @@ public partial class MainWindow : Window
         SetupTrayIcon();
         DataContextChanged += OnDataContextChangedHandler;
 
-        // 图标浮层的宽高由格子自己撑开，没法再写死 HorizontalOffset；回调里拿到的
-        // popupSize 就是当前内容的实际尺寸，右沿对齐铅笔按钮、往下让 6。
+        // 图标浮层改挂在头部左侧的实例图标磁贴下方，左沿对齐图标、往下让 8。
         IconPickerPopup.CustomPopupPlacementCallback = (popupSize, targetSize, _) => new[]
         {
             new CustomPopupPlacement(
-                new Point(targetSize.Width - popupSize.Width, targetSize.Height + 6),
+                new Point(0, targetSize.Height + 8),
                 PopupPrimaryAxis.Horizontal),
         };
 
@@ -176,17 +175,29 @@ public partial class MainWindow : Window
     /// </summary>
     private void OnDlListCardSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (sender is Border card)
-            card.Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 20, 20);
+        if (sender is Border card && e.NewSize.Width > 0 && e.NewSize.Height > 0)
+        {
+            if (card.Clip is RectangleGeometry existing &&
+                Math.Abs(existing.Rect.Width - e.NewSize.Width) < 0.1 &&
+                Math.Abs(existing.Rect.Height - e.NewSize.Height) < 0.1)
+            {
+                return;
+            }
+            var clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 20, 20);
+            clip.Freeze();
+            card.Clip = clip;
+        }
     }
 
     // ==========================================================
-    // 下载列表：卡片内部 6px 滚动条（闲置淡出，悬停/滚动显形）
+    // 下载页（版本 / 模组 / 整合包 / 资源包 / 光影）：卡片内部 6px 滚动条（闲置淡出，悬停/滚动显形）
     // ==========================================================
 
     private ScrollViewer? _dlListViewer;
     private bool _dlScrollSyncing;
     private DispatcherTimer? _dlScrollIdleTimer;
+    private bool _dlResScrollSyncing;
+    private DispatcherTimer? _dlResScrollIdleTimer;
 
     /// <summary>
     /// ListBox 自己的滚动条藏在卡片里，这里在卡片内右侧盖一根无箭头的 6px 细滑块。
@@ -196,32 +207,47 @@ public partial class MainWindow : Window
     {
         if (e.OriginalSource is ScrollViewer viewer) _dlListViewer = viewer;
         if (DlListScrollBar is null) return;
+        SyncOverlayScrollBar(DlListScrollBar, ref _dlScrollSyncing, ref _dlScrollIdleTimer, e);
+    }
 
-        _dlScrollSyncing = true;
-        DlListScrollBar.Maximum = Math.Max(0, e.ExtentHeight - e.ViewportHeight);
-        DlListScrollBar.ViewportSize = e.ViewportHeight;
-        DlListScrollBar.Value = e.VerticalOffset;
-        DlListScrollBar.Visibility = e.ExtentHeight > e.ViewportHeight + 0.5
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-        _dlScrollSyncing = false;
+    private void OnDlResScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (!ReferenceEquals(e.OriginalSource, DlResScrollViewer) || DlResScrollBar is null) return;
+        SyncOverlayScrollBar(DlResScrollBar, ref _dlResScrollSyncing, ref _dlResScrollIdleTimer, e);
+    }
+
+    private static void SyncOverlayScrollBar(
+        ScrollBar bar,
+        ref bool syncing,
+        ref DispatcherTimer? idleTimer,
+        ScrollChangedEventArgs e)
+    {
+        var max = Math.Max(0, e.ExtentHeight - e.ViewportHeight);
+        var vis = e.ExtentHeight > e.ViewportHeight + 0.5 ? Visibility.Visible : Visibility.Collapsed;
+
+        syncing = true;
+        if (Math.Abs(bar.Maximum - max) > 0.1) bar.Maximum = max;
+        if (Math.Abs(bar.ViewportSize - e.ViewportHeight) > 0.1) bar.ViewportSize = e.ViewportHeight;
+        if (Math.Abs(bar.Value - e.VerticalOffset) > 0.1) bar.Value = e.VerticalOffset;
+        if (bar.Visibility != vis) bar.Visibility = vis;
+        syncing = false;
 
         if (Math.Abs(e.VerticalChange) > 0.1)
         {
-            Negi.SetOn(DlListScrollBar, true);
-            _dlScrollIdleTimer ??= CreateDlScrollIdleTimer();
-            _dlScrollIdleTimer.Stop();
-            _dlScrollIdleTimer.Start();
+            if (!Negi.GetOn(bar)) Negi.SetOn(bar, true);
+            idleTimer ??= CreateScrollIdleTimer(bar);
+            idleTimer.Stop();
+            idleTimer.Start();
         }
     }
 
-    private DispatcherTimer CreateDlScrollIdleTimer()
+    private static DispatcherTimer CreateScrollIdleTimer(ScrollBar bar)
     {
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
         timer.Tick += (_, _) =>
         {
             timer.Stop();
-            if (DlListScrollBar is not null) Negi.SetOn(DlListScrollBar, false);
+            Negi.SetOn(bar, false);
         };
         return timer;
     }
@@ -230,6 +256,12 @@ public partial class MainWindow : Window
     {
         if (_dlScrollSyncing) return;
         _dlListViewer?.ScrollToVerticalOffset(e.NewValue);
+    }
+
+    private void OnDlResScrollBarValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_dlResScrollSyncing) return;
+        DlResScrollViewer?.ScrollToVerticalOffset(e.NewValue);
     }
 
     private void OnDlResSearchKeyDown(object sender, KeyEventArgs e)
@@ -251,16 +283,42 @@ public partial class MainWindow : Window
         DlResScrollViewer?.ScrollToTop();
     }
 
+    private static readonly RectangleGeometry DlModIconClip = CreateFrozenClip(44, 44, 10);
+
+    private static RectangleGeometry CreateFrozenClip(double width, double height, double radius)
+    {
+        var geometry = new RectangleGeometry(new Rect(0, 0, width, height), radius, radius);
+        geometry.Freeze();
+        return geometry;
+    }
+
     private void OnDlResIconSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (sender is Border tile && e.NewSize.Width > 0 && e.NewSize.Height > 0)
-            tile.Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 10, 10);
+        if (sender is not Border tile || e.NewSize.Width <= 0 || e.NewSize.Height <= 0) return;
+        if (Math.Abs(e.NewSize.Width - 44) < 0.1 && Math.Abs(e.NewSize.Height - 44) < 0.1)
+        {
+            if (!ReferenceEquals(tile.Clip, DlModIconClip)) tile.Clip = DlModIconClip;
+            return;
+        }
+        if (tile.Clip is RectangleGeometry existing &&
+            Math.Abs(existing.Rect.Width - e.NewSize.Width) < 0.1 &&
+            Math.Abs(existing.Rect.Height - e.NewSize.Height) < 0.1)
+        {
+            return;
+        }
+        tile.Clip = CreateFrozenClip(e.NewSize.Width, e.NewSize.Height, 10);
     }
 
     private void OnDlResCardContentSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (sender is FrameworkElement el && e.NewSize.Width > 0 && e.NewSize.Height > 0)
-            el.Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 14, 14);
+        if (sender is not FrameworkElement el || e.NewSize.Width <= 0 || e.NewSize.Height <= 0) return;
+        if (el.Clip is RectangleGeometry existing &&
+            Math.Abs(existing.Rect.Width - e.NewSize.Width) < 0.1 &&
+            Math.Abs(existing.Rect.Height - e.NewSize.Height) < 0.1)
+        {
+            return;
+        }
+        el.Clip = CreateFrozenClip(e.NewSize.Width, e.NewSize.Height, 14);
     }
 
     /// <summary>绘制右下角下载圆钮外圈 3px 白色进度弧（50×50，中心 25,25，半径 23.5）。</summary>
@@ -824,6 +882,72 @@ public partial class MainWindow : Window
         transform.BeginAnimation(TranslateTransform.XProperty, anim);
     }
 
+    private void OnModRowMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_vm is null || sender is not FrameworkElement { DataContext: ModItemModel item }) return;
+        for (var cur = e.OriginalSource as DependencyObject; cur is not null && !ReferenceEquals(cur, sender); cur = VisualTreeHelper.GetParent(cur))
+        {
+            if (cur is System.Windows.Controls.Primitives.ButtonBase) return;
+        }
+        _vm.ToggleModSelection(item, (Keyboard.Modifiers & ModifierKeys.Shift) != 0);
+        e.Handled = true;
+    }
+
+    private void OnModDetailBackdropMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_vm is not null) _vm.IsModDetailOpen = false;
+    }
+
+    private void OnCopyModPathClick(object sender, RoutedEventArgs e)
+    {
+        var path = _vm?.SelectedModDetail?.FilePath;
+        if (string.IsNullOrEmpty(path)) return;
+        try { Clipboard.SetText(path); } catch { }
+    }
+
+    private void OnCopyInstancePathClick(object sender, RoutedEventArgs e)
+    {
+        if (_vm is null || string.IsNullOrEmpty(_vm.EditingGameDirectory)) return;
+        try
+        {
+            Clipboard.SetText(_vm.EditingGameDirectory);
+            _vm.ShowBanner("已复制实例路径到剪贴板。");
+        }
+        catch
+        {
+            _vm.ShowBanner("复制路径失败，请手动复制。");
+        }
+    }
+
+    private void OnInstRenameVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is true && sender is System.Windows.Controls.TextBox tb)
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                tb.Focus();
+                tb.SelectAll();
+            });
+        }
+    }
+
+    private void OnInstRenameLostFocus(object sender, KeyboardFocusChangedEventArgs e) =>
+        _vm?.CommitRenameInstanceCommand.Execute(null);
+
+    private void OnInstRenameKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            _vm?.CommitRenameInstanceCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            _vm?.CancelRenameInstanceCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
     private void OnInstallNameVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         if (e.NewValue is true && sender is System.Windows.Controls.TextBox tb)
@@ -883,6 +1007,21 @@ public partial class MainWindow : Window
             if (vm.IsInstallIconPickerOpen)
             {
                 vm.IsInstallIconPickerOpen = false;
+                e.Handled = true;
+            }
+            else if (vm.IsModDetailOpen)
+            {
+                vm.IsModDetailOpen = false;
+                e.Handled = true;
+            }
+            else if (vm.HasSelectedMods && vm.CurrentPage == "instance_manage" && vm.ConfigTab == "模组")
+            {
+                vm.ClearModSelectionCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsRenamingInstance)
+            {
+                vm.CancelRenameInstanceCommand.Execute(null);
                 e.Handled = true;
             }
             else if (vm.IsEditingInstallName)

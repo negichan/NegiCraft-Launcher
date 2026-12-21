@@ -70,7 +70,7 @@ public sealed class Instance
 
     /// <summary>
     ///     实例自己定的游戏窗口大小，启动时变成 <c>--width</c> / <c>--height</c>。
-    ///     <c>null</c> ＝ 没设，用默认的 1920×1080、不超过屏幕（见 <c>GameWindowSize</c>）。
+    ///     <c>null</c> ＝ 没设，按当前显示器分辨率的 2/3 取默认窗口大小（见 <c>GameWindowSize</c>）。
     /// </summary>
     public int? WindowWidth { get; set; }
     public int? WindowHeight { get; set; }

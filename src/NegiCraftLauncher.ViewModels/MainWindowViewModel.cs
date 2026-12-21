@@ -98,6 +98,11 @@ public partial class MainWindowViewModel : ViewModelBase
     /// 同一个路径上换了图（HMCL / PCL 改图标），指纹对不上就重解 —— 盘上文件才是唯一的状态。
     /// </summary>
     private readonly Dictionary<string, (string Stamp, PixelBuffer Bitmap)> _iconCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (string Stamp, ModMeta? Meta)> _modMetaCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (string Stamp, PixelBuffer? Bitmap)> _itemIconCache = new(StringComparer.OrdinalIgnoreCase);
+    private CancellationTokenSource? _modScanCts;
+    private CancellationTokenSource? _rpIconCts;
+    private CancellationTokenSource? _worldIconCts;
     private readonly List<ResourceModel> _gameResources = new();
 
     private bool _applyingSettings;
@@ -1880,9 +1885,24 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private bool _configInstPreallocate;
 
-    /// <summary>实例要不要自己定窗口大小。关着就用默认的 1920×1080、不超过屏幕。</summary>
+    /// <summary>实例要不要自己定窗口大小。关着就跟随当前显示器分辨率。</summary>
     [ObservableProperty]
     private bool _configInstCustomResolution;
+
+    public string DefaultResolutionHint
+    {
+        get
+        {
+            var screen = PrimaryScreenProvider?.Invoke();
+            if (screen is { Width: > 0, Height: > 0 })
+            {
+                var (w, h) = GameWindowSize.DefaultFor(screen);
+                return $"关闭后按当前显示器自动适配窗口大小（当前 {w}×{h}）";
+            }
+
+            return $"关闭后按当前显示器自动适配窗口大小（读取失败时 {GameWindowSize.DefaultWidth}×{GameWindowSize.DefaultHeight}）";
+        }
+    }
 
     /// <summary>
     /// 分辨率两个框里打的字。存字符串不存数字：打到一半的「192」、刚清空的框，都得原样显示得出来；
@@ -1914,10 +1934,11 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (value && ConfigInstWidthText.Length == 0 && ConfigInstHeightText.Length == 0)
         {
-            // 勾上了先给一对能用的数：对着两个空框，没人知道该填多少。
+            // 勾上了先给一对能用的数：按当前显示器分辨率填，不用写死 1920×1080。
+            var (defaultW, defaultH) = GameWindowSize.DefaultFor(PrimaryScreenProvider?.Invoke());
             _suppressInstAutosave = true;
-            ConfigInstWidthText = GameWindowSize.DefaultWidth.ToString(CultureInfo.InvariantCulture);
-            ConfigInstHeightText = GameWindowSize.DefaultHeight.ToString(CultureInfo.InvariantCulture);
+            ConfigInstWidthText = defaultW.ToString(CultureInfo.InvariantCulture);
+            ConfigInstHeightText = defaultH.ToString(CultureInfo.InvariantCulture);
             _suppressInstAutosave = false;
         }
 
@@ -1995,7 +2016,53 @@ public partial class MainWindowViewModel : ViewModelBase
 
     /// <summary>概览统计卡：版本目录的创建日期。版本本体目录没了/读不到就写「—」。</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EditingHeroSubtitle))]
     private string _instanceCreatedText = "—";
+
+    /// <summary>概览页是否正在就地重命名当前实例。</summary>
+    [ObservableProperty]
+    private bool _isRenamingInstance;
+
+    /// <summary>概览头部副标题：名称已包含版本号时只显示加载器，否则显示「版本 · 加载器」。</summary>
+    public string EditingHeroSubtitle
+    {
+        get
+        {
+            if (EditingInstance is not { } i) return "";
+            var head = string.Equals(i.Name, i.VersionId, StringComparison.OrdinalIgnoreCase)
+                ? i.Loader
+                : i.MetaText;
+            return $"{head} · 创建于 {InstanceCreatedText}";
+        }
+    }
+
+    [RelayCommand]
+    private void BeginRenameInstance()
+    {
+        if (EditingInstance is null) return;
+        ConfigInstName = EditingInstance.Name;
+        IsRenamingInstance = true;
+    }
+
+    [RelayCommand]
+    private void CommitRenameInstance()
+    {
+        if (!IsRenamingInstance) return;
+        IsRenamingInstance = false;
+        RestoreInstanceNameIfCleared();
+        SaveEditingInstanceInternal();
+        OnPropertyChanged(nameof(EditingHeroSubtitle));
+    }
+
+    [RelayCommand]
+    private void CancelRenameInstance()
+    {
+        if (!IsRenamingInstance) return;
+        _suppressInstAutosave = true;
+        ConfigInstName = EditingInstance?.Name ?? "";
+        _suppressInstAutosave = false;
+        IsRenamingInstance = false;
+    }
 
     /// <summary>概览统计卡：版本本体目录的占用空间。大目录要慢慢扫，先写「统计中…」。</summary>
     [ObservableProperty]
@@ -2060,8 +2127,12 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void SelectConfigTab(string tab)
     {
-        // 切走「概览」时那颗铅笔就没了，浮层还开着会悬在半空没锚点。
-        if (!string.IsNullOrEmpty(tab)) IsIconPickerOpen = false;
+        // 切走「概览」时收起图标浮层与重命名输入框。
+        if (!string.IsNullOrEmpty(tab))
+        {
+            IsIconPickerOpen = false;
+            if (IsRenamingInstance) CommitRenameInstance();
+        }
         if (!string.IsNullOrEmpty(tab)) ConfigTab = tab;
     }
 
@@ -2099,8 +2170,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
     partial void OnModSearchChanged(string value) => ApplyModFilter();
 
-    public ObservableCollection<ModItemModel> EditingMods { get; } = new();
-    public ObservableCollection<ModItemModel> FilteredEditingMods { get; } = new();
+    public BatchObservableCollection<ModItemModel> EditingMods { get; } = new();
+    public BatchObservableCollection<ModItemModel> FilteredEditingMods { get; } = new();
     public ObservableCollection<ResourcePackItemModel> EditingResourcePacks { get; } = new();
     public ObservableCollection<WorldItemModel> EditingWorlds { get; } = new();
 
@@ -2108,6 +2179,121 @@ public partial class MainWindowViewModel : ViewModelBase
     public bool HasFilteredEditingMods => FilteredEditingMods.Count > 0;
     public bool HasEditingResourcePacks => EditingResourcePacks.Count > 0;
     public bool HasEditingWorlds => EditingWorlds.Count > 0;
+
+    private ModItemModel? _lastSelectedMod;
+
+    public int SelectedModCount => EditingMods.Count(m => m.IsSelected);
+    public bool HasSelectedMods => SelectedModCount > 0;
+    public string SelectedModCountText => $"已选 {SelectedModCount} 个";
+    public string SelectAllModsButtonText =>
+        FilteredEditingMods.Count > 0 && FilteredEditingMods.All(m => m.IsSelected)
+            ? "取消全选"
+            : "全选";
+
+    private void NotifyModSelectionChanged()
+    {
+        OnPropertyChanged(nameof(SelectedModCount));
+        OnPropertyChanged(nameof(HasSelectedMods));
+        OnPropertyChanged(nameof(SelectedModCountText));
+        OnPropertyChanged(nameof(SelectAllModsButtonText));
+    }
+
+    public void ToggleModSelection(ModItemModel item, bool range)
+    {
+        if (range && _lastSelectedMod is not null)
+        {
+            var from = FilteredEditingMods.IndexOf(_lastSelectedMod);
+            var to = FilteredEditingMods.IndexOf(item);
+            if (from >= 0 && to >= 0)
+            {
+                var target = !item.IsSelected;
+                var lo = Math.Min(from, to);
+                var hi = Math.Max(from, to);
+                for (var i = lo; i <= hi; i++) FilteredEditingMods[i].IsSelected = target;
+                _lastSelectedMod = item;
+                NotifyModSelectionChanged();
+                return;
+            }
+        }
+
+        item.IsSelected = !item.IsSelected;
+        _lastSelectedMod = item;
+        NotifyModSelectionChanged();
+    }
+
+    [RelayCommand]
+    private void SelectAllFilteredMods()
+    {
+        if (FilteredEditingMods.Count == 0) return;
+        var selectAll = !FilteredEditingMods.All(m => m.IsSelected);
+        foreach (var mod in FilteredEditingMods) mod.IsSelected = selectAll;
+        NotifyModSelectionChanged();
+    }
+
+    [RelayCommand]
+    private void ClearModSelection()
+    {
+        foreach (var mod in EditingMods) mod.IsSelected = false;
+        _lastSelectedMod = null;
+        NotifyModSelectionChanged();
+    }
+
+    [RelayCommand]
+    private void EnableSelectedMods()
+    {
+        foreach (var mod in EditingMods.Where(m => m.IsSelected && !m.IsEnabled).ToList())
+            ToggleMod(mod);
+    }
+
+    [RelayCommand]
+    private void DisableSelectedMods()
+    {
+        foreach (var mod in EditingMods.Where(m => m.IsSelected && m.IsEnabled).ToList())
+            ToggleMod(mod);
+    }
+
+    [RelayCommand]
+    private async Task DeleteSelectedModsAsync()
+    {
+        var targets = EditingMods.Where(m => m.IsSelected).ToList();
+        if (targets.Count == 0) return;
+
+        var ok = await ShowDialogAsync(
+            "删除选中模组",
+            $"确定要删除选中的 {targets.Count} 个模组吗？文件会移入回收站。",
+            null,
+            null,
+            "删除");
+        if (ok is null) return;
+
+        var failed = 0;
+        foreach (var item in targets)
+        {
+            try
+            {
+                RecycleBin.Delete(item.FilePath);
+                if (ReferenceEquals(SelectedModDetail, item)) IsModDetailOpen = false;
+                EditingMods.Remove(item);
+                FilteredEditingMods.Remove(item);
+            }
+            catch
+            {
+                failed++;
+            }
+        }
+
+        _lastSelectedMod = null;
+        var enabledCount = EditingMods.Count(m => m.IsEnabled);
+        EditingModCountText = EditingMods.Count == enabledCount
+            ? $"{EditingMods.Count} 模组"
+            : $"已启用 {enabledCount} / 共 {EditingMods.Count} 模组";
+        OnPropertyChanged(nameof(EditingModCountText));
+        OnPropertyChanged(nameof(HasEditingMods));
+        OnPropertyChanged(nameof(HasFilteredEditingMods));
+        NotifyModSelectionChanged();
+        EditingInstance?.Refresh();
+        if (failed > 0) ShowBanner($"有 {failed} 个模组删除失败，其余已移入回收站");
+    }
 
     public event Action? RequestAddModFile;
     public event Action? RequestAddResourcePackFile;
@@ -2468,9 +2654,11 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(EditingModsDirectory));
         OnPropertyChanged(nameof(EditingResourcePacksDirectory));
         OnPropertyChanged(nameof(EditingVersionSummary));
+        OnPropertyChanged(nameof(EditingHeroSubtitle));
         OnPropertyChanged(nameof(HasCustomIcon));
         InstanceIconHint = IconHintIdle;
         IsIconPickerOpen = false;
+        IsRenamingInstance = false;
         SyncIconPresetSelection();
     }
 
@@ -2543,6 +2731,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         RefreshInstJavaOptions();
+        OnPropertyChanged(nameof(DefaultResolutionHint));
         IsInstJavaChooserOpen = false;
         IsIconPickerOpen = false;
         InstanceIconHint = IconHintIdle;
@@ -2671,6 +2860,7 @@ public partial class MainWindowViewModel : ViewModelBase
         EditingInstance.Refresh();
 
         ApplyInstanceFilter();
+        OnPropertyChanged(nameof(EditingHeroSubtitle));
         if (CurrentInstance?.Id == EditingInstance.Id)
         {
             CurrentInstance.Refresh();
@@ -2714,6 +2904,43 @@ public partial class MainWindowViewModel : ViewModelBase
 
     [RelayCommand]
     private void OpenWorldFolder(WorldItemModel item) => OpenFolder(item.FolderPath);
+
+    [ObservableProperty]
+    private bool _isModDetailOpen;
+
+    [ObservableProperty]
+    private ModItemModel? _selectedModDetail;
+
+    [RelayCommand]
+    private void OpenModDetail(ModItemModel item)
+    {
+        SelectedModDetail = item;
+        IsModDetailOpen = true;
+    }
+
+    [RelayCommand]
+    private void CloseModDetail() => IsModDetailOpen = false;
+
+    [RelayCommand]
+    private void OpenModLocation(ModItemModel item)
+    {
+        var path = item.FilePath;
+        if (string.IsNullOrWhiteSpace(path)) return;
+        try
+        {
+            if (OperatingSystem.IsWindows() && File.Exists(path))
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+                return;
+            }
+            var dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrWhiteSpace(dir)) OpenFolder(dir);
+        }
+        catch (Exception ex)
+        {
+            ShowBanner($"无法打开文件位置：{ex.Message}");
+        }
+    }
 
     [RelayCommand]
     private void ToggleMod(ModItemModel item)
@@ -2765,6 +2992,7 @@ public partial class MainWindowViewModel : ViewModelBase
         try
         {
             RecycleBin.Delete(item.FilePath);
+            if (ReferenceEquals(SelectedModDetail, item)) IsModDetailOpen = false;
             EditingMods.Remove(item);
             FilteredEditingMods.Remove(item);
             var enabledCount = EditingMods.Count(m => m.IsEnabled);
@@ -2774,6 +3002,7 @@ public partial class MainWindowViewModel : ViewModelBase
             OnPropertyChanged(nameof(EditingModCountText));
             OnPropertyChanged(nameof(HasEditingMods));
             OnPropertyChanged(nameof(HasFilteredEditingMods));
+            NotifyModSelectionChanged();
             EditingInstance?.Refresh();
         }
         catch (Exception ex)
@@ -2837,74 +3066,198 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private void RefreshEditingMods()
     {
-        EditingMods.Clear();
-        if (EditingInstance is not { } instance)
+        _modScanCts?.Cancel();
+        _modScanCts?.Dispose();
+        _modScanCts = null;
+        _lastSelectedMod = null;
+
+        if (EditingInstance is null)
         {
-            ApplyModFilter();
+            EditingMods.ReplaceAll([]);
+            FilteredEditingMods.ReplaceAll([]);
+            EditingModCountText = "0 模组";
+            OnPropertyChanged(nameof(EditingModCountText));
+            OnPropertyChanged(nameof(HasEditingMods));
+            OnPropertyChanged(nameof(HasFilteredEditingMods));
+            NotifyModSelectionChanged();
             return;
         }
 
         var dir = EditingModsDirectory;
-        if (Directory.Exists(dir))
+        EditingMods.ReplaceAll([]);
+        FilteredEditingMods.ReplaceAll([]);
+        EditingModCountText = Directory.Exists(dir) ? "正在扫描…" : "0 模组";
+        OnPropertyChanged(nameof(EditingModCountText));
+        OnPropertyChanged(nameof(HasEditingMods));
+        OnPropertyChanged(nameof(HasFilteredEditingMods));
+        NotifyModSelectionChanged();
+
+        if (!Directory.Exists(dir)) return;
+
+        var cts = new CancellationTokenSource();
+        _modScanCts = cts;
+        var ct = cts.Token;
+
+        _ = Task.Run(() =>
         {
+            var models = new List<ModItemModel>();
+            var pending = new List<(ModItemModel Model, string Stamp, bool NeedMeta, bool NeedIcon, string CleanBase)>();
+
             try
             {
                 var files = Directory.GetFiles(dir);
-                foreach (var file in files.OrderBy(f => Path.GetFileName(f)))
+                Array.Sort(files, (a, b) => string.Compare(Path.GetFileName(a), Path.GetFileName(b), StringComparison.OrdinalIgnoreCase));
+
+                foreach (var file in files)
                 {
+                    if (ct.IsCancellationRequested) return;
                     var ext = Path.GetExtension(file);
                     var name = Path.GetFileName(file);
-                    bool isJar = ext.Equals(".jar", StringComparison.OrdinalIgnoreCase);
-                    bool isDisabled = name.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase) ||
-                                      ext.Equals(".disabled", StringComparison.OrdinalIgnoreCase);
+                    var isJar = ext.Equals(".jar", StringComparison.OrdinalIgnoreCase);
+                    var isDisabled = name.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase) ||
+                                     ext.Equals(".disabled", StringComparison.OrdinalIgnoreCase);
                     if (!isJar && !isDisabled) continue;
 
-                    var fi = new FileInfo(file);
+                    FileInfo fi;
+                    try { fi = new FileInfo(file); }
+                    catch { continue; }
+
                     var cleanName = isDisabled && name.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase)
                         ? name[..^9]
                         : name;
+                    var cleanBase = Path.GetFileNameWithoutExtension(cleanName);
+                    var stamp = $"{fi.Length}:{fi.LastWriteTimeUtc.Ticks}";
 
-                    // 名字优先取 jar 清单里的模组名/版本，解析不到再亮文件名。
-                    // .disabled 只是改了名，zip 内容没动，照样能读。
-                    var meta = ModMetaReader.Read(file);
+                    ModMeta? cachedMeta = null;
+                    var hasMeta = false;
+                    lock (_modMetaCache)
+                    {
+                        if (_modMetaCache.TryGetValue(file, out var m) && m.Stamp == stamp)
+                        {
+                            cachedMeta = m.Meta;
+                            hasMeta = true;
+                        }
+                    }
+
+                    PixelBuffer? cachedIcon = null;
+                    var hasIcon = false;
+                    lock (_itemIconCache)
+                    {
+                        if (_itemIconCache.TryGetValue(file, out var ic) && ic.Stamp == stamp)
+                        {
+                            cachedIcon = ic.Bitmap;
+                            hasIcon = true;
+                        }
+                    }
+
                     var model = new ModItemModel(
-                        meta?.Name ?? Path.GetFileNameWithoutExtension(cleanName),
-                        meta?.Version);
-                    model.FilePath = file;
-                    model.FileName = name;
-                    model.IsEnabled = !isDisabled;
-                    model.FileSizeText = FormatFileSize(fi.Length);
-                    model.ModifiedTimeText = fi.LastWriteTime.ToString("yyyy-MM-dd HH:mm");
-                    EditingMods.Add(model);
+                        hasMeta ? (cachedMeta?.Name ?? cleanBase) : cleanBase,
+                        hasMeta ? cachedMeta?.Version : null)
+                    {
+                        FilePath = file,
+                        FileName = name,
+                        IsEnabled = !isDisabled,
+                        FileSizeText = FormatFileSize(fi.Length),
+                        ModifiedTimeText = fi.LastWriteTime.ToString("yyyy-MM-dd HH:mm"),
+                        IconEntry = cachedMeta?.IconEntry,
+                        IconBitmap = cachedIcon,
+                    };
+                    models.Add(model);
+                    if (!hasMeta || !hasIcon) pending.Add((model, stamp, !hasMeta, !hasIcon, cleanBase));
                 }
             }
             catch { }
-        }
 
-        var enabledCount = EditingMods.Count(m => m.IsEnabled);
-        EditingModCountText = EditingMods.Count == enabledCount
-            ? $"{EditingMods.Count} 模组"
-            : $"已启用 {enabledCount} / 共 {EditingMods.Count} 模组";
+            if (ct.IsCancellationRequested) return;
 
-        OnPropertyChanged(nameof(EditingModCountText));
-        OnPropertyChanged(nameof(HasEditingMods));
-        ApplyModFilter();
+            AppDispatcher.Current.Post(() =>
+            {
+                if (ct.IsCancellationRequested) return;
+                EditingMods.ReplaceAll(models);
+                var enabledCount = models.Count(m => m.IsEnabled);
+                EditingModCountText = models.Count == enabledCount
+                    ? $"{models.Count} 模组"
+                    : $"已启用 {enabledCount} / 共 {models.Count} 模组";
+                OnPropertyChanged(nameof(EditingModCountText));
+                OnPropertyChanged(nameof(HasEditingMods));
+                ApplyModFilter();
+                NotifyModSelectionChanged();
+            });
+
+            if (pending.Count == 0) return;
+
+            var batch = new List<(ModItemModel Model, ModMeta? Meta, bool ApplyMeta, PixelBuffer? Icon, bool ApplyIcon, string CleanBase)>(16);
+            foreach (var entry in pending)
+            {
+                if (ct.IsCancellationRequested) return;
+
+                var (meta, iconBytes) = ModMetaReader.ReadWithIcon(entry.Model.FilePath);
+                PixelBuffer? icon = null;
+                if (entry.NeedIcon && iconBytes is { Length: > 0 })
+                {
+                    try
+                    {
+                        icon = PixelBuffer.Downsample(PngCodec.Decode(iconBytes).ToPixelBuffer(), 128);
+                    }
+                    catch { }
+                }
+
+                if (entry.NeedMeta)
+                {
+                    lock (_modMetaCache) _modMetaCache[entry.Model.FilePath] = (entry.Stamp, meta);
+                }
+                if (entry.NeedIcon)
+                {
+                    lock (_itemIconCache) _itemIconCache[entry.Model.FilePath] = (entry.Stamp, icon);
+                }
+
+                batch.Add((entry.Model, meta, entry.NeedMeta, icon, entry.NeedIcon && icon is not null, entry.CleanBase));
+                if (batch.Count >= 16)
+                {
+                    FlushModMetaBatch(batch, ct);
+                    batch = new List<(ModItemModel, ModMeta?, bool, PixelBuffer?, bool, string)>(16);
+                }
+            }
+
+            if (batch.Count > 0) FlushModMetaBatch(batch, ct);
+        }, ct);
+    }
+
+    private void FlushModMetaBatch(
+        List<(ModItemModel Model, ModMeta? Meta, bool ApplyMeta, PixelBuffer? Icon, bool ApplyIcon, string CleanBase)> batch,
+        CancellationToken ct)
+    {
+        AppDispatcher.Current.Post(() =>
+        {
+            if (ct.IsCancellationRequested) return;
+            var metaChanged = false;
+            foreach (var item in batch)
+            {
+                if (item.ApplyMeta)
+                {
+                    item.Model.DisplayName = item.Meta?.Name ?? item.CleanBase;
+                    item.Model.ModVersionText = item.Meta?.Version ?? "";
+                    item.Model.IconEntry = item.Meta?.IconEntry;
+                    metaChanged = true;
+                }
+                if (item.ApplyIcon) item.Model.IconBitmap = item.Icon;
+            }
+            if (metaChanged && !string.IsNullOrWhiteSpace(ModSearch)) ApplyModFilter();
+        });
     }
 
     private void ApplyModFilter()
     {
-        FilteredEditingMods.Clear();
         var q = ModSearch.Trim();
-        var matches = EditingMods.Where(m =>
-            string.IsNullOrEmpty(q) ||
-            m.DisplayName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-            m.FileName.Contains(q, StringComparison.OrdinalIgnoreCase));
+        var matches = string.IsNullOrEmpty(q)
+            ? (IEnumerable<ModItemModel>)EditingMods
+            : EditingMods.Where(m =>
+                m.DisplayName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                m.FileName.Contains(q, StringComparison.OrdinalIgnoreCase));
 
-        foreach (var m in matches)
-        {
-            FilteredEditingMods.Add(m);
-        }
+        FilteredEditingMods.ReplaceAll(matches);
         OnPropertyChanged(nameof(HasFilteredEditingMods));
+        OnPropertyChanged(nameof(SelectAllModsButtonText));
     }
 
     private void RefreshEditingResourcePacks()
@@ -2953,6 +3306,7 @@ public partial class MainWindowViewModel : ViewModelBase
         EditingResourcePackCountText = $"{EditingResourcePacks.Count} 资源包";
         OnPropertyChanged(nameof(EditingResourcePackCountText));
         OnPropertyChanged(nameof(HasEditingResourcePacks));
+        QueueResourcePackIconsLoad(EditingResourcePacks.ToList());
     }
 
     private void RefreshEditingWorlds()
@@ -2987,6 +3341,110 @@ public partial class MainWindowViewModel : ViewModelBase
         EditingWorldCountText = $"{EditingWorlds.Count} 世界";
         OnPropertyChanged(nameof(EditingWorldCountText));
         OnPropertyChanged(nameof(HasEditingWorlds));
+        QueueWorldIconsLoad(EditingWorlds.ToList());
+    }
+
+    private void QueueResourcePackIconsLoad(IReadOnlyList<ResourcePackItemModel> items)
+    {
+        _rpIconCts?.Cancel();
+        _rpIconCts?.Dispose();
+        _rpIconCts = null;
+        if (items.Count == 0) return;
+
+        var cts = new CancellationTokenSource();
+        _rpIconCts = cts;
+        var ct = cts.Token;
+
+        _ = Task.Run(() =>
+        {
+            var updates = new List<(ResourcePackItemModel Item, PixelBuffer Bitmap)>();
+            foreach (var item in items)
+            {
+                if (ct.IsCancellationRequested) return;
+                var bmp = LoadCachedItemIcon(
+                    item.FilePath,
+                    item.IsDirectory,
+                    () => ModMetaReader.ReadResourcePackIconBytes(item.FilePath));
+                if (bmp is not null) updates.Add((item, bmp));
+            }
+            if (updates.Count == 0 || ct.IsCancellationRequested) return;
+            AppDispatcher.Current.Post(() =>
+            {
+                if (ct.IsCancellationRequested) return;
+                foreach (var (item, bmp) in updates) item.IconBitmap = bmp;
+            });
+        }, ct);
+    }
+
+    private void QueueWorldIconsLoad(IReadOnlyList<WorldItemModel> items)
+    {
+        _worldIconCts?.Cancel();
+        _worldIconCts?.Dispose();
+        _worldIconCts = null;
+        if (items.Count == 0) return;
+
+        var cts = new CancellationTokenSource();
+        _worldIconCts = cts;
+        var ct = cts.Token;
+
+        _ = Task.Run(() =>
+        {
+            var updates = new List<(WorldItemModel Item, PixelBuffer Bitmap)>();
+            foreach (var item in items)
+            {
+                if (ct.IsCancellationRequested) return;
+                var bmp = LoadCachedItemIcon(
+                    item.FolderPath,
+                    isDir: true,
+                    () => ModMetaReader.ReadWorldIconBytes(item.FolderPath));
+                if (bmp is not null) updates.Add((item, bmp));
+            }
+            if (updates.Count == 0 || ct.IsCancellationRequested) return;
+            AppDispatcher.Current.Post(() =>
+            {
+                if (ct.IsCancellationRequested) return;
+                foreach (var (item, bmp) in updates) item.IconBitmap = bmp;
+            });
+        }, ct);
+    }
+
+    private PixelBuffer? LoadCachedItemIcon(string path, bool isDir, Func<byte[]?> readBytes)
+    {
+        string stamp;
+        try
+        {
+            stamp = isDir
+                ? Directory.GetLastWriteTimeUtc(path).Ticks.ToString(CultureInfo.InvariantCulture)
+                : $"{new FileInfo(path).Length}:{File.GetLastWriteTimeUtc(path).Ticks}";
+        }
+        catch
+        {
+            return null;
+        }
+
+        lock (_itemIconCache)
+        {
+            if (_itemIconCache.TryGetValue(path, out var cached) && cached.Stamp == stamp)
+                return cached.Bitmap;
+        }
+
+        PixelBuffer? bitmap = null;
+        try
+        {
+            var bytes = readBytes();
+            if (bytes is { Length: > 0 })
+            {
+                var decoded = PngCodec.Decode(bytes).ToPixelBuffer();
+                bitmap = PixelBuffer.Downsample(decoded, 128);
+            }
+        }
+        catch { }
+
+        lock (_itemIconCache)
+        {
+            _itemIconCache[path] = (stamp, bitmap);
+        }
+        return bitmap;
     }
 
     private static string FormatFileSize(long bytes)
@@ -3026,6 +3484,7 @@ public partial class MainWindowViewModel : ViewModelBase
         ConfigInstJavaPath = runtime.ExecutablePath;
         ConfigInstCustomJava = true;
         RefreshInstJavaOptions();
+        OnPropertyChanged(nameof(DefaultResolutionHint));
         IsInstJavaChooserOpen = false;
     }
 
@@ -3558,7 +4017,7 @@ public partial class MainWindowViewModel : ViewModelBase
     // Download page — game versions
     // ==========================================================
 
-    public ObservableCollection<GameVersionModel> GameVersions { get; } = new();
+    public BatchObservableCollection<GameVersionModel> GameVersions { get; } = new();
 
     /// <summary>
     /// 官方清单里愚人节版本仍是 snapshot —— 这个类型只存在于玩家口径里，所以按根 ID 认。
@@ -3578,6 +4037,7 @@ public partial class MainWindowViewModel : ViewModelBase
     };
 
     private readonly List<GameVersionModel> _allGameVersions = new();
+    private CancellationTokenSource? _gameSearchDebounce;
     private PixelBuffer? _gameIcon;
     private string? _gameLoadError;
 
@@ -3623,7 +4083,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public int GameRailCount => _allGameVersions.Count;
 
-    public PixelBuffer GameTabIcon => _gameIcon ??= BlockAssets.Load("grass")
+    public PixelBuffer GameTabIcon => _gameIcon ??= BlockAssets.Load("grass", 64)
                                                     ?? PixelArt.CreateBlockCube("grass", BlockIconSize);
 
     public string GameSortLabel => GameSort switch
@@ -3635,15 +4095,45 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public string DownloadPlaceholderText => "这个分类还没接到新页面。";
 
-    partial void OnGameKindChanged(string value) => ApplyGameFilter();
+    partial void OnGameKindChanged(string value)
+    {
+        _gameSearchDebounce?.Cancel();
+        ApplyGameFilter();
+    }
 
     partial void OnGameSortChanged(string value)
     {
+        _gameSearchDebounce?.Cancel();
         OnPropertyChanged(nameof(GameSortLabel));
         ApplyGameFilter();
     }
 
-    partial void OnGameSearchChanged(string value) => ApplyGameFilter();
+    partial void OnGameSearchChanged(string value)
+    {
+        _gameSearchDebounce?.Cancel();
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            ApplyGameFilter();
+            return;
+        }
+
+        var cts = new CancellationTokenSource();
+        _gameSearchDebounce = cts;
+        _ = ApplyGameFilterDebouncedAsync(cts.Token);
+    }
+
+    private async Task ApplyGameFilterDebouncedAsync(CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(120, ct).ConfigureAwait(true);
+            if (!ct.IsCancellationRequested) ApplyGameFilter();
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by a newer keystroke or filter change.
+        }
+    }
 
     partial void OnIsGameSortPopOpenChanged(bool value) => OnPropertyChanged(nameof(HasOpenPopover));
 
@@ -3682,8 +4172,7 @@ public partial class MainWindowViewModel : ViewModelBase
             _ => items.OrderByDescending(v => v.ReleasedAt),
         };
 
-        GameVersions.Clear();
-        foreach (var version in items) GameVersions.Add(version);
+        GameVersions.ReplaceAll(items);
 
         if (GameVersions.Count == 0)
         {
@@ -3700,22 +4189,49 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>1.21.11 &gt; 1.21.2 &gt; 1.9 — plain string ordering puts 1.9 above 1.21.</summary>
     private static int CompareVersionIds(string? left, string? right)
     {
-        var a = (left ?? "").Split('.', '-', '_', ' ');
-        var b = (right ?? "").Split('.', '-', '_', ' ');
+        var a = (left ?? "").AsSpan();
+        var b = (right ?? "").AsSpan();
+        int ai = 0, bi = 0;
 
-        for (var i = 0; i < Math.Min(a.Length, b.Length); i++)
+        while (true)
         {
-            var numericA = int.TryParse(a[i], out var numberA);
-            var numericB = int.TryParse(b[i], out var numberB);
+            var hasA = TryNextVersionSegment(a, ref ai, out var segA);
+            var hasB = TryNextVersionSegment(b, ref bi, out var segB);
+            if (!hasA && !hasB) return 0;
+            if (!hasA) return -1;
+            if (!hasB) return 1;
+
+            var numericA = int.TryParse(segA, NumberStyles.Integer, CultureInfo.InvariantCulture, out var numberA);
+            var numericB = int.TryParse(segB, NumberStyles.Integer, CultureInfo.InvariantCulture, out var numberB);
 
             var comparison = numericA && numericB
                 ? numberA.CompareTo(numberB)
-                : string.Compare(a[i], b[i], StringComparison.OrdinalIgnoreCase);
+                : segA.CompareTo(segB, StringComparison.OrdinalIgnoreCase);
 
             if (comparison != 0) return comparison;
         }
+    }
 
-        return a.Length.CompareTo(b.Length);
+    private static bool TryNextVersionSegment(ReadOnlySpan<char> source, ref int index, out ReadOnlySpan<char> segment)
+    {
+        if (index > source.Length)
+        {
+            segment = default;
+            return false;
+        }
+
+        var start = index;
+        while (index < source.Length)
+        {
+            var ch = source[index];
+            if (ch is '.' or '-' or '_' or ' ') break;
+            index++;
+        }
+
+        segment = source[start..index];
+        // Mirror string.Split: emit empty segments between/after delimiters until past the end.
+        index = index < source.Length ? index + 1 : source.Length + 1;
+        return true;
     }
 
     // ==========================================================
@@ -4923,11 +5439,11 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private string _currentResCategory = "game";
 
-    public ObservableCollection<ResourceModel> FilteredResources { get; } = new();
+    public BatchObservableCollection<ResourceModel> FilteredResources { get; } = new();
 
     public ObservableCollection<ResFilterOptionModel> ResFilterPopOptions { get; } = new();
 
-    public ObservableCollection<ResPageButtonModel> ResPaginationItems { get; } = new();
+    public BatchObservableCollection<ResPageButtonModel> ResPaginationItems { get; } = new();
 
     [ObservableProperty]
     private string _resourceSearch = "";
@@ -5010,18 +5526,48 @@ public partial class MainWindowViewModel : ViewModelBase
         IsResSortPopOpen = false;
         IsResFilterPopOpen = false;
 
-        if (_resTabStates.TryGetValue(value, out var tabState))
+        ResTabState? nextState = null;
+        if (_resTabStates.TryGetValue(value, out nextState))
         {
             _syncingResState = true;
-            ResourceSearch = tabState.Search;
+            ResourceSearch = nextState.Search;
             _syncingResState = false;
         }
 
-        NotifyResPropertiesChanged();
+        // Prepare FilteredResources BEFORE flipping tab flags so the newly active ItemsControl
+        // never transiently realizes cards from the previous tab's items.
+        ModrinthSearchPage? cachedPage = null;
+        string cacheKey = "";
+        var query = ResourceSearch.Trim();
+        var hasCachedHit = false;
+        if (IsResTab && nextState is not null)
+        {
+            cacheKey = BuildResCacheKey(nextState);
+            if (string.Equals(nextState.CacheKey, cacheKey, StringComparison.Ordinal) &&
+                nextState.Source != "CurseForge" &&
+                nextState.PageCache.TryGetValue(nextState.Page, out cachedPage))
+            {
+                hasCachedHit = true;
+                ApplyModrinthPage(value, nextState, query, cachedPage, notify: false);
+            }
+            else if (FilteredResources.Count > 0)
+            {
+                FilteredResources.Clear();
+            }
+        }
+
+        NotifyResPropertiesChanged(rebuildPagination: hasCachedHit);
 
         if (IsResTab)
         {
-            UpdateFilteredResources(delayMs: 0);
+            if (hasCachedHit && nextState is not null)
+            {
+                StartResPrefetch(value, nextState, query, cacheKey, nextState.Page);
+            }
+            else
+            {
+                UpdateFilteredResources(delayMs: 0);
+            }
         }
     }
 
@@ -5038,7 +5584,7 @@ public partial class MainWindowViewModel : ViewModelBase
         if (IsResTab) UpdateFilteredResources(delayMs: 320);
     }
 
-    private void NotifyResPropertiesChanged()
+    private void NotifyResPropertiesChanged(bool rebuildPagination = true)
     {
         OnPropertyChanged(nameof(IsGameTab));
         OnPropertyChanged(nameof(IsResTab));
@@ -5065,7 +5611,7 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(ResPage));
         OnPropertyChanged(nameof(ResTotalPages));
         OnPropertyChanged(nameof(HasResPagination));
-        RebuildResPagination();
+        if (rebuildPagination) RebuildResPagination();
     }
 
     [RelayCommand]
@@ -5200,30 +5746,50 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private void RebuildResPagination()
     {
-        ResPaginationItems.Clear();
-        if (!IsResTab || FilteredResources.Count == 0 || ResTotalPages <= 1) return;
+        if (!IsResTab || FilteredResources.Count == 0 || ResTotalPages <= 1)
+        {
+            if (ResPaginationItems.Count > 0) ResPaginationItems.Clear();
+            return;
+        }
 
+        var next = new List<ResPageButtonModel>(9);
         var current = Math.Clamp(ActiveResState.Page, 1, ResTotalPages);
-        ResPaginationItems.Add(new ResPageButtonModel(current - 1, "‹", false, false, current > 1));
+        next.Add(new ResPageButtonModel(current - 1, "‹", false, false, current > 1));
 
         if (ResTotalPages <= 7)
         {
             for (var p = 1; p <= ResTotalPages; p++)
-                ResPaginationItems.Add(new ResPageButtonModel(p, p.ToString(), p == current, false, true));
+                next.Add(new ResPageButtonModel(p, p.ToString(), p == current, false, true));
         }
         else
         {
-            ResPaginationItems.Add(new ResPageButtonModel(1, "1", current == 1, false, true));
-            if (current > 3) ResPaginationItems.Add(new ResPageButtonModel(0, "…", false, true, false));
+            next.Add(new ResPageButtonModel(1, "1", current == 1, false, true));
+            if (current > 3) next.Add(new ResPageButtonModel(0, "…", false, true, false));
             var start = Math.Max(2, current - 1);
             var end = Math.Min(ResTotalPages - 1, current + 1);
             for (var p = start; p <= end; p++)
-                ResPaginationItems.Add(new ResPageButtonModel(p, p.ToString(), p == current, false, true));
-            if (current < ResTotalPages - 2) ResPaginationItems.Add(new ResPageButtonModel(0, "…", false, true, false));
-            ResPaginationItems.Add(new ResPageButtonModel(ResTotalPages, ResTotalPages.ToString(), current == ResTotalPages, false, true));
+                next.Add(new ResPageButtonModel(p, p.ToString(), p == current, false, true));
+            if (current < ResTotalPages - 2) next.Add(new ResPageButtonModel(0, "…", false, true, false));
+            next.Add(new ResPageButtonModel(ResTotalPages, ResTotalPages.ToString(), current == ResTotalPages, false, true));
         }
 
-        ResPaginationItems.Add(new ResPageButtonModel(current + 1, "›", false, false, current < ResTotalPages));
+        next.Add(new ResPageButtonModel(current + 1, "›", false, false, current < ResTotalPages));
+
+        if (ResPaginationItems.Count == next.Count)
+        {
+            var same = true;
+            for (var i = 0; i < next.Count; i++)
+            {
+                if (ResPaginationItems[i] != next[i])
+                {
+                    same = false;
+                    break;
+                }
+            }
+            if (same) return;
+        }
+
+        ResPaginationItems.ReplaceAll(next);
     }
 
     private void UpdateFilteredResources(int delayMs = 0)
@@ -5245,19 +5811,11 @@ public partial class MainWindowViewModel : ViewModelBase
     private void FillFiltered(IEnumerable<ResourceModel> source)
     {
         var query = ResourceSearch.Trim();
+        var filtered = CurrentResCategory == "game" && query.Length > 0
+            ? source.Where(item => item.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
+            : source;
 
-        FilteredResources.Clear();
-        foreach (var item in source)
-        {
-            if (CurrentResCategory == "game" && query.Length > 0 &&
-                !item.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            FilteredResources.Add(item);
-        }
-
+        FilteredResources.ReplaceAll(filtered);
         OnPropertyChanged(nameof(HasResources));
     }
 
@@ -5273,7 +5831,7 @@ public partial class MainWindowViewModel : ViewModelBase
             _ = LoaderCatalog.EnsureFreshAsync(source, NclHttp.Shared);
             var manifest = await _launcher.Manifests.GetAsync(source, force).ConfigureAwait(true);
 
-            var icon = _gameIcon ??= BlockAssets.Load("grass")
+            var icon = _gameIcon ??= BlockAssets.Load("grass", 64)
                                    ?? PixelArt.CreateBlockCube("grass", BlockIconSize);
 
             _gameLoadError = null;
@@ -5482,7 +6040,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    private void ApplyModrinthPage(string category, ResTabState tabState, string query, ModrinthSearchPage page)
+    private void ApplyModrinthPage(string category, ResTabState tabState, string query, ModrinthSearchPage page, bool notify = true)
     {
         tabState.TotalHits = page.TotalHits;
         tabState.Loaded = true;
@@ -5498,20 +6056,16 @@ public partial class MainWindowViewModel : ViewModelBase
             "shader" => "log",
             _ => "stone",
         };
-        var fallbackIcon = BlockAssets.Load(categoryIcon) ?? PixelArt.CreateBlockCube(categoryIcon);
+        var fallbackIcon = BlockAssets.Load(categoryIcon, 64) ?? PixelArt.CreateBlockCube(categoryIcon);
 
-        FilteredResources.Clear();
-        foreach (var hit in ordered)
-        {
-            FilteredResources.Add(BuildResourceModel(category, hit, fallbackIcon));
-        }
+        FilteredResources.ReplaceAll(ordered.Select(hit => BuildResourceModel(category, hit, fallbackIcon)));
 
         ResourceEmptyText = query.Length == 0
             ? "当前筛选下没有匹配的资源"
             : $"没有和「{query}」匹配的{ResDisplayName(category)}";
 
         IsLoadingResources = false;
-        NotifyResListChanged();
+        if (notify) NotifyResListChanged();
     }
 
     private void NotifyResListChanged()

@@ -1283,7 +1283,7 @@
                                                     <Grid ColumnDefinitions="* Auto">
                                                         <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
                                                             <TextBlock Text="窗口分辨率" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" FontSize="13"/>
-                                                            <TextBlock Text="关闭后默认 1920×1080，不超过屏幕大小"
+                                                            <TextBlock Text="{Binding DefaultResolutionHint}"
                                                                        FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
                                                         </StackPanel>
                                                         <CheckBox Grid.Column="1" Classes="Tick" IsChecked="{Binding ConfigInstCustomResolution}"/>

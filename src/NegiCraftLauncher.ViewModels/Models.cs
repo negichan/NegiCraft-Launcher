@@ -78,7 +78,7 @@ public partial class InstanceModel : ObservableObject
 
     public bool PreallocateMemory => Source.PreallocateMemory;
 
-    /// <summary>实例自己定的窗口大小；<c>null</c> ＝ 没设，启动时用默认的 1920×1080、不超过屏幕。</summary>
+    /// <summary>实例自己定的窗口大小；<c>null</c> ＝ 没设，启动时跟随当前显示器分辨率。</summary>
     public int? WindowWidth => Source.WindowWidth;
 
     public int? WindowHeight => Source.WindowHeight;
@@ -89,6 +89,8 @@ public partial class InstanceModel : ObservableObject
     ///
     /// <para>从没启动过时只说「未启动过」，不加"最近游玩"前缀 ——「最近游玩 未启动过」读着像坏了。</para>
     /// </summary>
+    public string LastPlayedShortText => Source.LastPlayed is { } played ? RelativeTime(played) : "未启动过";
+
     public string LastPlayedText => Source.LastPlayed is { } played ? "最近游玩 " + RelativeTime(played) : "未启动过";
 
     /// <summary>刚刚 / N 分钟前 / N 小时前 / 昨天 / N 天前 / N 周前。跨天用"昨天"而不是"1 天前"，是人的说法。</summary>
@@ -128,6 +130,7 @@ public partial class InstanceModel : ObservableObject
         OnPropertyChanged(nameof(IsOptiFineLoader));
         OnPropertyChanged(nameof(HasMods));
         OnPropertyChanged(nameof(ModCountText));
+        OnPropertyChanged(nameof(LastPlayedShortText));
         OnPropertyChanged(nameof(LastPlayedText));
         OnPropertyChanged(nameof(Isolated));
         OnPropertyChanged(nameof(ExportFileName));
@@ -323,6 +326,12 @@ public partial class ResourceModel : ObservableObject
 
     public IReadOnlyList<ResourceTagModel> Tags { get; init; } = Array.Empty<ResourceTagModel>();
 
+    public ResourceTagModel? Tag1 => Tags.Count > 0 ? Tags[0] : null;
+
+    public ResourceTagModel? Tag2 => Tags.Count > 1 ? Tags[1] : null;
+
+    public ResourceTagModel? Tag3 => Tags.Count > 2 ? Tags[2] : null;
+
     public bool HasPrimaryLoader => PrimaryLoader.Length > 0;
 
     public bool HasMcVersionBadge => McVersionBadge.Length > 0;
@@ -346,7 +355,14 @@ public sealed record ResourceTagModel(string Text, string Kind);
 
 public sealed record ResFilterOptionModel(string Value, string Label, bool IsSelected);
 
-public sealed record ResPageButtonModel(int Page, string Label, bool IsCurrent, bool IsEllipsis, bool IsEnabled);
+public sealed record ResPageButtonModel(int Page, string Label, bool IsCurrent, bool IsEllipsis, bool IsEnabled)
+{
+    public bool IsPrev => Label == "‹";
+
+    public bool IsNext => Label == "›";
+
+    public bool IsNumber => !IsEllipsis && !IsPrev && !IsNext;
+}
 
 /// <summary>A row on the download page. Install and launch work both report into it.</summary>
 public partial class DownloadTaskModel : ObservableObject
@@ -411,13 +427,26 @@ public partial class ModItemModel : ObservableObject
     public string FilePath { get; set; } = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayFileName))]
     private string _fileName = "";
+
+    /// <summary>去掉 <c>.disabled</c> 和 <c>.jar</c> 后缀后的文件名，给副标题展示用。</summary>
+    public string DisplayFileName
+    {
+        get
+        {
+            var name = FileName;
+            if (name.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase)) name = name[..^9];
+            if (name.EndsWith(".jar", StringComparison.OrdinalIgnoreCase)) name = name[..^4];
+            return name;
+        }
+    }
 
     /// <summary>给人看的名字：优先是 jar 清单里解析出的模组名，解析不到就是去掉后缀的文件名。</summary>
     [ObservableProperty]
     private string _displayName = "";
 
-    /// <summary>jar 清单里声明的版本（fabric.mod.json / mods.toml …）。空串 = 没解析到，pill 不显示。</summary>
+    /// <summary>jar 清单里声明的版本（fabric.mod.json / mods.toml …）。空串 = 没解析到。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasModVersion))]
     private string _modVersionText = "";
@@ -431,7 +460,23 @@ public partial class ModItemModel : ObservableObject
     private string _modifiedTimeText = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ToggleActionText), nameof(StatusText))]
     private bool _isEnabled = true;
+
+    public string ToggleActionText => IsEnabled ? "禁用" : "启用";
+    public string StatusText => IsEnabled ? "已启用" : "已禁用";
+
+    [ObservableProperty]
+    private bool _isSelected;
+
+    /// <summary>jar 内清单解析出的图标路径（用于后台异步读取，避免重读清单）。</summary>
+    public string? IconEntry { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasIcon))]
+    private PixelBuffer? _iconBitmap;
+
+    public bool HasIcon => IconBitmap is not null;
 }
 
 /// <summary>实例管理页「资源包」标签里的一行。</summary>
@@ -450,6 +495,12 @@ public partial class ResourcePackItemModel : ObservableObject
 
     [ObservableProperty]
     private bool _isDirectory;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasIcon))]
+    private PixelBuffer? _iconBitmap;
+
+    public bool HasIcon => IconBitmap is not null;
 }
 
 /// <summary>实例管理页「世界」标签里的一行。</summary>
@@ -465,6 +516,12 @@ public partial class WorldItemModel : ObservableObject
 
     [ObservableProperty]
     private string _sizeText = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasIcon))]
+    private PixelBuffer? _iconBitmap;
+
+    public bool HasIcon => IconBitmap is not null;
 }
 
 /// <summary>下载页「游戏版本」列表里的一行，数据直接来自 Mojang 版本清单。</summary>
