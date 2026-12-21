@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>NegiCraft Launcher — UI 设计原型</title>
-  <link rel="stylesheet" href="./styles.css?v=20261221-4">
+  <link rel="stylesheet" href="./styles.css?v=20261221-14">
 </head>
 <body data-design-mode="proposed">
   <div class="studio-shell">
@@ -352,15 +352,521 @@
             </div>
           </section>
 
-          <!-- 页面 2.5：实例配置占位 -->
+          <!-- 页面 2.5：实例配置（保留主外壳与壁纸，左侧统一玻璃 Tab 卡 + 右侧卡片组） -->
           <section class="page" data-page="instance_manage" aria-label="实例配置">
-            <div class="page-header">
-              <h1 id="managePageTitle" class="page-title">实例配置</h1>
-            </div>
-            <div class="subpage-card">
-              <h2 id="manageMetaTitle">配置概览</h2>
-              <p id="manageMetaDesc">这里模拟点击齿轮后进入的实例配置页，可快速返回实例页继续调整卡片或列表设计。</p>
-              <button type="button" class="btn-sm-primary" data-goto="instances">返回实例列表</button>
+            <div class="im-layout">
+              <!-- 左列：与主侧栏顶边齐平的返回胶囊 + 与右侧同材质的 Tab 卡片 -->
+              <div class="im-side">
+                <button type="button" id="imBackBtn" class="im-back-btn" data-goto="instances">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m15 18-6-6 6-6"></path>
+                  </svg>
+                  <span>返回</span>
+                </button>
+
+                <div class="im-nav-card">
+                  <div class="im-tablist" role="tablist" aria-label="实例配置分类" aria-orientation="vertical">
+                    <button type="button" role="tab" id="im-tab-overview" class="im-nav-btn" data-im-tab="overview" aria-selected="true" tabindex="0">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+                        <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+                        <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+                        <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+                      </svg>
+                      <span>概览</span>
+                    </button>
+                    <button type="button" role="tab" id="im-tab-settings" class="im-nav-btn" data-im-tab="settings" aria-selected="false" tabindex="-1">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                      </svg>
+                      <span>设置</span>
+                    </button>
+                    <button type="button" role="tab" id="im-tab-mods" class="im-nav-btn" data-im-tab="mods" aria-selected="false" tabindex="-1">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path>
+                        <path d="m3.3 7 8.7 5 8.7-5M12 22V12"></path>
+                      </svg>
+                      <span>模组</span>
+                      <span id="imModsBadge" class="im-nav-badge" hidden>0</span>
+                    </button>
+                    <button type="button" role="tab" id="im-tab-rp" class="im-nav-btn" data-im-tab="rp" aria-selected="false" tabindex="-1">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"></circle>
+                        <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle>
+                        <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"></circle>
+                        <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"></circle>
+                        <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.12a1.64 1.64 0 0 1-.44-1.13c0-.93.75-1.69 1.69-1.69h2c3.05 0 5.54-2.49 5.54-5.55C22 6.01 17.46 2 12 2Z"></path>
+                      </svg>
+                      <span>资源包</span>
+                      <span id="imRpBadge" class="im-nav-badge" hidden>0</span>
+                    </button>
+                    <button type="button" role="tab" id="im-tab-worlds" class="im-nav-btn" data-im-tab="worlds" aria-selected="false" tabindex="-1">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <path d="M2 12h20"></path>
+                        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                      </svg>
+                      <span>世界</span>
+                      <span id="imWorldsBadge" class="im-nav-badge" hidden>0</span>
+                    </button>
+                    <button type="button" role="tab" id="im-tab-files" class="im-nav-btn" data-im-tab="files" aria-selected="false" tabindex="-1">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path>
+                      </svg>
+                      <span>文件与管理</span>
+                    </button>
+                  </div>
+
+                  <div id="imMakeCurrentWrap" class="im-nav-foot" hidden>
+                    <button type="button" id="imMakeCurrentBtn" class="im-action-btn im-action-btn--full">设为当前</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 右列：顶边与左侧 Tab 卡齐平 -->
+              <div class="im-main">
+                <!-- 1. 概览 -->
+                <div role="tabpanel" class="im-panel" data-im-panel="overview" aria-labelledby="im-tab-overview">
+                  <div class="im-stack">
+                    <!-- Hero 大卡 -->
+                    <div class="im-card im-hero">
+                      <button type="button" id="imIconBtn" class="im-hero-icon" title="点击更换图标" aria-label="更换实例图标">
+                        <img id="imHeroIconImg" src="./assets/block_emerald.png" alt="">
+                      </button>
+
+                      <div class="im-hero-meta">
+                        <div class="im-hero-title-row">
+                          <div id="imTitleDisplay" class="im-title-display">
+                            <h1 id="imHeroName" class="im-hero-name">1.20.6</h1>
+                            <button type="button" id="imRenameBtn" class="im-icon-btn" title="重命名实例" aria-label="重命名实例">
+                              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                                <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path>
+                                <path d="m15 5 4 4"></path>
+                              </svg>
+                            </button>
+                          </div>
+                          <input id="imRenameInput" type="text" class="im-rename-input" aria-label="输入新的实例名称" hidden>
+                        </div>
+                        <p id="imHeroSubtitle" class="im-hero-sub">原版 · 创建于 2024-05-15</p>
+                      </div>
+
+                      <div class="im-hero-actions">
+                        <button type="button" id="imOpenDirBtn" class="im-action-btn">
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path>
+                          </svg>
+                          <span>打开目录</span>
+                        </button>
+                        <button type="button" id="imExportHeroBtn" class="im-action-btn">
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                          </svg>
+                          <span>导出整合包</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <!-- 四格统计卡 -->
+                    <div class="im-stats">
+                      <div class="im-stat-card">
+                        <span class="im-stat-label">最近游玩</span>
+                        <strong id="imStatLastPlayed" class="im-stat-value">1 小时前</strong>
+                      </div>
+                      <div class="im-stat-card">
+                        <span class="im-stat-label">占用空间</span>
+                        <strong id="imStatSize" class="im-stat-value">25.4 MB</strong>
+                      </div>
+                      <div class="im-stat-card">
+                        <span class="im-stat-label">模组 / 资源包</span>
+                        <strong class="im-stat-value"><span id="imStatMods">0</span> <span class="im-stat-slash">/</span> <span id="imStatRp">0</span></strong>
+                      </div>
+                      <div class="im-stat-card">
+                        <span class="im-stat-label">世界存档</span>
+                        <strong id="imStatWorlds" class="im-stat-value">0</strong>
+                      </div>
+                    </div>
+
+                    <!-- 路径 / 导出 / 删除聚合玻璃卡 -->
+                    <div class="im-card im-group-card">
+                      <div class="im-group-row im-group-row--path">
+                        <span class="im-row-title">实例路径</span>
+                        <div class="im-path-line">
+                          <div class="im-path-box">
+                            <code id="imPathText">D:\MineCraft\Client\mc\.minecraft\versions\1.20.6</code>
+                          </div>
+                          <button type="button" id="imCopyPathBtn" class="im-action-btn">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                              <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                            </svg>
+                            <span>复制</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div class="im-group-row">
+                        <div class="im-row-meta">
+                          <span class="im-row-title">导出整合包</span>
+                          <span class="im-row-desc">打包模组与配置，不含存档；可分享或重新导入</span>
+                        </div>
+                        <button type="button" id="imExportRowBtn" class="im-action-btn">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                          </svg>
+                          <span>导出</span>
+                        </button>
+                      </div>
+
+                      <div class="im-group-row">
+                        <div class="im-row-meta">
+                          <span class="im-row-title">删除实例</span>
+                          <span class="im-row-desc">版本文件夹会移入回收站，可在需要时恢复</span>
+                        </div>
+                        <button type="button" id="imDeleteBtn" class="im-action-btn im-action-btn--danger">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path d="M3 6h18"></path>
+                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path>
+                            <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                          </svg>
+                          <span>删除</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 2. 设置 -->
+                <div role="tabpanel" class="im-panel" data-im-panel="settings" aria-labelledby="im-tab-settings" hidden>
+                  <div class="im-stack">
+                    <!-- 游戏与环境 -->
+                    <div class="im-section">
+                      <h2 class="im-section-title">游戏与环境</h2>
+                      <div class="im-card im-group-card">
+                        <div class="im-group-row">
+                          <div class="im-row-meta">
+                            <span class="im-row-title">版本隔离</span>
+                            <span class="im-row-desc">存档与模组独立存放（推荐）；切换时已有文件不会移动</span>
+                          </div>
+                          <label class="im-switch"><input type="checkbox" checked><span class="im-switch-track"></span></label>
+                        </div>
+
+                        <div class="im-group-row">
+                          <div class="im-row-meta">
+                            <span class="im-row-title">独立 Java 运行时</span>
+                            <span class="im-row-desc">关闭后使用全局 Java 设置</span>
+                          </div>
+                          <label class="im-switch"><input id="imCustomJavaToggle" type="checkbox"><span class="im-switch-track"></span></label>
+                        </div>
+
+                        <div id="imCustomJavaRow" class="im-group-row" hidden>
+                          <div class="im-row-meta">
+                            <span class="im-row-title">运行时版本</span>
+                            <span id="imJavaLabel" class="im-row-desc">Java 21 · C:\Program Files\Eclipse Adoptium\jdk-21\bin\javaw.exe</span>
+                          </div>
+                          <div class="im-inline-actions">
+                            <button type="button" class="im-action-btn im-action-btn--sm" data-toast="原型提示：选择已检测的 Java 运行时">
+                              <span>选择…</span>
+                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path d="m6 9 6 6 6-6"></path>
+                              </svg>
+                            </button>
+                            <button type="button" class="im-action-btn im-action-btn--sm" data-toast="原型提示：浏览自定义 javaw.exe 路径">浏览…</button>
+                          </div>
+                        </div>
+
+                        <div class="im-group-row">
+                          <div class="im-row-meta">
+                            <span class="im-row-title">JVM 附加启动参数</span>
+                            <span class="im-row-desc">以空格分隔，逐条传给游戏进程</span>
+                          </div>
+                          <input type="text" class="im-input im-input--args" placeholder="-XX:+UseG1GC" aria-label="JVM 附加启动参数">
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- 内存分配 -->
+                    <div class="im-section">
+                      <h2 class="im-section-title">内存分配</h2>
+                      <div class="im-card im-group-card">
+                        <div class="im-group-row">
+                          <div class="im-row-meta">
+                            <span class="im-row-title">独立最大内存</span>
+                            <span class="im-row-desc">关闭后使用全局设置（当前 4 GB）</span>
+                          </div>
+                          <label class="im-switch"><input id="imCustomMemToggle" type="checkbox"><span class="im-switch-track"></span></label>
+                        </div>
+
+                        <div id="imCustomMemRow" class="im-group-row" hidden>
+                          <div class="im-row-meta">
+                            <span class="im-row-title">分配给这个实例</span>
+                            <span class="im-row-desc">建议不超过物理可用内存的一半</span>
+                          </div>
+                          <div class="im-slider-wrap">
+                            <input id="imMemSlider" type="range" class="im-slider" min="1" max="16" value="4" aria-label="实例最大内存">
+                            <span id="imMemValue" class="im-slider-val">4 GB</span>
+                          </div>
+                        </div>
+
+                        <div class="im-group-row">
+                          <div class="im-row-meta">
+                            <span class="im-row-title">内存预分配 (Xms)</span>
+                            <span class="im-row-desc">启动时即占满最大内存，可减少 GC 碎片</span>
+                          </div>
+                          <label class="im-switch"><input type="checkbox"><span class="im-switch-track"></span></label>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- 窗口显示 -->
+                    <div class="im-section">
+                      <h2 class="im-section-title">窗口显示</h2>
+                      <div class="im-card im-group-card">
+                        <div class="im-group-row">
+                          <div class="im-row-meta">
+                            <span class="im-row-title">窗口分辨率</span>
+                            <span class="im-row-desc">关闭后按当前显示器自动适配窗口大小（当前 1280×720）</span>
+                          </div>
+                          <label class="im-switch"><input id="imCustomResToggle" type="checkbox"><span class="im-switch-track"></span></label>
+                        </div>
+
+                        <div id="imCustomResRow" class="im-group-row" hidden>
+                          <div class="im-row-meta">
+                            <span class="im-row-title">启动时的窗口大小</span>
+                            <span class="im-row-desc">填像素值；留空的那一边用默认值</span>
+                          </div>
+                          <div class="im-res-inputs">
+                            <input type="text" class="im-input im-input--dim" value="1280" maxlength="5" aria-label="窗口宽度">
+                            <span class="im-res-x">×</span>
+                            <input type="text" class="im-input im-input--dim" value="720" maxlength="5" aria-label="窗口高度">
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 3. 模组 -->
+                <div role="tabpanel" class="im-panel" data-im-panel="mods" aria-labelledby="im-tab-mods" hidden>
+                  <div class="im-stack">
+                    <div id="imModsNormalToolbar" class="im-toolbar">
+                      <div class="im-toolbar-left">
+                        <div class="im-search-box">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <circle cx="11" cy="11" r="7"></circle>
+                            <path d="m21 21-4.3-4.3"></path>
+                          </svg>
+                          <input id="imModSearchInput" type="search" placeholder="搜索模组..." aria-label="搜索模组">
+                        </div>
+                        <span id="imModCountText" class="im-toolbar-count">0 个</span>
+                      </div>
+                      <div class="im-toolbar-actions">
+                        <button type="button" id="imModsEnableAllBtn" class="im-action-btn im-action-btn--sm" title="一键启用全部模组">全部启用</button>
+                        <button type="button" id="imModsDisableAllBtn" class="im-action-btn im-action-btn--sm" title="一键禁用全部模组">全部禁用</button>
+                        <button type="button" class="im-action-btn im-action-btn--sm" data-toast="原型提示：选择 .jar 文件添加到 mods" title="添加模组">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path d="M12 5v14M5 12h14"></path>
+                          </svg>
+                          <span>添加</span>
+                        </button>
+                        <button type="button" class="im-action-btn im-action-btn--sm" data-toast="原型提示：打开 mods 文件夹" title="打开文件夹">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path>
+                          </svg>
+                          <span>打开</span>
+                        </button>
+                        <button type="button" class="im-action-btn im-action-btn--icon" data-toast="原型提示：已刷新模组列表" title="刷新模组列表" aria-label="刷新模组列表">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+                            <path d="M21 3v6h-6"></path>
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div id="imModsBatchToolbar" class="im-toolbar" hidden>
+                      <div class="im-toolbar-left">
+                        <span id="imModsSelectedCount" class="im-sel-count">已选 0 个</span>
+                        <button type="button" id="imModsSelectAllBtn" class="im-action-btn im-action-btn--sm">全选</button>
+                      </div>
+                      <div class="im-toolbar-actions">
+                        <button type="button" id="imModsEnableSelBtn" class="im-action-btn im-action-btn--sm">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>
+                          <span>启用</span>
+                        </button>
+                        <button type="button" id="imModsDisableSelBtn" class="im-action-btn im-action-btn--sm">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m4.9 4.9 14.2 14.2"></path></svg>
+                          <span>禁用</span>
+                        </button>
+                        <button type="button" id="imModsDeleteSelBtn" class="im-action-btn im-action-btn--sm im-action-btn--danger">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                          <span>删除</span>
+                        </button>
+                        <button type="button" id="imModsClearSelBtn" class="im-action-btn im-action-btn--sm">取消</button>
+                      </div>
+                    </div>
+
+                    <div id="imModsEmpty" class="im-card im-empty-card" hidden>
+                      <div class="im-empty-icon">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                          <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path>
+                          <path d="m3.3 7 8.7 5 8.7-5M12 22V12"></path>
+                        </svg>
+                      </div>
+                      <span class="im-row-title">暂无模组</span>
+                      <span id="imModsEmptyText" class="im-row-desc">可直接把 .jar 放进 mods 文件夹，或前往下载页安装。</span>
+                    </div>
+
+                    <div id="imModsListCard" class="im-card im-list-card" hidden></div>
+                  </div>
+                </div>
+
+                <!-- 4. 资源包 -->
+                <div role="tabpanel" class="im-panel" data-im-panel="rp" aria-labelledby="im-tab-rp" hidden>
+                  <div class="im-stack">
+                    <div class="im-toolbar">
+                      <div class="im-toolbar-left">
+                        <span class="im-toolbar-title">已安装资源包</span>
+                        <span id="imRpCountText" class="im-toolbar-count">0 个</span>
+                      </div>
+                      <div class="im-toolbar-actions">
+                        <button type="button" class="im-action-btn im-action-btn--sm" data-toast="原型提示：添加资源包文件">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path d="M12 5v14M5 12h14"></path>
+                          </svg>
+                          <span>添加资源包</span>
+                        </button>
+                        <button type="button" class="im-action-btn im-action-btn--sm" data-toast="原型提示：打开 resourcepacks 文件夹">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path>
+                          </svg>
+                          <span>打开</span>
+                        </button>
+                        <button type="button" class="im-action-btn im-action-btn--icon" data-toast="原型提示：已刷新资源包列表" title="刷新资源包列表" aria-label="刷新资源包列表">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+                            <path d="M21 3v6h-6"></path>
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div id="imRpEmpty" class="im-card im-empty-card" hidden>
+                      <div class="im-empty-icon">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                          <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"></circle>
+                          <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle>
+                          <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"></circle>
+                          <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"></circle>
+                          <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.12a1.64 1.64 0 0 1-.44-1.13c0-.93.75-1.69 1.69-1.69h2c3.05 0 5.54-2.49 5.54-5.55C22 6.01 17.46 2 12 2Z"></path>
+                        </svg>
+                      </div>
+                      <span class="im-row-title">暂无资源包</span>
+                      <span class="im-row-desc">可直接把材质包放进 resourcepacks 文件夹</span>
+                    </div>
+
+                    <div id="imRpListCard" class="im-card im-list-card" hidden></div>
+                  </div>
+                </div>
+
+                <!-- 5. 世界 -->
+                <div role="tabpanel" class="im-panel" data-im-panel="worlds" aria-labelledby="im-tab-worlds" hidden>
+                  <div class="im-stack">
+                    <div class="im-toolbar">
+                      <div class="im-toolbar-left">
+                        <span class="im-toolbar-title">世界存档</span>
+                        <span id="imWorldsCountText" class="im-toolbar-count">0 个</span>
+                      </div>
+                      <div class="im-toolbar-actions">
+                        <button type="button" class="im-action-btn im-action-btn--sm" data-toast="原型提示：打开 saves 文件夹">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path>
+                          </svg>
+                          <span>打开存档文件夹</span>
+                        </button>
+                        <button type="button" class="im-action-btn im-action-btn--icon" data-toast="原型提示：已刷新世界列表" title="刷新世界列表" aria-label="刷新世界列表">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+                            <path d="M21 3v6h-6"></path>
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div id="imWorldsEmpty" class="im-card im-empty-card" hidden>
+                      <div class="im-empty-icon">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                          <circle cx="12" cy="12" r="10"></circle>
+                          <path d="M2 12h20"></path>
+                          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                        </svg>
+                      </div>
+                      <span class="im-row-title">暂无世界存档</span>
+                      <span class="im-row-desc">进游戏创建一个，或把存档解压到 saves 文件夹</span>
+                    </div>
+
+                    <div id="imWorldsListCard" class="im-card im-list-card" hidden></div>
+                  </div>
+                </div>
+
+                <!-- 6. 文件与管理 -->
+                <div role="tabpanel" class="im-panel" data-im-panel="files" aria-labelledby="im-tab-files" hidden>
+                  <div class="im-card im-group-card">
+                    <div class="im-group-row im-group-row--path">
+                      <span class="im-row-title">实例文件夹</span>
+                      <div class="im-path-line">
+                        <div class="im-path-box"><code id="imFileInstPath">D:\MineCraft\Client\mc\.minecraft\versions\1.20.6</code></div>
+                        <button type="button" class="im-action-btn" data-toast="原型提示：打开实例文件夹">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path>
+                          </svg>
+                          <span>打开</span>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="im-group-row im-group-row--path">
+                      <span class="im-row-title">存档 (saves)</span>
+                      <div class="im-path-line">
+                        <div class="im-path-box"><code id="imFileSavesPath">D:\MineCraft\Client\mc\.minecraft\versions\1.20.6\saves</code></div>
+                        <button type="button" class="im-action-btn" data-toast="原型提示：打开 saves 目录">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path>
+                          </svg>
+                          <span>打开</span>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="im-group-row im-group-row--path">
+                      <span class="im-row-title">模组 (mods)</span>
+                      <div class="im-path-line">
+                        <div class="im-path-box"><code id="imFileModsPath">D:\MineCraft\Client\mc\.minecraft\versions\1.20.6\mods</code></div>
+                        <button type="button" class="im-action-btn" data-toast="原型提示：打开 mods 目录">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path>
+                          </svg>
+                          <span>打开</span>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="im-group-row im-group-row--path">
+                      <span class="im-row-title">资源包 (resourcepacks)</span>
+                      <div class="im-path-line">
+                        <div class="im-path-box"><code id="imFileRpPath">D:\MineCraft\Client\mc\.minecraft\versions\1.20.6\resourcepacks</code></div>
+                        <button type="button" class="im-action-btn" data-toast="原型提示：打开 resourcepacks 目录">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path>
+                          </svg>
+                          <span>打开</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </section>
 
@@ -922,6 +1428,6 @@
       import("https://esm.run/invokers-polyfill").catch(() => {});
     }
   </script>
-  <script src="./app.js?v=20261221-4" defer></script>
+  <script src="./app.js?v=20261221-13" defer></script>
 </body>
 </html>

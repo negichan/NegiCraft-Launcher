@@ -362,6 +362,34 @@
       loaderKind: null,
       query: "",
     },
+    manageInstId: null,
+    manageTab: "overview",
+    manageModSearch: "",
+    manageModSelected: new Set(),
+    manageModLastId: null,
+    manageSamples: {
+      "1.20.6": {
+        mods: [],
+        rps: [],
+        worlds: [],
+      },
+      "create-ab": {
+        mods: [
+          { id: "sodium", name: "Sodium", version: "0.5.11", file: "sodium-fabric-0.5.11+mc1.20.6.jar", size: "1.2 MB", date: "2026-12-10", enabled: true },
+          { id: "jei", name: "Just Enough Items", version: "15.20.0", file: "jei-1.16.5-forge-7.8.0.jar", size: "1.8 MB", date: "2026-12-08", enabled: true },
+          { id: "create", name: "Create", version: "0.5.1", file: "create-mc1.16.5_v0.3.2g.jar", size: "14.6 MB", date: "2026-11-29", enabled: true },
+          { id: "jade", name: "Jade", version: "14.4.1", file: "Jade-1.16.5-2.8.3.jar", size: "486 KB", date: "2026-11-20", enabled: false },
+        ],
+        rps: [
+          { id: "fresh", name: "Fresh Animations", size: "8.4 MB", date: "2026-12-01" },
+          { id: "faithful", name: "Faithful 32x", size: "12.1 MB", date: "2026-11-18" },
+        ],
+        worlds: [
+          { id: "sky", name: "机械动力生存档", lastPlayed: "2026-12-19 21:40" },
+          { id: "test", name: "红石测试", lastPlayed: "2026-12-02 15:12" },
+        ],
+      },
+    },
   };
 
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -808,12 +836,234 @@
     showToast(`正在模拟启动 ${item.name}（${item.mcVersion} · ${getLoaderKind(item.loader)}）`);
   }
 
+  function getManagedInstance() {
+    const items = currentFolder().items;
+    return items.find((x) => x.id === state.manageInstId) || items.find((x) => x.isCurrent) || items[0] || null;
+  }
+
+  function getManageSample(item) {
+    if (!state.manageSamples[item.id]) {
+      const modCount = item.modCount || 0;
+      state.manageSamples[item.id] = {
+        mods: modCount > 0 ? [
+          { id: "sodium", name: "Sodium", version: "0.6.0", file: `sodium-${item.mcVersion}.jar`, size: "1.3 MB", date: "2026-12-14", enabled: true },
+          { id: "iris", name: "Iris Shaders", version: "1.8.1", file: `iris-${item.mcVersion}.jar`, size: "2.4 MB", date: "2026-12-12", enabled: true },
+          { id: "lithium", name: "Lithium", version: "0.14.2", file: `lithium-${item.mcVersion}.jar`, size: "692 KB", date: "2026-12-09", enabled: true },
+          { id: "modmenu", name: "Mod Menu", version: "11.0.3", file: `modmenu-${item.mcVersion}.jar`, size: "810 KB", date: "2026-12-05", enabled: false },
+        ] : [],
+        rps: modCount > 0 ? [
+          { id: "staytrue", name: "Stay True", size: "6.2 MB", date: "2026-12-02" },
+        ] : [],
+        worlds: modCount > 0 ? [
+          { id: "main", name: "主生存存档", lastPlayed: "2026-12-20 19:22" },
+        ] : [],
+      };
+    }
+    return state.manageSamples[item.id];
+  }
+
+  function renderManageLists(item) {
+    const sample = getManageSample(item);
+    const modCount = sample.mods.length;
+    const rpCount = sample.rps.length;
+    const worldCount = sample.worlds.length;
+
+    $("#imStatMods").textContent = String(modCount);
+    $("#imStatRp").textContent = String(rpCount);
+    $("#imStatWorlds").textContent = String(worldCount);
+
+    const modsBadge = $("#imModsBadge");
+    modsBadge.textContent = String(modCount);
+    modsBadge.hidden = !modCount;
+    const rpBadge = $("#imRpBadge");
+    rpBadge.textContent = String(rpCount);
+    rpBadge.hidden = !rpCount;
+    const worldsBadge = $("#imWorldsBadge");
+    worldsBadge.textContent = String(worldCount);
+    worldsBadge.hidden = !worldCount;
+
+    const q = (state.manageModSearch || "").trim().toLowerCase();
+    const filteredMods = q
+      ? sample.mods.filter((m) => m.name.toLowerCase().includes(q) || m.file.toLowerCase().includes(q))
+      : sample.mods;
+    const enabledCount = sample.mods.filter((m) => m.enabled).length;
+    $("#imModCountText").textContent = modCount > 0 ? `${enabledCount} / ${modCount} 已启用` : "0 个";
+
+    const modsEmpty = $("#imModsEmpty");
+    const modsCard = $("#imModsListCard");
+    if (filteredMods.length === 0) {
+      modsEmpty.hidden = false;
+      modsCard.hidden = true;
+      $("#imModsEmptyText").textContent = q
+        ? `没有匹配「${state.manageModSearch}」的模组`
+        : "可直接把 .jar 放进 mods 文件夹，或前往下载页安装。";
+    } else {
+      modsEmpty.hidden = true;
+      modsCard.hidden = false;
+      modsCard.innerHTML = filteredMods.map((m) => {
+        const baseFile = m.file.replace(/\.disabled$/i, "").replace(/\.jar$/i, "");
+        const selected = state.manageModSelected.has(m.id);
+        return `
+        <div class="im-list-row im-list-row--mod${m.enabled ? "" : " is-disabled"}${selected ? " is-selected" : ""}" data-im-mod-row="${m.id}" aria-selected="${selected}">
+          <div class="im-item-icon-wrap">
+            <div class="im-item-icon">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path>
+                <path d="m3.3 7 8.7 5 8.7-5M12 22V12"></path>
+              </svg>
+            </div>
+            ${selected ? `<span class="im-sel-check" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span>` : ""}
+          </div>
+          <div class="im-item-meta">
+            <div class="im-item-title-line">
+              <span class="im-item-title">${m.name}</span>
+              ${m.version ? `<span class="im-item-pill">${m.version}</span>` : ""}
+              ${m.enabled ? "" : `<span class="im-item-pill im-item-pill--disabled">已禁用</span>`}
+            </div>
+            <span class="im-item-sub">${baseFile}</span>
+          </div>
+          <div class="im-row-actions">
+            <button type="button" class="im-row-icon-btn" data-im-mod-detail="${m.id}" title="详情" aria-label="详情">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path>
+              </svg>
+            </button>
+            <button type="button" class="im-row-icon-btn" data-im-mod-locate="${m.id}" title="打开文件位置" aria-label="打开文件位置">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path>
+              </svg>
+            </button>
+            <button type="button" class="im-row-icon-btn" data-im-mod-toggle="${m.id}" title="${m.enabled ? "禁用" : "启用"}" aria-label="${m.enabled ? "禁用" : "启用"}">
+              ${m.enabled
+                ? `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m4.9 4.9 14.2 14.2"></path></svg>`
+                : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>`}
+            </button>
+            <button type="button" class="im-row-icon-btn im-row-icon-btn--danger" data-im-mod-del="${m.id}" title="删除模组" aria-label="删除 ${m.name}">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+      `;
+      }).join("");
+    }
+
+    // 同步批量操作条
+    const selCount = state.manageModSelected.size;
+    const normalBar = $("#imModsNormalToolbar");
+    const batchBar = $("#imModsBatchToolbar");
+    if (normalBar && batchBar) {
+      normalBar.hidden = selCount > 0;
+      batchBar.hidden = selCount === 0;
+      $("#imModsSelectedCount").textContent = `已选 ${selCount} 个`;
+      const allSel = filteredMods.length > 0 && filteredMods.every((m) => state.manageModSelected.has(m.id));
+      $("#imModsSelectAllBtn").textContent = allSel ? "取消全选" : "全选";
+    }
+
+    $("#imRpCountText").textContent = `${rpCount} 个`;
+    const rpEmpty = $("#imRpEmpty");
+    const rpCard = $("#imRpListCard");
+    rpEmpty.hidden = rpCount > 0;
+    rpCard.hidden = rpCount === 0;
+    rpCard.innerHTML = sample.rps.map((r) => `
+      <div class="im-list-row">
+        <div class="im-item-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"></circle><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle>
+            <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.12a1.64 1.64 0 0 1-.44-1.13c0-.93.75-1.69 1.69-1.69h2c3.05 0 5.54-2.49 5.54-5.55C22 6.01 17.46 2 12 2Z"></path>
+          </svg>
+        </div>
+        <div class="im-item-meta">
+          <span class="im-item-title">${r.name}</span>
+          <span class="im-item-sub">resourcepacks</span>
+        </div>
+        <span class="im-item-col">${r.size}</span>
+        <span class="im-item-col im-item-col--muted">${r.date}</span>
+        <button type="button" class="im-row-del-btn" data-im-rp-del="${r.id}" title="删除资源包" aria-label="删除 ${r.name}">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+          </svg>
+        </button>
+      </div>
+    `).join("");
+
+    $("#imWorldsCountText").textContent = `${worldCount} 个`;
+    const worldsEmpty = $("#imWorldsEmpty");
+    const worldsCard = $("#imWorldsListCard");
+    worldsEmpty.hidden = worldCount > 0;
+    worldsCard.hidden = worldCount === 0;
+    worldsCard.innerHTML = sample.worlds.map((w) => `
+      <div class="im-list-row">
+        <div class="im-item-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle><path d="M2 12h20"></path>
+            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+          </svg>
+        </div>
+        <div class="im-item-meta">
+          <span class="im-item-title">${w.name}</span>
+          <span class="im-item-sub">保存于 ${w.lastPlayed}</span>
+        </div>
+        <span class="im-item-col"></span>
+        <button type="button" class="im-action-btn im-action-btn--sm" data-toast="原型提示：打开世界存档目录">打开</button>
+        <button type="button" class="im-row-del-btn" data-im-world-del="${w.id}" title="删除世界存档" aria-label="删除 ${w.name}">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+          </svg>
+        </button>
+      </div>
+    `).join("");
+  }
+
+  function renderInstanceManage() {
+    const item = getManagedInstance();
+    if (!item) return;
+    state.manageInstId = item.id;
+    const folderName = currentFolder().name || "mc";
+    const baseDir = `D:\\MineCraft\\Client\\${folderName}\\.minecraft\\versions\\${item.versionId || item.name}`;
+    const createdDate = item.createdAt || "2024-05-15";
+    const sizeText = item.sizeText || (item.modCount > 0 ? `${(item.modCount * 2.4 + 25.4).toFixed(1)} MB` : "25.4 MB");
+    const lastPlayedShort = (item.lastPlayedText || "未启动过").replace(/^最近游玩\s*/, "");
+
+    $("#imHeroIconImg").src = item.icon || "./assets/block_emerald.png";
+    $("#imHeroName").textContent = item.name;
+    $("#imHeroSubtitle").textContent = `${item.loader} · 创建于 ${createdDate}`;
+    $("#imStatLastPlayed").textContent = lastPlayedShort;
+    $("#imStatSize").textContent = sizeText;
+    $("#imPathText").textContent = baseDir;
+    $("#imFileInstPath").textContent = baseDir;
+    $("#imFileSavesPath").textContent = `${baseDir}\\saves`;
+    $("#imFileModsPath").textContent = `${baseDir}\\mods`;
+    $("#imFileRpPath").textContent = `${baseDir}\\resourcepacks`;
+
+    renderManageLists(item);
+    $("#imMakeCurrentWrap").hidden = Boolean(item.isCurrent);
+    selectManageTab(state.manageTab, false);
+  }
+
+  function selectManageTab(tabName, moveFocus = false) {
+    state.manageTab = tabName || "overview";
+    const tabs = $$("[data-im-tab]");
+    for (const tab of tabs) {
+      const active = tab.dataset.imTab === state.manageTab;
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+      if (active && moveFocus) tab.focus();
+    }
+    for (const panel of $$("[data-im-panel]")) {
+      panel.hidden = panel.dataset.imPanel !== state.manageTab;
+    }
+  }
+
   function openConfig(id) {
     const item = currentFolder().items.find((x) => x.id === id);
     if (!item) return;
-    $("#managePageTitle").textContent = `实例配置 · ${item.name}`;
-    $("#manageMetaTitle").textContent = `${item.name}（${item.mcVersion}）`;
-    $("#manageMetaDesc").textContent = `加载器：${item.loader} · ${item.lastPlayedText} · 模组数：${item.modCount}`;
+    state.manageInstId = item.id;
+    state.manageTab = "overview";
+    state.manageModSelected.clear();
+    state.manageModLastId = null;
+    renderInstanceManage();
     switchPage("instance_manage");
   }
 
@@ -838,6 +1088,14 @@
           <span class="proposal-chip">3. 左下角启动进度浮卡</span>
         `;
       }
+    } else if (state.activePage === "instance_manage") {
+      title.textContent = "NegiCraft Launcher · 实例配置页设计观察";
+      strip.innerHTML = `
+        <strong>当前展示（全 Tab 统一玻璃材质）：</strong>
+        <span class="proposal-chip">1. 返回按钮 10px 圆角与主侧栏顶边齐平，Tab 栏去底板、选中态复用深色玻璃</span>
+        <span class="proposal-chip">2. 概览：无底板图标 + 铅笔就地改名 + 四格统计 + 路径/导出/删除聚合卡</span>
+        <span class="proposal-chip">3. 设置/模组/资源包/世界/文件全套统一玻璃卡片、分组标题、工具栏与空态</span>
+      `;
     } else if (state.activePage === "download") {
       if (state.designMode === "proposed") {
         title.textContent = "NegiCraft Launcher · 下载页设计沙盒（同源毛玻璃材质 + 行内下载）";
@@ -1182,6 +1440,10 @@
         }
         renderInstances();
         showToast(`已从原型列表中移除「${removed.name}」`);
+        if (state.activePage === "instance_manage" && state.manageInstId === removed.id) {
+          state.manageInstId = null;
+          switchPage("instances");
+        }
       }
     }
     state.pendingDeleteId = null;
@@ -4016,8 +4278,301 @@
     requestAnimationFrame(renderFrame);
   }
 
+  function initInstanceManage() {
+    const tabs = $$("[data-im-tab]");
+    const tablist = $(".im-tablist");
+    if (!tablist || tabs.length === 0) return;
+
+    for (const tab of tabs) {
+      tab.addEventListener("click", () => selectManageTab(tab.dataset.imTab));
+    }
+
+    tablist.addEventListener("keydown", (e) => {
+      const idx = tabs.indexOf(document.activeElement);
+      if (idx < 0) return;
+      let next = -1;
+      if (e.key === "ArrowDown" || e.key === "ArrowRight") next = (idx + 1) % tabs.length;
+      else if (e.key === "ArrowUp" || e.key === "ArrowLeft") next = (idx - 1 + tabs.length) % tabs.length;
+      else if (e.key === "Home") next = 0;
+      else if (e.key === "End") next = tabs.length - 1;
+      if (next >= 0) {
+        e.preventDefault();
+        selectManageTab(tabs[next].dataset.imTab, true);
+      }
+    });
+
+    const titleDisplay = $("#imTitleDisplay");
+    const renameBtn = $("#imRenameBtn");
+    const renameInput = $("#imRenameInput");
+    let renaming = false;
+
+    const finishRename = (commit) => {
+      if (!renaming) return;
+      renaming = false;
+      const item = getManagedInstance();
+      const val = renameInput.value.trim();
+      if (commit && item && val) {
+        item.name = val;
+        $("#imHeroName").textContent = val;
+        renderInstances();
+        showToast(`已重命名为「${val}」`);
+      }
+      renameInput.hidden = true;
+      titleDisplay.hidden = false;
+    };
+
+    renameBtn.addEventListener("click", () => {
+      const item = getManagedInstance();
+      if (!item) return;
+      renaming = true;
+      renameInput.value = item.name;
+      titleDisplay.hidden = true;
+      renameInput.hidden = false;
+      renameInput.focus();
+      renameInput.select();
+    });
+    renameInput.addEventListener("blur", () => finishRename(true));
+    renameInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        finishRename(true);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        finishRename(false);
+      }
+    });
+
+    $("#imCopyPathBtn").addEventListener("click", async () => {
+      const text = $("#imPathText").textContent;
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("已复制实例路径");
+      } catch {
+        showToast("原型提示：已复制路径");
+      }
+    });
+
+    $("#imIconBtn").addEventListener("click", () => showToast("原型提示：打开实例图标选择器"));
+    $("#imOpenDirBtn").addEventListener("click", () => showToast("原型提示：打开实例目录"));
+    $("#imExportHeroBtn").addEventListener("click", () => showToast("原型提示：导出整合包"));
+    $("#imExportRowBtn").addEventListener("click", () => showToast("原型提示：导出整合包"));
+
+    $("#imMakeCurrentBtn").addEventListener("click", () => {
+      const item = getManagedInstance();
+      if (!item) return;
+      makeCurrent(item.id);
+      renderInstanceManage();
+      showToast(`已将「${item.name}」设为当前实例`);
+    });
+
+    $("#imDeleteBtn").addEventListener("click", () => {
+      const item = getManagedInstance();
+      if (!item) return;
+      state.pendingDeleteId = item.id;
+      deleteDialogDesc.textContent = `确定要把「${item.name}」移入回收站吗？（仅在原型内存中生效，可点击顶部「重置示例」恢复）`;
+      deleteDialog.showModal();
+    });
+
+    // 设置页交互：条件展开行 + 内存读数
+    const bindToggleRow = (toggleId, rowId) => {
+      const toggle = $(toggleId);
+      const row = $(rowId);
+      if (!toggle || !row) return;
+      toggle.addEventListener("change", () => {
+        row.hidden = !toggle.checked;
+      });
+    };
+    bindToggleRow("#imCustomJavaToggle", "#imCustomJavaRow");
+    bindToggleRow("#imCustomMemToggle", "#imCustomMemRow");
+    bindToggleRow("#imCustomResToggle", "#imCustomResRow");
+
+    const memSlider = $("#imMemSlider");
+    const memValue = $("#imMemValue");
+    if (memSlider && memValue) {
+      memSlider.addEventListener("input", () => {
+        memValue.textContent = `${memSlider.value} GB`;
+      });
+    }
+
+    // 模组 / 资源包 / 世界列表交互
+    const modSearch = $("#imModSearchInput");
+    if (modSearch) {
+      modSearch.addEventListener("input", () => {
+        state.manageModSearch = modSearch.value;
+        const item = getManagedInstance();
+        if (item) renderManageLists(item);
+      });
+    }
+
+    $("#imModsEnableAllBtn")?.addEventListener("click", () => {
+      const item = getManagedInstance();
+      if (!item) return;
+      const sample = getManageSample(item);
+      for (const m of sample.mods) m.enabled = true;
+      renderManageLists(item);
+      showToast("已启用全部模组");
+    });
+    $("#imModsDisableAllBtn")?.addEventListener("click", () => {
+      const item = getManagedInstance();
+      if (!item) return;
+      const sample = getManageSample(item);
+      for (const m of sample.mods) m.enabled = false;
+      renderManageLists(item);
+      showToast("已禁用全部模组");
+    });
+
+    $("#imModsListCard")?.addEventListener("click", (e) => {
+      const detailBtn = e.target.closest("[data-im-mod-detail]");
+      if (detailBtn) {
+        const item = getManagedInstance();
+        const mod = item && getManageSample(item).mods.find((m) => m.id === detailBtn.dataset.imModDetail);
+        if (mod) showToast(`模组详情：${mod.name}（${mod.file} · ${mod.size} · ${mod.date}）`);
+        return;
+      }
+      const locateBtn = e.target.closest("[data-im-mod-locate]");
+      if (locateBtn) {
+        showToast("原型提示：在资源管理器中定位该模组文件");
+        return;
+      }
+      const delBtn = e.target.closest("[data-im-mod-del]");
+      if (delBtn) {
+        const item = getManagedInstance();
+        if (!item) return;
+        const sample = getManageSample(item);
+        state.manageModSelected.delete(delBtn.dataset.imModDel);
+        sample.mods = sample.mods.filter((m) => m.id !== delBtn.dataset.imModDel);
+        renderManageLists(item);
+        showToast("原型提示：已移除模组");
+        return;
+      }
+      const toggleBtn = e.target.closest("[data-im-mod-toggle]");
+      if (toggleBtn) {
+        const item = getManagedInstance();
+        if (!item) return;
+        const mod = getManageSample(item).mods.find((m) => m.id === toggleBtn.dataset.imModToggle);
+        if (mod) {
+          mod.enabled = !mod.enabled;
+          renderManageLists(item);
+        }
+        return;
+      }
+      const row = e.target.closest("[data-im-mod-row]");
+      if (row) {
+        const item = getManagedInstance();
+        if (!item) return;
+        const id = row.dataset.imModRow;
+        const sample = getManageSample(item);
+        const q = (state.manageModSearch || "").trim().toLowerCase();
+        const visible = q
+          ? sample.mods.filter((m) => m.name.toLowerCase().includes(q) || m.file.toLowerCase().includes(q))
+          : sample.mods;
+
+        if (e.shiftKey && state.manageModLastId) {
+          const from = visible.findIndex((m) => m.id === state.manageModLastId);
+          const to = visible.findIndex((m) => m.id === id);
+          if (from >= 0 && to >= 0) {
+            const target = !state.manageModSelected.has(id);
+            const [lo, hi] = from < to ? [from, to] : [to, from];
+            for (let i = lo; i <= hi; i++) {
+              if (target) state.manageModSelected.add(visible[i].id);
+              else state.manageModSelected.delete(visible[i].id);
+            }
+            state.manageModLastId = id;
+            renderManageLists(item);
+            return;
+          }
+        }
+        if (state.manageModSelected.has(id)) state.manageModSelected.delete(id);
+        else state.manageModSelected.add(id);
+        state.manageModLastId = id;
+        renderManageLists(item);
+      }
+    });
+
+    $("#imModsSelectAllBtn")?.addEventListener("click", () => {
+      const item = getManagedInstance();
+      if (!item) return;
+      const sample = getManageSample(item);
+      const q = (state.manageModSearch || "").trim().toLowerCase();
+      const visible = q
+        ? sample.mods.filter((m) => m.name.toLowerCase().includes(q) || m.file.toLowerCase().includes(q))
+        : sample.mods;
+      const allSel = visible.length > 0 && visible.every((m) => state.manageModSelected.has(m.id));
+      for (const m of visible) {
+        if (allSel) state.manageModSelected.delete(m.id);
+        else state.manageModSelected.add(m.id);
+      }
+      renderManageLists(item);
+    });
+    $("#imModsClearSelBtn")?.addEventListener("click", () => {
+      state.manageModSelected.clear();
+      state.manageModLastId = null;
+      const item = getManagedInstance();
+      if (item) renderManageLists(item);
+    });
+    $("#imModsEnableSelBtn")?.addEventListener("click", () => {
+      const item = getManagedInstance();
+      if (!item) return;
+      for (const m of getManageSample(item).mods) {
+        if (state.manageModSelected.has(m.id)) m.enabled = true;
+      }
+      renderManageLists(item);
+      showToast("已启用选中模组");
+    });
+    $("#imModsDisableSelBtn")?.addEventListener("click", () => {
+      const item = getManagedInstance();
+      if (!item) return;
+      for (const m of getManageSample(item).mods) {
+        if (state.manageModSelected.has(m.id)) m.enabled = false;
+      }
+      renderManageLists(item);
+      showToast("已禁用选中模组");
+    });
+    $("#imModsDeleteSelBtn")?.addEventListener("click", () => {
+      const item = getManagedInstance();
+      if (!item) return;
+      const sample = getManageSample(item);
+      const count = state.manageModSelected.size;
+      sample.mods = sample.mods.filter((m) => !state.manageModSelected.has(m.id));
+      state.manageModSelected.clear();
+      state.manageModLastId = null;
+      renderManageLists(item);
+      showToast(`原型提示：已移除选中的 ${count} 个模组`);
+    });
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && state.activePage === "instance_manage" && state.manageTab === "mods" && state.manageModSelected.size > 0) {
+        state.manageModSelected.clear();
+        state.manageModLastId = null;
+        const item = getManagedInstance();
+        if (item) renderManageLists(item);
+      }
+    });
+    $("#imRpListCard")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-im-rp-del]");
+      if (!btn) return;
+      const item = getManagedInstance();
+      if (!item) return;
+      const sample = getManageSample(item);
+      sample.rps = sample.rps.filter((r) => r.id !== btn.dataset.imRpDel);
+      renderManageLists(item);
+      showToast("原型提示：已移除资源包");
+    });
+    $("#imWorldsListCard")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-im-world-del]");
+      if (!btn) return;
+      const item = getManagedInstance();
+      if (!item) return;
+      const sample = getManageSample(item);
+      sample.worlds = sample.worlds.filter((w) => w.id !== btn.dataset.imWorldDel);
+      renderManageLists(item);
+      showToast("原型提示：已移除世界存档");
+    });
+  }
+
   initHomeSkinRenderer();
+  initInstanceManage();
   renderInstances();
+  renderInstanceManage();
   renderHomeDock();
   renderHomeAccounts();
   renderDownloadPage();
