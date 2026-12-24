@@ -135,7 +135,7 @@ internal sealed class ScrollBarAdapter : IControlAdapter
                 new XAttribute("Selector", "^:vertical"),
                 new XElement(Avalonia + "Setter",
                     new XAttribute("Property", "Width"),
-                    new XAttribute("Value", "10"))));
+                    new XAttribute("Value", "8"))));
         }
 
         protected override void AdaptTemplateElement(XElement source, XElement target)

@@ -3080,18 +3080,20 @@
                     </Grid>
                 </Grid>
 
-                <!-- 设置页：整页模式，导航与卡片都用同一套设置模板。 -->
+                <!-- 设置页：整页模式，与实例页 / 下载页统一毛玻璃卡片与侧轨材质。 -->
                 <Grid x:Name="PageSettings" Style="{StaticResource PageAnimStyle}"
                       Visibility="{Binding CurrentPage, Converter={StaticResource Equals}, ConverterParameter=settings}">
                     <neg:NegiGrid Rows="Auto *">
-                        <TextBlock Text="设置" FontSize="24" FontWeight="SemiBold" Height="32"
-                                   VerticalAlignment="Center" Foreground="#fafafa" Margin="0,0,0,16" />
-                        <neg:NegiGrid Grid.Row="1" Columns="160 24 *">
-                            <ContentControl x:Name="PageSettingsNavHost" HorizontalContentAlignment="Stretch"
+                        <TextBlock Text="设置" FontSize="24" FontWeight="SemiBold" Height="36"
+                                   VerticalAlignment="Center" Foreground="#fafafa" Margin="0,0,0,14" />
+                        <neg:NegiGrid Grid.Row="1" Columns="180 20 *">
+                            <ContentControl x:Name="PageSettingsNavHost" Grid.Column="0"
+                                            HorizontalContentAlignment="Stretch"
                                             VerticalContentAlignment="Top" />
                             <ScrollViewer x:Name="PageSettingsScroll" Grid.Column="2"
                                           VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                <ContentControl x:Name="PageSettingsCardsHost" HorizontalContentAlignment="Stretch" />
+                                <ContentControl x:Name="PageSettingsCardsHost" HorizontalContentAlignment="Stretch"
+                                                Margin="0,0,0,24" />
                             </ScrollViewer>
                         </neg:NegiGrid>
                     </neg:NegiGrid>
