@@ -135,9 +135,45 @@ public sealed class GameSession : IDisposable
             return "原生库加载失败：请删除实例的 natives 目录后重试。";
         if (text.Contains("java.lang.NoClassDefFoundError"))
             return "缺少依赖库文件：请在下载页重新补全该实例的库文件。";
+        if (text.Contains("java.nio.file.InvalidPathException"))
+            return "启动参数中的路径无效：请检查游戏目录或库路径是否包含非法字符。";
+        if (text.Contains("Error occurred during initialization of boot layer"))
+            return "JVM 模块层初始化失败：请查看游戏日志确认具体依赖或参数错误。";
 
         var exceptionLine = Tail.LastOrDefault(l => l.Contains("Exception in thread"));
         return exceptionLine is null ? null : exceptionLine.Trim();
+    }
+
+    /// <summary>
+    /// 等待游戏主窗口出现。
+    /// 返回 <c>true</c> 表示已检测到窗口（或非 Windows / 超时但进程仍在运行）；
+    /// 返回 <c>false</c> 表示进程在窗口出现前已退出。
+    /// </summary>
+    public async Task<bool> WaitForWindowAsync(TimeSpan timeout, CancellationToken ct = default)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return !_process.HasExited;
+        }
+
+        var deadline = DateTime.UtcNow + timeout;
+        while (true)
+        {
+            try
+            {
+                if (_process.HasExited) return false;
+                _process.Refresh();
+                if (_process.HasExited) return false;
+                if (_process.MainWindowHandle != IntPtr.Zero) return true;
+            }
+            catch (InvalidOperationException)
+            {
+                return false;
+            }
+
+            if (DateTime.UtcNow >= deadline) return true;
+            await Task.Delay(250, ct).ConfigureAwait(false);
+        }
     }
 
     public Task<int> WaitForExitAsync(CancellationToken ct = default)

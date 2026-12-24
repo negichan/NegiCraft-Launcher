@@ -169,7 +169,7 @@
         <Setter Property="Cursor" Value="Hand" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#1c1c21" />
+                <Setter Property="Background" Value="#1FFFFFFF" />
                 <Setter Property="Foreground" Value="#fafafa" />
             </Trigger>
         </Style.Triggers>
@@ -193,7 +193,7 @@
         <Setter Property="Foreground" Value="#18181b" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#1c1c21" />
+                <Setter Property="Background" Value="#CC18181B" />
                 <Setter Property="Foreground" Value="#fafafa" />
             </Trigger>
         </Style.Triggers>
@@ -294,10 +294,7 @@
         <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
     </Style>
     <Style x:Key="VolumeRestStyle" TargetType="{x:Type RepeatButton}" BasedOn="{StaticResource VolumeBarStyle}">
-        <!-- 未过那半必须是**看得见**的一条。先后试过 MutedBrush（文字用的灰）和 26% 白，
-             在 #111114 的底上都几乎隐形 —— 35% 的截图里上半段整条消失，看着像只有下半截。
-             用描边同款 #26262b：刚好读得出"还有轨道"，又不跟实心抢戏。 -->
-        <Setter Property="Background" Value="{DynamicResource BorderLineBrush}" />
+        <Setter Property="Background" Value="{DynamicResource GlassSegActiveBrush}" />
     </Style>
     <Style x:Key="VolumeThumbStyle" TargetType="{x:Type Thumb}">
         <Setter Property="Width" Value="15" />
@@ -306,13 +303,9 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type Thumb}">
-                    <!-- 钮和实心那半同色（都是 PrimaryBrush = 白），所以得靠一圈底色把它从条里
-                         "抠"出来 —— 2px 描边时两者糊成一个葫芦形，看不出钮在哪。3px 才分得开。
-                         描边色要跟浮层底（#111114）一致 —— 之前用的是 CardBackgroundBrush，
-                         比浮层底浅，钮看着像戴了个灰环。 -->
                     <Ellipse Width="13" Height="13"
                              Fill="{DynamicResource PrimaryBrush}"
-                             Stroke="{DynamicResource CardBackgroundBrush}"
+                             Stroke="{DynamicResource InstPopGlassBrush}"
                              StrokeThickness="3" />
                 </ControlTemplate>
             </Setter.Value>
@@ -402,8 +395,8 @@
                 <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
-                <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
-                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+                <Setter Property="Background" Value="{DynamicResource GlassSegActiveBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -536,12 +529,12 @@
         <Setter Property="Focusable" Value="False" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
-                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+                <Setter Property="Background" Value="{DynamicResource GlassRowHoverBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
-                <Setter Property="Background" Value="{DynamicResource MutedBrush}" />
-                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+                <Setter Property="Background" Value="{DynamicResource InstCardBaseBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
                 <Setter Property="FontWeight" Value="SemiBold" />
             </Trigger>
         </Style.Triggers>
@@ -737,7 +730,7 @@
         <Setter Property="BorderThickness" Value="0" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+                <Setter Property="Background" Value="{DynamicResource InstPopRowHoverBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -861,12 +854,12 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource SeparatorBrush}" />
+                <Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderHoverBrush}" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
-                <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource MutedForegroundBrush}" />
+                <Setter Property="Background" Value="{DynamicResource ControlActiveBgBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderActiveBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -1114,31 +1107,40 @@
         </Style.Triggers>
     </Style>
     <Style x:Key="TagInstallDynamicStyle" TargetType="{x:Type Border}" BasedOn="{StaticResource TagBaseStyle}">
-        <Setter Property="Background" Value="{DynamicResource TagNeutralBgBrush}" />
+        <Setter Property="Background" Value="{DynamicResource InstTagNeutralBgBrush}" />
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource InstTagNeutralFgBrush}" />
         <Style.Triggers>
             <DataTrigger Binding="{Binding ColorKey}" Value="mc">
-                <Setter Property="Background" Value="{DynamicResource TagVersionBgBrush}" />
+                <Setter Property="Background" Value="{DynamicResource InstTagVersionBgBrush}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource InstTagVersionFgBrush}" />
             </DataTrigger>
             <DataTrigger Binding="{Binding ColorKey}" Value="forge">
-                <Setter Property="Background" Value="{DynamicResource TagForgeBgBrush}" />
+                <Setter Property="Background" Value="{DynamicResource InstTagForgeBgBrush}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource InstTagForgeFgBrush}" />
             </DataTrigger>
             <DataTrigger Binding="{Binding ColorKey}" Value="neoforge">
-                <Setter Property="Background" Value="{DynamicResource TagNeoForgeBgBrush}" />
+                <Setter Property="Background" Value="{DynamicResource InstTagNeoForgeBgBrush}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource InstTagNeoForgeFgBrush}" />
             </DataTrigger>
             <DataTrigger Binding="{Binding ColorKey}" Value="optifine">
-                <Setter Property="Background" Value="{DynamicResource TagOptiFineBgBrush}" />
+                <Setter Property="Background" Value="{DynamicResource InstTagOptiFineBgBrush}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource InstTagOptiFineFgBrush}" />
             </DataTrigger>
             <DataTrigger Binding="{Binding ColorKey}" Value="fabric">
-                <Setter Property="Background" Value="{DynamicResource TagFabricBgBrush}" />
+                <Setter Property="Background" Value="{DynamicResource InstTagFabricBgBrush}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource InstTagFabricFgBrush}" />
             </DataTrigger>
             <DataTrigger Binding="{Binding ColorKey}" Value="fabricapi">
-                <Setter Property="Background" Value="{DynamicResource TagFabricApiBgBrush}" />
+                <Setter Property="Background" Value="{DynamicResource InstTagFabricBgBrush}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource InstTagFabricFgBrush}" />
             </DataTrigger>
             <DataTrigger Binding="{Binding ColorKey}" Value="quilt">
-                <Setter Property="Background" Value="{DynamicResource TagQuiltBgBrush}" />
+                <Setter Property="Background" Value="{DynamicResource InstTagQuiltBgBrush}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource InstTagQuiltFgBrush}" />
             </DataTrigger>
             <DataTrigger Binding="{Binding ColorKey}" Value="qsl">
-                <Setter Property="Background" Value="{DynamicResource TagQslBgBrush}" />
+                <Setter Property="Background" Value="{DynamicResource InstTagQuiltBgBrush}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource InstTagQuiltFgBrush}" />
             </DataTrigger>
         </Style.Triggers>
     </Style>
@@ -1165,9 +1167,9 @@
                 <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
-                <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource BorderLineBrush}" />
-                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+                <Setter Property="Background" Value="{DynamicResource GlassSegActiveBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -1195,8 +1197,8 @@
                 <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
-                <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
-                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+                <Setter Property="Background" Value="{DynamicResource GlassSegActiveBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -1206,12 +1208,12 @@
     <Style x:Key="PickChipStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource ChipStyle}">
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
-                <Setter Property="Background" Value="{DynamicResource MutedBrush}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource SeparatorBrush}" />
-                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+                <Setter Property="Background" Value="{DynamicResource GlassSegActiveBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderActiveBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -1252,7 +1254,7 @@
                 <ControlTemplate TargetType="{x:Type CheckBox}">
                     <Grid Background="Transparent">
                         <Border x:Name="Box" Width="16" Height="16" CornerRadius="5"
-                                Background="{DynamicResource AccentBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1">
+                                Background="{DynamicResource ControlBgBrush}" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1">
                             <materialIcons:MaterialIcon x:Name="Tick" Kind="Check" Width="12" Height="12"
                                                         Foreground="{DynamicResource PrimaryForegroundBrush}" Visibility="Collapsed"
                                                         HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -1299,14 +1301,12 @@
         <Setter Property="HorizontalContentAlignment" Value="Left" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
-                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+                <Setter Property="Background" Value="{DynamicResource GlassRowHoverBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
-                <!-- 选中那格与右侧内容同底（#111114），看起来像从轨道里"通"进了内容区 —— 稿子就是这么画的。
-                     这里不用 muted：整张弹窗的底色就是 muted 那一档，再亮一档反而糊不出层次。 -->
-                <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
-                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+                <Setter Property="Background" Value="{DynamicResource InstCardBaseBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
                 <Setter Property="FontWeight" Value="SemiBold" />
             </Trigger>
         </Style.Triggers>
@@ -1431,10 +1431,10 @@
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+                <Setter Property="Background" Value="{DynamicResource InstPopRowHoverBrush}" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
-                <Setter Property="Background" Value="{DynamicResource MutedBrush}" />
+                <Setter Property="Background" Value="{DynamicResource InstPopRowSelectedBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -1984,66 +1984,69 @@
     </Style>
 
     <Style x:Key="DlNameBoxStyle" TargetType="{x:Type TextBox}" BasedOn="{StaticResource {x:Type TextBox}}">
-        <Setter Property="Height" Value="28" />
-        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="Height" Value="30" />
+        <Setter Property="MinHeight" Value="30" />
         <Setter Property="Padding" Value="8,0" />
-        <Setter Property="Background" Value="#0FFFFFFF" />
-        <Setter Property="BorderBrush" Value="{DynamicResource RingBrush}" />
+        <Setter Property="Background" Value="{DynamicResource ControlBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderActiveBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="neg:Negi.CornerRadius" Value="6" />
+        <Setter Property="neg:Negi.CornerRadius" Value="8" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
 
     <Style x:Key="DlLoaderTileStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Height" Value="76" />
+        <Setter Property="Height" Value="78" />
         <Setter Property="Padding" Value="6,8" />
-        <Setter Property="neg:Negi.CornerRadius" Value="10" />
-        <Setter Property="Background" Value="{DynamicResource AppBackgroundBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource BorderLineBrush}" />
+        <Setter Property="neg:Negi.CornerRadius" Value="12" />
+        <Setter Property="Background" Value="{DynamicResource ControlBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Style.Triggers>
+            <DataTrigger Binding="{Binding IsLoading}" Value="True">
+                <Setter Property="Opacity" Value="0.68" />
+            </DataTrigger>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource RingBrush}" />
+                <Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderHoverBrush}" />
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
-                <Setter Property="Opacity" Value="0.4" />
-                <Setter Property="BorderBrush" Value="#3F3F46" />
+                <Setter Property="Opacity" Value="0.42" />
+                <Setter Property="BorderBrush" Value="#1AFFFFFF" />
                 <Setter Property="Cursor" Value="Arrow" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
-                <Setter Property="Background" Value="{DynamicResource InstCurrentBgBrush}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource InstCurrentBorderBrush}" />
-                <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundBrush}" />
+                <Setter Property="Background" Value="#29FFFFFF" />
+                <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderActiveBrush}" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
             </Trigger>
             <MultiTrigger>
                 <MultiTrigger.Conditions>
                     <Condition Property="neg:Negi.On" Value="True" />
                     <Condition Property="IsMouseOver" Value="True" />
                 </MultiTrigger.Conditions>
-                <Setter Property="Background" Value="{DynamicResource InstCurrentHoverBgBrush}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource InstCurrentBorderBrush}" />
-                <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundBrush}" />
+                <Setter Property="Background" Value="#33FFFFFF" />
+                <Setter Property="BorderBrush" Value="#59FFFFFF" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
             </MultiTrigger>
         </Style.Triggers>
     </Style>
 
     <Style x:Key="DlTileSubTextStyle" TargetType="{x:Type TextBlock}">
-        <Setter Property="FontSize" Value="10" />
-        <Setter Property="Foreground" Value="{DynamicResource SubtleForegroundBrush}" />
+        <Setter Property="FontSize" Value="10.5" />
+        <Setter Property="Foreground" Value="{DynamicResource GlassTextSecondaryBrush}" />
         <Style.Triggers>
             <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                <Setter Property="Foreground" Value="#52525B" />
-                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="#D9FFFFFF" />
+                <Setter Property="FontWeight" Value="Medium" />
             </DataTrigger>
         </Style.Triggers>
     </Style>
@@ -2054,7 +2057,7 @@
         <Setter Property="Padding" Value="0" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="#71717A" />
+        <Setter Property="Foreground" Value="#A6FFFFFF" />
         <Setter Property="neg:Negi.CornerRadius" Value="9" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -2063,14 +2066,14 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#2418181B" />
-                <Setter Property="Foreground" Value="#18181B" />
+                <Setter Property="Background" Value="#29FFFFFF" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
             </Trigger>
         </Style.Triggers>
     </Style>
 
     <Style x:Key="DlVersionComboItemStyle" TargetType="{x:Type ComboBoxItem}">
-        <Setter Property="Foreground" Value="#E4E4E7" />
+        <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Padding" Value="10,7" />
         <Setter Property="FontSize" Value="12.5" />
@@ -2088,12 +2091,12 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsHighlighted" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="#23232A" />
-                            <Setter Property="Foreground" Value="#FAFAFA" />
+                            <Setter TargetName="Bd" Property="Background" Value="#18FFFFFF" />
+                            <Setter Property="Foreground" Value="#FFFFFF" />
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="#27272A" />
-                            <Setter Property="Foreground" Value="#FAFAFA" />
+                            <Setter TargetName="Bd" Property="Background" Value="#29FFFFFF" />
+                            <Setter Property="Foreground" Value="#FFFFFF" />
                             <Setter Property="FontWeight" Value="SemiBold" />
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -2123,8 +2126,8 @@
                                 <ControlTemplate TargetType="{x:Type ToggleButton}">
                                     <Border x:Name="Box"
                                             Height="34"
-                                            Background="{DynamicResource AppBackgroundBrush}"
-                                            BorderBrush="{DynamicResource BorderLineBrush}"
+                                            Background="{DynamicResource ControlBgBrush}"
+                                            BorderBrush="{DynamicResource ControlBorderBrush}"
                                             BorderThickness="1"
                                             CornerRadius="9"
                                             Padding="11,0,9,0">
@@ -2155,8 +2158,8 @@
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource AccentBrush}" />
-                                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource RingBrush}" />
+                                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource ControlHoverBgBrush}" />
+                                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource ControlBorderHoverBrush}" />
                                         </Trigger>
                                         <Trigger Property="IsEnabled" Value="False">
                                             <Setter TargetName="Box" Property="Opacity" Value="0.55" />
@@ -2178,8 +2181,8 @@
                                Focusable="False"
                                StaysOpen="False"
                                PopupAnimation="Fade">
-                            <Border Background="#141418"
-                                    BorderBrush="{DynamicResource BorderLineBrush}"
+                            <Border Background="{DynamicResource InstPopGlassBrush}"
+                                    BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
                                     BorderThickness="1"
                                     CornerRadius="11"
                                     Padding="4"
@@ -2214,12 +2217,12 @@
         <Setter Property="HorizontalContentAlignment" Value="Left" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#1c1c21" />
-                <Setter Property="Foreground" Value="#fafafa" />
+                <Setter Property="Background" Value="#14FFFFFF" />
+                <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
             </Trigger>
             <Trigger Property="neg:Negi.On" Value="True">
-                <Setter Property="Background" Value="#1c1c21" />
-                <Setter Property="Foreground" Value="#fafafa" />
+                <Setter Property="Background" Value="#24FFFFFF" />
+                <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
                 <Setter Property="FontWeight" Value="SemiBold" />
             </Trigger>
         </Style.Triggers>
@@ -2235,14 +2238,14 @@
          `XamlParseException: 无法找到名为"BtnSmOutlineStyle"的资源`，未处理异常直接杀进程。
          因为空列表不实例化模板，像素回归只截空态，一直没暴露 —— 是 `demo` 动词先踩到的。 -->
     <DataTemplate x:Key="DownloadRowTemplate">
-        <Border BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1" Padding="12,10">
+        <Border BorderBrush="{DynamicResource GlassRowDividerBrush}" BorderThickness="0,0,0,1" Padding="12,10">
             <neg:NegiStackPanel Spacing="8">
                 <neg:NegiGrid Columns="* Auto">
                     <neg:NegiStackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13"
-                                   Foreground="{DynamicResource ForegroundBrush}" TextTrimming="CharacterEllipsis" />
+                                   Foreground="{DynamicResource GlassTextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
                         <neg:NegiStackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBlock Text="{Binding Status}" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}" />
+                            <TextBlock Text="{Binding Status}" FontSize="12" Foreground="{DynamicResource GlassTextSecondaryBrush}" />
                             <TextBlock Text="{Binding PercentText}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}" />
                         </neg:NegiStackPanel>
                     </neg:NegiStackPanel>
@@ -2262,7 +2265,7 @@
                     </neg:NegiStackPanel>
                 </neg:NegiGrid>
                 <ProgressBar Value="{Binding Progress}" Maximum="100" Height="4"
-                             neg:Negi.CornerRadius="2" Foreground="{DynamicResource ForegroundBrush}" Background="{DynamicResource BorderLineBrush}" />
+                             neg:Negi.CornerRadius="2" Foreground="{DynamicResource PrimaryBrush}" Background="{DynamicResource GlassSegActiveBrush}" />
                 <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"
                            TextTrimming="CharacterEllipsis" />
             </neg:NegiStackPanel>
@@ -2346,16 +2349,16 @@
         </neg:NegiStackPanel>
     </DataTemplate>
     <DataTemplate x:Key="BackgroundPosterTemplate">
-        <Grid Background="{DynamicResource ControlSurfaceBrush}">
+        <Grid Background="{DynamicResource ControlBgBrush}">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
                         Visibility="{Binding HasThumbnail, ElementName=Poster, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
-                <materialIcons:MaterialIcon Kind="{Binding IconKind}" Width="22" Height="22" Foreground="{DynamicResource SubtleForegroundBrush}"
+                <materialIcons:MaterialIcon Kind="{Binding IconKind}" Width="22" Height="22" Foreground="{DynamicResource GlassTextSecondaryBrush}"
                                             Visibility="{Binding IsLoading, ElementName=Poster, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
                 <!-- 加载态用静态图标：项目里的 XAML 动画只给模板 hover/active 那几段，
                      这里加一段无限旋转会绕开 MotionEngine 的「总是关」开关。 -->
-                <materialIcons:MaterialIcon Kind="Refresh" Width="20" Height="20" Foreground="{DynamicResource MutedForegroundBrush}"
+                <materialIcons:MaterialIcon Kind="Refresh" Width="20" Height="20" Foreground="{DynamicResource GlassTextSecondaryBrush}"
                                             Visibility="{Binding IsLoading, ElementName=Poster, Converter={StaticResource BoolToVis}}" />
-                <TextBlock FontSize="11" Foreground="{DynamicResource MutedForegroundBrush}" Margin="0,6,0,0" HorizontalAlignment="Center">
+                <TextBlock FontSize="11" Foreground="{DynamicResource GlassTextSecondaryBrush}" Margin="0,6,0,0" HorizontalAlignment="Center">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
                             <Setter Property="Text" Value="预览不可用" />
@@ -2369,16 +2372,17 @@
                 </TextBlock>
             </StackPanel>
             <controls:BackgroundThumbnail x:Name="Poster" Path="{Binding Path}" IsVideo="{Binding IsVideo}" Stretch="UniformToFill" />
-            <Border Background="#CC111114" CornerRadius="3" Padding="6,2" Margin="6"
+            <Border Background="{DynamicResource InstPopGlassBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}" BorderThickness="1"
+                    CornerRadius="6" Padding="6,2" Margin="6"
                     HorizontalAlignment="Left" VerticalAlignment="Bottom">
-                <TextBlock Text="{Binding KindLabel}" Foreground="{DynamicResource ForegroundBrush}" FontSize="10" />
+                <TextBlock Text="{Binding KindLabel}" Foreground="{DynamicResource GlassTextPrimaryBrush}" FontSize="10" />
             </Border>
         </Grid>
     </DataTemplate>
 
     <Style x:Key="BackgroundTileStyle" TargetType="{x:Type Button}">
-        <Setter Property="Background" Value="{DynamicResource ControlSurfaceBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource SeparatorBrush}" />
+        <Setter Property="Background" Value="{DynamicResource ControlBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
         <Setter Property="BorderThickness" Value="2" />
         <Setter Property="Padding" Value="2" />
         <Setter Property="Cursor" Value="Hand" />
@@ -2388,7 +2392,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type Button}">
                     <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10" Padding="{TemplateBinding Padding}" ClipToBounds="True">
                         <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
                     </Border>
@@ -2397,10 +2401,10 @@
         </Setter>
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="BorderBrush" Value="{DynamicResource MutedForegroundBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderHoverBrush}" />
             </Trigger>
             <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter Property="BorderBrush" Value="{DynamicResource ForegroundBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource GlassTextPrimaryBrush}" />
             </Trigger>
             <DataTrigger Binding="{Binding IsSelected}" Value="True">
                 <Setter Property="BorderBrush" Value="#86efac" />

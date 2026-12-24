@@ -76,8 +76,15 @@ public sealed class BmclapiDownloadSource : IDownloadSource
         if (!HostMap.TryGetValue(uri.Host, out var replacement)) return url;
 
         var builder = new UriBuilder(uri) { Host = Host, Port = -1 };
+        var path = uri.AbsolutePath;
+        // maven.neoforged.net 的制品路径带 /releases/ 前缀，BMCLAPI 镜像下直接挂在 /maven/ 后面。
+        if (string.Equals(uri.Host, "maven.neoforged.net", StringComparison.OrdinalIgnoreCase) &&
+            path.StartsWith("/releases/", StringComparison.OrdinalIgnoreCase))
+        {
+            path = path["/releases".Length..];
+        }
         var suffix = replacement.Contains('/') ? replacement[(replacement.IndexOf('/') + 1)..] : "";
-        builder.Path = string.IsNullOrEmpty(suffix) ? uri.AbsolutePath : "/" + suffix + uri.AbsolutePath;
+        builder.Path = string.IsNullOrEmpty(suffix) ? path : "/" + suffix + path;
         return builder.Uri.ToString();
     }
 

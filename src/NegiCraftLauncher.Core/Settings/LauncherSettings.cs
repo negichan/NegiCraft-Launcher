@@ -121,7 +121,7 @@ public sealed class LauncherSettings
 
     public string? CustomBackgroundPath { get; set; }
     public List<BackgroundAsset> BackgroundLibrary { get; set; } = new();
-    public string BackgroundVideoQuality { get; set; } = "efficient";
+    public string BackgroundVideoQuality { get; set; } = "original";
     public double BackgroundBlur { get; set; }
     public double BackgroundBrightness { get; set; }
 
@@ -459,8 +459,8 @@ public sealed class LauncherSettings
     private void Clamp()
     {
         NormalizeFolders();
-        BackgroundVideoQuality = BackgroundVideoQuality is "clear" or "original"
-            ? BackgroundVideoQuality : "efficient";
+        BackgroundVideoQuality = BackgroundVideoQuality is "efficient" or "clear"
+            ? BackgroundVideoQuality : "original";
         BackgroundLibrary ??= new();
         var seenBackgrounds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         BackgroundLibrary.RemoveAll(asset => asset is null || string.IsNullOrWhiteSpace(asset.Path) ||
