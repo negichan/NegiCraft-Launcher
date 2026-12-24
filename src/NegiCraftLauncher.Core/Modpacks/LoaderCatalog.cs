@@ -37,6 +37,7 @@ public static class LoaderCatalog
 {
     private const int MaxVersions = 60;
     private static readonly TimeSpan PerEndpointTimeout = TimeSpan.FromSeconds(12);
+    private static readonly TimeSpan PerAttemptTimeout = TimeSpan.FromSeconds(4);
 
     /// <summary>多久之内不再向服务器确认有没有更新。进下载页、开弹窗都不会触发比这更频繁的刷新。</summary>
     public static readonly TimeSpan FreshFor = TimeSpan.FromMinutes(10);
@@ -141,8 +142,8 @@ public static class LoaderCatalog
 
         return kind switch
         {
-            "neoforge" => (!hasReleaseDate || releasedAt!.Value >= new DateTimeOffset(2023, 9, 1, 0, 0, 0, TimeSpan.Zero)) &&
-                          (!hasNumeric || major != 1 || minor > 20 || (minor == 20 && patch >= 2)),
+            "neoforge" => (!hasReleaseDate || releasedAt!.Value >= new DateTimeOffset(2023, 6, 1, 0, 0, 0, TimeSpan.Zero)) &&
+                          (!hasNumeric || major != 1 || minor > 20 || (minor == 20 && patch >= 1)),
             "fabric" or "fabricapi" or "quilt" or "qsl" =>
                 (!hasReleaseDate || releasedAt!.Value >= new DateTimeOffset(2018, 10, 24, 0, 0, 0, TimeSpan.Zero)) &&
                 (!hasNumeric || major != 1 || minor >= 14),
@@ -227,8 +228,13 @@ public static class LoaderCatalog
         var pieces = SnapshotData(kind);
         if (pieces is not null)
         {
-            entries = Lookup(kind, pieces, minecraftVersion);
-            return true;
+            var found = Lookup(kind, pieces, minecraftVersion);
+            // 1.20.1 的早期 NeoForge 发布在 net.neoforged:forge 下，不在 neoforge 的 maven-metadata.xml 里。
+            if (found.Count > 0 || !(kind == "neoforge" && string.Equals(minecraftVersion, "1.20.1", StringComparison.Ordinal)))
+            {
+                entries = found;
+                return true;
+            }
         }
 
         lock (Gate)
@@ -252,7 +258,11 @@ public static class LoaderCatalog
         var pieces = SnapshotData(kind);
         if (pieces is not null)
         {
-            return Lookup(kind, pieces, minecraftVersion);
+            var found = Lookup(kind, pieces, minecraftVersion);
+            if (found.Count > 0 || !(kind == "neoforge" && string.Equals(minecraftVersion, "1.20.1", StringComparison.Ordinal)))
+            {
+                return found;
+            }
         }
 
         if (!ignoreRetryCooldown)
@@ -771,7 +781,8 @@ public static class LoaderCatalog
                 var urls = def.ViaSource ? source.Candidates(def.Url) : new[] { def.Url };
                 var previous = i < prior.Length ? prior[i] : null;
                 using var timeout = new CancellationTokenSource(PerEndpointTimeout);
-                var result = await HttpText.FetchConditionalAsync(http, urls, previous?.Validators, timeout.Token)
+                var result = await HttpText.FetchConditionalAsync(
+                        http, urls, previous?.Validators, timeout.Token, PerAttemptTimeout)
                     .ConfigureAwait(false);
 
                 return result.NotModified && previous?.Data is not null
@@ -888,6 +899,13 @@ public static class LoaderCatalog
             var item = items[i];
             var version = item.TryGetProperty("version", out var vProp) ? vProp.GetString() : null;
             if (string.IsNullOrWhiteSpace(version)) continue;
+            // 1.20.1 的早期条目（如 47.1.5）在 rawVersion 中带 MC 前缀，保留完整坐标方便安装器直接匹配。
+            if (item.TryGetProperty("mcversion", out var mcProp) &&
+                string.Equals(mcProp.GetString(), "1.20.1", StringComparison.Ordinal) &&
+                !version.StartsWith("1.20.1-", StringComparison.Ordinal))
+            {
+                version = $"1.20.1-{version}";
+            }
             if (result.Any(e => string.Equals(e.Version, version, StringComparison.Ordinal))) continue;
             result.Add(new LoaderBuildEntry(version));
         }

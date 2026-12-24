@@ -143,6 +143,7 @@ public static class LoaderInstaller
             {
                 $"https://maven.neoforged.net/releases/net/neoforged/neoforge/{version}/neoforge-{version}-installer.jar",
                 $"https://maven.neoforged.net/releases/net/neoforged/forge/{version}/forge-{version}-installer.jar",
+                $"https://maven.neoforged.net/releases/net/neoforged/forge/{minecraftVersion}-{version}/forge-{minecraftVersion}-{version}-installer.jar",
             }
             : new[]
             {
