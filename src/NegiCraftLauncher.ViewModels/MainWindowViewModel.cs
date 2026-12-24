@@ -1652,7 +1652,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private string _dropOverlaySubtext = "";
 
     public string PackProgressText => IsPackImportBusy
-        ? $"{PackStageText} {PackProgressValue:0}%"
+        ? $"{PackProgressValue:0}%"
         : "";
 
     partial void OnPackStageTextChanged(string value) => OnPropertyChanged(nameof(PackProgressText));
@@ -1679,7 +1679,7 @@ public partial class MainWindowViewModel : ViewModelBase
     public string PackSourceName => Path.GetFileName(PackSourcePath);
 
     /// <summary>拖拽区那一行大字：没选文件时是引导，选了就把文件名念回去，免得用户不确定到底挑了哪个。</summary>
-    public string PackDropTitle => PackSourceName.Length > 0 ? PackSourceName : "把整合包拖进来，或点这里浏览";
+    public string PackDropTitle => PackSourceName.Length > 0 ? PackSourceName : "拖入或选择整合包";
 
     public bool CanStartPackImport => PackSourcePath.Length > 0 && !IsPackImportBusy;
 
@@ -5295,12 +5295,14 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     private static IProgress<InstallProgress> WindowInstallProgress(DownloadTaskModel task, double from, double to) =>
-        new CallbackProgress<InstallProgress>(p =>
+        new CallbackProgress<InstallProgress>(p => AppDispatcher.Current.Post(() =>
         {
             task.Status = p.Stage;
-            task.Progress = (from + (to - from) * Math.Clamp(p.Fraction, 0, 1)) * 100.0;
+            var pct = Math.Clamp((from + (to - from) * Math.Clamp(p.Fraction, 0, 1)) * 100.0, 0, 100);
+            task.Progress = pct;
+            task.PercentText = $"{(int)pct}%";
             if (!string.IsNullOrWhiteSpace(p.Detail)) task.Detail = p.Detail;
-        });
+        }));
 
     // ==========================================================
     // Downloads
