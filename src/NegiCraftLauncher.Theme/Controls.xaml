@@ -562,30 +562,23 @@
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="{Binding Path=(neg:Negi.CornerRadius), RelativeSource={RelativeSource TemplatedParent}}"
                             ClipToBounds="True">
-                        <Border x:Name="PART_Indicator"
-                                Background="{TemplateBinding Foreground}"
-                                CornerRadius="{Binding Path=(neg:Negi.CornerRadius), RelativeSource={RelativeSource TemplatedParent}}"
-                                HorizontalAlignment="Left" />
+                        <Grid>
+                            <Border x:Name="PART_Indicator"
+                                    Background="{TemplateBinding Foreground}"
+                                    CornerRadius="{Binding Path=(neg:Negi.CornerRadius), RelativeSource={RelativeSource TemplatedParent}}"
+                                    HorizontalAlignment="Left" />
+                            <Border x:Name="PART_IndeterminateBar"
+                                    Background="{TemplateBinding Foreground}"
+                                    CornerRadius="{Binding Path=(neg:Negi.CornerRadius), RelativeSource={RelativeSource TemplatedParent}}"
+                                    HorizontalAlignment="Left"
+                                    Width="0" />
+                        </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
-                        <!-- 不定态：WPF 不像 Avalonia 那样自带滑动动画（Avalonia 的 ProgressBar
-                             在 IsIndeterminate 时会自己跑）。这里用"整条铺满 + 呼吸"来兜底 ——
-                             不用宽度数学，也不会和 ProgressBar 自己设的 Indicator.Width 打架。
-                             应用里只有资源加载那一处用它（120x4），够表达"正在忙"。 -->
+                        <!-- 不定态：由 ProgressBarEffects 驱动 PART_IndeterminateBar 做从左到右的拉伸→收缩往返滑动，
+                             这里只负责切掉确定态的 PART_Indicator，避免和 WPF 内部改写 Width 打架。 -->
                         <Trigger Property="IsIndeterminate" Value="True">
-                            <Setter TargetName="PART_Indicator" Property="HorizontalAlignment" Value="Stretch" />
-                            <Trigger.EnterActions>
-                                <BeginStoryboard x:Name="IndeterminateStoryboard">
-                                    <Storyboard RepeatBehavior="Forever" AutoReverse="True">
-                                        <DoubleAnimation Storyboard.TargetName="PART_Indicator"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         From="0.15" To="1" Duration="0:0:0.7" />
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </Trigger.EnterActions>
-                            <Trigger.ExitActions>
-                                <StopStoryboard BeginStoryboardName="IndeterminateStoryboard" />
-                            </Trigger.ExitActions>
+                            <Setter TargetName="PART_Indicator" Property="Opacity" Value="0" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

@@ -14,6 +14,7 @@ public partial class App : Application
         DispatcherUnhandledException += OnUnhandledException;
         Controls.DragScroll.Register();
         Controls.ScrollBarEffects.Register();
+        Controls.ProgressBarEffects.Register();
 
         // --selftest：无头跑完风险探针就退出，结果写到 %TEMP%\ncl-wpf-selftest.txt。
         // 这是 P1 阶段的验证入口，等真正的主窗口接进来之后可以删掉。

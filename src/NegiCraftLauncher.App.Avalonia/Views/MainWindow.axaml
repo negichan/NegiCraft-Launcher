@@ -438,6 +438,7 @@
                                 <TextBlock Grid.Column="1" Text="{Binding LaunchPctText}" FontSize="12" Foreground="#a1a1aa"/>
                             </Grid>
                             <ProgressBar Value="{Binding LaunchProgress}" Maximum="100" Height="4"
+                                         IsIndeterminate="{Binding IsWaitingForWindow}"
                                          CornerRadius="999"
                                          Foreground="#fafafa"
                                          Background="#407f7f7f"/>

@@ -18,6 +18,7 @@
         ShowActivated="True"
         WindowStartupLocation="Manual"
         UseLayoutRounding="True"
+        FontFamily="Segoe UI, Microsoft YaHei UI"
         TextOptions.TextFormattingMode="Display">
 
     <Window.Resources>
@@ -30,19 +31,19 @@
         </Style>
         <Style x:Key="RowLabel" TargetType="TextBlock">
             <Setter Property="FontSize" Value="13" />
-            <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource GlassTextSecondaryBrush}" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style x:Key="RowIcon" TargetType="materialIcons:MaterialIcon">
             <Setter Property="Width" Value="14" />
             <Setter Property="Height" Value="14" />
-            <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource GlassTextSecondaryBrush}" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style x:Key="RowValue" TargetType="TextBlock">
             <Setter Property="FontSize" Value="13" />
-            <Setter Property="FontWeight" Value="Medium" />
-            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
             <Setter Property="HorizontalAlignment" Value="Right" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
@@ -56,46 +57,67 @@
         <Style x:Key="SectionHead" TargetType="TextBlock">
             <Setter Property="FontSize" Value="12" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
             <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+        <Style x:Key="TuningCloseBtnStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="neg:Negi.CornerRadius" Value="7" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{DynamicResource GlassTextSecondaryBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#1FFFFFFF" />
+                    <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
     </Window.Resources>
 
-    <Border Margin="18" CornerRadius="14" Background="{DynamicResource TuningCardBrush}"
-            BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" Effect="{StaticResource ShadowLg}">
+    <Border Margin="18" CornerRadius="18" Background="{DynamicResource InstPopGlassBrush}"
+            BorderBrush="{DynamicResource InstSurfaceBorderBrush}" BorderThickness="1" Effect="{StaticResource ShadowLg}">
         <neg:NegiStackPanel Spacing="0">
 
             <!-- 标题栏：拖拽区与关闭按钮分成两个命中区域（整条都挂 DragMove 的话，
                  鼠标按在关闭上也会先被拖走）。它同时是这扇窗"是个窗口"的证据。 -->
-            <Border Background="Transparent" Padding="14,11,10,11">
+            <Border Background="Transparent" Padding="16,13,12,12">
                 <neg:NegiGrid Columns="* Auto">
                     <Border Background="Transparent" Cursor="SizeAll" MouseLeftButtonDown="OnTitleBarMouseDown">
                         <neg:NegiStackPanel Orientation="Horizontal" Spacing="8">
                             <materialIcons:MaterialIcon Kind="DotsGrid" Width="14" Height="14"
-                                                        Foreground="{DynamicResource RingBrush}" VerticalAlignment="Center" />
-                            <TextBlock Text="背景调节" FontWeight="SemiBold" FontSize="13"
-                                       Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center" />
+                                                        Foreground="{DynamicResource GlassTextSecondaryBrush}" VerticalAlignment="Center" />
+                            <TextBlock Text="背景调节" FontWeight="SemiBold" FontSize="13.5"
+                                       Foreground="{DynamicResource GlassTextPrimaryBrush}" VerticalAlignment="Center" />
                         </neg:NegiStackPanel>
                     </Border>
                     <!-- 关闭走 VM 而不是 Window.Close：这扇窗的可见性由 IsBgTuningOpen 一处说了算，
                          自己关掉会让那个标志停在 true，下次主窗口以为它还开着。 -->
-                    <Button x:Name="CloseTuningButton" Grid.Column="1" Width="28" Height="26" Background="Transparent" Padding="0"
-                            BorderThickness="0" Foreground="{DynamicResource MutedForegroundBrush}" Cursor="Hand"
+                    <Button x:Name="CloseTuningButton" Grid.Column="1" Style="{StaticResource TuningCloseBtnStyle}"
                             Command="{Binding CloseBgTuningCommand}" ToolTip="关闭">
                         <materialIcons:MaterialIcon Kind="Close" Width="15" Height="15" />
                     </Button>
                 </neg:NegiGrid>
             </Border>
 
-            <Border Height="1" Background="{DynamicResource BorderLineBrush}" />
+            <Border Height="1" Background="{DynamicResource GlassRowDividerBrush}" />
 
             <neg:NegiStackPanel Spacing="14" Margin="16,14,16,16">
 
                 <neg:NegiStackPanel Spacing="12">
                     <TextBlock Text="背景" Style="{StaticResource SectionHead}" />
                     <StackPanel Visibility="{Binding IsPreparingBackgroundVideo, Converter={StaticResource BoolToVis}}">
-                        <TextBlock Text="{Binding BackgroundVideoStatus}" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding BackgroundVideoStatus}" FontSize="12" Foreground="{DynamicResource GlassTextSecondaryBrush}" TextWrapping="Wrap" />
                         <ProgressBar Height="3" Margin="0,8,0,0" Minimum="0" Maximum="100"
+                                     neg:Negi.CornerRadius="2"
+                                     Background="{DynamicResource GlassSegActiveBrush}"
+                                     Foreground="{DynamicResource PrimaryBrush}"
                                      Value="{Binding BackgroundVideoProgress}" IsIndeterminate="False" />
                     </StackPanel>
 
@@ -128,7 +150,7 @@
 
                 <!-- 调色只在"吃调色"的那种背景才出现：色彩矩阵只作用于自选图片，
                      视频和内置场景都不吃 ⇒ 挂着视频时这一整段（连同上面那条分隔线）不该占位置。 -->
-                <Border Height="1" Background="{DynamicResource BorderLineBrush}"
+                <Border Height="1" Background="{DynamicResource GlassRowDividerBrush}"
                         Visibility="{Binding IsCustomBackground, Converter={StaticResource BoolToVis}}" />
 
                 <neg:NegiStackPanel Spacing="12"
@@ -179,24 +201,24 @@
                 <neg:NegiGrid Columns="* Auto"
                               Visibility="{Binding IsVideoBackground, Converter={StaticResource BoolToVis}}">
                     <neg:NegiStackPanel VerticalAlignment="Center" Spacing="1">
-                        <TextBlock Text="播放声音" Foreground="{DynamicResource MutedForegroundBrush}" FontSize="13" />
+                        <TextBlock Text="播放声音" Foreground="{DynamicResource GlassTextPrimaryBrush}" FontSize="13" FontWeight="Medium" />
                         <TextBlock Text="默认静音；打开后视频壁纸的声音会外放。"
-                                   FontSize="11" Foreground="{DynamicResource SubtleForegroundBrush}" />
+                                   FontSize="11.5" Foreground="{DynamicResource GlassTextSecondaryBrush}" />
                     </neg:NegiStackPanel>
                     <CheckBox Grid.Column="1" VerticalAlignment="Center"
                               IsChecked="{Binding VideoBackgroundSound}" />
                 </neg:NegiGrid>
 
-                <Border Height="1" Background="{DynamicResource BorderLineBrush}" />
+                <Border Height="1" Background="{DynamicResource GlassRowDividerBrush}" />
 
                 <neg:NegiStackPanel Spacing="8">
                     <neg:NegiGrid Columns="* *">
-                        <Button Style="{StaticResource BtnSmOutlineStyle}" Content="选择图片"
+                        <Button Style="{StaticResource BtnSmOutlineStyle}" Height="34" neg:Negi.CornerRadius="9" Content="选择图片"
                                 HorizontalAlignment="Stretch" Click="OnPickImageClick" />
-                        <Button Grid.Column="1" Style="{StaticResource BtnSmOutlineStyle}" Content="选择视频"
+                        <Button Grid.Column="1" Style="{StaticResource BtnSmOutlineStyle}" Height="34" neg:Negi.CornerRadius="9" Content="选择视频"
                                 Margin="8,0,0,0" HorizontalAlignment="Stretch" Click="OnPickVideoClick" />
                     </neg:NegiGrid>
-                    <Button Style="{StaticResource BtnSmOutlineStyle}" HorizontalAlignment="Stretch"
+                    <Button Style="{StaticResource BtnSmOutlineStyle}" Height="34" neg:Negi.CornerRadius="9" HorizontalAlignment="Stretch"
                             Click="OnSyncWallpaperEngineClick">
                         <neg:NegiStackPanel Orientation="Horizontal" Spacing="6">
                             <materialIcons:MaterialIcon Kind="Wallpaper" Width="14" Height="14" />
@@ -207,14 +229,16 @@
                          恢复默认带图标、完成不带；而且它只归零参数，不动用户选的那张背景 ——
                          "换回默认壁纸"在设置页的「背景」那一行。 -->
                     <neg:NegiGrid Columns="* *" Margin="0,2,0,0">
-                        <Button x:Name="ResetTuningButton" Style="{StaticResource BtnSmOutlineStyle}" Command="{Binding ResetBackgroundTuningCommand}"
+                        <Button x:Name="ResetTuningButton" Style="{StaticResource BtnSmOutlineStyle}" Height="34" neg:Negi.CornerRadius="9"
+                                Command="{Binding ResetBackgroundTuningCommand}"
                                 HorizontalAlignment="Stretch">
                             <neg:NegiStackPanel Orientation="Horizontal" Spacing="6">
                                 <materialIcons:MaterialIcon Kind="Restore" Width="14" Height="14" />
                                 <TextBlock Text="恢复默认" VerticalAlignment="Center" />
                             </neg:NegiStackPanel>
                         </Button>
-                        <Button x:Name="DoneTuningButton" Grid.Column="1" Style="{StaticResource BtnSmPrimaryStyle}" Content="完成"
+                        <Button x:Name="DoneTuningButton" Grid.Column="1" Style="{StaticResource BtnSmPrimaryStyle}" Height="34" neg:Negi.CornerRadius="9"
+                                Content="完成"
                                 Margin="8,0,0,0" HorizontalAlignment="Stretch"
                                 Command="{Binding CloseBgTuningCommand}" />
                     </neg:NegiGrid>
