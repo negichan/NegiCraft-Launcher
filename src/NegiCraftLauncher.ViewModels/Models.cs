@@ -30,10 +30,33 @@ public partial class InstanceModel : ObservableObject
     /// </summary>
     public string LoaderKind => Loader.Split(' ')[0];
 
-    /// <summary>列表模式那颗「N 模组」tag；没装模组就不摆，空 tag 是噪声。</summary>
+    /// <summary>加载器版本号部分（从首个空格后提取）；原版或无版本号时为空串。</summary>
+    public string LoaderVersionText
+    {
+        get
+        {
+            var idx = Loader.IndexOf(' ');
+            return idx >= 0 && idx + 1 < Loader.Length ? Loader[(idx + 1)..].Trim() : "";
+        }
+    }
+
+    /// <summary>原版实例不展示加载器 tag，避免冗余提醒。</summary>
+    public bool ShowLoaderTag => !string.Equals(LoaderKind, "原版", StringComparison.Ordinal) && LoaderKind.Length > 0;
+
+    public bool HasLoaderVersion => ShowLoaderTag && LoaderVersionText.Length > 0;
+
+    public string LoaderColorKey => LoaderKind.ToLowerInvariant();
+
+    public bool IsForgeLoader => LoaderColorKey == "forge";
+    public bool IsNeoForgeLoader => LoaderColorKey == "neoforge";
+    public bool IsFabricLoader => LoaderColorKey == "fabric";
+    public bool IsQuiltLoader => LoaderColorKey == "quilt";
+    public bool IsOptiFineLoader => LoaderColorKey == "optifine";
+
+    /// <summary>列表/卡片那颗「Mods xxx」tag；没装模组就不摆，空 tag 是噪声。</summary>
     public bool HasMods => Source.ModCount > 0;
 
-    public string ModCountText => $"{Source.ModCount} 模组";
+    public string ModCountText => $"Mods {Source.ModCount}";
 
     public bool Isolated => Source.Isolated;
 
@@ -55,12 +78,19 @@ public partial class InstanceModel : ObservableObject
 
     public bool PreallocateMemory => Source.PreallocateMemory;
 
+    /// <summary>实例自己定的窗口大小；<c>null</c> ＝ 没设，启动时跟随当前显示器分辨率。</summary>
+    public int? WindowWidth => Source.WindowWidth;
+
+    public int? WindowHeight => Source.WindowHeight;
+
     /// <summary>
     /// 卡片底行那句「最近游玩 2 小时前」。启动时 <c>GameLauncher</c> 会 <c>Touch()</c> 写下
     /// <see cref="Instance.LastPlayed" />，所以这边只读不写。
     ///
     /// <para>从没启动过时只说「未启动过」，不加"最近游玩"前缀 ——「最近游玩 未启动过」读着像坏了。</para>
     /// </summary>
+    public string LastPlayedShortText => Source.LastPlayed is { } played ? RelativeTime(played) : "未启动过";
+
     public string LastPlayedText => Source.LastPlayed is { } played ? "最近游玩 " + RelativeTime(played) : "未启动过";
 
     /// <summary>刚刚 / N 分钟前 / N 小时前 / 昨天 / N 天前 / N 周前。跨天用"昨天"而不是"1 天前"，是人的说法。</summary>
@@ -89,8 +119,18 @@ public partial class InstanceModel : ObservableObject
         OnPropertyChanged(nameof(VersionId));
         OnPropertyChanged(nameof(Loader));
         OnPropertyChanged(nameof(LoaderKind));
+        OnPropertyChanged(nameof(LoaderVersionText));
+        OnPropertyChanged(nameof(ShowLoaderTag));
+        OnPropertyChanged(nameof(HasLoaderVersion));
+        OnPropertyChanged(nameof(LoaderColorKey));
+        OnPropertyChanged(nameof(IsForgeLoader));
+        OnPropertyChanged(nameof(IsNeoForgeLoader));
+        OnPropertyChanged(nameof(IsFabricLoader));
+        OnPropertyChanged(nameof(IsQuiltLoader));
+        OnPropertyChanged(nameof(IsOptiFineLoader));
         OnPropertyChanged(nameof(HasMods));
         OnPropertyChanged(nameof(ModCountText));
+        OnPropertyChanged(nameof(LastPlayedShortText));
         OnPropertyChanged(nameof(LastPlayedText));
         OnPropertyChanged(nameof(Isolated));
         OnPropertyChanged(nameof(ExportFileName));
@@ -146,12 +186,43 @@ public partial class LoaderOptionModel : ObservableObject
 {
     public const string AllName = "全部";
 
-    public LoaderOptionModel(string name) => Name = name;
+    public LoaderOptionModel(string name, int count = 0)
+    {
+        Name = name;
+        Count = count;
+    }
 
     public string Name { get; }
 
+    public int Count { get; }
+
     /// <summary>「全部」在下拉里写成「全部加载器」，光一个"全部"看着像没选东西。</summary>
     public string Label => Name == AllName ? "全部加载器" : Name;
+
+    public string CountText => $"{Count}";
+
+    [ObservableProperty]
+    private bool _isSelected;
+}
+
+/// <summary>游戏版本筛选下拉里的一项（如「全部版本」「1.20.6」）。</summary>
+public partial class VersionOptionModel : ObservableObject
+{
+    public const string AllName = "全部";
+
+    public VersionOptionModel(string version, int count = 0)
+    {
+        Version = version;
+        Count = count;
+    }
+
+    public string Version { get; }
+
+    public int Count { get; }
+
+    public string Label => Version == AllName ? "全部版本" : Version;
+
+    public string CountText => $"{Count}";
 
     [ObservableProperty]
     private bool _isSelected;
@@ -222,14 +293,75 @@ public partial class ResourceModel : ObservableObject
     /// <summary>Set on the game tab.</summary>
     public string? VersionId { get; init; }
 
-    /// <summary>Modrinth project id, set on the mod / resource pack / shader tabs.</summary>
+    /// <summary>Modrinth project id, set on the mod / modpack / resource pack / shader tabs.</summary>
     public string? ProjectId { get; init; }
+
+    public string Author { get; init; } = "";
+
+    public string? IconUrl { get; init; }
+
+    public string? CoverUrl { get; init; }
+
+    public string CoverStartHex { get; init; } = "#3C4355";
+
+    public string CoverEndHex { get; init; } = "#1D222C";
+
+    public string DownloadsShortText { get; init; } = "";
+
+    public string ModifiedDateText { get; init; } = "";
+
+    public string PrimaryLoader { get; init; } = "";
+
+    public string McVersionBadge { get; init; } = "";
+
+    public string ResolutionBadge { get; init; } = "";
+
+    public string CompatBadge { get; init; } = "";
+
+    public int LoadLevel { get; init; } = 2;
+
+    public string LoadLabel { get; init; } = "";
+
+    public string Initial { get; init; } = "?";
+
+    public IReadOnlyList<ResourceTagModel> Tags { get; init; } = Array.Empty<ResourceTagModel>();
+
+    public ResourceTagModel? Tag1 => Tags.Count > 0 ? Tags[0] : null;
+
+    public ResourceTagModel? Tag2 => Tags.Count > 1 ? Tags[1] : null;
+
+    public ResourceTagModel? Tag3 => Tags.Count > 2 ? Tags[2] : null;
+
+    public bool HasPrimaryLoader => PrimaryLoader.Length > 0;
+
+    public bool HasMcVersionBadge => McVersionBadge.Length > 0;
+
+    public bool HasResolutionBadge => ResolutionBadge.Length > 0;
+
+    public bool HasCompatBadge => CompatBadge.Length > 0;
+
+    public bool LoadBar2On => LoadLevel >= 2;
+
+    public bool LoadBar3On => LoadLevel >= 3;
 
     [ObservableProperty]
     private string _actionText = "安装";
 
     [ObservableProperty]
     private bool _isActionEnabled = true;
+}
+
+public sealed record ResourceTagModel(string Text, string Kind);
+
+public sealed record ResFilterOptionModel(string Value, string Label, bool IsSelected);
+
+public sealed record ResPageButtonModel(int Page, string Label, bool IsCurrent, bool IsEllipsis, bool IsEnabled)
+{
+    public bool IsPrev => Label == "‹";
+
+    public bool IsNext => Label == "›";
+
+    public bool IsNumber => !IsEllipsis && !IsPrev && !IsNext;
 }
 
 /// <summary>A row on the download page. Install and launch work both report into it.</summary>
@@ -295,13 +427,26 @@ public partial class ModItemModel : ObservableObject
     public string FilePath { get; set; } = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayFileName))]
     private string _fileName = "";
+
+    /// <summary>去掉 <c>.disabled</c> 和 <c>.jar</c> 后缀后的文件名，给副标题展示用。</summary>
+    public string DisplayFileName
+    {
+        get
+        {
+            var name = FileName;
+            if (name.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase)) name = name[..^9];
+            if (name.EndsWith(".jar", StringComparison.OrdinalIgnoreCase)) name = name[..^4];
+            return name;
+        }
+    }
 
     /// <summary>给人看的名字：优先是 jar 清单里解析出的模组名，解析不到就是去掉后缀的文件名。</summary>
     [ObservableProperty]
     private string _displayName = "";
 
-    /// <summary>jar 清单里声明的版本（fabric.mod.json / mods.toml …）。空串 = 没解析到，pill 不显示。</summary>
+    /// <summary>jar 清单里声明的版本（fabric.mod.json / mods.toml …）。空串 = 没解析到。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasModVersion))]
     private string _modVersionText = "";
@@ -315,7 +460,23 @@ public partial class ModItemModel : ObservableObject
     private string _modifiedTimeText = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ToggleActionText), nameof(StatusText))]
     private bool _isEnabled = true;
+
+    public string ToggleActionText => IsEnabled ? "禁用" : "启用";
+    public string StatusText => IsEnabled ? "已启用" : "已禁用";
+
+    [ObservableProperty]
+    private bool _isSelected;
+
+    /// <summary>jar 内清单解析出的图标路径（用于后台异步读取，避免重读清单）。</summary>
+    public string? IconEntry { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasIcon))]
+    private PixelBuffer? _iconBitmap;
+
+    public bool HasIcon => IconBitmap is not null;
 }
 
 /// <summary>实例管理页「资源包」标签里的一行。</summary>
@@ -334,6 +495,12 @@ public partial class ResourcePackItemModel : ObservableObject
 
     [ObservableProperty]
     private bool _isDirectory;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasIcon))]
+    private PixelBuffer? _iconBitmap;
+
+    public bool HasIcon => IconBitmap is not null;
 }
 
 /// <summary>实例管理页「世界」标签里的一行。</summary>
@@ -349,4 +516,114 @@ public partial class WorldItemModel : ObservableObject
 
     [ObservableProperty]
     private string _sizeText = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasIcon))]
+    private PixelBuffer? _iconBitmap;
+
+    public bool HasIcon => IconBitmap is not null;
 }
+
+/// <summary>下载页「游戏版本」列表里的一行，数据直接来自 Mojang 版本清单。</summary>
+public sealed class GameVersionModel
+{
+    public required string Id { get; init; }
+
+    /// <summary>release / snapshot / old —— 页面的类型筛选与 tag 都吃这个值。</summary>
+    public required string Kind { get; init; }
+
+    public required string KindLabel { get; init; }
+
+    public required DateTimeOffset ReleasedAt { get; init; }
+
+    /// <summary>精确到秒的发布时间。</summary>
+    public required string ReleaseText { get; init; }
+
+    /// <summary>日期短文本（列表右侧展示，完整时间放 ToolTip）。</summary>
+    public string ReleaseDateText { get; init; } = "";
+
+    /// <summary>启动这个版本需要的 Java 主版本；旧版本或认不出来时为空。</summary>
+    public required string JavaText { get; init; }
+
+    public required PixelBuffer Icon { get; init; }
+
+    public bool IsLatest { get; init; }
+
+    public bool ShowLatest => IsLatest;
+
+    public bool ShowKindTag => Kind != "release";
+
+    public bool ShowJava => JavaText.Length > 0;
+}
+
+/// <summary>安装弹窗的加载器磁贴。</summary>
+public partial class LoaderChoiceModel : ObservableObject
+{
+    public required string Kind { get; init; }
+
+    public required string Label { get; init; }
+
+    public string NameSlug { get; init; } = "";
+
+    public required PixelBuffer Icon { get; init; }
+
+    [ObservableProperty]
+    private bool _isSelected;
+
+    [ObservableProperty]
+    private bool _isEnabled = true;
+
+    [ObservableProperty]
+    private bool _isLoading;
+
+    [ObservableProperty]
+    private string _subText = "不安装";
+
+    public bool CanClear => Kind != "vanilla" && IsSelected;
+
+    partial void OnIsSelectedChanged(bool value) => OnPropertyChanged(nameof(CanClear));
+}
+
+/// <summary>下拉可选的一个加载器 / 伴生 API 版本项。</summary>
+public partial class LoaderVersionModel : ObservableObject
+{
+    public required string Version { get; init; }
+
+    public NegiCraftLauncher.Core.Modpacks.LoaderBuildEntry? Build { get; init; }
+
+    public bool IsLatest { get; init; }
+
+    [ObservableProperty]
+    private bool _isSelected;
+}
+
+/// <summary>加载器网格下方的一行内联版本选择器（含加载器版本与 Fabric API / QSL 版本）。</summary>
+public partial class InstallVersionRowModel : ObservableObject
+{
+    public required string Kind { get; init; }
+
+    public required string Label { get; init; }
+
+    public bool IsOptionalApi { get; init; }
+
+    public string Placeholder { get; init; } = "加载中…";
+
+    public System.Collections.ObjectModel.ObservableCollection<LoaderVersionModel> Options { get; } = new();
+
+    [ObservableProperty]
+    private LoaderVersionModel? _selectedOption;
+
+    [ObservableProperty]
+    private bool _isLoading;
+
+    public bool IsSelectable => !IsLoading && Options.Count > 0;
+
+    public Action<InstallVersionRowModel, LoaderVersionModel?>? OnSelectionChanged { get; init; }
+
+    partial void OnIsLoadingChanged(bool value) => OnPropertyChanged(nameof(IsSelectable));
+
+    partial void OnSelectedOptionChanged(LoaderVersionModel? value) => OnSelectionChanged?.Invoke(this, value);
+}
+
+/// <summary>安装弹窗底部汇总栏的一枚实心 Tag。</summary>
+public sealed record InstallTagModel(string Text, string ColorKey);

@@ -204,7 +204,7 @@ public static class InstanceExporter
         return new DateTimeOffset(time);
     }
 
-    private static string BuildIndexJson(Instance instance, string minecraft, DetectedLoader? loader)
+    private static string BuildIndexJson(Instance instance, string minecraft, VersionMetadataHelper.DetectedLoader? loader)
     {
         var name = string.IsNullOrWhiteSpace(instance.DisplayName) ? instance.Id : instance.DisplayName.Trim();
 
@@ -225,26 +225,12 @@ public static class InstanceExporter
         return NclJson.Serialize(index);
     }
 
-    private static string ResolveMinecraftVersion(Instance instance, ResolvedVersion resolved)
+    private static string ResolveMinecraftVersion(Instance instance, ResolvedVersion resolved) =>
+        VersionMetadataHelper.ResolveMinecraftVersion(resolved, instance.VersionId);
+
+    private static VersionMetadataHelper.DetectedLoader? ResolveLoader(Instance instance, ResolvedVersion resolved)
     {
-        if (!string.IsNullOrWhiteSpace(resolved.Profile.ClientVersion))
-        {
-            return resolved.Profile.ClientVersion!.Trim();
-        }
-
-        // Forge 老 profile 没继承链、也没 clientVersion 时，MC 版本写在加载器坐标里。
-        if (FindLoader(resolved) is { MinecraftVersion: { Length: > 0 } fromLoader })
-        {
-            return fromLoader;
-        }
-
-        var root = resolved.RootVersionId;
-        return string.IsNullOrWhiteSpace(root) ? instance.VersionId : root;
-    }
-
-    private static DetectedLoader? ResolveLoader(Instance instance, ResolvedVersion resolved)
-    {
-        var loader = FindLoader(resolved);
+        var loader = VersionMetadataHelper.FindLoader(resolved, throwOnIncomplete: true);
 
         if (loader is null && instance.Loader.StartsWith("OptiFine", StringComparison.OrdinalIgnoreCase))
         {
@@ -254,54 +240,6 @@ public static class InstanceExporter
         }
 
         return loader;
-    }
-
-    private static DetectedLoader? FindLoader(ResolvedVersion resolved)
-    {
-        foreach (var name in resolved.Profile.Libraries.Select(l => l.Name))
-        {
-            if (name.StartsWith("net.fabricmc:fabric-loader:", StringComparison.OrdinalIgnoreCase))
-            {
-                return Loader("fabric-loader", name);
-            }
-
-            if (name.StartsWith("org.quiltmc:quilt-loader:", StringComparison.OrdinalIgnoreCase))
-            {
-                return Loader("quilt-loader", name);
-            }
-
-            if (name.StartsWith("net.neoforged:neoforge:", StringComparison.OrdinalIgnoreCase) ||
-                name.StartsWith("net.neoforged:forge:", StringComparison.OrdinalIgnoreCase))
-            {
-                return Loader("neoforge", name);
-            }
-
-            if (name.StartsWith("net.minecraftforge:forge:", StringComparison.OrdinalIgnoreCase))
-            {
-                var coordinate = Part(name, 2);
-                var dash = coordinate.IndexOf('-');
-
-                // Forge 的坐标把游戏版本写进去了（1.16.5-36.2.20），依赖里只写加载器版本。
-                return dash > 0
-                    ? new DetectedLoader("forge", coordinate[(dash + 1)..], coordinate[..dash])
-                    : new DetectedLoader("forge", coordinate, null);
-            }
-        }
-
-        return null;
-
-        static DetectedLoader Loader(string kind, string coordinate)
-        {
-            var version = Part(coordinate, 2);
-            if (version.Length == 0) throw new InvalidDataException($"加载器坐标不完整：{coordinate}");
-            return new DetectedLoader(kind, version, null);
-        }
-    }
-
-    private static string Part(string coordinate, int index)
-    {
-        var parts = coordinate.Split(':');
-        return parts.Length > index ? parts[index] : "";
     }
 
     /// <summary>
@@ -425,13 +363,6 @@ public static class InstanceExporter
     }
 
     private sealed record ExportFile(string FullPath, string RelativePath, long Size, DateTime LastWriteTime);
-
-    /// <summary>Forge 的坐标里带着 MC 版本，只在没有 clientVersion 时拿来兜底。</summary>
-    private sealed record DetectedLoader(string Kind, string Version, string? MinecraftVersion)
-    {
-        /// <summary>Modrinth 的依赖键：Fabric 用连字符，Quilt 用下划线，别写反。</summary>
-        public string DependencyKey => Kind == "quilt-loader" ? "quilt_loader" : Kind;
-    }
 
     private sealed class ModrinthIndex
     {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -7,6 +8,7 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using NegiCraftLauncher.Core.Java;
 using NegiCraftLauncher.Core.Net;
 using NegiCraftLauncher.Core.Versions;
 
@@ -242,6 +244,176 @@ public static class LoaderInstaller
 
             NclPaths.EnsureDirectory(Path.GetDirectoryName(target)!);
             entry.ExtractToFile(target, overwrite: true);
+        }
+    }
+
+    public static async Task InstallCompanionModAsync(
+        string gameDirectory,
+        LoaderBuildEntry build,
+        IDownloadSource source,
+        HttpClient http,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(build.DownloadUrl))
+        {
+            throw new InvalidDataException($"缺少 {build.Version} 的下载地址。");
+        }
+
+        var modsDirectory = Path.Combine(gameDirectory, "mods");
+        NclPaths.EnsureDirectory(modsDirectory);
+
+        var fileName = Path.GetFileName(string.IsNullOrWhiteSpace(build.FileName) ? $"{build.Version}.jar" : build.FileName);
+        var target = Path.Combine(modsDirectory, fileName);
+        if (File.Exists(target) && new FileInfo(target).Length > 0) return;
+
+        var downloader = new Downloader(http, maxConcurrency: 2);
+        var report = await downloader.RunAsync("下载前置文件", new[]
+        {
+            new DownloadItem(source.Candidates(build.DownloadUrl), target,
+                build.Size > 0 ? build.Size : null, build.Sha1, fileName),
+        }, ct: ct).ConfigureAwait(false);
+        report.ThrowIfFailed("下载前置文件");
+    }
+
+    public static async Task InstallOptiFineStandaloneAsync(
+        VersionRepository repository,
+        string instanceId,
+        string minecraftVersion,
+        LoaderBuildEntry optifine,
+        string? preferredJavaPath,
+        HttpClient http,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(optifine.DownloadUrl) ||
+            string.IsNullOrWhiteSpace(optifine.RawType) ||
+            string.IsNullOrWhiteSpace(optifine.RawPatch))
+        {
+            throw new InvalidDataException($"缺少 {minecraftVersion} OptiFine {optifine.Version} 的安装信息。");
+        }
+
+        var clientJar = Path.Combine(repository.DirectoryOf(minecraftVersion), minecraftVersion + ".jar");
+        if (!File.Exists(clientJar))
+        {
+            clientJar = Path.Combine(repository.DirectoryOf(instanceId), instanceId + ".jar");
+        }
+        if (!File.Exists(clientJar))
+        {
+            throw new FileNotFoundException($"找不到 Minecraft {minecraftVersion} 的核心 jar，无法修补独立 OptiFine。", clientJar);
+        }
+
+        var resolvedParent = repository.Load(repository.ProfileExists(minecraftVersion) ? minecraftVersion : instanceId);
+        var java = JavaRuntimeLocator.FindSuitable(resolvedParent.RequiredJavaMajor, preferredJavaPath)
+                   ?? JavaRuntimeLocator.FindAll().FirstOrDefault();
+        if (java is null)
+        {
+            throw new InvalidOperationException("独立安装 OptiFine 需要可用的 Java 运行时；请在「设置 → Java」中选择 Java，或改用「Forge + OptiFine」。");
+        }
+
+        var tempJar = Path.Combine(NclPaths.CacheDirectory, "modpack-loader", $"{Guid.NewGuid():N}-optifine.jar");
+        NclPaths.EnsureDirectory(Path.GetDirectoryName(tempJar)!);
+
+        try
+        {
+            using (var response = await http.GetAsync(optifine.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
+            {
+                response.EnsureSuccessStatusCode();
+                await using var file = File.Create(tempJar);
+                await response.Content.CopyToAsync(file, ct).ConfigureAwait(false);
+            }
+
+            var librariesRoot = NclPaths.LibrariesDirectory(repository.GameRoot);
+            var ofVersionToken = $"{minecraftVersion}-{optifine.RawType}_{optifine.RawPatch}";
+            var ofCoordinate = $"optifine:OptiFine:{ofVersionToken}";
+            var ofRelative = LibraryResolver.BuildRelativePath(ofCoordinate).Replace('/', Path.DirectorySeparatorChar);
+            var ofTarget = Path.Combine(librariesRoot, ofRelative);
+            NclPaths.EnsureDirectory(Path.GetDirectoryName(ofTarget)!);
+
+            string? launchwrapperCoordinate = null;
+            using (var archive = ZipFile.OpenRead(tempJar))
+            {
+                var lwVersion = ReadEntry(archive, "launchwrapper-of.txt")?.Trim();
+                if (!string.IsNullOrWhiteSpace(lwVersion))
+                {
+                    var lwJarName = $"launchwrapper-of-{lwVersion}.jar";
+                    var lwEntry = archive.Entries.FirstOrDefault(e =>
+                        string.Equals(Path.GetFileName(e.FullName), lwJarName, StringComparison.OrdinalIgnoreCase));
+                    if (lwEntry is not null)
+                    {
+                        launchwrapperCoordinate = $"optifine:launchwrapper-of:{lwVersion}";
+                        var lwTarget = Path.Combine(librariesRoot, LibraryResolver.BuildRelativePath(launchwrapperCoordinate).Replace('/', Path.DirectorySeparatorChar));
+                        NclPaths.EnsureDirectory(Path.GetDirectoryName(lwTarget)!);
+                        lwEntry.ExtractToFile(lwTarget, overwrite: true);
+                    }
+                }
+            }
+
+            var psi = new ProcessStartInfo
+            {
+                FileName = java.ExecutablePath,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            psi.ArgumentList.Add("-cp");
+            psi.ArgumentList.Add(tempJar);
+            psi.ArgumentList.Add("optifine.Patcher");
+            psi.ArgumentList.Add(clientJar);
+            psi.ArgumentList.Add(tempJar);
+            psi.ArgumentList.Add(ofTarget);
+
+            using var process = Process.Start(psi) ?? throw new InvalidOperationException("无法启动 OptiFine 修补进程。");
+            var stderrTask = process.StandardError.ReadToEndAsync(ct);
+            await process.WaitForExitAsync(ct).ConfigureAwait(false);
+            var stderr = await stderrTask.ConfigureAwait(false);
+
+            if (process.ExitCode != 0 || !File.Exists(ofTarget))
+            {
+                throw new InvalidOperationException($"OptiFine 修补失败（退出码 {process.ExitCode}）：{stderr.Trim()}");
+            }
+
+            var libraries = new List<LibraryEntry> { new() { Name = ofCoordinate } };
+            if (launchwrapperCoordinate is not null)
+            {
+                libraries.Add(new LibraryEntry { Name = launchwrapperCoordinate });
+            }
+            else
+            {
+                libraries.Add(new LibraryEntry { Name = "net.minecraft:launchwrapper:1.12" });
+            }
+
+            var profile = new VersionProfile
+            {
+                Id = instanceId,
+                InheritsFrom = minecraftVersion,
+                MainClass = "net.minecraft.launchwrapper.Launch",
+                Libraries = libraries,
+                JavaVersion = resolvedParent.Profile.JavaVersion,
+            };
+
+            if (resolvedParent.Profile.HasModernArguments)
+            {
+                profile.Arguments = new ArgumentsBlock
+                {
+                    Game = new List<ArgumentValue>
+                    {
+                        new() { Value = JsonSerializer.SerializeToElement("--tweakClass") },
+                        new() { Value = JsonSerializer.SerializeToElement("optifine.OptiFineTweaker") },
+                    },
+                };
+            }
+            else
+            {
+                profile.MinecraftArguments = string.IsNullOrWhiteSpace(resolvedParent.Profile.MinecraftArguments)
+                    ? "--tweakClass optifine.OptiFineTweaker"
+                    : $"{resolvedParent.Profile.MinecraftArguments} --tweakClass optifine.OptiFineTweaker";
+            }
+
+            repository.Save(instanceId, profile);
+        }
+        finally
+        {
+            TryDelete(tempJar);
         }
     }
 

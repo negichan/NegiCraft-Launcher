@@ -105,6 +105,18 @@ public sealed class DebugBridge
                 case "tab":
                     await PetDebugMailbox.Ui(() => _vm.CurrentSettingsTab = arg);
                     return "OK";
+                case "theme":
+                    return await PetDebugMailbox.Ui(() =>
+                    {
+                        var wantDark = arg.ToLowerInvariant() switch
+                        {
+                            "light" => false,
+                            "dark" => true,
+                            _ => !_vm.IsDark,
+                        };
+                        if (_vm.IsDark != wantDark) _vm.ToggleThemeCommand.Execute(null);
+                        return $"OK dark={_vm.IsDark}";
+                    });
                 // `region` 读当前地区，`region JP` 把它强制成某个值（只在本进程内存里，不写
                 // settings.json）—— 手上只有一个出口 IP，靠这个看别的地区分支长什么样。
                 case "region":
@@ -164,6 +176,7 @@ public sealed class DebugBridge
                             {
                                 _vm.ConfigInstCustomJava = true;
                                 _vm.ConfigInstCustomMemory = true;
+                                _vm.ConfigInstCustomResolution = true;
                             }
                         }
                     });
@@ -197,6 +210,79 @@ public sealed class DebugBridge
                 case "inst-view":
                     await PetDebugMailbox.Ui(() => _vm.InstanceViewMode = arg == "list" ? "list" : "grid");
                     return $"OK {_vm.InstanceViewMode}";
+                // 下载页：筛选、排序、打开安装单。安装单里的加载器版本要联网，脚本等不了，
+                // 所以只负责把面摆出来，图由调用方隔一会儿再抓。
+                case "dl":
+                    return await PetDebugMailbox.Ui(() =>
+                    {
+                        var head = arg.Split(' ', 2);
+                        var value = head.Length > 1 ? head[1] : "";
+                        switch (head[0])
+                        {
+                            case "kind":
+                                _vm.SelectGameKindCommand.Execute(string.IsNullOrEmpty(value) ? "release" : value);
+                                return $"OK kind={_vm.GameKind}";
+                            case "sort":
+                                _vm.SelectGameSortCommand.Execute(string.IsNullOrEmpty(value) ? "date" : value);
+                                return $"OK sort={_vm.GameSort}";
+                            case "sortpop":
+                                _vm.ToggleGameSortPopCommand.Execute(null);
+                                return $"OK sortpop={_vm.IsGameSortPopOpen}";
+                            case "search":
+                                _vm.GameSearch = value;
+                                return $"OK search={_vm.GameSearch}";
+                            case "loader":
+                                var loader = _vm.InstallLoaders.FirstOrDefault(l => l.Kind == value);
+                                if (loader is null) return "ERR no loader " + value;
+                                _vm.SelectInstallLoaderCommand.Execute(loader);
+                                return $"OK loader={loader.Kind} selected={loader.IsSelected} rows={_vm.InstallVersionRows.Count} name={_vm.InstallName}";
+                            case "ver":
+                            {
+                                var sub = value.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+                                if (sub.Length == 0) return "ERR usage: dl ver <kind> [version|index]";
+                                var row = _vm.InstallVersionRows.FirstOrDefault(r => r.Kind == sub[0]);
+                                if (row is null) return "ERR no row " + sub[0];
+                                LoaderVersionModel? opt = sub.Length == 1
+                                    ? row.Options.FirstOrDefault()
+                                    : int.TryParse(sub[1], out var idx) && idx >= 0 && idx < row.Options.Count
+                                        ? row.Options[idx]
+                                        : row.Options.FirstOrDefault(o => o.Version == sub[1]);
+                                if (opt is null) return "ERR no option";
+                                row.SelectedOption = opt;
+                                return $"OK row={row.Kind} picked={opt.Version} name={_vm.InstallName}";
+                            }
+                            case "clear":
+                                var clearTarget = _vm.InstallLoaders.FirstOrDefault(l => l.Kind == value);
+                                if (clearTarget is null) return "ERR no clear loader " + value;
+                                _vm.ClearInstallLoaderCommand.Execute(clearTarget);
+                                return $"OK cleared={value} name={_vm.InstallName}";
+                            case "reset":
+                                _vm.ResetInstallLoadersCommand.Execute(null);
+                                return $"OK reset name={_vm.InstallName}";
+                            case "iconpicker":
+                                _vm.OpenInstallIconPickerCommand.Execute(null);
+                                return "OK";
+                            case "preset":
+                                var preset = _vm.InstallIconPresets.FirstOrDefault(p => p.Key == value || p.Name == value);
+                                if (preset is null) return "ERR no preset " + value;
+                                _vm.SetInstallIconPresetCommand.Execute(preset);
+                                return $"OK preset={preset.Key}";
+                            case "cat":
+                                _vm.SelectResCategoryCommand.Execute(string.IsNullOrEmpty(value) ? "game" : value);
+                                return $"OK cat={_vm.CurrentResCategory}";
+                            case "close":
+                                _vm.CloseInstallSheetCommand.Execute(null);
+                                return "OK";
+                            default:
+                                var reqVer = head[0] == "open" ? value : arg;
+                                var target = reqVer.Length > 0
+                                    ? _vm.GameVersions.FirstOrDefault(v => v.Id == reqVer)
+                                    : _vm.GameVersions.FirstOrDefault();
+                                if (target is null) return "ERR no version " + reqVer;
+                                _vm.OpenInstallSheetCommand.Execute(target);
+                                return $"OK install={target.Id}";
+                        }
+                    });
                 // 按序号切目录（脚本不知道用户盘上有哪些路径，序号稳定）。
                 // `folder add:<路径>|<别名>` 走的是"选完目录、点了确认"之后那条真路 ——
                 // 目录选择框本身要人点，脚本不抢鼠标，所以从 OfferNewFolder 之后开始演。
@@ -458,6 +544,10 @@ public sealed class DebugBridge
                 // `hit 160,40`（窗口内 DIP）回最上面一层的元素链，以及拖拽带跳过自己之后底下的按钮。
                 case "hit":
                     return await PetDebugMailbox.Ui(() => (_window as MainWindow)?.HitDebug(arg) ?? "ERR not main window");
+                // 造悬停：`hover <x>,<y>`（窗口内 DIP）/ `hover leave`。只投消息不摸鼠标，理由同 hit ——
+                // 悬停才出现的界面（展开的启动键、浮出的按钮）得有办法让它停住再截图。
+                case "hover":
+                    return await PetDebugMailbox.Ui(() => (_window as MainWindow)?.HoverDebug(arg) ?? "ERR not main window");
                 case "skinsnap":
                     return await PetDebugMailbox.Ui(() =>
                     {
@@ -543,6 +633,9 @@ public sealed class DebugBridge
         // 音量条"点哪儿跳到哪儿"的那套换算：拿真实排出来的钮中心反查，差应当是 0。
         sb.Append($"volbar=[{(_window as MainWindow)?.VolumeBarDebug ?? "n/a"}] ");
         sb.Append($"tone=[{(_window as MainWindow)?.WindowToneDebug ?? "n/a"}] ");
+
+        // 游戏窗口的默认大小按主屏封顶：这边读到的屏幕有多大得能看见，不然"窗口怎么小了一圈"只能靠猜。
+        sb.Append($"screen={(_vm.PrimaryScreenProvider?.Invoke() is { } screen ? $"{screen.Width}x{screen.Height}@{screen.Scale:0.##}" : "n/a")} ");
 
         var preview = (_window as MainWindow)?.SkinPreview;
         sb.Append($"player={preview?.PlayerName ?? "n/a"} user={preview?.CurrentLoadedUser ?? "n/a"} ");

@@ -9,6 +9,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using NegiCraftLauncher.Pet;
 using NegiCraftLauncher.Raster;
@@ -45,12 +46,6 @@ public partial class MainWindow : Window
     /// </summary>
     private readonly Media.VideoBackgroundController _videoBackground = new();
 
-    /// <summary>
-    /// 右上角图标色的采样节拍。600ms 是权衡：视频会一直变，所以不能只在换背景时采一次；
-    /// 但每次采样都要让 WPF 把那块背景重渲一遍，所以也不能跟着每帧走。
-    /// 优先级压到 <c>Background</c>，永远不跟渲染抢。
-    /// </summary>
-    private readonly DispatcherTimer _bgToneTimer;
     private bool _bgToneDirty = true;
     private bool _bgToneQueued;
     private bool _dragPerfHold;
@@ -69,6 +64,14 @@ public partial class MainWindow : Window
         SetupTrayIcon();
         DataContextChanged += OnDataContextChangedHandler;
 
+        // 图标浮层改挂在头部左侧的实例图标磁贴下方，左沿对齐图标、往下让 8。
+        IconPickerPopup.CustomPopupPlacementCallback = (popupSize, targetSize, _) => new[]
+        {
+            new CustomPopupPlacement(
+                new Point(0, targetSize.Height + 8),
+                PopupPrimaryAxis.Horizontal),
+        };
+
         // 自选壁纸与视频同构：一个 brush 挂两处元素，取景只改 brush（见 ApplyBackgroundFraming）。
         BgCustomImage.Fill = _customBackground;
         SidebarCustomImage.Fill = _customBackground;
@@ -81,6 +84,7 @@ public partial class MainWindow : Window
             InvalidateWindowButtonTone();
         };
         IsVisibleChanged += (_, _) => UpdateVideoPlayback();
+        StateChanged += (_, _) => UpdateVideoPlayback();
 
         // 音量浮层是"喇叭中心 − 浮层宽/2"算出来的，窗口一改尺寸那个中心就变了。
         // 只在鼠标进喇叭时算一次的话，改过窗口宽度后再悬停，箭头会指到别处去。
@@ -101,19 +105,9 @@ public partial class MainWindow : Window
         StateChanged += (_, _) => SyncBackgroundTuningVisibility();
         LocationChanged += (_, _) => FollowMainWindowIfNotPlaced();
 
-        // 只有视频壁纸才需要这个轮询（静态背景走 InvalidateWindowButtonTone 按需采）。
-        // 2s 一次而不是 600ms：单次采样实测 43ms（≈丢 2~3 帧），因为它要让 WPF 把整窗
-        // 背景重新栅格化一遍 —— VisualBrush 不会只渲染 Viewbox 那一小块，采样区写多小
-        // 都一样。视频壁纸的取色本来就是"看起来差不多就行"，没必要为此每秒抖两次。
-        _bgToneTimer = new DispatcherTimer(DispatcherPriority.Background)
-        {
-            Interval = TimeSpan.FromMilliseconds(2000),
-        };
-        _bgToneTimer.Tick += (_, _) => UpdateWindowButtonTone();
+        // Static backgrounds are sampled on changes; video uses a fixed contrast backing.
         IsVisibleChanged += (_, _) => SyncToneSampling();
         StateChanged += (_, _) => SyncToneSampling();
-        // 窗口在后台时没人看那几个图标，别让那 43ms 按时打断（视频还照样在放）。
-        // 切回来时先标脏再恢复轮询：在后台这段时间背景可能已经变了。
         Deactivated += (_, _) => SyncToneSampling();
         Activated += (_, _) =>
         {
@@ -158,6 +152,195 @@ public partial class MainWindow : Window
     {
         SidebarBackdrop.Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 18, 18);
         ApplyBackgroundFraming();
+    }
+
+    /// <summary>
+    /// 下载列表卡片同理：行的 hover 底色是满幅矩形，不裁圆角就会在卡片四角顶出直角。
+    /// 半径和 XAML 里的 <c>CornerRadius="20"</c> 一致。
+    /// </summary>
+    private void OnDlListCardSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is Border card && e.NewSize.Width > 0 && e.NewSize.Height > 0)
+        {
+            if (card.Clip is RectangleGeometry existing &&
+                Math.Abs(existing.Rect.Width - e.NewSize.Width) < 0.1 &&
+                Math.Abs(existing.Rect.Height - e.NewSize.Height) < 0.1)
+            {
+                return;
+            }
+            var clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 20, 20);
+            clip.Freeze();
+            card.Clip = clip;
+        }
+    }
+
+    // ==========================================================
+    // 下载页（版本 / 模组 / 整合包 / 资源包 / 光影）：卡片内部 6px 滚动条（闲置淡出，悬停/滚动显形）
+    // ==========================================================
+
+    private ScrollViewer? _dlListViewer;
+    private bool _dlScrollSyncing;
+    private DispatcherTimer? _dlScrollIdleTimer;
+    private bool _dlResScrollSyncing;
+    private DispatcherTimer? _dlResScrollIdleTimer;
+
+    /// <summary>
+    /// ListBox 自己的滚动条藏在卡片里，这里在卡片内右侧盖一根无箭头的 6px 细滑块。
+    /// 把内部 ScrollViewer 的四个数抄给它；闲置 800ms 自动收起。
+    /// </summary>
+    private void OnDlListScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (e.OriginalSource is ScrollViewer viewer) _dlListViewer = viewer;
+        if (DlListScrollBar is null) return;
+        SyncOverlayScrollBar(DlListScrollBar, ref _dlScrollSyncing, ref _dlScrollIdleTimer, e);
+    }
+
+    private void OnDlResScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (!ReferenceEquals(e.OriginalSource, DlResScrollViewer) || DlResScrollBar is null) return;
+        SyncOverlayScrollBar(DlResScrollBar, ref _dlResScrollSyncing, ref _dlResScrollIdleTimer, e);
+    }
+
+    private static void SyncOverlayScrollBar(
+        ScrollBar bar,
+        ref bool syncing,
+        ref DispatcherTimer? idleTimer,
+        ScrollChangedEventArgs e)
+    {
+        var max = Math.Max(0, e.ExtentHeight - e.ViewportHeight);
+        var vis = e.ExtentHeight > e.ViewportHeight + 0.5 ? Visibility.Visible : Visibility.Collapsed;
+
+        syncing = true;
+        if (Math.Abs(bar.Maximum - max) > 0.1) bar.Maximum = max;
+        if (Math.Abs(bar.ViewportSize - e.ViewportHeight) > 0.1) bar.ViewportSize = e.ViewportHeight;
+        if (Math.Abs(bar.Value - e.VerticalOffset) > 0.1) bar.Value = e.VerticalOffset;
+        if (bar.Visibility != vis) bar.Visibility = vis;
+        syncing = false;
+
+        if (Math.Abs(e.VerticalChange) > 0.1)
+        {
+            if (!Negi.GetOn(bar)) Negi.SetOn(bar, true);
+            idleTimer ??= CreateScrollIdleTimer(bar);
+            idleTimer.Stop();
+            idleTimer.Start();
+        }
+    }
+
+    private static DispatcherTimer CreateScrollIdleTimer(ScrollBar bar)
+    {
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            Negi.SetOn(bar, false);
+        };
+        return timer;
+    }
+
+    private void OnDlListScrollBarValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_dlScrollSyncing) return;
+        _dlListViewer?.ScrollToVerticalOffset(e.NewValue);
+    }
+
+    private void OnDlResScrollBarValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_dlResScrollSyncing) return;
+        DlResScrollViewer?.ScrollToVerticalOffset(e.NewValue);
+    }
+
+    private void OnDlResSearchKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        _vm?.SearchResourcesCommand.Execute(null);
+    }
+
+    private void OnDlResFilterBtnClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement btn || btn.Tag is not string slot) return;
+        if (DlResFilterPop is not null) Controls.Pop.SetTrigger(DlResFilterPop, btn);
+        _vm?.ToggleResFilterPopCommand.Execute(slot);
+    }
+
+    private void OnDlResPageBtnClick(object sender, RoutedEventArgs e)
+    {
+        DlResScrollViewer?.ScrollToTop();
+    }
+
+    private static readonly RectangleGeometry DlModIconClip = CreateFrozenClip(44, 44, 10);
+
+    private static RectangleGeometry CreateFrozenClip(double width, double height, double radius)
+    {
+        var geometry = new RectangleGeometry(new Rect(0, 0, width, height), radius, radius);
+        geometry.Freeze();
+        return geometry;
+    }
+
+    private void OnDlResIconSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is not Border tile || e.NewSize.Width <= 0 || e.NewSize.Height <= 0) return;
+        if (Math.Abs(e.NewSize.Width - 44) < 0.1 && Math.Abs(e.NewSize.Height - 44) < 0.1)
+        {
+            if (!ReferenceEquals(tile.Clip, DlModIconClip)) tile.Clip = DlModIconClip;
+            return;
+        }
+        if (tile.Clip is RectangleGeometry existing &&
+            Math.Abs(existing.Rect.Width - e.NewSize.Width) < 0.1 &&
+            Math.Abs(existing.Rect.Height - e.NewSize.Height) < 0.1)
+        {
+            return;
+        }
+        tile.Clip = CreateFrozenClip(e.NewSize.Width, e.NewSize.Height, 10);
+    }
+
+    private void OnDlResCardContentSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is not FrameworkElement el || e.NewSize.Width <= 0 || e.NewSize.Height <= 0) return;
+        if (el.Clip is RectangleGeometry existing &&
+            Math.Abs(existing.Rect.Width - e.NewSize.Width) < 0.1 &&
+            Math.Abs(existing.Rect.Height - e.NewSize.Height) < 0.1)
+        {
+            return;
+        }
+        el.Clip = CreateFrozenClip(e.NewSize.Width, e.NewSize.Height, 14);
+    }
+
+    /// <summary>绘制右下角下载圆钮外圈 3px 白色进度弧（50×50，中心 25,25，半径 23.5）。</summary>
+    private void UpdateDlTaskProgressRing(double percent)
+    {
+        if (DlTaskRingArc is null) return;
+
+        var clamped = Math.Clamp(percent, 0, 100);
+        if (clamped <= 0.1)
+        {
+            DlTaskRingArc.Data = null;
+            return;
+        }
+
+        const double cx = 25.0;
+        const double cy = 25.0;
+        const double r = 23.5;
+
+        if (clamped >= 99.9)
+        {
+            var full = new EllipseGeometry(new Point(cx, cy), r, r);
+            full.Freeze();
+            DlTaskRingArc.Data = full;
+            return;
+        }
+
+        var angle = clamped / 100.0 * Math.PI * 2.0;
+        var start = new Point(cx, cy - r);
+        var end = new Point(cx + r * Math.Sin(angle), cy - r * Math.Cos(angle));
+
+        var figure = new PathFigure { StartPoint = start, IsClosed = false, IsFilled = false };
+        figure.Segments.Add(new ArcSegment(end, new Size(r, r), 0, clamped > 50.0, SweepDirection.Clockwise, true));
+
+        var geometry = new PathGeometry();
+        geometry.Figures.Add(figure);
+        geometry.Freeze();
+        DlTaskRingArc.Data = geometry;
     }
 
     // ==========================================================
@@ -299,11 +482,15 @@ public partial class MainWindow : Window
     /// </summary>
     private void UpdateVideoPlayback()
     {
-        _videoBackground.SetActive(IsVisible);
+        _videoBackground.SetActive(IsVisible && WindowState != WindowState.Minimized);
     }
 
-    private void OnVideoBackgroundFailed(string message) =>
-        _vm?.ReportVideoBackgroundFailure(message);
+    private void OnVideoBackgroundFailed(string message)
+    {
+        if (_vm is not { } vm) return;
+        vm.HasBackgroundVideoError = true;
+        vm.BackgroundVideoStatus = message;
+    }
 
     /// <summary>
     /// 换 DataContext 时把上一份 VM 的事件全摘掉再挂新的。
@@ -320,6 +507,7 @@ public partial class MainWindow : Window
             _vm.OpenPetRequested -= OnOpenPetRequested;
             _vm.RecallPetRequested -= ClosePetWindow;
             _vm.PropertyChanged -= OnViewModelPropertyChanged;
+            _vm.BackgroundVideoRemoved -= OnBackgroundVideoRemoved;
             _vm.ThemeChanged -= OnThemeChanged;
             _vm.MotionPreferenceChanged -= ApplyMotionPreference;
             _vm.BackgroundFramingChanged -= ApplyBackgroundFraming;
@@ -338,6 +526,7 @@ public partial class MainWindow : Window
             _vm.OpenPetRequested += OnOpenPetRequested;
             _vm.RecallPetRequested += ClosePetWindow;
             _vm.PropertyChanged += OnViewModelPropertyChanged;
+            _vm.BackgroundVideoRemoved += OnBackgroundVideoRemoved;
             _vm.ThemeChanged += OnThemeChanged;
             _vm.MotionPreferenceChanged += ApplyMotionPreference;
 
@@ -357,7 +546,10 @@ public partial class MainWindow : Window
             // 解码可能在窗口订阅之前就完成了（VM 是先建好再挂 DataContext 的），
             // 所以这里主动取一次，不能只等 PropertyChanged。
             ApplyCustomBackgroundImage();
+            ApplyBackgroundBlur();
             ApplyBackgroundFraming();
+            ApplyWallpaperSurfaceTokens(_vm.WallpaperDominantRgb);
+            UpdateDlTaskProgressRing(_vm.ActiveDownloadProgress);
         }
 
         OnDebugSectionAttach(_vm);
@@ -388,6 +580,7 @@ public partial class MainWindow : Window
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(MainWindowViewModel.BgBlur)) ApplyBackgroundBlur();
         if (e.PropertyName == nameof(MainWindowViewModel.CurrentSettingsTab))
         {
             PageSettingsScroll.ScrollToTop();
@@ -410,8 +603,21 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (e.PropertyName == nameof(MainWindowViewModel.WallpaperDominantRgb) && _vm is not null)
+        {
+            ApplyWallpaperSurfaceTokens(_vm.WallpaperDominantRgb);
+            return;
+        }
+
+        if (e.PropertyName == nameof(MainWindowViewModel.ActiveDownloadProgress) && _vm is not null)
+        {
+            UpdateDlTaskProgressRing(_vm.ActiveDownloadProgress);
+            return;
+        }
+
         // 换片 / 清空视频：重建画刷并挂到两个元素上。
-        if (e.PropertyName == nameof(MainWindowViewModel.VideoBackgroundPath))
+        if (e.PropertyName is nameof(MainWindowViewModel.VideoBackgroundPath)
+            or nameof(MainWindowViewModel.BackgroundVideoQuality))
         {
             ApplyVideoBackground();
             return;
@@ -467,6 +673,47 @@ public partial class MainWindow : Window
                 DialogInputBox.Focus();
                 DialogInputBox.SelectAll();
             }));
+    }
+
+    /// <summary>
+    /// 按当前壁纸主色调混合出统一深色玻璃 Token（24% 主色 + 76% #0C0C0E，84% 不透明度；侧栏 70%），
+    /// 选中态叠加 12% 白色均匀提亮。
+    /// </summary>
+    private void ApplyWallpaperSurfaceTokens(uint dominantRgb)
+    {
+        var domR = (byte)((dominantRgb >> 16) & 0xFF);
+        var domG = (byte)((dominantRgb >> 8) & 0xFF);
+        var domB = (byte)(dominantRgb & 0xFF);
+
+        // 24% dominant + 76% #0C0C0E (12, 12, 14)
+        var tintR = (byte)Math.Clamp((int)Math.Round(domR * 0.24 + 12 * 0.76), 0, 255);
+        var tintG = (byte)Math.Clamp((int)Math.Round(domG * 0.24 + 12 * 0.76), 0, 255);
+        var tintB = (byte)Math.Clamp((int)Math.Round(domB * 0.24 + 14 * 0.76), 0, 255);
+
+        // 选中卡：同色底座叠加 12% 纯白平铺提亮
+        var selR = (byte)Math.Clamp((int)Math.Round(tintR * 0.88 + 255 * 0.12), 0, 255);
+        var selG = (byte)Math.Clamp((int)Math.Round(tintG * 0.88 + 255 * 0.12), 0, 255);
+        var selB = (byte)Math.Clamp((int)Math.Round(tintB * 0.88 + 255 * 0.12), 0, 255);
+
+        var hoverR = (byte)Math.Clamp((int)Math.Round(tintR * 0.94 + 255 * 0.06), 0, 255);
+        var hoverG = (byte)Math.Clamp((int)Math.Round(tintG * 0.94 + 255 * 0.06), 0, 255);
+        var hoverB = (byte)Math.Clamp((int)Math.Round(tintB * 0.94 + 255 * 0.06), 0, 255);
+
+        Resources["InstCardBaseBrush"] = FreezeBrush(Color.FromArgb(0xD6, tintR, tintG, tintB));
+        Resources["InstCardSelectedBrush"] = FreezeBrush(Color.FromArgb(0xD6, selR, selG, selB));
+        Resources["InstCardHoverTintBrush"] = FreezeBrush(Color.FromArgb(0xE0, hoverR, hoverG, hoverB));
+        Resources["InstCardNewBrush"] = FreezeBrush(Color.FromArgb(0x73, tintR, tintG, tintB));
+        Resources["SidebarBgBrush"] = FreezeBrush(Color.FromArgb(0xB3, tintR, tintG, tintB));
+        Resources["InstPopGlassBrush"] = FreezeBrush(Color.FromArgb(0xDB, tintR, tintG, tintB));
+        Resources["InstCurrentBgBrush"] = Resources["InstCardSelectedBrush"];
+        Resources["InstCurrentHoverBgBrush"] = FreezeBrush(Color.FromArgb(0xE0, selR, selG, selB));
+    }
+
+    private static SolidColorBrush FreezeBrush(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
     }
 
     private void OnDialogInputKeyDown(object sender, KeyEventArgs e)
@@ -546,6 +793,184 @@ public partial class MainWindow : Window
         // 点外面是取消而不是确认，对话框就不可能被误提交。
         _vm?.CancelDialogCommand.Execute(null);
 
+    private void OnInstallBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
+        _vm?.CloseInstallSheetCommand.Execute(null);
+
+    private void OnInstallIconBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
+        _vm?.CloseInstallIconPickerCommand.Execute(null);
+
+    private void OnTileSubTextLoaded(object sender, RoutedEventArgs e) =>
+        ScheduleTileSubMarquee(sender as TextBlock);
+
+    private void OnTileSubTextSizeChanged(object sender, SizeChangedEventArgs e) =>
+        ScheduleTileSubMarquee(sender as TextBlock);
+
+    private void OnTileSubTextUpdated(object? sender, System.Windows.Data.DataTransferEventArgs e) =>
+        ScheduleTileSubMarquee(sender as TextBlock);
+
+    private void OnTileSubClipSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is Grid clip && VisualTreeHelper.GetChildrenCount(clip) > 0 &&
+            VisualTreeHelper.GetChild(clip, 0) is TextBlock tb)
+        {
+            ScheduleTileSubMarquee(tb);
+        }
+    }
+
+    private void ScheduleTileSubMarquee(TextBlock? tb)
+    {
+        if (tb is null || !tb.IsLoaded) return;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => UpdateTileSubMarquee(tb));
+    }
+
+    private static void UpdateTileSubMarquee(TextBlock tb)
+    {
+        if (!tb.IsLoaded || VisualTreeHelper.GetParent(tb) is not FrameworkElement clip)
+        {
+            return;
+        }
+
+        if (clip.ActualWidth <= 0 || tb.ActualWidth <= 0) return;
+
+        var overflow = tb.ActualWidth - clip.ActualWidth;
+        if (overflow <= 1.0)
+        {
+            tb.HorizontalAlignment = HorizontalAlignment.Center;
+            tb.Tag = null;
+            if (tb.RenderTransform is TranslateTransform existing && !existing.IsFrozen)
+            {
+                existing.BeginAnimation(TranslateTransform.XProperty, null);
+                existing.X = 0;
+            }
+            return;
+        }
+
+        var rounded = Math.Ceiling(overflow + 4.0);
+        tb.HorizontalAlignment = HorizontalAlignment.Left;
+        if (tb.Tag is double prev && Math.Abs(prev - rounded) < 0.5 &&
+            tb.RenderTransform is TranslateTransform current && !current.IsFrozen)
+        {
+            return;
+        }
+
+        tb.Tag = rounded;
+        if (tb.RenderTransform is not TranslateTransform transform || transform.IsFrozen)
+        {
+            transform = new TranslateTransform(0, 0);
+            tb.RenderTransform = transform;
+        }
+
+        var travelSeconds = Math.Clamp(rounded / 26.0, 1.4, 3.2);
+        const double holdSeconds = 0.85;
+        var t1 = TimeSpan.FromSeconds(holdSeconds);
+        var t2 = t1 + TimeSpan.FromSeconds(travelSeconds);
+        var t3 = t2 + TimeSpan.FromSeconds(holdSeconds);
+        var t4 = t3 + TimeSpan.FromSeconds(travelSeconds);
+
+        var anim = new DoubleAnimationUsingKeyFrames { RepeatBehavior = RepeatBehavior.Forever };
+        anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+        anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(t1)));
+        anim.KeyFrames.Add(new SplineDoubleKeyFrame(-rounded, KeyTime.FromTimeSpan(t2), new KeySpline(0.42, 0, 0.58, 1)));
+        anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(-rounded, KeyTime.FromTimeSpan(t3)));
+        anim.KeyFrames.Add(new SplineDoubleKeyFrame(0, KeyTime.FromTimeSpan(t4), new KeySpline(0.42, 0, 0.58, 1)));
+        transform.BeginAnimation(TranslateTransform.XProperty, anim);
+    }
+
+    private void OnModRowMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_vm is null || sender is not FrameworkElement { DataContext: ModItemModel item }) return;
+        for (var cur = e.OriginalSource as DependencyObject; cur is not null && !ReferenceEquals(cur, sender); cur = VisualTreeHelper.GetParent(cur))
+        {
+            if (cur is System.Windows.Controls.Primitives.ButtonBase) return;
+        }
+        _vm.ToggleModSelection(item, (Keyboard.Modifiers & ModifierKeys.Shift) != 0);
+        e.Handled = true;
+    }
+
+    private void OnModDetailBackdropMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_vm is not null) _vm.IsModDetailOpen = false;
+    }
+
+    private void OnCopyModPathClick(object sender, RoutedEventArgs e)
+    {
+        var path = _vm?.SelectedModDetail?.FilePath;
+        if (string.IsNullOrEmpty(path)) return;
+        try { Clipboard.SetText(path); } catch { }
+    }
+
+    private void OnCopyInstancePathClick(object sender, RoutedEventArgs e)
+    {
+        if (_vm is null || string.IsNullOrEmpty(_vm.EditingGameDirectory)) return;
+        try
+        {
+            Clipboard.SetText(_vm.EditingGameDirectory);
+            _vm.ShowBanner("已复制实例路径到剪贴板。");
+        }
+        catch
+        {
+            _vm.ShowBanner("复制路径失败，请手动复制。");
+        }
+    }
+
+    private void OnInstRenameVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is true && sender is System.Windows.Controls.TextBox tb)
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                tb.Focus();
+                tb.SelectAll();
+            });
+        }
+    }
+
+    private void OnInstRenameLostFocus(object sender, KeyboardFocusChangedEventArgs e) =>
+        _vm?.CommitRenameInstanceCommand.Execute(null);
+
+    private void OnInstRenameKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            _vm?.CommitRenameInstanceCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            _vm?.CancelRenameInstanceCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void OnInstallNameVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is true && sender is System.Windows.Controls.TextBox tb)
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                tb.Focus();
+                tb.SelectAll();
+            });
+        }
+    }
+
+    private void OnInstallNameLostFocus(object sender, KeyboardFocusChangedEventArgs e) =>
+        _vm?.CommitEditInstallNameCommand.Execute(null);
+
+    private void OnInstallNameKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            _vm?.CommitEditInstallNameCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            _vm?.CancelEditInstallNameCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
     private void OnInstConfigBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
         _vm?.CloseInstanceConfigCommand.Execute(null);
 
@@ -573,7 +998,37 @@ public partial class MainWindow : Window
         // 对话框开着时不动 —— 它有自己的 Esc（取消），这里抢了反而把确认流程打断。
         if (e.Key == Key.Escape && _vm is { IsDialogOpen: false } vm)
         {
-            if (vm.IsIconPickerOpen || vm.IsInstJavaChooserOpen)
+            if (vm.IsInstallIconPickerOpen)
+            {
+                vm.IsInstallIconPickerOpen = false;
+                e.Handled = true;
+            }
+            else if (vm.IsModDetailOpen)
+            {
+                vm.IsModDetailOpen = false;
+                e.Handled = true;
+            }
+            else if (vm.HasSelectedMods && vm.CurrentPage == "instance_manage" && vm.ConfigTab == "模组")
+            {
+                vm.ClearModSelectionCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsRenamingInstance)
+            {
+                vm.CancelRenameInstanceCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsEditingInstallName)
+            {
+                vm.CancelEditInstallNameCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsInstallSheetOpen)
+            {
+                vm.CloseInstallSheetCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsIconPickerOpen || vm.IsInstJavaChooserOpen)
             {
                 vm.IsIconPickerOpen = false;
                 vm.IsInstJavaChooserOpen = false;

@@ -34,6 +34,12 @@ public sealed class Launcher
     public GameSession? RunningSession { get; private set; }
     public bool IsGameRunning => RunningSession is { HasExited: false };
 
+    /// <summary>
+    /// 主屏大小，给游戏窗口的默认值封顶用（见 <c>GameWindowSize</c>）。问屏幕得走界面层、还得在 UI 线程上问，
+    /// 所以由 VM 在每次启动前读好写进来；<c>null</c> ＝ 读不到，不封顶。
+    /// </summary>
+    public ScreenSize? PrimaryScreen { get; set; }
+
     public string Version { get; } =
         Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) is { } v ? v : "1.0.0";
 
@@ -163,6 +169,9 @@ public sealed class Launcher
         return true;
     }
 
+    /// <summary>当前已解析的下载源（未探测时为 null）。</summary>
+    public IDownloadSource? CachedSource => _source;
+
     /// <summary>"自动" resolves by timing both sources; explicit choices skip the probe.</summary>
     public async Task<IDownloadSource> ResolveSourceAsync(CancellationToken ct = default)
     {
@@ -250,7 +259,7 @@ public sealed class Launcher
         }
 
         var source = await ResolveSourceAsync(ct).ConfigureAwait(false);
-        var launcher = new GameLauncher(Settings, Instances, source, Version);
+        var launcher = new GameLauncher(Settings, Instances, source, Version) { PrimaryScreen = PrimaryScreen };
 
         var session = await launcher.LaunchAsync(instance, account, progress, ct).ConfigureAwait(false);
 

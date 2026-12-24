@@ -28,6 +28,9 @@ public partial class App : Application
             // （见 ViewModels/IBitmapDecoder.cs）。必须赶在构造 VM 之前定好 —— 构造里就会去解背景图。
             var vm = new MainWindowViewModel(new Services.AvaloniaBitmapDecoder());
 
+            // 游戏窗口的默认大小要按主屏封顶，而问屏幕只能在这边问。
+            vm.PrimaryScreenProvider = Services.PrimaryScreenProbe.Read;
+
             // The VM applies the saved theme before anyone subscribes, so seed it here.
             ApplyTheme(vm.IsDark);
             vm.ThemeChanged += ApplyTheme;
@@ -50,7 +53,7 @@ public partial class App : Application
     }
 
     private static void ApplyTheme(bool dark) =>
-        Current!.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
+        Current!.RequestedThemeVariant = ThemeVariant.Dark;
 
     /// <summary>
     /// The animation preference, resolved against the platform's own "reduce motion" switch.

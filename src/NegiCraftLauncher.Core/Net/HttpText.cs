@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Threading;
@@ -8,6 +9,15 @@ using System.Threading.Tasks;
 using NegiCraftLauncher.Core.Net;
 
 namespace NegiCraftLauncher.Core.Net;
+
+/// <summary>
+/// 服务器上次给的缓存验证头。下次原样带回去（<c>If-None-Match</c> / <c>If-Modified-Since</c>），
+/// 内容没变就只会拿回一个 304，不用重新下载和解析。
+/// </summary>
+public sealed record HttpValidators(string? ETag, string? LastModified);
+
+/// <summary>一次文本抓取的结果。<see cref="NotModified"/> 为 true 时 <see cref="Text"/> 是 <c>null</c>。</summary>
+public sealed record HttpTextResult(string? Text, HttpValidators Validators, bool NotModified);
 
 /// <summary>
 /// Small text fetches with mirror fallback. Separate from <see cref="Downloader"/> because these are
@@ -30,6 +40,62 @@ public static class HttpText
                     response.EnsureSuccessStatusCode();
                     var bytes = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
                     return Encoding.UTF8.GetString(bytes);
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    last = ex;
+                    if (attempt == 1) await Task.Delay(300, ct).ConfigureAwait(false);
+                }
+            }
+        }
+
+        throw new IOException($"无法获取 {urls[0]}" + (last is null ? "" : $"：{last.Message}"), last);
+    }
+
+    /// <summary>
+    /// 带验证头的抓取：带上 <paramref name="validators"/>（有的话），服务器认得就回 304。
+    /// 换了镜像也不碍事 —— 对方不认这个验证头就会照常给 200 和一份新内容。
+    /// 镜像回退与重试的节奏和 <see cref="FetchAsync"/> 一致。
+    /// </summary>
+    public static async Task<HttpTextResult> FetchConditionalAsync(HttpClient http, IReadOnlyList<string> urls,
+        HttpValidators? validators, CancellationToken ct = default)
+    {
+        Exception? last = null;
+        foreach (var url in urls)
+        {
+            for (var attempt = 1; attempt <= 2; attempt++)
+            {
+                ct.ThrowIfCancellationRequested();
+                try
+                {
+                    using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                    if (validators?.ETag is { } etag)
+                    {
+                        request.Headers.TryAddWithoutValidation("If-None-Match", etag);
+                    }
+                    if (validators?.LastModified is { } modified)
+                    {
+                        request.Headers.TryAddWithoutValidation("If-Modified-Since", modified);
+                    }
+
+                    using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct)
+                        .ConfigureAwait(false);
+                    if (response.StatusCode == HttpStatusCode.NotModified)
+                    {
+                        // 304 没有正文，也不会重发验证头：原来那份继续用。
+                        return new HttpTextResult(null, validators ?? new HttpValidators(null, null), NotModified: true);
+                    }
+
+                    response.EnsureSuccessStatusCode();
+                    var bytes = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+                    var next = new HttpValidators(
+                        response.Headers.ETag?.ToString(),
+                        response.Content.Headers.LastModified?.ToString("R"));
+                    return new HttpTextResult(Encoding.UTF8.GetString(bytes), next, NotModified: false);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {

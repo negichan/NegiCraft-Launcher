@@ -2,7 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!--
         NegiCraftLauncher design tokens (shadcn/ui "zinc", dark).
-        Values mirror design/mockup.html :root[data-theme="dark"].
+        与 WPF 侧 Tokens.xaml 逐值对齐。
     -->
     <Color x:Key="AppColor">#09090B</Color>
     <Color x:Key="CardColor">#111114</Color>
@@ -27,4 +27,103 @@
     <SolidColorBrush x:Key="PrimaryBrush" Color="{StaticResource PrimaryColor}" />
     <SolidColorBrush x:Key="PrimaryForegroundBrush" Color="{StaticResource PrimaryForegroundColor}" />
     <SolidColorBrush x:Key="MutedBrush" Color="{StaticResource MutedColor}" />
+
+    <SolidColorBrush x:Key="SubtleForegroundBrush" Color="#71717A" />
+    <SolidColorBrush x:Key="SecondaryForegroundBrush" Color="#D4D4D8" />
+    <SolidColorBrush x:Key="SettingsMutedBrush" Color="#A0A0A8" />
+    <SolidColorBrush x:Key="ActiveNavBrush" Color="#353539" />
+    <SolidColorBrush x:Key="SubPanelBrush" Color="#0C0C0E" />
+    <SolidColorBrush x:Key="ControlSurfaceBrush" Color="#18181B" />
+    <SolidColorBrush x:Key="PrimaryHoverBrush" Color="#E4E4E7" />
+    <SolidColorBrush x:Key="GlassSurfaceBrush" Color="#8C0E0E12" />
+    <SolidColorBrush x:Key="GlassBorderBrush" Color="#17FFFFFF" />
+    <SolidColorBrush x:Key="GlassHoverBrush" Color="#2E7F7F7F" />
+    <SolidColorBrush x:Key="InstSelectHoverBrush" Color="#297F7F7F" />
+    <SolidColorBrush x:Key="InstPopSurfaceBrush" Color="#CC101014" />
+    <SolidColorBrush x:Key="InstPopBorderBrush" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="InstPopRowHoverBrush" Color="#0FFFFFFF" />
+    <SolidColorBrush x:Key="InstPopRowSelectedBrush" Color="#1AFFFFFF" />
+    <SolidColorBrush x:Key="InstPopRowSelectedHoverBrush" Color="#21FFFFFF" />
+    <SolidColorBrush x:Key="InstPopSubtitleBrush" Color="#99FAFAFA" />
+    <SolidColorBrush x:Key="InstPopChevronBrush" Color="#B3FAFAFA" />
+    <SolidColorBrush x:Key="InstPopFooterBrush" Color="#BFFAFAFA" />
+    <SolidColorBrush x:Key="CurrentCardBorderBrush" Color="#24FFFFFF" />
+    <SolidColorBrush x:Key="CurrentCardBorderHoverBrush" Color="#3DFFFFFF" />
+    <!-- 全局 Tag 规范（实心饱和底色 + 纯白字、无描边；与 WPF Tokens.xaml 逐值对齐） -->
+    <SolidColorBrush x:Key="TagForegroundBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="TagVersionBgBrush" Color="#4BA845" />
+    <SolidColorBrush x:Key="TagLatestBgBrush" Color="#3B8EEB" />
+    <SolidColorBrush x:Key="TagForgeBgBrush" Color="#D98D2B" />
+    <SolidColorBrush x:Key="TagNeoForgeBgBrush" Color="#E05D54" />
+    <SolidColorBrush x:Key="TagFabricBgBrush" Color="#3B8EEB" />
+    <SolidColorBrush x:Key="TagFabricApiBgBrush" Color="#2563EB" />
+    <SolidColorBrush x:Key="TagQuiltBgBrush" Color="#8B5CF6" />
+    <SolidColorBrush x:Key="TagQslBgBrush" Color="#9333EA" />
+    <SolidColorBrush x:Key="TagOptiFineBgBrush" Color="#D9534F" />
+    <SolidColorBrush x:Key="TagSnapshotBgBrush" Color="#D98D2B" />
+    <SolidColorBrush x:Key="TagAprilBgBrush" Color="#EC4899" />
+    <SolidColorBrush x:Key="TagNeutralBgBrush" Color="#6C717A" />
+    <SolidColorBrush x:Key="FloatingCardBrush" Color="#E6111114" />
+    <SolidColorBrush x:Key="TuningCardBrush" Color="#F2111114" />
+    <SolidColorBrush x:Key="ModalScrimBrush" Color="#A6000000" />
+    <SolidColorBrush x:Key="DangerSurfaceBrush" Color="#3F1218" />
+    <SolidColorBrush x:Key="DangerBorderHoverBrush" Color="#5B1A22" />
+    <SolidColorBrush x:Key="DangerTextBrush" Color="#F87171" />
+
+    <!-- 实例页同源壁纸混色材质与柔和 Tag Token（与 WPF Tokens.xaml 对齐：24% 混色 / 84% 不透明度） -->
+    <SolidColorBrush x:Key="InstCardBaseBrush" Color="#D60D1114" />
+    <SolidColorBrush x:Key="InstCardSelectedBrush" Color="#D62A2E30" />
+    <SolidColorBrush x:Key="InstCardNewBrush" Color="#730D1114" />
+    <SolidColorBrush x:Key="InstCardHoverTintBrush" Color="#E01C1F22" />
+    <SolidColorBrush x:Key="InstSurfaceBorderBrush" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="InstCardSelectedBorderBrush" Color="#2EFFFFFF" />
+    <SolidColorBrush x:Key="InstViewActiveBrush" Color="#29FFFFFF" />
+    <SolidColorBrush x:Key="InstCurrentPillBgBrush" Color="#24FFFFFF" />
+    <SolidColorBrush x:Key="InstPopGlassBrush" Color="#DB101618" />
+
+    <!-- 下载页 / 实例页共用 Panel、Control、玻璃文本、安静徽标与侧栏 Token -->
+    <SolidColorBrush x:Key="SidebarBgBrush" Color="#B30D1114" />
+    <SolidColorBrush x:Key="ControlBgBrush" Color="#940E1214" />
+    <SolidColorBrush x:Key="ControlHoverBgBrush" Color="#A31E2224" />
+    <SolidColorBrush x:Key="ControlActiveBgBrush" Color="#AD272B2D" />
+    <SolidColorBrush x:Key="ControlBorderBrush" Color="#1FFFFFFF" />
+    <SolidColorBrush x:Key="ControlBorderHoverBrush" Color="#38FFFFFF" />
+    <SolidColorBrush x:Key="ControlBorderActiveBrush" Color="#47FFFFFF" />
+    <SolidColorBrush x:Key="GlassTextPrimaryBrush" Color="#F2FFFFFF" />
+    <SolidColorBrush x:Key="GlassTextSecondaryBrush" Color="#A6FFFFFF" />
+    <SolidColorBrush x:Key="GlassRowHoverBrush" Color="#0DFFFFFF" />
+    <SolidColorBrush x:Key="GlassRowDividerBrush" Color="#0DFFFFFF" />
+    <SolidColorBrush x:Key="GlassIconTileBrush" Color="#0FFFFFFF" />
+    <SolidColorBrush x:Key="GlassSegActiveBrush" Color="#29FFFFFF" />
+    <SolidColorBrush x:Key="GlassRailSelectedBrush" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="QuietTagBgBrush" Color="#24FFFFFF" />
+    <SolidColorBrush x:Key="QuietTagFgBrush" Color="#D9FFFFFF" />
+    <SolidColorBrush x:Key="DlTagOldBgBrush" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="DlTagOldFgBrush" Color="#B8FFFFFF" />
+    <SolidColorBrush x:Key="DlTagAprilBgBrush" Color="#2EEC4899" />
+    <SolidColorBrush x:Key="DlTagAprilFgBrush" Color="#F9A8D4" />
+
+    <SolidColorBrush x:Key="InstTagVersionBgBrush" Color="#2E4CAF50" />
+    <SolidColorBrush x:Key="InstTagVersionFgBrush" Color="#8FD9A0" />
+    <SolidColorBrush x:Key="InstTagForgeBgBrush" Color="#2EE08A2E" />
+    <SolidColorBrush x:Key="InstTagForgeFgBrush" Color="#F0B36A" />
+    <SolidColorBrush x:Key="InstTagNeoForgeBgBrush" Color="#2EE05D54" />
+    <SolidColorBrush x:Key="InstTagNeoForgeFgBrush" Color="#F59891" />
+    <SolidColorBrush x:Key="InstTagFabricBgBrush" Color="#2E3B8EEB" />
+    <SolidColorBrush x:Key="InstTagFabricFgBrush" Color="#8CC2F8" />
+    <SolidColorBrush x:Key="InstTagQuiltBgBrush" Color="#2E8B5CF6" />
+    <SolidColorBrush x:Key="InstTagQuiltFgBrush" Color="#C0A6FA" />
+    <SolidColorBrush x:Key="InstTagOptiFineBgBrush" Color="#2ED9534F" />
+    <SolidColorBrush x:Key="InstTagOptiFineFgBrush" Color="#F49D9A" />
+    <SolidColorBrush x:Key="InstTagNeutralBgBrush" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="InstTagNeutralFgBrush" Color="#BFFFFFFF" />
+    <SolidColorBrush x:Key="InstTagModsBgBrush" Color="#2960A5FA" />
+    <SolidColorBrush x:Key="InstTagModsFgBrush" Color="#9BC8FB" />
+
+    <SolidColorBrush x:Key="InstNameBrush" Color="#E0FAFAFA" />
+    <SolidColorBrush x:Key="InstCurrentNameBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="InstCurrentMutedBrush" Color="#B3FAFAFA" />
+    <SolidColorBrush x:Key="InstCurrentPlayBgBrush" Color="#FAFAFA" />
+    <SolidColorBrush x:Key="InstCurrentPlayHoverBgBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="InstCurrentPlayFgBrush" Color="#18181B" />
 </ResourceDictionary>

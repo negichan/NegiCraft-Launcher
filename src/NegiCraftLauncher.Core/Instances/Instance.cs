@@ -22,10 +22,21 @@ public sealed class Instance
     public bool Isolated { get; set; } = true;
 
     /// <summary>
-    ///     实例目录下 <c>icon.png</c> 的路径；<b>不落盘</b>，每次 <c>Load()</c> 按盘上有没有这个
-    ///     文件重算（见 <c>InstanceManager.AttachIconPath</c>）。
+    ///     盘上拿来当图标的那个文件：实例目录下的 <c>icon.png</c>（我们和 HMCL 的约定），没有才是
+    ///     PCL 存的 <c>PCL\Logo.png</c>。<b>不落盘</b>，每次 <c>Load()</c> 按盘上的情况重算
+    ///     （见 <c>InstanceManager.AttachIconPath</c>）。
     /// </summary>
     public string? IconPath { get; set; }
+
+    /// <summary>
+    ///     用户对 PCL 存的图标点过「恢复默认」时，记下那个文件当时的指纹
+    ///     （<c>InstanceManager.IconStamp</c>：长度 + 修改时间）。
+    ///
+    ///     <para>为什么要记：<c>icon.png</c> 恢复默认就是删掉，文件没了状态就干净了；
+    ///     <c>PCL\Logo.png</c> 不是我们的文件，删不得（PCL 那边跟着丢图标），只能在自己这边
+    ///     记一笔「这一份不要了」。之后 PCL 换了图，指纹对不上，新图标自然重新出现。</para>
+    /// </summary>
+    public string? DismissedIcon { get; set; }
 
     /// <summary>
     ///     用户从预设里挑的那个图标，两种写法：
@@ -56,6 +67,21 @@ public sealed class Instance
     ///     碎片，代价是启动就占住那么多物理内存，这该由用户决定而不是顺手替他开。
     /// </summary>
     public bool PreallocateMemory { get; set; }
+
+    /// <summary>
+    ///     实例自己定的游戏窗口大小，启动时变成 <c>--width</c> / <c>--height</c>。
+    ///     <c>null</c> ＝ 没设，按当前显示器分辨率的 2/3 取默认窗口大小（见 <c>GameWindowSize</c>）。
+    /// </summary>
+    public int? WindowWidth { get; set; }
+    public int? WindowHeight { get; set; }
+
+    /// <summary>
+    ///     启动器有没有按系统语言给这个实例定过语言（见 <c>GameLauncher.SeedLanguage</c>）。
+    ///
+    ///     <para><c>options.txt</c> 里的 <c>lang:en_us</c> 有两种来历：游戏第一次启动时自己写的默认值，
+    ///     和用户在游戏里选的英语 —— 文件上分不出来，只有这里知道启动器插没插过手。</para>
+    /// </summary>
+    public bool LanguageSeeded { get; set; }
 
     /// <summary>
     ///     mods/ 里现在有几个模组，只给卡片的「N 模组」标签用。

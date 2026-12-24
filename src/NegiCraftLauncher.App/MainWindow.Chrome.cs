@@ -58,11 +58,13 @@ public partial class MainWindow
 
     private void SyncToneSampling()
     {
-        if (_bgToneTimer is null) return;
-        if (CanSampleTone && _vm?.IsVideoBackground == true)
-            _bgToneTimer.Start();
-        else
-            _bgToneTimer.Stop();
+        if (_vm?.IsVideoBackground == true)
+        {
+            // Video uses a fixed contrast backing instead of synchronous GPU readback.
+            SetWindowButtonTone(false);
+            _bgToneDirty = false;
+            return;
+        }
         QueueWindowButtonTone();
     }
 
@@ -79,6 +81,12 @@ public partial class MainWindow
 
     private void UpdateWindowButtonTone()
     {
+        if (_vm?.IsVideoBackground == true)
+        {
+            SetWindowButtonTone(false);
+            _bgToneDirty = false;
+            return;
+        }
         // 窗口收进了托盘、或者还没量出尺寸 ⇒ 一律按深色算。背景现在每页都在，
         // 所以这里不再问"在不在首页"。
         if (!IsVisible || BgRoot.ActualWidth < 1)
@@ -581,6 +589,41 @@ public partial class MainWindow
         return $"hit by={(on.Any() ? string.Join(",", on) : "none")} ht={ResizeHitCode(point)}";
     }
 
+    /// <summary>
+    /// 调试桥的 <c>hover</c>：把指针"移"到窗口内某个点（DIP，<c>hover 640,517</c>；<c>hover leave</c> 挪到左上角）。
+    /// 物理光标一动不动，别的窗口也收不到任何东西；悬停态的截图全靠它。
+    ///
+    /// <para><b>做法是反射调 <c>MouseDevice.ChangeMouseOver</c></b>。两条正路都走不通：投 <c>WM_MOUSEMOVE</c>
+    /// 会被 WPF 直接丢弃（实测投完 <c>Mouse.GetPosition</c> 不变 —— 光标不在这扇窗口上时它不认这条消息）；
+    /// 想学 <c>HwndMouseInputProvider</c> 那样喂一份原始鼠标报告，<c>RawMouseInputReport</c> 在 .NET 里是
+    /// internal。<c>ChangeMouseOver</c> 就是命中测试之后改"指针底下是谁"的那一步，IsMouseOver 和
+    /// MouseEnter / MouseLeave 都由它发。internal 成员，名字对不上就回 ERR，不影响别的动词。</para>
+    /// </summary>
+    public string HoverDebug(string arg)
+    {
+        var local = new Point(1, 1);
+        if (arg != "leave")
+        {
+            var bits = arg.Split(',', StringSplitOptions.RemoveEmptyEntries);
+            if (bits.Length < 2 ||
+                !double.TryParse(bits[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var x) ||
+                !double.TryParse(bits[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var y))
+            {
+                return "ERR usage: hover <x>,<y> | hover leave";
+            }
+
+            local = new Point(x, y);
+        }
+
+        var changeMouseOver = typeof(MouseDevice).GetMethod("ChangeMouseOver",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        if (changeMouseOver is null) return "ERR MouseDevice.ChangeMouseOver not found";
+
+        var hit = InputHitTest(local);
+        changeMouseOver.Invoke(InputManager.Current.PrimaryMouseDevice, [hit, Environment.TickCount]);
+        return $"OK over={hit?.GetType().Name ?? "null"}";
+    }
+
     /// <summary>元素在窗口 DIP 坐标系里的矩形。<c>TranslatePoint</c> 是带上 RenderTransform 的，
     /// 所以浮层开着时读到的是它真正停住的位置（Pop.Pin 那次平移也算在内）。</summary>
     private Rect WindowRect(FrameworkElement? element)
@@ -598,9 +641,9 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// 拖动这一段的"每帧重画"按住不动：视频来一帧 ⇒ 压在它上面的两层 BlurEffect 跟着跑
-    /// ⇒ 分层窗口整面重呈现。所以掐三个源头——播放器、亮度采样（它自己会用 VisualBrush
-    /// 把整棵 BgRoot 再渲染一遍）、音量悬停轮询（这时鼠标被 DragMove 捕获，问不出东西）。
+    /// 拖动这一段的"每帧重画"按住不动：视频来一帧 ⇒ 压在它上面的 BlurEffect 跟着跑
+    /// ⇒ 分层窗口整面重呈现。所以掐两个源头——播放器、音量悬停轮询（这时鼠标被 DragMove
+    /// 捕获，问不出东西）。
     ///
     /// <para>拆成两个方法是为了让调试桥能走**同一对调用**：脚本不能真去按鼠标拖窗口，
     /// 而"暂停中那一帧还在不在屏上"恰恰只有看图能判。</para>
@@ -609,7 +652,6 @@ public partial class MainWindow
     {
         _dragPerfHold = true;
         _videoBackground.FreezeForDrag();
-        _bgToneTimer.Stop();
         HoverReveal.SetSuspended(VolumePanel, true);
 
         // 拖动中别去更新头的朝向：窗口的可视变换在移动过程中是旧的，而光标位置是新的，
@@ -619,9 +661,7 @@ public partial class MainWindow
 
     /// <summary>
     /// 松手恢复。刻意不在这里同步补采一次亮度：整段拖动里上屏的一直是同一帧，
-    /// 图标色不可能变；而补采要用 <c>VisualBrush</c> 把整棵 <c>BgRoot</c>（含视频）
-    /// 离屏再渲染一遍 —— 在松手那一刻做一次视频面的重新获取，正是"背景黑一下"的现场。
-    /// 600ms 的轮询本来就会跟上，晚一拍没有任何代价。
+    /// 图标色不可能变；静态背景的采样走 <see cref="SyncToneSampling" /> 自己跟上。
     /// </summary>
     public void EndDragPerfHold()
     {

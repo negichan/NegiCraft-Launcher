@@ -30,6 +30,25 @@ Run just these checks without opening test windows:
 dotnet run --project tests/WindowsRegression -c Release -- --pet-texture-only
 ```
 
+Instance icon checks cover which on-disk file counts as the icon (`icon.png`, the HMCL
+convention, first; then PCL's `PCL\Logo.png`), that resetting an icon never deletes PCL's
+file, and that a PCL logo replaced after a reset shows up again. Run just these without
+opening test windows:
+
+```powershell
+dotnet run --project tests/WindowsRegression -c Release -- --icons-only
+```
+
+Loader-catalog checks drive `LoaderCatalog` through a fake HTTP handler (no network, sandboxed
+cache folder): the first refresh fetches every endpoint once and writes one cache file per loader
+kind, later refreshes send only conditional requests and get 304s, a restart restores the catalog
+from disk without any request, an upstream change is picked up, and an outage keeps the stale data
+while reporting "not ready" instead of "no builds". Run just these:
+
+```powershell
+dotnet run --project tests/WindowsRegression -c Release -- --catalog-only
+```
+
 The movement checks are not keyboard-to-display latency measurements. Check fast real A/D + Space input, animated popover clicks, and multi-monitor DPI transitions before merging the performance PR.
 
 Button checks use the real theme template and assert a stable hit area, continuous
