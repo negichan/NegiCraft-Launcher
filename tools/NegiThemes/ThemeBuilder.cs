@@ -366,6 +366,7 @@ internal abstract class ThemeBuilder(CompileSession session, string wpfTargetTyp
     protected virtual string? MapTriggerState(string property, string value) => (property, value) switch
     {
         ("IsMouseOver", "True") => ":pointerover",
+        ("IsDragging", "True") => ":pressed",
         ("IsPressed", "True") => ":pressed",
         ("IsEnabled", "False") => ":disabled",
         ("IsKeyboardFocusWithin", "True") => ":focus",
