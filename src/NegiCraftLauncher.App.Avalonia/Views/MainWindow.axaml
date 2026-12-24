@@ -2682,62 +2682,52 @@
             <Panel ZIndex="72" IsVisible="{Binding IsPackImportOpen}">
                 <Border Background="{DynamicResource ModalScrimBrush}" PointerPressed="OnPackBackdropPointerPressed"/>
 
-                <Border HorizontalAlignment="Center" VerticalAlignment="Center" Width="480"
-                        Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
-                        CornerRadius="16" Padding="24,18"
+                <Border HorizontalAlignment="Center" VerticalAlignment="Center" Width="420"
+                        Background="{DynamicResource InstPopGlassBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}" BorderThickness="1"
+                        CornerRadius="18" Padding="22,20"
                         BoxShadow="0 30 80 -20 #EE000000"
                         Classes="Popover"
                         pop:Pop.Anchor="Center"
                         pop:Pop.IsOpen="{Binding IsPackImportOpen}"
                         Classes.Open="{Binding IsPackImportOpen}">
                     <StackPanel Spacing="14">
-                        <Grid ColumnDefinitions="Auto * Auto">
-                            <materialIcons:MaterialIcon Grid.Column="0" Kind="PackageVariantClosed" Width="22" Height="22"
-                                                        Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                <TextBlock Text="导入整合包" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}"/>
-                                <TextBlock Text="支持 Modrinth、CurseForge 与 MultiMC / Prism 整合包"
-                                           FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}" TextWrapping="Wrap"/>
-                            </StackPanel>
-                            <Button Grid.Column="2" Classes="WinCtrl" Width="26" Height="26" CornerRadius="7"
-                                    VerticalAlignment="Top"
+                        <Grid ColumnDefinitions="* Auto">
+                            <TextBlock Grid.Column="0" Text="导入整合包" FontSize="16" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource GlassTextPrimaryBrush}" VerticalAlignment="Center"/>
+                            <Button Grid.Column="1" Classes="WinCtrl" Width="26" Height="26" CornerRadius="7"
+                                    VerticalAlignment="Center"
                                     Command="{Binding ClosePackImportCommand}" ToolTip.Tip="关闭">
                                 <materialIcons:MaterialIcon Kind="Close" Width="14" Height="14"/>
                             </Button>
                         </Grid>
 
-                        <!-- 拖拽区：点它和把文件拖进窗口是同一件事（都走 OfferPackFile）。
-                             选了文件之后这一格就改成念文件名，省得用户不确定到底选中了什么。
-                             ⚠️ 点击用的是 PointerReleased —— WPF 那条是 MouseLeftButtonUp，
-                             Avalonia 里 Panel 没有 Click，语义上就是同一个"松手即触发"。 -->
-                        <Panel Classes="DropZone" Height="104" Background="Transparent" Cursor="Hand"
+                        <Panel Classes="DropZone" Height="96" Background="Transparent" Cursor="Hand"
                                PointerReleased="OnPickPackFileClick">
-                            <Rectangle Classes="DropRing" RadiusX="12" RadiusY="12" StrokeThickness="2"
+                            <Rectangle Classes="DropRing" RadiusX="12" RadiusY="12" StrokeThickness="1.5"
                                        StrokeDashArray="5,4" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
-                            <StackPanel Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <materialIcons:MaterialIcon Kind="PackageVariantClosed" Width="26" Height="26"
-                                                            Foreground="{DynamicResource MutedForegroundBrush}" HorizontalAlignment="Center"/>
+                            <StackPanel Spacing="5" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16,0">
+                                <materialIcons:MaterialIcon Kind="PackageVariantClosed" Width="22" Height="22"
+                                                            Foreground="{DynamicResource GlassTextSecondaryBrush}" HorizontalAlignment="Center"/>
                                 <TextBlock Text="{Binding PackDropTitle}"
-                                           FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}"
-                                           HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="380"/>
-                                <TextBlock Text="支持 .mrpack / .zip" FontSize="12"
-                                           Foreground="{DynamicResource SubtleForegroundBrush}" HorizontalAlignment="Center"/>
+                                           FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource GlassTextPrimaryBrush}"
+                                           HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="340"/>
+                                <TextBlock Text=".mrpack · .zip" FontSize="11.5"
+                                           Foreground="{DynamicResource GlassTextSecondaryBrush}" HorizontalAlignment="Center"/>
                             </StackPanel>
                         </Panel>
 
                         <StackPanel Spacing="6">
-                            <TextBlock Text="安装到" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
-                            <!-- 目录不多，一排 chip 比下拉少一层弹窗；只有一个目录时也照样摆，看得见落到哪。 -->
-                            <ItemsControl ItemsSource="{Binding Folders}">
+                            <TextBlock Text="安装到" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource GlassTextSecondaryBrush}"/>
+                            <ItemsControl ItemsSource="{Binding Folders}" Margin="0,0,-6,-6">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
-                                        <StackPanel Orientation="Horizontal" Spacing="4"/>
+                                        <WrapPanel Orientation="Horizontal"/>
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="models:GameFolderModel">
                                         <Button Classes="PickChip" Content="{Binding Name}"
-                                                MaxWidth="180"
+                                                MaxWidth="180" Margin="0,0,6,6"
                                                 Classes.On="{Binding IsPackTarget}"
                                                 ToolTip.Tip="{Binding Path}"
                                                 Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectPackTargetFolderCommand}"
@@ -2748,24 +2738,26 @@
                         </StackPanel>
 
                         <StackPanel Spacing="6">
-                            <TextBlock Text="实例名称" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
-                            <TextBox CornerRadius="8" Background="{DynamicResource AccentBrush}" BorderBrush="{DynamicResource BorderLineBrush}"
-                                     PlaceholderText="留空则使用压缩包名称" Text="{Binding PackInstanceName, Mode=TwoWay}"/>
+                            <TextBlock Text="名称" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource GlassTextSecondaryBrush}"/>
+                            <TextBox Height="34" CornerRadius="9"
+                                     Background="{DynamicResource ControlBgBrush}" BorderBrush="{DynamicResource ControlBorderBrush}"
+                                     Foreground="{DynamicResource GlassTextPrimaryBrush}"
+                                     PlaceholderText="默认使用包名" Text="{Binding PackInstanceName, Mode=TwoWay}"/>
                         </StackPanel>
 
                         <StackPanel Spacing="6" IsVisible="{Binding IsPackImportBusy}">
                             <Grid ColumnDefinitions="* Auto">
-                                <TextBlock Grid.Column="0" Text="{Binding PackStageText}" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}"/>
-                                <TextBlock Grid.Column="1" Text="{Binding PackProgressText}" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}"/>
+                                <TextBlock Grid.Column="0" Text="{Binding PackStageText}" FontSize="12" Foreground="{DynamicResource GlassTextSecondaryBrush}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding PackProgressText}" FontSize="12" Foreground="{DynamicResource GlassTextSecondaryBrush}"/>
                             </Grid>
                             <ProgressBar Value="{Binding PackProgressValue}" Maximum="100" Height="4"
-                                         CornerRadius="2" Foreground="{DynamicResource ForegroundBrush}" Background="#407f7f7f"/>
+                                         CornerRadius="2" Foreground="{DynamicResource PrimaryBrush}" Background="{DynamicResource GlassSegActiveBrush}"/>
                         </StackPanel>
 
-                        <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,4,0,0">
-                            <Button Classes="BtnSm BtnOutline" Content="取消"
+                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,2,0,0">
+                            <Button Classes="BtnSm BtnOutline" Height="34" Padding="14,0" CornerRadius="9" Content="取消"
                                     Command="{Binding ClosePackImportCommand}"/>
-                            <Button Classes="BtnSm BtnPrimary" Content="开始导入"
+                            <Button Classes="BtnSm BtnPrimary" Height="34" Padding="18,0" CornerRadius="9" Content="导入"
                                     IsEnabled="{Binding CanStartPackImport}"
                                     Command="{Binding StartPackImportCommand}"/>
                         </StackPanel>
