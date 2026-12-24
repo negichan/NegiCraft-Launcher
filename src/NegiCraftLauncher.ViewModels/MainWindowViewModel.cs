@@ -791,7 +791,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
         CustomBackgroundPath = Path.GetFullPath(path);
 
-        // Keep the settings page in place; the framing overlay also works here.
+        // 切回首页预览取景，再打开调节窗。
+        CurrentPage = "home";
         IsBgTuningOpen = true;
     }
 
@@ -830,6 +831,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         VideoBackgroundPath = Path.GetFullPath(path);
 
+        CurrentPage = "home";
         IsBgTuningOpen = true;
     }
 
@@ -893,6 +895,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void OpenBgTuning()
     {
+        CurrentPage = "home";
         IsBgTuningOpen = true;
     }
 
@@ -3908,6 +3911,9 @@ public partial class MainWindowViewModel : ViewModelBase
     private bool _isLaunching;
 
     [ObservableProperty]
+    private bool _isWaitingForWindow;
+
+    [ObservableProperty]
     private bool _isGameRunning;
 
     [ObservableProperty]
@@ -3960,6 +3966,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         IsLaunching = true;
+        IsWaitingForWindow = false;
         CurrentPage = "home";
         LaunchProgress = 0;
         LaunchPctText = "0%";
@@ -3976,6 +3983,39 @@ public partial class MainWindowViewModel : ViewModelBase
 
             var session = await _launcher.LaunchAsync(instance.Source, account.Source, TrackLaunch(task));
 
+            IsWaitingForWindow = true;
+            LaunchStepText = "等待游戏窗口出现…";
+            LaunchProgress = 100;
+            LaunchPctText = "";
+            LaunchBtnText = "等待窗口";
+            task.Status = "等待游戏窗口出现";
+            task.Progress = 100;
+            task.PercentText = "";
+
+            var windowAppeared = await session.WaitForWindowAsync(TimeSpan.FromMinutes(5));
+            IsWaitingForWindow = false;
+
+            if (!windowAppeared && session.HasExited)
+            {
+                IsLaunching = false;
+                IsGameRunning = false;
+
+                var crashedCode = await session.WaitForExitAsync();
+                var diagnosis = session.Diagnose();
+                if (crashedCode != 0)
+                {
+                    FailTask(task, new LaunchException(diagnosis ?? $"游戏异常退出（{crashedCode}）"));
+                    ShowBanner(diagnosis is null
+                        ? $"游戏异常退出（{crashedCode}）"
+                        : $"游戏异常退出（{crashedCode}）：{diagnosis}");
+                }
+                else
+                {
+                    FinishTask(task, "已退出");
+                }
+                return;
+            }
+
             FinishTask(task, "已启动");
             IsLaunching = false;
             IsGameRunning = true;
@@ -3987,9 +4027,9 @@ public partial class MainWindowViewModel : ViewModelBase
             }
 
             var exitCode = await session.WaitForExitAsync();
-            if (exitCode != 0 && session.Diagnose() is { } diagnosis)
+            if (exitCode != 0 && session.Diagnose() is { } exitDiagnosis)
             {
-                ShowBanner($"游戏异常退出（{exitCode}）：{diagnosis}");
+                ShowBanner($"游戏异常退出（{exitCode}）：{exitDiagnosis}");
             }
         }
         catch (Exception ex)
@@ -3999,6 +4039,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         finally
         {
+            IsWaitingForWindow = false;
             IsLaunching = false;
             IsGameRunning = _launcher.IsGameRunning;
             LaunchBtnText = IsGameRunning ? "游戏运行中" : "启动游戏";
@@ -4236,8 +4277,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private static readonly LoaderDescriptor[] LoaderDescriptors =
     {
-        new("forge", "Forge", "Forge", new[] { "neoforge", "optifine", "fabric", "fabricapi", "quilt", "qsl" } is var _
-            ? new[] { "neoforge", "fabric", "fabricapi", "quilt", "qsl" } : Array.Empty<string>()),
+        new("forge", "Forge", "Forge", new[] { "neoforge", "fabric", "fabricapi", "quilt", "qsl" }),
         new("neoforge", "NeoForge", "NeoForge", new[] { "forge", "optifine", "fabric", "fabricapi", "quilt", "qsl" }),
         new("optifine", "OptiFine", "OptiFine", new[] { "neoforge", "fabric", "fabricapi", "quilt", "qsl" }),
         new("fabric", "Fabric", "Fabric", new[] { "forge", "neoforge", "optifine", "quilt", "qsl" }),
@@ -4292,7 +4332,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     /// <summary>目录都拿到了、却一个加载器都列不出来 —— 这才是「这个版本没有加载器」。目录还没到的不算。</summary>
     public bool HasNoAvailableLoaders =>
-        !IsInstallCatalogLoading && _loadingLoaderKinds.Count == 0 && InstallLoaders.Count <= 1;
+        !IsInstallCatalogLoading && _loadingLoaderKinds.Count == 0 && _failedLoaderKinds.Count == 0 && InstallLoaders.Count <= 1;
 
     /// <summary>
     /// 一个加载器都列不出来，是因为目录压根没拿到（没网、超时），不是这个版本不支持 ——
@@ -4301,14 +4341,36 @@ public partial class MainWindowViewModel : ViewModelBase
     public bool HasInstallCatalogFailure =>
         _loadingLoaderKinds.Count == 0 && _failedLoaderKinds.Count > 0 && InstallLoaders.Count <= 1;
 
+    /// <summary>部分加载器拿到、部分加载器失败时给出一行轻提示与重试按钮，不吞错。</summary>
+    public bool HasPartialCatalogFailure =>
+        _loadingLoaderKinds.Count == 0 && _failedLoaderKinds.Count > 0 && InstallLoaders.Count > 1;
+
+    public string PartialCatalogFailureText
+    {
+        get
+        {
+            if (_failedLoaderKinds.Count == 0) return "";
+            var labels = LoaderDescriptors
+                .Where(d => _failedLoaderKinds.Contains(d.Kind) && PrimaryTileKindSet.Contains(d.Kind))
+                .Select(d => d.Label)
+                .ToArray();
+            return labels.Length > 0
+                ? $"未获取到 {string.Join(" / ", labels)}"
+                : "部分伴生组件列表未获取到";
+        }
+    }
+
     public bool HasInstallVersionRows => InstallVersionRows.Count > 0;
 
-    public bool CanConfirmInstall => true;
+    /// <summary>只要没有正在加载中的「已选中」加载器，就能立刻安装（不等待无关的慢端点）。</summary>
+    public bool CanConfirmInstall => _pendingSelectKinds.Count == 0;
 
     partial void OnIsInstallCatalogLoadingChanged(bool value)
     {
         OnPropertyChanged(nameof(HasNoAvailableLoaders));
         OnPropertyChanged(nameof(HasInstallCatalogFailure));
+        OnPropertyChanged(nameof(HasPartialCatalogFailure));
+        OnPropertyChanged(nameof(PartialCatalogFailureText));
         OnPropertyChanged(nameof(CanConfirmInstall));
     }
 
@@ -4316,7 +4378,11 @@ public partial class MainWindowViewModel : ViewModelBase
     private void RefreshInstallCatalogFlags()
     {
         IsInstallCatalogLoading = _loadingLoaderKinds.Count > 0;
+        OnPropertyChanged(nameof(HasNoAvailableLoaders));
         OnPropertyChanged(nameof(HasInstallCatalogFailure));
+        OnPropertyChanged(nameof(HasPartialCatalogFailure));
+        OnPropertyChanged(nameof(PartialCatalogFailureText));
+        OnPropertyChanged(nameof(CanConfirmInstall));
     }
 
     private GameVersionModel? _installTarget;
@@ -4412,6 +4478,8 @@ public partial class MainWindowViewModel : ViewModelBase
             }
 
             _loadingLoaderKinds.Add(desc.Kind);
+            // 预留该加载器的固定槽位（半透加载态），避免稍后返回时突然插入导致右侧磁贴集体右移。
+            if (PrimaryTileKindSet.Contains(desc.Kind)) InsertLoaderTile(desc.Kind, isLoading: true);
         }
 
         RefreshInstallCatalogFlags();
@@ -4438,20 +4506,88 @@ public partial class MainWindowViewModel : ViewModelBase
                 return;
             }
 
+            // 缓存可能已过期：丢到后台条件刷新（304 很快），不阻塞当前弹窗显示。
+            _ = LoaderCatalog.EnsureFreshAsync(source, NclHttp.Shared);
+
             var pendingKinds = _loadingLoaderKinds.ToArray();
             foreach (var kind in pendingKinds)
             {
-                _ = ResolveInstallLoaderKindAsync(kind, version.Id, source, sheetToken);
+                _ = ResolveInstallLoaderKindAsync(kind, version.Id, source, sheetToken, ignoreRetryCooldown: false);
             }
         }
         catch (OperationCanceledException)
         {
             // Sheet closed or switched to another version.
         }
+        catch (Exception)
+        {
+            if (sheetToken.IsCancellationRequested || !IsInstallSheetOpen || InstallVersionId != version.Id) return;
+            foreach (var kind in _loadingLoaderKinds)
+            {
+                _failedLoaderKinds.Add(kind);
+                RemoveLoadingPlaceholderTile(kind);
+            }
+            _loadingLoaderKinds.Clear();
+            RefreshInstallCatalogFlags();
+            RefreshInstallTilesState();
+        }
     }
 
-    /// <summary>按固定排位把磁贴插进去（见 <see cref="LoaderOrder"/>），不管它是开弹窗时就有、还是后补的。</summary>
-    private void InsertLoaderTile(string kind)
+    private void RemoveLoadingPlaceholderTile(string kind)
+    {
+        if (_availableLoaderBuilds.ContainsKey(kind)) return;
+        var tile = InstallLoaders.FirstOrDefault(t => t.Kind == kind);
+        if (tile is not null) InstallLoaders.Remove(tile);
+    }
+
+    [RelayCommand]
+    private async Task RetryInstallCatalogAsync()
+    {
+        if (!IsInstallSheetOpen || _installTarget is not { } version || _failedLoaderKinds.Count == 0) return;
+
+        var sheetToken = _loaderSheetCts?.Token ?? CancellationToken.None;
+        var retryKinds = _failedLoaderKinds.ToArray();
+        _failedLoaderKinds.Clear();
+        foreach (var kind in retryKinds)
+        {
+            _loadingLoaderKinds.Add(kind);
+            if (PrimaryTileKindSet.Contains(kind) && InstallLoaders.All(t => t.Kind != kind))
+            {
+                InsertLoaderTile(kind, isLoading: true);
+            }
+        }
+        RefreshInstallCatalogFlags();
+        RefreshInstallTilesState();
+
+        try
+        {
+            var source = await _launcher.ResolveSourceAsync(sheetToken);
+            if (sheetToken.IsCancellationRequested || !IsInstallSheetOpen || InstallVersionId != version.Id) return;
+
+            foreach (var kind in retryKinds)
+            {
+                _ = ResolveInstallLoaderKindAsync(kind, version.Id, source, sheetToken, ignoreRetryCooldown: true);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception)
+        {
+            if (sheetToken.IsCancellationRequested || !IsInstallSheetOpen || InstallVersionId != version.Id) return;
+            foreach (var kind in retryKinds)
+            {
+                _loadingLoaderKinds.Remove(kind);
+                _failedLoaderKinds.Add(kind);
+                RemoveLoadingPlaceholderTile(kind);
+            }
+            RefreshInstallCatalogFlags();
+            RefreshInstallTilesState();
+        }
+    }
+
+    /// <summary>按固定排位把磁贴插进去（见 <see cref="LoaderOrder"/>），不管它是开弹窗时就有、还是预留加载位。</summary>
+    private void InsertLoaderTile(string kind, bool isLoading = false)
     {
         var desc = LoaderDescriptorMap[kind];
         var order = LoaderOrder[kind];
@@ -4470,25 +4606,29 @@ public partial class MainWindowViewModel : ViewModelBase
             Icon = IconForLoaderKind(desc.Kind),
             IsSelected = false,
             IsEnabled = true,
-            IsLoading = false,
-            SubText = "不安装",
+            IsLoading = isLoading,
+            SubText = isLoading ? "加载中…" : "不安装",
         });
     }
 
     private async Task ResolveInstallLoaderKindAsync(
-        string kind, string versionId, IDownloadSource source, CancellationToken ct)
+        string kind, string versionId, IDownloadSource source, CancellationToken ct, bool ignoreRetryCooldown)
     {
+        var completed = false;
         try
         {
-            var entries = await LoaderCatalog.ListEntriesAsync(kind, versionId, source, NclHttp.Shared, ct);
+            var entries = await LoaderCatalog.ListEntriesAsync(
+                kind, versionId, source, NclHttp.Shared, ct, ignoreRetryCooldown);
             if (ct.IsCancellationRequested || !IsInstallSheetOpen || InstallVersionId != versionId)
             {
                 return;
             }
 
+            completed = true;
             _loadingLoaderKinds.Remove(kind);
             // 没拿到（没网 / 超时）不等于这个版本没有它：记下来，界面才不会说成「没有可用的加载器」。
-            if (!LoaderCatalog.IsKindReady(kind)) _failedLoaderKinds.Add(kind);
+            if (!LoaderCatalog.IsKindReadyForVersion(kind, versionId)) _failedLoaderKinds.Add(kind);
+            else _failedLoaderKinds.Remove(kind);
 
             if (!PrimaryTileKindSet.Contains(kind))
             {
@@ -4538,6 +4678,23 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             // Sheet closed or switched to another version.
         }
+        catch (Exception)
+        {
+            if (ct.IsCancellationRequested || !IsInstallSheetOpen || InstallVersionId != versionId) return;
+            _loadingLoaderKinds.Remove(kind);
+            _pendingSelectKinds.Remove(kind);
+            _failedLoaderKinds.Add(kind);
+            completed = true;
+            RefreshInstallCatalogFlags();
+        }
+        finally
+        {
+            if (!completed && !ct.IsCancellationRequested && IsInstallSheetOpen && InstallVersionId == versionId)
+            {
+                _loadingLoaderKinds.Remove(kind);
+                RefreshInstallCatalogFlags();
+            }
+        }
     }
 
     /// <summary>
@@ -4567,6 +4724,7 @@ public partial class MainWindowViewModel : ViewModelBase
             }
 
             _availableLoaderBuilds[desc.Kind] = entries;
+            if (_failedLoaderKinds.Remove(desc.Kind)) touched = true;
             if (entries.Count > 0 && PrimaryTileKindSet.Contains(desc.Kind) &&
                 InstallLoaders.All(t => t.Kind != desc.Kind))
             {
@@ -4575,6 +4733,7 @@ public partial class MainWindowViewModel : ViewModelBase
             }
         }
 
+        RefreshInstallCatalogFlags();
         if (touched || HasAnySelectedLoader) RefreshInstallStateAfterLoaderChange();
     }
 
@@ -4887,6 +5046,7 @@ public partial class MainWindowViewModel : ViewModelBase
         var anySelected = HasAnySelectedLoader;
         OnPropertyChanged(nameof(HasAnySelectedLoader));
         OnPropertyChanged(nameof(HasNoAvailableLoaders));
+        OnPropertyChanged(nameof(CanConfirmInstall));
 
         foreach (var tile in InstallLoaders)
         {
@@ -5008,7 +5168,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private async Task ConfirmInstallAsync()
     {
-        if (!IsInstallSheetOpen || _installTarget is not { } version || IsInstallCatalogLoading) return;
+        if (!IsInstallSheetOpen || _installTarget is not { } version || _pendingSelectKinds.Count > 0) return;
 
         var name = InstallName.Trim();
         if (name.Length == 0) name = ComputeAutoInstallName();
@@ -5307,6 +5467,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private IProgress<InstallProgress> TrackLaunch(DownloadTaskModel task) =>
         new CallbackProgress<InstallProgress>(p => AppDispatcher.Current.Post(() =>
         {
+            if (IsWaitingForWindow) return;
             Apply(task, p);
             LaunchStepText = p.Stage;
             LaunchProgress = Math.Clamp(p.Fraction * 100, 0, 100);
@@ -5856,6 +6017,18 @@ public partial class MainWindowViewModel : ViewModelBase
                     Icon = icon,
                     IsLatest = version.Id == manifest.Latest.Release,
                 });
+            }
+
+            // NeoForge 全量 XML 在无代理国内网络下常不可达，这里低并发预热各正式版的 BMCLAPI 列表，
+            // 让点开任意版本都直接秒出而不用点一次拉一次。
+            if (!LoaderCatalog.IsKindReady("neoforge"))
+            {
+                var neoTargets = _allGameVersions
+                    .Where(v => v.Kind == "release" &&
+                                LoaderCatalog.CouldSupportMinecraftVersion("neoforge", v.Id, v.ReleasedAt))
+                    .Select(v => v.Id)
+                    .ToArray();
+                _ = LoaderCatalog.PrewarmNeoForgeFromBmclapiAsync(neoTargets, NclHttp.Shared);
             }
         }
         catch (Exception ex)
