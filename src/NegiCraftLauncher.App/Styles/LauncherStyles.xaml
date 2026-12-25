@@ -897,49 +897,17 @@
         </Style.Triggers>
     </Style>
 
-    <!-- 侧栏底部账户头像按钮：默认安静边框，悬停或展开账户弹层时亮起外框 -->
-    <Style x:Key="AccountAvatarBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Width" Value="42" />
-        <Setter Property="Height" Value="42" />
-        <Setter Property="Padding" Value="0" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="#24FFFFFF" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="neg:Negi.CornerRadius" Value="12" />
-        <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="Focusable" Value="False" />
-        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-        <Setter Property="HorizontalAlignment" Value="Center" />
-        <Setter Property="HorizontalContentAlignment" Value="Center" />
-        <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Style.Triggers>
-            <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#14FFFFFF" />
-                <Setter Property="BorderBrush" Value="#52FFFFFF" />
-            </Trigger>
-            <Trigger Property="neg:Negi.On" Value="True">
-                <Setter Property="Background" Value="#1CFFFFFF" />
-                <Setter Property="BorderBrush" Value="#73FFFFFF" />
-            </Trigger>
-        </Style.Triggers>
-    </Style>
-
-    <!-- 账户弹层账户行：50 高、12 圆角、当前账户高亮底色 + 细描边 -->
-    <Style x:Key="AccPopRowStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Height" Value="52" />
-        <Setter Property="Padding" Value="8,0" />
-        <Setter Property="neg:Negi.CornerRadius" Value="12" />
+    <!-- 账户弹层整行卡片：选中高亮（底色 + 细亮边）落在整张卡上，删除按钮位置也在高亮范围内 -->
+    <Style x:Key="AccRowCardStyle" TargetType="{x:Type Border}">
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Margin" Value="0,1" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-        <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="HorizontalAlignment" Value="Stretch" />
-        <Setter Property="Cursor" Value="Hand" />
         <Style.Triggers>
             <DataTrigger Binding="{Binding IsCurrent}" Value="True">
                 <Setter Property="Background" Value="{DynamicResource InstPopRowSelectedBrush}" />
-                <Setter Property="BorderBrush" Value="#24FFFFFF" />
+                <Setter Property="BorderBrush" Value="#42FFFFFF" />
             </DataTrigger>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="Background" Value="{DynamicResource InstPopRowHoverBrush}" />
@@ -947,46 +915,72 @@
             <MultiDataTrigger>
                 <MultiDataTrigger.Conditions>
                     <Condition Binding="{Binding IsCurrent}" Value="True" />
-                    <Condition Binding="{Binding RelativeSource={RelativeSource Self}, Path=IsMouseOver}" Value="True" />
+                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
                 </MultiDataTrigger.Conditions>
                 <Setter Property="Background" Value="{DynamicResource InstPopRowSelectedHoverBrush}" />
-                <Setter Property="BorderBrush" Value="#36FFFFFF" />
+                <Setter Property="BorderBrush" Value="#5CFFFFFF" />
             </MultiDataTrigger>
         </Style.Triggers>
     </Style>
 
-    <!-- 账户弹层底部操作行 -->
-    <Style x:Key="AccPopActionRowStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Height" Value="42" />
-        <Setter Property="Padding" Value="8,0" />
-        <Setter Property="neg:Negi.CornerRadius" Value="12" />
+    <!-- 行内选择按钮：全透明，让外层卡片的高亮底透出来 -->
+    <Style x:Key="AccPopSelectBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="MinHeight" Value="52" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="Transparent" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 行内删除按钮：纯图标无背景，常驻可见；悬停图标转玫瑰色 -->
+    <Style x:Key="AccRowDeleteBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Margin" Value="0,0,8,0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="#A6FFFFFF" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Foreground" Value="#FDA4AF" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 账户弹层底部添加操作行：比账户行矮、字小一号，拉开层级 -->
+    <Style x:Key="AccPopActionStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Height" Value="36" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="neg:Negi.CornerRadius" Value="8" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="Background" Value="{DynamicResource InstPopRowHoverBrush}" />
-            </Trigger>
-        </Style.Triggers>
-    </Style>
-
-    <!-- 账户行内删除按钮：平时克制暗灰，悬停亮起玫瑰玻璃底与图标 -->
-    <Style x:Key="AccRowDeleteBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource IconBtnStyle}">
-        <Setter Property="Width" Value="28" />
-        <Setter Property="Height" Value="28" />
-        <Setter Property="neg:Negi.CornerRadius" Value="8" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Foreground" Value="#6BFFFFFF" />
-        <Style.Triggers>
-            <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#38F43F5E" />
-                <Setter Property="BorderBrush" Value="#61F43F5E" />
-                <Setter Property="Foreground" Value="#FDA4AF" />
             </Trigger>
         </Style.Triggers>
     </Style>
