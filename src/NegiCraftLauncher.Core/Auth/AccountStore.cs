@@ -46,10 +46,23 @@ public sealed class AccountStore
             }
         }
 
+        var needsUpgradeSave = false;
         if (doc is not null)
         {
             foreach (var account in doc.Accounts.Where(a => !string.IsNullOrWhiteSpace(a.Id)))
             {
+                if (account.Type is GameAccountType.Microsoft or GameAccountType.External)
+                {
+                    if ((!string.IsNullOrEmpty(account.AccessToken) && !TokenProtector.IsProtected(account.AccessToken)) ||
+                        (!string.IsNullOrEmpty(account.RefreshToken) && !TokenProtector.IsProtected(account.RefreshToken)))
+                    {
+                        needsUpgradeSave = OperatingSystem.IsWindows();
+                    }
+
+                    account.AccessToken = TokenProtector.Unprotect(account.AccessToken);
+                    account.RefreshToken = TokenProtector.Unprotect(account.RefreshToken);
+                }
+
                 _accounts.Add(account);
             }
 
@@ -60,13 +73,39 @@ public sealed class AccountStore
         {
             Current = _accounts.FirstOrDefault();
         }
+
+        if (needsUpgradeSave)
+        {
+            Save();
+        }
     }
 
     public void Save()
     {
-        var doc = new Document { Accounts = _accounts.ToList(), CurrentId = Current?.Id };
+        var serialised = _accounts.Select(ToPersistedCopy).ToList();
+        var doc = new Document { Accounts = serialised, CurrentId = Current?.Id };
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
         File.WriteAllText(_path, NclJson.Serialize(doc));
+    }
+
+    private static GameAccount ToPersistedCopy(GameAccount account)
+    {
+        if (account.Type is not (GameAccountType.Microsoft or GameAccountType.External)) return account;
+
+        return new GameAccount
+        {
+            Id = account.Id,
+            Name = account.Name,
+            Type = account.Type,
+            AccessToken = TokenProtector.Protect(account.AccessToken),
+            RefreshToken = TokenProtector.Protect(account.RefreshToken),
+            Xuid = account.Xuid,
+            ClientId = account.ClientId,
+            AuthServerUrl = account.AuthServerUrl,
+            ExpiresAt = account.ExpiresAt,
+            SkinUrl = account.SkinUrl,
+            IsSlimSkin = account.IsSlimSkin,
+        };
     }
 
     public GameAccount AddOffline(string playerName)

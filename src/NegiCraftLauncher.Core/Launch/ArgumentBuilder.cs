@@ -104,6 +104,18 @@ public static partial class ArgumentBuilder
         }
 
         result.AddRange(context.ExtraGameArguments.Select(a => Substitute(a, Placeholders(context))));
+
+        if (!string.IsNullOrWhiteSpace(context.QuickPlayMultiplayer))
+        {
+            result.Add("--quickPlayMultiplayer");
+            result.Add(context.QuickPlayMultiplayer.Trim());
+        }
+        else if (!string.IsNullOrWhiteSpace(context.QuickPlaySingleplayer))
+        {
+            result.Add("--quickPlaySingleplayer");
+            result.Add(context.QuickPlaySingleplayer.Trim());
+        }
+
         return result;
     }
 

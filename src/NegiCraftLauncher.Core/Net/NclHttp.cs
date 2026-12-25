@@ -8,9 +8,63 @@ namespace NegiCraftLauncher.Core.Net;
 
 public static class NclHttp
 {
+    private static readonly ConfigurableWebProxy DynamicProxy = new();
     private static readonly Lazy<HttpClient> LazyClient = new(CreateClient);
 
     public static HttpClient Shared => LazyClient.Value;
+
+    public static IWebProxy Proxy => DynamicProxy;
+
+    public static bool TryValidateProxyUrl(string? proxyUrl, out string error)
+    {
+        error = "";
+        var trimmed = proxyUrl?.Trim() ?? "";
+        if (trimmed.Length == 0)
+        {
+            error = "请输入代理地址。";
+            return false;
+        }
+
+        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) ||
+            uri.Scheme is not ("http" or "https" or "socks5" or "socks4"))
+        {
+            error = "代理地址格式无效，支持 http://、https://、socks5://。";
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>Updates the shared dynamic proxy at runtime without recreating <see cref="Shared"/>.</summary>
+    public static void ConfigureProxy(bool enabled, string? proxyUrl)
+    {
+        if (!enabled || string.IsNullOrWhiteSpace(proxyUrl))
+        {
+            DynamicProxy.SetInner(null);
+            return;
+        }
+
+        if (!Uri.TryCreate(proxyUrl.Trim(), UriKind.Absolute, out var uri) ||
+            uri.Scheme is not ("http" or "https" or "socks5" or "socks4"))
+        {
+            DynamicProxy.SetInner(null);
+            return;
+        }
+
+        var proxy = new WebProxy(uri);
+        if (!string.IsNullOrEmpty(uri.UserInfo))
+        {
+            var sep = uri.UserInfo.IndexOf(':');
+            if (sep >= 0)
+            {
+                proxy.Credentials = new NetworkCredential(
+                    Uri.UnescapeDataString(uri.UserInfo[..sep]),
+                    Uri.UnescapeDataString(uri.UserInfo[(sep + 1)..]));
+            }
+        }
+
+        DynamicProxy.SetInner(proxy);
+    }
 
     public static HttpClient CreateClient()
     {
@@ -21,6 +75,8 @@ public static class NclHttp
             PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
             ConnectTimeout = TimeSpan.FromSeconds(8),
             MaxConnectionsPerServer = 128,
+            Proxy = DynamicProxy,
+            UseProxy = true,
             // Windows SChannel TLS 1.3 在部分国内镜像/CDN（如 BMCLAPI 入口）上会直接 RST，
             // 显式使用 TLS 1.2 与 Java/HMCL/PCL2 行为保持一致，兼顾 Mojang、BMCLAPI、Fabric 与 Modrinth。
             SslOptions =
@@ -39,5 +95,28 @@ public static class NclHttp
         client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("NegiCraftLauncher", "1.0"));
         client.DefaultRequestHeaders.Accept.ParseAdd("*/*");
         return client;
+    }
+
+    private sealed class ConfigurableWebProxy : IWebProxy
+    {
+        private volatile IWebProxy? _inner;
+
+        public void SetInner(IWebProxy? proxy) => _inner = proxy;
+
+        public ICredentials? Credentials
+        {
+            get => _inner?.Credentials;
+            set
+            {
+                if (_inner is { } inner) inner.Credentials = value;
+            }
+        }
+
+        public Uri? GetProxy(Uri destination) => _inner?.GetProxy(destination);
+
+        public bool IsBypassed(Uri host) =>
+            _inner is not { } inner ||
+            host.IsLoopback ||
+            inner.IsBypassed(host);
     }
 }

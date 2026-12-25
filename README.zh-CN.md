@@ -69,6 +69,5 @@ dotnet run --project src/NegiCraftLauncher.App.Avalonia
 界面里的图标不全是本项目自己画的（完整版见 `src/NegiCraftLauncher.Raster/Assets/ICONS-NOTICE.md`）：
 
 - **下载镜像**：可选社区镜像 [BMCLAPI](https://bmclapi2.bangbang93.com/) 由 **bangbang93** 提供，与 Mojang 官方下载源并列使用。
-- **等距方块图标**（`block_*.png`，18 张，草方块 / 石头 / TNT / 铁砧等）来自 **[内置资源]()**（ 旗下的 Minecraft 素材库），按 1024×1024 原图打包。这些图**并非自由许可**—— 保留所有权利，其服务条款也禁止抓取与再分发；此处按花子 2026-10-20 的决定使用并在此注明来源。删掉这些文件即可退回自绘兜底图标。
 - **加载器标志**：Fabric 来自 FabricMC（MIT），NeoForge 来自 NeoForged（Unlicense），Quilt 来自 QuiltMC 的 `art` 仓库（未附许可证，注明来源）。商标权仍归各自所有者。
 - 方块造型与贴图是 Minecraft 的美术资源，著作权归 Mojang / Microsoft。

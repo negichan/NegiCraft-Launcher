@@ -32,6 +32,12 @@ public sealed class LaunchContext
 
     /// <summary>预分配：<c>-Xms</c> 不再只申请 1 GB，而是直接顶到 <c>-Xmx</c>。</summary>
     public bool PreallocateMemory { get; init; }
+
+    /// <summary>1.20+ 官方 Quick Play：直连多人服务器（<c>host[:port]</c>）。</summary>
+    public string? QuickPlayMultiplayer { get; init; }
+
+    /// <summary>1.20+ 官方 Quick Play：直进单人存档目录名。</summary>
+    public string? QuickPlaySingleplayer { get; init; }
 }
 
 /// <summary>A ready-to-start process description.</summary>

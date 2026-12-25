@@ -10,4 +10,8 @@
     <AssemblyMetadata Include="MicrosoftClientId" Value="$(NCL_MS_CLIENT_ID)" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(CURSEFORGE_API_KEY)' != ''">
+    <AssemblyMetadata Include="CurseForgeApiKey" Value="$(CURSEFORGE_API_KEY)" />
+  </ItemGroup>
+
 </Project>

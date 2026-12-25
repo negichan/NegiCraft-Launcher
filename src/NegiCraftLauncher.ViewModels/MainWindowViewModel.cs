@@ -1040,11 +1040,18 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool HasCurrentAccount => CurrentAccount is not null;
 
-    // ---- 添加离线账户弹窗（实时按玩家名预览皮肤头像） ----
+    // ---- 添加离线账户弹窗（缓存优先 + 防抖节流预览皮肤头像） ----
+    private const int OfflinePreviewDebounceMs = 260;
+    private const int OfflinePreviewThrottleMs = 350;
+    private static readonly TimeSpan OfflineMissCacheTtl = TimeSpan.FromMinutes(2);
+
     private CancellationTokenSource? _offlinePreviewCts;
     private int _offlinePreviewSeq;
     private string? _lastFetchedOfflineName;
     private bool _offlineFetchStarted;
+    private long _lastOfflineOnlineFetchTick;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> _offlineMissCache =
+        new(StringComparer.OrdinalIgnoreCase);
 
     [ObservableProperty]
     private bool _isOfflineAccountDialogOpen;
@@ -1094,7 +1101,7 @@ public partial class MainWindowViewModel : ViewModelBase
     partial void OnOfflineAccountInputChanged(string value)
     {
         NotifyOfflinePreviewMetadata();
-        ScheduleOfflinePreview(delayMs: 360);
+        ScheduleOfflinePreview(immediate: false);
     }
 
     private void NotifyOfflinePreviewMetadata()
@@ -1115,16 +1122,24 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         _offlinePreviewSeq++;
         _offlineFetchStarted = false;
-        _offlinePreviewCts?.Cancel();
-        _offlinePreviewCts?.Dispose();
-        _offlinePreviewCts = null;
+        var cts = Interlocked.Exchange(ref _offlinePreviewCts, null);
+        if (cts is not null)
+        {
+            try { cts.Cancel(); } catch (ObjectDisposedException) { }
+        }
     }
 
-    private void ScheduleOfflinePreview(int delayMs)
+    private void ScheduleOfflinePreview(bool immediate)
     {
+        var name = OfflineTrimmedName;
+        if (string.Equals(_lastFetchedOfflineName, name, StringComparison.OrdinalIgnoreCase) &&
+            OfflineAccountFactory.IsValidPlayerName(name))
+        {
+            return;
+        }
+
         CancelOfflinePreview();
 
-        var name = OfflineTrimmedName;
         if (!OfflineAccountFactory.IsValidPlayerName(name))
         {
             _lastFetchedOfflineName = null;
@@ -1132,6 +1147,7 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
+        // 1. 内存缓存瞬时命中（零等待、零 IO、零网络）
         if (SkinRepository.TryGetCached(name) is { } cached)
         {
             var cachedPixels = SkinTexture.Decode(cached.Bytes)?.ToRenderPixels()
@@ -1141,15 +1157,11 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        // 先给出该名称对应的默认头（Steve/Alex），避免输入途中空白闪烁
-        var guessSlim = SkinRepository.IsSlimForPlayerName(name);
-        OfflineAvatarBitmap = guessSlim ? NoAccountAvatar : DefaultAvatar;
-
         var cts = new CancellationTokenSource();
         _offlinePreviewCts = cts;
         var seq = _offlinePreviewSeq;
         _lastFetchedOfflineName = null;
-        _ = FetchOfflinePreviewAsync(name, seq, delayMs, cts.Token);
+        _ = FetchOfflinePreviewAsync(name, seq, immediate, cts);
     }
 
     /// <summary>输入框失焦时立即结束防抖并拉取该名称的皮肤头像。</summary>
@@ -1158,24 +1170,71 @@ public partial class MainWindowViewModel : ViewModelBase
         if (!IsOfflineAccountDialogOpen || !IsOfflineInputValid) return;
         if (string.Equals(_lastFetchedOfflineName, OfflineTrimmedName, StringComparison.OrdinalIgnoreCase)) return;
         if (_offlineFetchStarted) return;
-        ScheduleOfflinePreview(delayMs: 0);
+        ScheduleOfflinePreview(immediate: true);
     }
 
     private async Task FetchOfflinePreviewAsync(
         string name,
         int seq,
-        int delayMs,
-        CancellationToken ct)
+        bool immediate,
+        CancellationTokenSource cts)
     {
+        var ct = cts.Token;
         try
         {
-            if (delayMs > 0)
+            // 2. 先查本地缓存（磁盘缓存 / 内置皮肤），命中即刻上屏，无需等待防抖或节流。
+            var local = await SkinRepository.TryGetLocalAsync(name, ct);
+            if (seq != _offlinePreviewSeq || ct.IsCancellationRequested) return;
+
+            if (local is not null)
             {
-                await Task.Delay(delayMs, ct);
+                var localPixels = SkinTexture.Decode(local.Data.Bytes)?.ToRenderPixels()
+                                  ?? DefaultSkins.Pixels(local.Data.IsSlim);
+                var localAvatar = AvatarComposer.Create(localPixels);
+                await AppDispatcher.Current.InvokeAsync(() =>
+                {
+                    if (seq != _offlinePreviewSeq || ct.IsCancellationRequested) return;
+                    _lastFetchedOfflineName = name;
+                    _offlineFetchStarted = false;
+                    OfflineAvatarBitmap = localAvatar;
+                });
+                return;
+            }
+
+            // 3. 短时负缓存：近期已确认拉不到的名字不再重复请求网络
+            if (_offlineMissCache.TryGetValue(name, out var missUntil) && missUntil > DateTime.UtcNow)
+            {
+                var missAvatar = SkinRepository.IsSlimForPlayerName(name) ? NoAccountAvatar : DefaultAvatar;
+                await AppDispatcher.Current.InvokeAsync(() =>
+                {
+                    if (seq != _offlinePreviewSeq || ct.IsCancellationRequested) return;
+                    _lastFetchedOfflineName = name;
+                    _offlineFetchStarted = false;
+                    OfflineAvatarBitmap = missAvatar;
+                });
+                return;
+            }
+
+            // 4. 在线拉取前执行防抖 + 节流，防止连续输入频繁打外部接口
+            if (!immediate)
+            {
+                await Task.Delay(OfflinePreviewDebounceMs, ct);
+            }
+
+            var lastTick = Interlocked.Read(ref _lastOfflineOnlineFetchTick);
+            if (lastTick > 0)
+            {
+                var elapsedMs = Environment.TickCount64 - lastTick;
+                var waitMs = OfflinePreviewThrottleMs - elapsedMs;
+                if (waitMs > 0)
+                {
+                    await Task.Delay((int)waitMs, ct);
+                }
             }
 
             if (seq != _offlinePreviewSeq || ct.IsCancellationRequested) return;
             _offlineFetchStarted = true;
+            Interlocked.Exchange(ref _lastOfflineOnlineFetchTick, Environment.TickCount64);
 
             var result = await SkinRepository.GetOrFetchWithSourceAsync(name, forceRefresh: false, ct);
             if (seq != _offlinePreviewSeq || ct.IsCancellationRequested) return;
@@ -1183,12 +1242,14 @@ public partial class MainWindowViewModel : ViewModelBase
             PixelBuffer avatar;
             if (result is not null)
             {
+                _offlineMissCache.TryRemove(name, out _);
                 var pixels = SkinTexture.Decode(result.Data.Bytes)?.ToRenderPixels()
                              ?? DefaultSkins.Pixels(result.Data.IsSlim);
                 avatar = AvatarComposer.Create(pixels);
             }
             else
             {
+                _offlineMissCache[name] = DateTime.UtcNow.Add(OfflineMissCacheTtl);
                 var isSlim = SkinRepository.IsSlimForPlayerName(name);
                 avatar = isSlim ? NoAccountAvatar : DefaultAvatar;
             }
@@ -1215,6 +1276,11 @@ public partial class MainWindowViewModel : ViewModelBase
                 _offlineFetchStarted = false;
                 OfflineAvatarBitmap = isSlim ? NoAccountAvatar : DefaultAvatar;
             });
+        }
+        finally
+        {
+            Interlocked.CompareExchange(ref _offlinePreviewCts, null, cts);
+            cts.Dispose();
         }
     }
 
@@ -1280,6 +1346,10 @@ public partial class MainWindowViewModel : ViewModelBase
         IsOfflineAccountDialogOpen = false;
     }
 
+    [RelayCommand]
+    private void OpenOfficialBuyPage() =>
+        OpenResDetailLink("https://www.minecraft.net/get-minecraft");
+
     // ---- 添加微软账户弹窗（标准 OAuth 2.0 设备码流程，Client ID 由用户自行配置） ----
     private CancellationTokenSource? _msLoginCts;
     private SemaphoreSlim? _msPollSignal;
@@ -1340,10 +1410,12 @@ public partial class MainWindowViewModel : ViewModelBase
     private void CancelMicrosoftLoginFlow()
     {
         _msLoginSeq++;
-        _msLoginCts?.Cancel();
-        _msLoginCts?.Dispose();
-        _msLoginCts = null;
-        // 不在此处 Dispose：PollDeviceCodeTokenAsync 可能仍在 WaitAsync，交给 StartMicrosoftLoginAsync 的 finally 释放。
+        var cts = Interlocked.Exchange(ref _msLoginCts, null);
+        if (cts is not null)
+        {
+            try { cts.Cancel(); } catch (ObjectDisposedException) { }
+        }
+        // 不在此处 Dispose：后台异步流程可能仍在等待，交给 StartMicrosoftLoginAsync 的 finally 释放。
         _msPollSignal = null;
         IsMsLoginBusy = false;
     }
@@ -1503,11 +1575,11 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             countdownCts?.Cancel();
             countdownCts?.Dispose();
+            Interlocked.CompareExchange(ref _msLoginCts, null, cts);
+            cts.Dispose();
             if (seq == _msLoginSeq)
             {
                 IsMsLoginBusy = false;
-                _msLoginCts?.Dispose();
-                _msLoginCts = null;
                 _msPollSignal = null;
             }
         }
@@ -4618,7 +4690,7 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>
     /// 取某个方块的图标：<b>直接用内嵌的 1024x1024 原图，不预缩</b>。
     ///
-    /// <para>源的来历决定了「预缩」这一步只有坏处：内置资源 那批 1024 图其实是 64x64 的渲染
+    /// <para>源的来历决定了「预缩」这一步只有坏处：内置那批 1024 图其实是 64x64 的渲染
     /// 最近邻放大 16 倍（实测 RGB/alpha 都是严格的 16 像素块），有效分辨率上限就是 64x64。
     /// 中间夹任何一次重采样都只是再插值一遍 —— 缩到 128 再缩到 80、或者直接 1024 一次缩到 80，
     /// 最终落在屏幕上的信息量是一样的，但多一次就是多一层软化。</para>
@@ -7611,8 +7683,59 @@ public partial class MainWindowViewModel : ViewModelBase
         ResTargetWorldSubtitle = pick?.Subtitle ?? "";
     }
 
+    private async Task LoadCurseForgeDetailAsync(int modId, string projectId, CancellationToken ct)
+    {
+        try
+        {
+            var cf = new NegiCraftLauncher.Core.CurseForge.CurseForgeClient();
+            var project = await cf.GetProjectAsync(modId, ct).ConfigureAwait(true);
+            if (ct.IsCancellationRequested || !IsResDetailOpen || ResDetailProjectId != projectId) return;
+
+            if (project is null)
+            {
+                ResDetailError = "未找到该 CurseForge 项目。";
+            }
+            else
+            {
+                ResDetailSummary = project.Summary;
+                ResDetailBodyMarkdown = project.Summary;
+                ResDetailLinks.Clear();
+                if (!string.IsNullOrWhiteSpace(project.WebsiteUrl))
+                {
+                    ResDetailLinks.Add(new ResDetailLinkModel("CurseForge", project.WebsiteUrl, "OpenInNew"));
+                }
+                OnPropertyChanged(nameof(HasResDetailLinks));
+                OnPropertyChanged(nameof(HasResDetailBody));
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            if (ct.IsCancellationRequested || !IsResDetailOpen || ResDetailProjectId != projectId) return;
+            ResDetailError = $"加载 CurseForge 详情失败：{ex.Message}";
+        }
+        finally
+        {
+            if (!ct.IsCancellationRequested)
+            {
+                IsResDetailLoading = false;
+                IsResDetailVersionsLoading = false;
+            }
+        }
+    }
+
     private async Task LoadResDetailAsync(string projectId, string category, CancellationToken ct)
     {
+        if (projectId.StartsWith("cf:", StringComparison.Ordinal) &&
+            int.TryParse(projectId[3..], out var cfModId))
+        {
+            await LoadCurseForgeDetailAsync(cfModId, projectId, ct).ConfigureAwait(true);
+            return;
+        }
+
         var versionLoader = category == "datapack" ? "datapack" : null;
         var detailTask = _modrinth.GetProjectAsync(projectId, ct);
         var versionsTask = _modrinth.ListVersionsAsync(projectId, gameVersion: null, loader: versionLoader, ct);
@@ -8443,13 +8566,16 @@ public partial class MainWindowViewModel : ViewModelBase
 
         if (tabState.Source == "CurseForge")
         {
-            _resPrefetchCts?.Cancel();
-            FilteredResources.Clear();
-            tabState.TotalHits = 0;
-            IsLoadingResources = false;
-            ResourceEmptyText = "CurseForge 数据源暂未接入，请切换为「全部」或「Modrinth」。";
-            NotifyResListChanged();
-            return;
+            if (!NegiCraftLauncher.Core.CurseForge.CurseForgeConfig.IsConfigured)
+            {
+                _resPrefetchCts?.Cancel();
+                FilteredResources.Clear();
+                tabState.TotalHits = 0;
+                IsLoadingResources = false;
+                ResourceEmptyText = $"未配置 {NegiCraftLauncher.Core.CurseForge.CurseForgeConfig.EnvVarName} 环境变量，无法搜索 CurseForge。";
+                NotifyResListChanged();
+                return;
+            }
         }
 
         // 命中预载或历史缓存时直接瞬切，不闪加载态，并继续向后预载 2 页。
@@ -8528,22 +8654,69 @@ public partial class MainWindowViewModel : ViewModelBase
             var offset = Math.Max(0, (targetPage - 1) * DefaultResPageSize);
             var sort = tabState.Sort is "relevance" or "follows" or "modified" ? tabState.Sort : "downloads";
 
-            task = _modrinth.SearchAsync(
-                projectType,
-                query,
-                DefaultResPageSize,
-                offset,
-                gameVersion,
-                loader: loaderSlug,
-                category: categorySlug,
-                sort: sort,
-                ct: CancellationToken.None);
+            if (tabState.Source == "CurseForge")
+            {
+                var classId = NegiCraftLauncher.Core.CurseForge.CurseForgeClient.ClassIdForCategory(category);
+                task = SearchCurseForgeAsPageAsync(
+                    classId,
+                    category,
+                    query,
+                    DefaultResPageSize,
+                    offset,
+                    gameVersion,
+                    loaderSlug,
+                    sort);
+            }
+            else
+            {
+                task = _modrinth.SearchAsync(
+                    projectType,
+                    query,
+                    DefaultResPageSize,
+                    offset,
+                    gameVersion,
+                    loader: loaderSlug,
+                    category: categorySlug,
+                    sort: sort,
+                    ct: CancellationToken.None);
+            }
 
             _inFlightResPages[flightKey] = task;
             _ = RemoveInFlightAsync(flightKey, task, tabState, cacheKey, targetPage);
         }
 
         return await task.WaitAsync(ct).ConfigureAwait(true);
+    }
+
+    private static async Task<ModrinthSearchPage> SearchCurseForgeAsPageAsync(
+        int classId,
+        string projectType,
+        string query,
+        int limit,
+        int offset,
+        string? gameVersion,
+        string? loader,
+        string sort)
+    {
+        var cf = new NegiCraftLauncher.Core.CurseForge.CurseForgeClient();
+        var page = await cf.SearchAsync(classId, query, limit, offset, gameVersion, loader, sort, CancellationToken.None)
+            .ConfigureAwait(false);
+        var mapped = page.Projects.Select(p => new ModrinthProject(
+                $"cf:{p.Id}",
+                p.Name,
+                p.Summary,
+                (int)Math.Min(p.DownloadCount, int.MaxValue),
+                projectType,
+                p.Author,
+                p.IconUrl,
+                null,
+                p.Categories,
+                p.Categories.Take(3).ToList(),
+                p.GameVersions,
+                0,
+                p.DateModified))
+            .ToList();
+        return new ModrinthSearchPage(mapped, page.TotalCount);
     }
 
     private async Task RemoveInFlightAsync(
@@ -9395,6 +9568,8 @@ public partial class MainWindowViewModel : ViewModelBase
             CloseWindowBehavior = settings.CloseWindowBehavior;
             InstanceViewMode = settings.InstanceViewMode;
             DownloadThreads = settings.DownloadThreads;
+            ProxyEnabled = settings.ProxyEnabled;
+            ProxyUrl = settings.ProxyUrl;
             _modrinthInstaller = new ModrinthInstaller(concurrency: settings.DownloadThreads);
             DownloadSource = settings.DownloadSource switch
             {
@@ -9468,6 +9643,8 @@ public partial class MainWindowViewModel : ViewModelBase
         settings.CloseWindowBehavior = CloseWindowBehavior;
         settings.InstanceViewMode = InstanceViewMode;
         settings.DownloadThreads = DownloadThreads;
+        settings.ProxyEnabled = ProxyEnabled;
+        settings.ProxyUrl = ProxyUrl?.Trim() ?? "";
         settings.IsDark = IsDark;
         settings.PerformanceMode = PerformanceMode;
         settings.MotionPreference = MotionPreference.ToStorage();

@@ -111,8 +111,24 @@ public sealed class GameLauncher
             ExtraGameArguments = WindowArguments(window),
         });
 
+        if (!string.IsNullOrWhiteSpace(instance.PreLaunchCommand))
+        {
+            progress?.Report(new InstallProgress("执行启动前命令", InstallShare + 0.04));
+            await RunHookCommandAsync(instance.PreLaunchCommand, gameDirectory, failOnNonZero: true, ct)
+                .ConfigureAwait(false);
+        }
+
         progress?.Report(new InstallProgress("启动进程", 1));
         var session = Start(plan, instance);
+        if (!string.IsNullOrWhiteSpace(instance.PostExitCommand))
+        {
+            var postCmd = instance.PostExitCommand;
+            session.Exited += exitCode =>
+            {
+                _ = RunHookCommandAsync(postCmd, gameDirectory, failOnNonZero: false, CancellationToken.None);
+            };
+        }
+
         _instances.Touch(instance);
         return session;
     }
@@ -210,6 +226,77 @@ public sealed class GameLauncher
     private static bool IsGameDefault(string code) =>
         string.Equals(code, "en_us", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// 按行解析自定义环境变量（<c>KEY=VALUE</c>），跳过空行、注释行（<c>#</c>）以及无等号/空键名行。
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> ParseEnvironmentVariables(string? raw)
+    {
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (string.IsNullOrWhiteSpace(raw)) return map;
+
+        foreach (var line in raw.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            var trimmed = line.Trim();
+            if (trimmed.Length == 0 || trimmed.StartsWith('#')) continue;
+
+            var sep = trimmed.IndexOf('=');
+            if (sep <= 0) continue;
+
+            var key = trimmed[..sep].Trim();
+            if (key.Length == 0) continue;
+
+            var value = trimmed[(sep + 1)..].Trim();
+            map[key] = value;
+        }
+
+        return map;
+    }
+
+    private static async Task RunHookCommandAsync(
+        string command,
+        string workingDirectory,
+        bool failOnNonZero,
+        CancellationToken ct)
+    {
+        var startInfo = OperatingSystem.IsWindows()
+            ? new ProcessStartInfo("cmd.exe", $"/c {command}")
+            : new ProcessStartInfo("/bin/sh", $"-c \"{command.Replace("\"", "\\\"")}\"");
+        startInfo.WorkingDirectory = workingDirectory;
+        startInfo.UseShellExecute = false;
+        startInfo.CreateNoWindow = true;
+
+        try
+        {
+            using var proc = Process.Start(startInfo);
+            if (proc is null)
+            {
+                if (failOnNonZero) throw new LaunchException($"无法启动钩子命令：{command}");
+                return;
+            }
+
+            await proc.WaitForExitAsync(ct).ConfigureAwait(false);
+            if (failOnNonZero && proc.ExitCode != 0)
+            {
+                throw new LaunchException($"启动前命令执行失败（退出码 {proc.ExitCode}）。");
+            }
+        }
+        catch (LaunchException)
+        {
+            throw;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            if (failOnNonZero)
+            {
+                throw new LaunchException($"启动前命令执行异常：{ex.Message}", ex);
+            }
+        }
+    }
+
     private static GameSession Start(LaunchPlan plan, Instance instance)
     {
         var startInfo = new ProcessStartInfo
@@ -223,6 +310,11 @@ public sealed class GameLauncher
             StandardOutputEncoding = new UTF8Encoding(false),
             StandardErrorEncoding = new UTF8Encoding(false),
         };
+
+        foreach (var (key, value) in ParseEnvironmentVariables(instance.EnvironmentVariables))
+        {
+            startInfo.Environment[key] = value;
+        }
 
         // ArgumentList rather than a pre-joined string: game directories routinely contain spaces and
         // non-ASCII characters, and hand-rolled quoting gets both wrong.

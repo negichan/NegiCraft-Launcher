@@ -63,6 +63,15 @@ public sealed class Instance
     /// </summary>
     public string? ExtraJvmArguments { get; set; }
 
+    /// <summary>启动前执行的命令（非空时在启动 JVM 前运行，非零退出码会中止启动）。</summary>
+    public string? PreLaunchCommand { get; set; }
+
+    /// <summary>游戏退出后执行的命令（异步触发，失败不影响主流程）。</summary>
+    public string? PostExitCommand { get; set; }
+
+    /// <summary>附加环境变量，每行一条 <c>KEY=VALUE</c>（支持 <c>#</c> 注释行）。</summary>
+    public string? EnvironmentVariables { get; set; }
+
     /// <summary>
     ///     要不要 <c>-Xms</c> 直接申请到最大堆。<b>默认 false</b> —— 预分配省的是运行时的 GC
     ///     碎片，代价是启动就占住那么多物理内存，这该由用户决定而不是顺手替他开。

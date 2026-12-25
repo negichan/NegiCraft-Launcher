@@ -69,6 +69,5 @@ This project's source code is distributed under the [MIT License](LICENSE).
 Icons in the UI are not all drawn by this project (full details in `src/NegiCraftLauncher.Raster/Assets/ICONS-NOTICE.md`):
 
 - **Download mirror**: [BMCLAPI](https://bmclapi2.bangbang93.com/) by **bangbang93** is available as an optional community mirror alongside official Mojang download sources.
-- **Isometric block icons** (`block_*.png`, 18 images: grass block, stone, TNT, anvil, etc.) come from **[内置资源]()** (by ), bundled at their original 1024×1024 resolution. These images are **not freely licensed** —  retains all rights and its terms prohibit scraping and redistribution. They are included per the maintainer's decision on 2026-10-20 with attribution here; deleting these files falls back to self-drawn icons.
 - **Loader logos**: Fabric from FabricMC (MIT), NeoForge from NeoForged (Unlicense), Quilt from QuiltMC's `art` repository (unlicensed, attributed). Trademarks belong to their respective owners.
 - Block shapes and textures are Minecraft artwork, copyrighted by Mojang / Microsoft.
