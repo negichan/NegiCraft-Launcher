@@ -56,6 +56,7 @@ public sealed class Instance
 
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public DateTime? LastPlayed { get; set; }
+    public bool Pinned { get; set; }
 
     /// <summary>
     ///     实例自己的一套 JVM 附加参数；空则只用全局的。卡片上的「⚙ → Java」编辑它。
