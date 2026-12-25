@@ -2525,6 +2525,9 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private bool _configInstPreallocate;
 
+    [ObservableProperty]
+    private bool _configInstVerifyIntegrity = true;
+
     /// <summary>实例要不要自己定窗口大小。关着就跟随当前显示器分辨率。</summary>
     [ObservableProperty]
     private bool _configInstCustomResolution;
@@ -2561,9 +2564,18 @@ public partial class MainWindowViewModel : ViewModelBase
     // 用 Binding.Delay 挡住逐键 / 逐像素的写入，走到这里的就是停稳了的值。
     partial void OnConfigInstNameChanged(string value) => AutosaveInstance();
     partial void OnConfigInstExtraJvmArgsChanged(string value) => AutosaveInstance();
-    partial void OnConfigInstMemoryGbChanged(int value) => AutosaveInstance();
+    partial void OnConfigInstMemoryGbChanged(int value)
+    {
+        NotifyMemoryVisuals();
+        AutosaveInstance();
+    }
     partial void OnConfigInstPreallocateChanged(bool value) => AutosaveInstance();
-    partial void OnConfigInstCustomMemoryChanged(bool value) => AutosaveInstance();
+    partial void OnConfigInstVerifyIntegrityChanged(bool value) => AutosaveInstance();
+    partial void OnConfigInstCustomMemoryChanged(bool value)
+    {
+        NotifyMemoryVisuals();
+        AutosaveInstance();
+    }
     partial void OnConfigInstJavaPathChanged(string? value) => AutosaveInstance();
     partial void OnConfigInstWidthTextChanged(string value) => AutosaveInstance();
     partial void OnConfigInstHeightTextChanged(string value) => AutosaveInstance();
@@ -2587,12 +2599,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     partial void OnConfigInstCustomJavaChanged(bool value)
     {
-        if (value && string.IsNullOrWhiteSpace(ConfigInstJavaPath))
-        {
-            // 勾了「独立 Java」还没挑运行时：把选择器递到眼前，而不是让他存一个空承诺。
-            IsInstJavaChooserOpen = true;
-        }
-        else if (!value)
+        if (!value)
         {
             ConfigInstJavaLabel = "跟随全局设置";
         }
@@ -3498,6 +3505,8 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void OpenInstanceConfig(InstanceModel instance)
     {
+        RefreshSystemMemory();
+
         // 装填字段期间别触发自动保存 —— 那只是把旧值原样写回去。
         _suppressInstAutosave = true;
         try
@@ -3506,25 +3515,39 @@ public partial class MainWindowViewModel : ViewModelBase
             ConfigInstName = instance.Name;
             ConfigInstIsolated = instance.Isolated;
             ConfigInstJavaPath = instance.JavaPath;
-            ConfigInstCustomJava = !string.IsNullOrWhiteSpace(instance.JavaPath);
+            var javaMode = instance.Source.JavaMode
+                ?? (!string.IsNullOrWhiteSpace(instance.JavaPath) ? "specific" : "global");
+            SelectedInstJavaMode = InstJavaModeChoices.FirstOrDefault(c => c.Value == javaMode) ?? InstJavaModeChoices[0];
+            ConfigInstCustomJava = javaMode == "specific";
 
             ConfigInstCustomMemory = instance.MaxMemoryMb.HasValue;
             ConfigInstMemoryGb = instance.MaxMemoryMb.HasValue
                 ? Math.Clamp(instance.MaxMemoryMb.Value / 1024, 1, 32)
                 : MaxMemoryGb;
-            ConfigInstMemoryGb = Math.Clamp(ConfigInstMemoryGb, 1, MemorySliderMax);
+            ConfigInstMemoryGb = Math.Clamp(ConfigInstMemoryGb, 1, Math.Max(1, SystemMemoryMaxSliderGb));
 
             ConfigInstExtraJvmArgs = instance.ExtraJvmArguments ?? "";
+            ConfigInstExtraGameArgs = instance.Source.ExtraGameArguments ?? "";
+            var gc = instance.Source.GcStrategy ?? "global";
+            SelectedInstGcOption = InstGcChoices.FirstOrDefault(c => c.Value == gc) ?? InstGcChoices[0];
+            ConfigInstPreLaunchCmd = instance.Source.PreLaunchCommand ?? "";
+            ConfigInstPostExitCmd = instance.Source.PostExitCommand ?? "";
             ConfigInstPreallocate = instance.PreallocateMemory;
-            ConfigInstCustomResolution = instance.WindowWidth.HasValue || instance.WindowHeight.HasValue;
+            ConfigInstVerifyIntegrity = instance.Source.VerifyIntegrity;
+            var winMode = instance.Source.WindowMode
+                ?? (instance.WindowWidth.HasValue || instance.WindowHeight.HasValue ? "custom" : "default");
+            SelectedInstWindowMode = InstWindowModeChoices.FirstOrDefault(c => c.Value == winMode) ?? InstWindowModeChoices[0];
+            ConfigInstCustomResolution = winMode == "custom";
             ConfigInstWidthText = instance.WindowWidth?.ToString(CultureInfo.InvariantCulture) ?? "";
             ConfigInstHeightText = instance.WindowHeight?.ToString(CultureInfo.InvariantCulture) ?? "";
+            IsAdvancedInstSettingsOpen = false;
         }
         finally
         {
             _suppressInstAutosave = false;
         }
 
+        NotifyMemoryVisuals();
         RefreshInstJavaOptions();
         OnPropertyChanged(nameof(DefaultResolutionHint));
         IsInstJavaChooserOpen = false;
@@ -3645,17 +3668,28 @@ public partial class MainWindowViewModel : ViewModelBase
             return false;
         }
 
-        var javaPath = ConfigInstCustomJava ? ConfigInstJavaPath : null;
+        var javaMode = SelectedInstJavaMode.Value;
+        var javaPath = javaMode == "specific" && !string.IsNullOrWhiteSpace(ConfigInstJavaPath)
+            ? ConfigInstJavaPath
+            : null;
         var maxMemoryMb = ConfigInstCustomMemory
-            ? (int?)(Math.Clamp(ConfigInstMemoryGb, 1, MemorySliderMax) * 1024)
+            ? (int?)(Math.Clamp(ConfigInstMemoryGb, 1, Math.Max(1, SystemMemoryMaxSliderGb)) * 1024)
             : null;
 
-        // 两个框各管一边：空着、或者不是 320–16384 之间的整数，这一边就按"没填"走默认值。
-        var windowWidth = ConfigInstCustomResolution ? ParseWindowEdge(ConfigInstWidthText) : null;
-        var windowHeight = ConfigInstCustomResolution ? ParseWindowEdge(ConfigInstHeightText) : null;
+        var windowMode = SelectedInstWindowMode.Value;
+        var windowWidth = windowMode == "custom" ? ParseWindowEdge(ConfigInstWidthText) : null;
+        var windowHeight = windowMode == "custom" ? ParseWindowEdge(ConfigInstHeightText) : null;
 
-        _launcher.Instances.Update(EditingInstance.Id, name, ConfigInstIsolated, javaPath, maxMemoryMb,
-            ConfigInstExtraJvmArgs, ConfigInstPreallocate, windowWidth, windowHeight);
+        _launcher.Instances.Update(
+            EditingInstance.Id, name, ConfigInstIsolated, javaPath, maxMemoryMb,
+            ConfigInstExtraJvmArgs, ConfigInstPreallocate, windowWidth, windowHeight,
+            ConfigInstVerifyIntegrity,
+            javaMode: javaMode,
+            windowMode: windowMode,
+            extraGameArguments: ConfigInstExtraGameArgs,
+            gcStrategy: SelectedInstGcOption.Value,
+            preLaunchCommand: ConfigInstPreLaunchCmd,
+            postExitCommand: ConfigInstPostExitCmd);
         EditingInstance.Refresh();
 
         ApplyInstanceFilter();
@@ -4388,41 +4422,119 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         ConfigInstJavaPath = runtime.ExecutablePath;
+        SelectedInstJavaMode = InstJavaModeChoices.First(c => c.Value == "specific");
         ConfigInstCustomJava = true;
         RefreshInstJavaOptions();
         OnPropertyChanged(nameof(DefaultResolutionHint));
         IsInstJavaChooserOpen = false;
     }
 
+    private int _javaScanSeq;
+
+    private List<string> BuildJavaExtraRoots() => _launcher.Folders
+        .SelectMany(f => new[] { f.Path, Path.GetDirectoryName(f.Path) ?? "" })
+        .Where(p => !string.IsNullOrWhiteSpace(p))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
+    private void StartJavaScan(bool refresh, bool updateGlobal, bool updateInst, bool bannerOnComplete = false)
+    {
+        var seq = System.Threading.Interlocked.Increment(ref _javaScanSeq);
+        var extraRoots = BuildJavaExtraRoots();
+        if (updateGlobal && !JavaRuntimeLocator.HasCache)
+        {
+            JavaCountText = "正在扫描 Java…";
+        }
+
+        _ = Task.Run(() =>
+        {
+            IReadOnlyList<JavaRuntime> runtimes;
+            try
+            {
+                runtimes = JavaRuntimeLocator.FindAll(refresh, extraRoots);
+            }
+            catch
+            {
+                runtimes = Array.Empty<JavaRuntime>();
+            }
+
+            AppDispatcher.Current.Post(() =>
+            {
+                if (seq != System.Threading.Volatile.Read(ref _javaScanSeq)) return;
+                if (updateGlobal) ApplyGlobalJavaRuntimes(runtimes);
+                if (updateInst) ApplyInstJavaRuntimes(runtimes);
+                if (bannerOnComplete) ShowBanner($"已刷新 Java 列表（{JavaCountText}）。");
+            });
+        });
+    }
+
     private void RefreshInstJavaOptions(bool refresh = false)
     {
-        InstJavaOptions.Clear();
-
-        InstJavaOptions.Add(new JavaOptionModel
+        if (refresh || !JavaRuntimeLocator.HasCache)
         {
-            Label = "自动（按版本要求挑选）",
-            Path = null,
-            IsSelected = string.IsNullOrEmpty(ConfigInstJavaPath)
-        });
-
-        foreach (var runtime in JavaRuntimeLocator.FindAll(refresh))
-        {
-            InstJavaOptions.Add(new JavaOptionModel
+            if (!JavaRuntimeLocator.HasCache)
             {
-                Label = $"Java {runtime.MajorVersion} · {runtime.Label}",
-                Path = runtime.ExecutablePath,
-                IsSelected = string.Equals(ConfigInstJavaPath, runtime.ExecutablePath, StringComparison.OrdinalIgnoreCase)
-            });
+                ApplyInstJavaRuntimes(Array.Empty<JavaRuntime>());
+            }
+            StartJavaScan(refresh, updateGlobal: false, updateInst: true);
+            return;
         }
 
-        if (string.IsNullOrEmpty(ConfigInstJavaPath))
+        ApplyInstJavaRuntimes(JavaRuntimeLocator.FindAll(refresh: false, BuildJavaExtraRoots()));
+    }
+
+    private void ApplyInstJavaRuntimes(IReadOnlyList<JavaRuntime> runtimes)
+    {
+        _refreshingInstJavaOptions = true;
+        try
         {
-            ConfigInstJavaLabel = "自动（按版本要求挑选）";
+            InstJavaOptions.Clear();
+
+            var followGlobal = new JavaOptionModel
+            {
+                Label = "跟随全局设置",
+                Badge = "全局",
+                Path = null,
+                IsSelected = string.IsNullOrEmpty(ConfigInstJavaPath)
+            };
+            InstJavaOptions.Add(followGlobal);
+
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var runtime in runtimes)
+            {
+                if (!seen.Add(runtime.ExecutablePath)) continue;
+                InstJavaOptions.Add(new JavaOptionModel
+                {
+                    Label = runtime.Label,
+                    Badge = $"Java {runtime.MajorVersion}",
+                    Path = runtime.ExecutablePath,
+                    IsSelected = string.Equals(ConfigInstJavaPath, runtime.ExecutablePath, StringComparison.OrdinalIgnoreCase)
+                });
+            }
+
+            if (!string.IsNullOrWhiteSpace(ConfigInstJavaPath) && !seen.Contains(ConfigInstJavaPath))
+            {
+                var probed = JavaRuntimeLocator.Probe(ConfigInstJavaPath, Path.GetFileName(Path.GetDirectoryName(ConfigInstJavaPath) ?? "Custom"));
+                if (probed is not null && seen.Add(probed.ExecutablePath))
+                {
+                    InstJavaOptions.Add(new JavaOptionModel
+                    {
+                        Label = probed.Label,
+                        Badge = $"Java {probed.MajorVersion}",
+                        Path = probed.ExecutablePath,
+                        IsCustom = true,
+                        IsSelected = true
+                    });
+                }
+            }
+
+            var active = InstJavaOptions.FirstOrDefault(o => o.IsSelected) ?? followGlobal;
+            SelectedInstJavaOption = active;
+            ConfigInstJavaLabel = active.Label;
         }
-        else
+        finally
         {
-            var matched = InstJavaOptions.FirstOrDefault(o => o.IsSelected);
-            ConfigInstJavaLabel = matched?.Label ?? Path.GetFileName(ConfigInstJavaPath);
+            _refreshingInstJavaOptions = false;
         }
     }
 
@@ -7688,7 +7800,10 @@ public partial class MainWindowViewModel : ViewModelBase
         try
         {
             var cf = new NegiCraftLauncher.Core.CurseForge.CurseForgeClient();
-            var project = await cf.GetProjectAsync(modId, ct).ConfigureAwait(true);
+            var projectTask = cf.GetProjectAsync(modId, ct);
+            var filesTask = cf.GetFilesAsync(modId, ct: ct);
+
+            var project = await projectTask.ConfigureAwait(true);
             if (ct.IsCancellationRequested || !IsResDetailOpen || ResDetailProjectId != projectId) return;
 
             if (project is null)
@@ -7697,16 +7812,61 @@ public partial class MainWindowViewModel : ViewModelBase
             }
             else
             {
+                ResDetailTitle = project.Name;
+                ResDetailAuthor = project.Author;
                 ResDetailSummary = project.Summary;
                 ResDetailBodyMarkdown = project.Summary;
+                if (!string.IsNullOrWhiteSpace(project.IconUrl)) ResDetailIconUrl = project.IconUrl;
+                ResDetailDownloadsText = "↓ " + FormatShortDownloads((int)Math.Min(int.MaxValue, project.DownloadCount));
+                ResDetailUpdatedText = project.DateModified?.ToLocalTime().ToString("yyyy-MM-dd") ?? "";
+
+                ResDetailTags.Clear();
+                foreach (var cat in project.Categories.Take(6))
+                    ResDetailTags.Add(new ResDetailTagModel(cat, ""));
+
                 ResDetailLinks.Clear();
                 if (!string.IsNullOrWhiteSpace(project.WebsiteUrl))
                 {
                     ResDetailLinks.Add(new ResDetailLinkModel("CurseForge", project.WebsiteUrl, "OpenInNew"));
                 }
-                OnPropertyChanged(nameof(HasResDetailLinks));
-                OnPropertyChanged(nameof(HasResDetailBody));
             }
+
+            IsResDetailLoading = false;
+            NotifyResDetailComputed();
+
+            var files = await filesTask.ConfigureAwait(true);
+            if (ct.IsCancellationRequested || !IsResDetailOpen || ResDetailProjectId != projectId) return;
+
+            var mappedVersions = files
+                .Where(f => !string.IsNullOrWhiteSpace(f.DownloadUrl))
+                .Select(f => new ModrinthVersion(
+                    Id: f.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    Name: f.DisplayName,
+                    Url: f.DownloadUrl!,
+                    FileName: f.FileName,
+                    Sha1: null,
+                    Size: f.FileLength,
+                    ProjectId: projectId,
+                    VersionNumber: f.FileName,
+                    VersionType: f.ReleaseType switch { 2 => "beta", 3 => "alpha", _ => "release" },
+                    Changelog: null,
+                    DatePublished: f.FileDate,
+                    Downloads: 0,
+                    GameVersions: f.GameVersions.Where(v => v.Length > 0 && char.IsDigit(v[0])).ToList(),
+                    Loaders: f.GameVersions.Where(v => v.Equals("Fabric", StringComparison.OrdinalIgnoreCase)
+                                                    || v.Equals("Forge", StringComparison.OrdinalIgnoreCase)
+                                                    || v.Equals("NeoForge", StringComparison.OrdinalIgnoreCase)
+                                                    || v.Equals("Quilt", StringComparison.OrdinalIgnoreCase))
+                        .Select(v => v.ToLowerInvariant()).ToList(),
+                    Files: new[] { new ModrinthVersionFile(f.DownloadUrl!, f.FileName, true, f.FileLength, null, null) },
+                    Dependencies: Array.Empty<ModrinthDependency>()))
+                .ToList();
+
+            _allResDetailVersions.Clear();
+            _allResDetailVersions.AddRange(mappedVersions);
+            PopulateResDetailFilterOptions(mappedVersions);
+            ApplyResDetailVersionFilters();
+            if (!_userPickedResVersion) AutoSelectResDetailVersion();
         }
         catch (OperationCanceledException)
         {
@@ -7719,10 +7879,11 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         finally
         {
-            if (!ct.IsCancellationRequested)
+            if (!ct.IsCancellationRequested && ResDetailProjectId == projectId)
             {
                 IsResDetailLoading = false;
                 IsResDetailVersionsLoading = false;
+                NotifyResDetailComputed();
             }
         }
     }
@@ -9245,21 +9406,26 @@ public partial class MainWindowViewModel : ViewModelBase
 
     partial void OnCurrentSettingsTabChanged(string value)
     {
-        // Release 里没有「地区」这一页（见 RegionFeature）。旧状态或调试通道把标签设成它时
-        // 回退到「游戏」，否则右侧会是一张永远空着的卡片。设回去只会再进一次本方法，
-        // 那次 value 是「游戏」，条件不成立就停了。
-        if (value == RegionTab && !RegionFeature.Enabled)
+        if (value == RegionTab)
         {
             CurrentSettingsTab = "游戏";
             return;
         }
 
-        if (value == "Java") RefreshJavaOptions(refresh: true);
+        if (value == "游戏") RefreshSystemMemory();
+        if (value == "Java") RefreshJavaOptions(refresh: false);
     }
 
     partial void OnMaxMemoryGbChanged(int value)
     {
+        var maxGb = SystemMemoryMaxSliderGb;
+        if (value > maxGb && !_applyingSettings)
+        {
+            MaxMemoryGb = maxGb;
+            return;
+        }
         OnPropertyChanged(nameof(GlobalMemoryGbSummary));
+        NotifyMemoryVisuals();
         PersistSettings();
     }
 
@@ -9476,8 +9642,7 @@ public partial class MainWindowViewModel : ViewModelBase
             var runtime = await installer.InstallForMajorAsync(major, preferredComponent, source, progress, ct);
 
             FinishTask(task, "已完成");
-            RefreshJavaOptions(refresh: true);
-            RefreshInstJavaOptions(refresh: true);
+            StartJavaScan(refresh: true, updateGlobal: true, updateInst: true);
             if (showBannerOnSuccess)
             {
                 ShowBanner($"官方 Java {runtime.MajorVersion} 已下载完成。");
@@ -9498,22 +9663,87 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private void RefreshJavaOptions(bool refresh = false)
     {
-        var selected = _launcher.Settings.JavaPath;
-
-        JavaOptions.Clear();
-        JavaOptions.Add(new JavaOptionModel { Label = "自动（按版本挑选）", Path = null, IsSelected = selected is null });
-
-        foreach (var runtime in JavaRuntimeLocator.FindAll(refresh))
+        if (refresh || !JavaRuntimeLocator.HasCache)
         {
-            JavaOptions.Add(new JavaOptionModel
+            if (!JavaRuntimeLocator.HasCache)
             {
-                Label = $"Java {runtime.MajorVersion} · {runtime.Label}",
-                Path = runtime.ExecutablePath,
-                IsSelected = string.Equals(selected, runtime.ExecutablePath, StringComparison.OrdinalIgnoreCase),
-            });
+                ApplyGlobalJavaRuntimes(Array.Empty<JavaRuntime>());
+                JavaCountText = "正在扫描 Java…";
+            }
+            StartJavaScan(refresh, updateGlobal: true, updateInst: false);
+            return;
         }
 
-        JavaLabel = JavaOptions.FirstOrDefault(o => o.IsSelected)?.Label ?? "自动";
+        ApplyGlobalJavaRuntimes(JavaRuntimeLocator.FindAll(refresh: false, BuildJavaExtraRoots()));
+    }
+
+    private void ApplyGlobalJavaRuntimes(IReadOnlyList<JavaRuntime> runtimes)
+    {
+        _refreshingJavaOptions = true;
+        try
+        {
+            var selected = _launcher.Settings.JavaPath;
+            var customSet = new HashSet<string>(_launcher.Settings.CustomJavaPaths, StringComparer.OrdinalIgnoreCase);
+
+            JavaOptions.Clear();
+            DetectedJavaList.Clear();
+
+            var autoOption = new JavaOptionModel
+            {
+                Label = "自动选择（按版本匹配）",
+                Badge = "自动",
+                Path = null,
+                IsCustom = false,
+                IsSelected = selected is null,
+            };
+            JavaOptions.Add(autoOption);
+
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var detectedCount = 0;
+
+            foreach (var runtime in runtimes)
+            {
+                if (!seen.Add(runtime.ExecutablePath)) continue;
+                detectedCount++;
+                var model = new JavaOptionModel
+                {
+                    Label = runtime.Label,
+                    Badge = $"Java {runtime.MajorVersion}",
+                    Path = runtime.ExecutablePath,
+                    IsCustom = customSet.Contains(runtime.ExecutablePath),
+                    IsSelected = string.Equals(selected, runtime.ExecutablePath, StringComparison.OrdinalIgnoreCase),
+                };
+                JavaOptions.Add(model);
+                DetectedJavaList.Add(model);
+            }
+
+            foreach (var customPath in _launcher.Settings.CustomJavaPaths)
+            {
+                if (seen.Contains(customPath)) continue;
+                var probed = JavaRuntimeLocator.Probe(customPath, Path.GetFileName(Path.GetDirectoryName(customPath) ?? "Custom"));
+                if (probed is null || !seen.Add(probed.ExecutablePath)) continue;
+                detectedCount++;
+                var model = new JavaOptionModel
+                {
+                    Label = probed.Label,
+                    Badge = $"Java {probed.MajorVersion}",
+                    Path = probed.ExecutablePath,
+                    IsCustom = true,
+                    IsSelected = string.Equals(selected, probed.ExecutablePath, StringComparison.OrdinalIgnoreCase),
+                };
+                JavaOptions.Add(model);
+                DetectedJavaList.Add(model);
+            }
+
+            JavaCountText = $"共 {detectedCount} 个 Java";
+            var active = JavaOptions.FirstOrDefault(o => o.IsSelected) ?? autoOption;
+            SelectedJavaOption = active;
+            JavaLabel = active.Label;
+        }
+        finally
+        {
+            _refreshingJavaOptions = false;
+        }
     }
 
     [RelayCommand]
@@ -9539,11 +9769,17 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
+        if (!_launcher.Settings.CustomJavaPaths.Any(p =>
+                string.Equals(p, runtime.ExecutablePath, StringComparison.OrdinalIgnoreCase)))
+        {
+            _launcher.Settings.CustomJavaPaths.Add(runtime.ExecutablePath);
+        }
+
         _launcher.Settings.JavaPath = runtime.ExecutablePath;
         RefreshJavaOptions();
         IsJavaChooserOpen = false;
         PersistSettings();
-        ShowBanner($"已选择 Java {runtime.MajorVersion}。");
+        ShowBanner($"已添加并选择 Java {runtime.MajorVersion}。");
     }
 
     // ---- persistence ----
@@ -9562,14 +9798,22 @@ public partial class MainWindowViewModel : ViewModelBase
         try
         {
             RestoreBackgroundLibrary(settings);
-            MaxMemoryGb = Math.Clamp(settings.MaxMemoryMb / 1024, 1, 32);
+            AutoMemory = settings.AutoMemory;
+            MaxMemoryGb = Math.Clamp(settings.MaxMemoryMb / 1024, 1, 64);
+            ProcessPriority = settings.ProcessPriority;
+            GcStrategy = settings.GcStrategy;
+            GlobalJvmArguments = settings.GlobalJvmArguments;
+            GlobalGameArguments = settings.GlobalGameArguments;
+            GlobalPreLaunchCommand = settings.GlobalPreLaunchCommand;
             VersionIsolation = settings.VersionIsolation;
             HideOnLaunch = settings.HideOnLaunch;
             CloseWindowBehavior = settings.CloseWindowBehavior;
             InstanceViewMode = settings.InstanceViewMode;
             DownloadThreads = settings.DownloadThreads;
+            DownloadSpeedLimitMb = settings.DownloadSpeedLimitMb;
             ProxyEnabled = settings.ProxyEnabled;
             ProxyUrl = settings.ProxyUrl;
+            RefreshSystemMemory();
             _modrinthInstaller = new ModrinthInstaller(concurrency: settings.DownloadThreads);
             DownloadSource = settings.DownloadSource switch
             {
@@ -9637,12 +9881,19 @@ public partial class MainWindowViewModel : ViewModelBase
         if (_applyingSettings) return;
 
         var settings = _launcher.Settings;
+        settings.AutoMemory = AutoMemory;
         settings.MaxMemoryMb = MaxMemoryGb * 1024;
+        settings.ProcessPriority = ProcessPriority;
+        settings.GcStrategy = GcStrategy;
+        settings.GlobalJvmArguments = GlobalJvmArguments?.Trim() ?? "";
+        settings.GlobalGameArguments = GlobalGameArguments?.Trim() ?? "";
+        settings.GlobalPreLaunchCommand = GlobalPreLaunchCommand?.Trim() ?? "";
         settings.VersionIsolation = VersionIsolation;
         settings.HideOnLaunch = HideOnLaunch;
         settings.CloseWindowBehavior = CloseWindowBehavior;
         settings.InstanceViewMode = InstanceViewMode;
         settings.DownloadThreads = DownloadThreads;
+        settings.DownloadSpeedLimitMb = DownloadSpeedLimitMb;
         settings.ProxyEnabled = ProxyEnabled;
         settings.ProxyUrl = ProxyUrl?.Trim() ?? "";
         settings.IsDark = IsDark;

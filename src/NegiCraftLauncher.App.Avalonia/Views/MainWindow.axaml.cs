@@ -408,6 +408,9 @@ public partial class MainWindow : Window
     private void OnMicrosoftBackdropPointerPressed(object? sender, PointerPressedEventArgs e) =>
         _vm?.CancelMicrosoftLoginCommand.Execute(null);
 
+    private void OnExternalAuthBackdropPointerPressed(object? sender, PointerPressedEventArgs e) =>
+        _vm?.CancelExternalAuthCommand.Execute(null);
+
     // ==========================================================
     // 实例页：列数与「⋯」—— 与 App/MainWindow.xaml.cs 逐段对照
     // ==========================================================
@@ -664,7 +667,12 @@ public partial class MainWindow : Window
         // 对话框开着时不动 —— 它有自己的 Esc（取消），这里抢了反而把确认流程打断。
         if (e.Key == Key.Escape && _vm is { IsDialogOpen: false } vm)
         {
-            if (vm.IsMicrosoftLoginDialogOpen)
+            if (vm.IsExternalAuthDialogOpen)
+            {
+                vm.CancelExternalAuthCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsMicrosoftLoginDialogOpen)
             {
                 vm.CancelMicrosoftLoginCommand.Execute(null);
                 e.Handled = true;

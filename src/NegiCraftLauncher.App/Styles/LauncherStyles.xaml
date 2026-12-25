@@ -2713,19 +2713,6 @@
                     <TextBlock Grid.Column="1" Text="下载" Margin="10,0,0,0" VerticalAlignment="Center" />
                 </neg:NegiGrid>
             </Button>
-            <!-- 「地区」暂时只在 Debug 构建里出现（见 ViewModels/RegionFeature.cs）：
-                 Release 下 IsRegionVisible 恒 false，这一项连同右侧卡片都到不了。 -->
-            <Button Style="{StaticResource SetNavBtnStyle}"
-                    Visibility="{Binding IsRegionVisible, Converter={StaticResource BoolToVis}}"
-                    neg:Negi.On="{Binding CurrentSettingsTab, Converter={StaticResource Equals}, ConverterParameter=地区}"
-                    Command="{Binding SelectSettingsTabCommand}" CommandParameter="地区">
-                <neg:NegiGrid Columns="Auto *">
-                    <materialIcons:MaterialIcon Kind="Earth" Width="16" Height="16" Opacity="0.85"
-                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                                VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" Text="地区" Margin="10,0,0,0" VerticalAlignment="Center" />
-                </neg:NegiGrid>
-            </Button>
             <Button Style="{StaticResource SetNavBtnStyle}"
                     neg:Negi.On="{Binding CurrentSettingsTab, Converter={StaticResource Equals}, ConverterParameter=外观}"
                     Command="{Binding SelectSettingsTabCommand}" CommandParameter="外观">
@@ -2828,25 +2815,13 @@
             <!-- 游戏 -->
             <neg:NegiStackPanel Spacing="12"
                                 Visibility="{Binding CurrentSettingsTab, Converter={StaticResource Equals}, ConverterParameter=游戏}">
+                <!-- 启动选项 -->
                 <Border Style="{StaticResource SetCardStyle}">
                     <neg:NegiStackPanel>
                         <Border Style="{StaticResource SetRowStyle}">
                             <neg:NegiGrid Columns="* Auto">
                                 <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
-                                    <TextBlock Text="最大内存" Style="{StaticResource SetTitleStyle}" />
-                                    <TextBlock Text="分配给游戏的堆内存，建议不超过物理内存的一半。" Style="{StaticResource SetDescStyle}" />
-                                </neg:NegiStackPanel>
-                                <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                                    <Slider Value="{Binding MaxMemoryGb}" Minimum="1" Maximum="32" Width="184" />
-                                    <TextBlock Text="{Binding MaxMemoryGb, StringFormat='{}{0} GB'}" Style="{StaticResource SetValueTextStyle}" />
-                                </neg:NegiStackPanel>
-                            </neg:NegiGrid>
-                        </Border>
-
-                        <Border Style="{StaticResource SetRowStyle}">
-                            <neg:NegiGrid Columns="* Auto">
-                                <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
-                                    <TextBlock Text="版本隔离" Style="{StaticResource SetTitleStyle}" />
+                                    <TextBlock Text="默认版本隔离" Style="{StaticResource SetTitleStyle}" />
                                     <TextBlock Text="每个实例有独立的存档、Mod 和配置文件。" Style="{StaticResource SetDescStyle}" />
                                 </neg:NegiStackPanel>
                                 <CheckBox Grid.Column="1" IsChecked="{Binding VersionIsolation}" />
@@ -2867,7 +2842,6 @@
                             <neg:NegiGrid Columns="* Auto">
                                 <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
                                     <TextBlock Text="关闭窗口时" Style="{StaticResource SetTitleStyle}" />
-                                    <TextBlock Text="关闭窗口时的默认行为。" Style="{StaticResource SetDescStyle}" />
                                 </neg:NegiStackPanel>
                                 <Border Grid.Column="1" Style="{StaticResource SetSegWrapStyle}">
                                     <neg:NegiStackPanel Orientation="Horizontal" Spacing="2">
@@ -2880,6 +2854,33 @@
                                         <Button Style="{StaticResource DlSegBtnStyle}" Content="直接退出"
                                                 neg:Negi.On="{Binding CloseWindowBehavior, Converter={StaticResource Equals}, ConverterParameter=exit}"
                                                 Command="{Binding SetCloseWindowBehaviorCommand}" CommandParameter="exit" />
+                                    </neg:NegiStackPanel>
+                                </Border>
+                            </neg:NegiGrid>
+                        </Border>
+
+                        <Border Style="{StaticResource SetRowStyle}">
+                            <neg:NegiGrid Columns="* Auto">
+                                <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
+                                    <TextBlock Text="进程优先级" Style="{StaticResource SetTitleStyle}" />
+                                </neg:NegiStackPanel>
+                                <Border Grid.Column="1" Style="{StaticResource SetSegWrapStyle}">
+                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="2">
+                                        <Button Style="{StaticResource DlSegBtnStyle}" Content="高"
+                                                neg:Negi.On="{Binding ProcessPriority, Converter={StaticResource Equals}, ConverterParameter=high}"
+                                                Command="{Binding SetProcessPriorityCommand}" CommandParameter="high" />
+                                        <Button Style="{StaticResource DlSegBtnStyle}" Content="较高"
+                                                neg:Negi.On="{Binding ProcessPriority, Converter={StaticResource Equals}, ConverterParameter=aboveNormal}"
+                                                Command="{Binding SetProcessPriorityCommand}" CommandParameter="aboveNormal" />
+                                        <Button Style="{StaticResource DlSegBtnStyle}" Content="中"
+                                                neg:Negi.On="{Binding ProcessPriority, Converter={StaticResource Equals}, ConverterParameter=normal}"
+                                                Command="{Binding SetProcessPriorityCommand}" CommandParameter="normal" />
+                                        <Button Style="{StaticResource DlSegBtnStyle}" Content="较低"
+                                                neg:Negi.On="{Binding ProcessPriority, Converter={StaticResource Equals}, ConverterParameter=belowNormal}"
+                                                Command="{Binding SetProcessPriorityCommand}" CommandParameter="belowNormal" />
+                                        <Button Style="{StaticResource DlSegBtnStyle}" Content="低"
+                                                neg:Negi.On="{Binding ProcessPriority, Converter={StaticResource Equals}, ConverterParameter=low}"
+                                                Command="{Binding SetProcessPriorityCommand}" CommandParameter="low" />
                                     </neg:NegiStackPanel>
                                 </Border>
                             </neg:NegiGrid>
@@ -2905,81 +2906,199 @@
                         </Border>
                     </neg:NegiStackPanel>
                 </Border>
-            </neg:NegiStackPanel>
 
-            <!-- Java -->
-            <neg:NegiStackPanel Spacing="12"
-                                Visibility="{Binding CurrentSettingsTab, Converter={StaticResource Equals}, ConverterParameter=Java}">
-                <Border Style="{StaticResource SetCardStyle}">
-                    <neg:NegiStackPanel>
-                        <Border Style="{StaticResource SetRowStyle}">
-                            <neg:NegiGrid Columns="* Auto">
-                                <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
-                                    <TextBlock Text="Java 运行时" Style="{StaticResource SetTitleStyle}" />
-                                    <TextBlock Text="自动模式按游戏版本选择合适的 Java。" Style="{StaticResource SetDescStyle}" />
-                                </neg:NegiStackPanel>
-                                <Button Grid.Column="1" Style="{StaticResource SetActionBtnStyle}" Width="248"
-                                        HorizontalContentAlignment="Stretch"
-                                        Command="{Binding ToggleJavaChooserCommand}">
-                                    <neg:NegiGrid Columns="* Auto">
-                                        <TextBlock Text="{Binding JavaLabel}" VerticalAlignment="Center"
-                                                   TextTrimming="CharacterEllipsis" />
-                                        <materialIcons:MaterialIcon Grid.Column="1" Kind="ChevronDown"
-                                                                    Width="14" Height="14" Margin="8,0,0,0"
-                                                                    Foreground="{DynamicResource GlassTextSecondaryBrush}" />
-                                    </neg:NegiGrid>
-                                </Button>
-                            </neg:NegiGrid>
-                        </Border>
-
-                        <Border Padding="0,10" BorderBrush="{DynamicResource GlassRowDividerBrush}" BorderThickness="0,0,0,1"
-                                Visibility="{Binding IsJavaChooserOpen, Converter={StaticResource BoolToVis}}">
-                            <Border Background="{DynamicResource GlassIconTileBrush}"
-                                    BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
-                                    BorderThickness="1" CornerRadius="12" Padding="6">
-                                <neg:NegiStackPanel Spacing="2">
-                                    <ItemsControl ItemsSource="{Binding JavaOptions}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Button Style="{StaticResource DlSortItemStyle}" Height="36"
-                                                        HorizontalContentAlignment="Stretch"
-                                                        Command="{Binding DataContext.SelectJavaCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                        CommandParameter="{Binding .}">
-                                                    <neg:NegiGrid Columns="* Auto">
-                                                        <TextBlock Text="{Binding Label}" FontSize="13"
-                                                                   Foreground="{DynamicResource GlassTextPrimaryBrush}"
-                                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                                        <materialIcons:MaterialIcon Grid.Column="1" Kind="Check" Width="15" Height="15"
-                                                                                    Foreground="{DynamicResource GlassTextPrimaryBrush}"
-                                                                                    Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}" />
-                                                    </neg:NegiGrid>
-                                                </Button>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-
-                                    <Border Height="1" Background="{DynamicResource GlassRowDividerBrush}" Margin="6,4" />
-
-                                    <Button Style="{StaticResource DlSortItemStyle}" Height="36"
-                                            Click="OnPickJavaClick">
-                                        <neg:NegiStackPanel Orientation="Horizontal" Spacing="8">
-                                            <materialIcons:MaterialIcon Kind="FolderSearchOutline" Width="16" Height="16"
-                                                                        Foreground="{DynamicResource GlassTextSecondaryBrush}" />
-                                            <TextBlock Text="浏览 javaw.exe…" FontSize="13"
-                                                       Foreground="{DynamicResource GlassTextPrimaryBrush}" VerticalAlignment="Center" />
-                                        </neg:NegiStackPanel>
-                                    </Button>
+                <!-- 内存分配 -->
+                <Border Style="{StaticResource SetCardStyle}" Padding="20,16,20,18">
+                    <neg:NegiStackPanel Spacing="12">
+                        <neg:NegiGrid Columns="* Auto">
+                            <TextBlock Text="内存分配" Style="{StaticResource SetTitleStyle}" VerticalAlignment="Center" />
+                            <Border Grid.Column="1" Style="{StaticResource SetSegWrapStyle}">
+                                <neg:NegiStackPanel Orientation="Horizontal" Spacing="2">
+                                    <Button Style="{StaticResource DlSegBtnStyle}" Content="自动配置"
+                                            neg:Negi.On="{Binding AutoMemory}"
+                                            Command="{Binding SetAutoMemoryCommand}" CommandParameter="auto" />
+                                    <Button Style="{StaticResource DlSegBtnStyle}" Content="自定义"
+                                            neg:Negi.On="{Binding IsManualMemory}"
+                                            Command="{Binding SetAutoMemoryCommand}" CommandParameter="manual" />
                                 </neg:NegiStackPanel>
                             </Border>
-                        </Border>
+                        </neg:NegiGrid>
 
-                        <Border Style="{StaticResource SetRowLastStyle}" MinHeight="52">
-                            <neg:NegiStackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                <materialIcons:MaterialIcon Kind="InformationOutline" Width="15" Height="15"
+                        <neg:NegiGrid Columns="* Auto"
+                                      Visibility="{Binding IsManualMemory, Converter={StaticResource BoolToVis}}">
+                            <Slider Grid.Column="0" Value="{Binding MaxMemoryGb}" Minimum="1" Maximum="{Binding SystemMemoryMaxSliderGb}"
+                                    VerticalAlignment="Center" Margin="0,0,12,0" />
+                            <TextBlock Grid.Column="1" Text="{Binding MaxMemoryGb, StringFormat='{}{0} GB'}" Style="{StaticResource SetValueTextStyle}" />
+                        </neg:NegiGrid>
+
+                        <neg:NegiStackPanel Spacing="8">
+                            <!-- 一体化双段内存条：底层绿=已使用+游戏分配，顶层蓝=已使用 -->
+                            <Grid Height="7">
+                                <ProgressBar Height="7" Minimum="0" Maximum="100"
+                                             Value="{Binding MemoryBarTotalUsedAndAllocPercent, Mode=OneWay}"
+                                             Foreground="#86EFAC" Background="#1FFFFFFF" BorderThickness="0" />
+                                <ProgressBar Height="7" Minimum="0" Maximum="100"
+                                             Value="{Binding MemoryBarUsedPercent, Mode=OneWay}"
+                                             Foreground="#60A5FA" Background="Transparent" BorderThickness="0" />
+                            </Grid>
+                            <neg:NegiGrid Columns="* Auto">
+                                <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <Border Width="8" Height="8" CornerRadius="4" Background="#60A5FA" VerticalAlignment="Center" />
+                                    <TextBlock Text="已使用内存" Style="{StaticResource SetDescStyle}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding MemoryUsedLabel}" FontSize="12" FontWeight="Medium"
+                                               Foreground="{DynamicResource GlassTextPrimaryBrush}" VerticalAlignment="Center" />
+                                </neg:NegiStackPanel>
+                                <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <Border Width="8" Height="8" CornerRadius="4" Background="#86EFAC" VerticalAlignment="Center" />
+                                    <TextBlock Text="游戏分配" Style="{StaticResource SetDescStyle}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding MemoryAllocatedLabel}" FontSize="12" FontWeight="Medium"
+                                               Foreground="{DynamicResource GlassTextPrimaryBrush}" VerticalAlignment="Center" />
+                                </neg:NegiStackPanel>
+                            </neg:NegiGrid>
+                        </neg:NegiStackPanel>
+                    </neg:NegiStackPanel>
+                </Border>
+
+                <!-- 高级选项（默认折叠） -->
+                <Border Style="{StaticResource SetCardStyle}" Padding="20,14,20,14">
+                    <neg:NegiStackPanel Spacing="12">
+                        <Button Background="Transparent" BorderThickness="0" Padding="0" Cursor="Hand"
+                                HorizontalContentAlignment="Stretch" FocusVisualStyle="{x:Null}"
+                                Command="{Binding ToggleAdvancedGameSettingsCommand}">
+                            <neg:NegiGrid Columns="* Auto">
+                                <TextBlock Text="高级选项" Style="{StaticResource SetTitleStyle}" VerticalAlignment="Center" />
+                                <materialIcons:MaterialIcon Grid.Column="1" Kind="{Binding AdvancedGameChevronKind}" Width="16" Height="16"
                                                             Foreground="{DynamicResource GlassTextSecondaryBrush}" VerticalAlignment="Center" />
-                                <TextBlock Text="缺少合适的 Java 时，启动会询问是否自动下载。"
-                                           Style="{StaticResource SetDescStyle}" VerticalAlignment="Center" />
+                            </neg:NegiGrid>
+                        </Button>
+
+                        <neg:NegiStackPanel Spacing="12"
+                                            Visibility="{Binding IsAdvancedGameSettingsOpen, Converter={StaticResource BoolToVis}}">
+                            <neg:NegiGrid Columns="* Auto">
+                                <TextBlock Text="内存管理（GC）" FontSize="13" Foreground="{DynamicResource GlassTextPrimaryBrush}" VerticalAlignment="Center" />
+                                <Border Grid.Column="1" Style="{StaticResource SetSegWrapStyle}">
+                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="2">
+                                        <Button Style="{StaticResource DlSegBtnStyle}" Content="默认"
+                                                neg:Negi.On="{Binding GcStrategy, Converter={StaticResource Equals}, ConverterParameter=default}"
+                                                Command="{Binding SetGcStrategyCommand}" CommandParameter="default" />
+                                        <Button Style="{StaticResource DlSegBtnStyle}" Content="调优 G1GC"
+                                                neg:Negi.On="{Binding GcStrategy, Converter={StaticResource Equals}, ConverterParameter=g1gc}"
+                                                Command="{Binding SetGcStrategyCommand}" CommandParameter="g1gc" />
+                                        <Button Style="{StaticResource DlSegBtnStyle}" Content="ZGC"
+                                                neg:Negi.On="{Binding GcStrategy, Converter={StaticResource Equals}, ConverterParameter=zgc}"
+                                                Command="{Binding SetGcStrategyCommand}" CommandParameter="zgc" />
+                                    </neg:NegiStackPanel>
+                                </Border>
+                            </neg:NegiGrid>
+
+                            <neg:NegiStackPanel Spacing="5">
+                                <TextBlock Text="Java 虚拟机参数" Style="{StaticResource SetDescStyle}" />
+                                <TextBox Style="{StaticResource OfflineInputBoxStyle}" FontFamily="Consolas, Microsoft YaHei UI"
+                                         Text="{Binding GlobalJvmArguments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         neg:Negi.Placeholder="例如：-XX:+UseStringDeduplication" />
                             </neg:NegiStackPanel>
+
+                            <neg:NegiStackPanel Spacing="5">
+                                <TextBlock Text="游戏参数" Style="{StaticResource SetDescStyle}" />
+                                <TextBox Style="{StaticResource OfflineInputBoxStyle}" FontFamily="Consolas, Microsoft YaHei UI"
+                                         Text="{Binding GlobalGameArguments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         neg:Negi.Placeholder="附加到游戏命令行末尾" />
+                            </neg:NegiStackPanel>
+
+                            <neg:NegiStackPanel Spacing="5">
+                                <TextBlock Text="启动前执行命令" Style="{StaticResource SetDescStyle}" />
+                                <TextBox Style="{StaticResource OfflineInputBoxStyle}" FontFamily="Consolas, Microsoft YaHei UI"
+                                         Text="{Binding GlobalPreLaunchCommand, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         neg:Negi.Placeholder="启动 JVM 前执行的命令（留空不执行）" />
+                            </neg:NegiStackPanel>
+                        </neg:NegiStackPanel>
+                    </neg:NegiStackPanel>
+                </Border>
+            </neg:NegiStackPanel>
+
+            <!-- Java（上方选择 + 下方纯展示列表，无点击动画） -->
+            <neg:NegiStackPanel Spacing="12"
+                                Visibility="{Binding CurrentSettingsTab, Converter={StaticResource Equals}, ConverterParameter=Java}">
+                <!-- 选择卡片 -->
+                <Border Style="{StaticResource SetCardStyle}" Padding="20,16,20,16">
+                    <neg:NegiGrid Columns="* Auto">
+                        <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
+                            <TextBlock Text="默认 Java" Style="{StaticResource SetTitleStyle}" />
+                            <TextBlock Text="选择自动匹配或指定某个已检测到的 Java。" Style="{StaticResource SetDescStyle}" />
+                        </neg:NegiStackPanel>
+                        <ComboBox Grid.Column="1" Style="{StaticResource DlVersionComboStyle}" Width="300" Height="34"
+                                  ItemsSource="{Binding JavaOptions}"
+                                  SelectedItem="{Binding SelectedJavaOption, Mode=TwoWay}"
+                                  DisplayMemberPath="ComboDisplayText"
+                                  VerticalAlignment="Center" />
+                    </neg:NegiGrid>
+                </Border>
+
+                <!-- 纯展示列表（无 Button，无点击动画） -->
+                <Border Style="{StaticResource SetCardStyle}" Padding="20,16,20,18">
+                    <neg:NegiStackPanel Spacing="12">
+                        <neg:NegiGrid Columns="* Auto">
+                            <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Text="已检测到的 Java" Style="{StaticResource SetTitleStyle}" />
+                                <TextBlock Text="{Binding JavaCountText}" Style="{StaticResource SetDescStyle}" />
+                            </neg:NegiStackPanel>
+                            <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <Button Style="{StaticResource SetActionBtnStyle}" Content="刷新"
+                                        Command="{Binding RefreshJavaListCommand}" />
+                                <Button Style="{StaticResource SetActionBtnStyle}" Content="添加 Java…"
+                                        Click="OnPickJavaClick" />
+                                <Button Style="{StaticResource SetActionBtnStyle}" Content="打开目录"
+                                        Command="{Binding OpenOfficialJavaDirCommand}" />
+                            </neg:NegiStackPanel>
+                        </neg:NegiGrid>
+
+                        <Border Background="{DynamicResource GlassIconTileBrush}"
+                                BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
+                                BorderThickness="1" CornerRadius="12" Padding="8">
+                            <ItemsControl ItemsSource="{Binding DetectedJavaList}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border CornerRadius="10" BorderThickness="1" Margin="0,2" Padding="12,9">
+                                            <Border.Style>
+                                                <Style TargetType="{x:Type Border}">
+                                                    <Setter Property="Background" Value="Transparent" />
+                                                    <Setter Property="BorderBrush" Value="Transparent" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                            <Setter Property="Background" Value="#24FFFFFF" />
+                                                            <Setter Property="BorderBrush" Value="#47FFFFFF" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <neg:NegiGrid Columns="* Auto">
+                                                <neg:NegiStackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Label}" FontSize="13" FontWeight="Medium"
+                                                                   Foreground="{DynamicResource GlassTextPrimaryBrush}" TextTrimming="CharacterEllipsis"
+                                                                   VerticalAlignment="Center" />
+                                                        <Border Background="{DynamicResource QuietTagBgBrush}" CornerRadius="6"
+                                                                Padding="7,1.5" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Badge}" FontSize="10.5" FontWeight="Medium"
+                                                                       Foreground="{DynamicResource GlassTextPrimaryBrush}" />
+                                                        </Border>
+                                                    </neg:NegiStackPanel>
+                                                    <TextBlock Text="{Binding DisplayPath}" FontSize="11" FontFamily="Consolas, Microsoft YaHei UI"
+                                                               Foreground="{DynamicResource GlassTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                                </neg:NegiStackPanel>
+                                                <Button Grid.Column="1" Style="{StaticResource SetActionBtnStyle}" Width="28" Height="28" Padding="0" Margin="8,0,0,0"
+                                                        ToolTip="移除自定义 Java" VerticalAlignment="Center"
+                                                        Visibility="{Binding IsCustom, Converter={StaticResource BoolToVis}}"
+                                                        Command="{Binding DataContext.RemoveCustomJavaCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding .}">
+                                                    <materialIcons:MaterialIcon Kind="Close" Width="13" Height="13"
+                                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                                </Button>
+                                            </neg:NegiGrid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </Border>
                     </neg:NegiStackPanel>
                 </Border>
@@ -3022,12 +3141,24 @@
                         <Border Style="{StaticResource SetRowStyle}">
                             <neg:NegiGrid Columns="* Auto">
                                 <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
-                                    <TextBlock Text="下载线程" Style="{StaticResource SetTitleStyle}" />
+                                    <TextBlock Text="最大线程数" Style="{StaticResource SetTitleStyle}" />
                                     <TextBlock Text="同时下载的连接数，大文件会拆成多段并行。" Style="{StaticResource SetDescStyle}" />
                                 </neg:NegiStackPanel>
                                 <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
                                     <Slider Value="{Binding DownloadThreads}" Minimum="1" Maximum="64" Width="184" />
                                     <TextBlock Text="{Binding DownloadThreads, StringFormat='{}{0}'}" Style="{StaticResource SetValueTextStyle}" />
+                                </neg:NegiStackPanel>
+                            </neg:NegiGrid>
+                        </Border>
+
+                        <Border Style="{StaticResource SetRowStyle}">
+                            <neg:NegiGrid Columns="* Auto">
+                                <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
+                                    <TextBlock Text="速度限制" Style="{StaticResource SetTitleStyle}" />
+                                </neg:NegiStackPanel>
+                                <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                    <Slider Value="{Binding DownloadSpeedLimitMb}" Minimum="0" Maximum="100" Width="184" />
+                                    <TextBlock Text="{Binding DownloadSpeedLimitText}" Style="{StaticResource SetValueTextStyle}" MinWidth="56" />
                                 </neg:NegiStackPanel>
                             </neg:NegiGrid>
                         </Border>
@@ -3053,13 +3184,12 @@
                         <Border Style="{StaticResource SetRowLastStyle}">
                             <neg:NegiGrid Columns="* Auto">
                                 <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
-                                    <TextBlock Text="启动器更新" Style="{StaticResource SetTitleStyle}" />
-                                    <TextBlock Text="{Binding UpdateStatusText}" Style="{StaticResource SetDescStyle}" />
+                                    <TextBlock Text="目标文件夹" Style="{StaticResource SetTitleStyle}" />
+                                    <TextBlock Text="{Binding GameRoot}" Style="{StaticResource SetDescStyle}"
+                                               FontFamily="Consolas" TextTrimming="CharacterEllipsis" />
                                 </neg:NegiStackPanel>
-                                <Button Grid.Column="1" Style="{StaticResource SetActionBtnStyle}"
-                                        Content="{Binding CheckUpdateButtonText}"
-                                        IsEnabled="{Binding CanCheckUpdate}"
-                                        Command="{Binding CheckLauncherUpdateCommand}" />
+                                <Button Grid.Column="1" Style="{StaticResource SetActionBtnStyle}" Content="打开"
+                                        Command="{Binding OpenGameRootCommand}" />
                             </neg:NegiGrid>
                         </Border>
                     </neg:NegiStackPanel>
@@ -3095,39 +3225,6 @@
                                 Visibility="{Binding HasDownloads, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
                             <TextBlock Text="暂无下载任务" Style="{StaticResource SetDescStyle}"
                                        HorizontalAlignment="Center" />
-                        </Border>
-                    </neg:NegiStackPanel>
-                </Border>
-            </neg:NegiStackPanel>
-
-            <!-- 地区 -->
-            <neg:NegiStackPanel Spacing="12"
-                                Visibility="{Binding CurrentSettingsTab, Converter={StaticResource Equals}, ConverterParameter=地区}">
-                <Border Style="{StaticResource SetCardStyle}">
-                    <neg:NegiStackPanel>
-                        <Border Style="{StaticResource SetRowStyle}">
-                            <neg:NegiGrid Columns="* Auto">
-                                <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
-                                    <TextBlock Text="所在地区" Style="{StaticResource SetTitleStyle}" />
-                                    <TextBlock Text="{Binding RegionHint}" Style="{StaticResource SetDescStyle}" />
-                                </neg:NegiStackPanel>
-                                <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                    <Border Background="{DynamicResource QuietTagBgBrush}" CornerRadius="8" Padding="10,5" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding RegionLabel}" FontSize="12.5" FontWeight="Medium"
-                                                   Foreground="{DynamicResource GlassTextPrimaryBrush}" />
-                                    </Border>
-                                    <Button Style="{StaticResource SetActionBtnStyle}" Content="重新检测"
-                                            Command="{Binding RefreshRegionCommand}" />
-                                </neg:NegiStackPanel>
-                            </neg:NegiGrid>
-                        </Border>
-
-                        <Border Style="{StaticResource SetRowLastStyle}">
-                            <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3">
-                                <TextBlock Text="为什么需要它" Style="{StaticResource SetTitleStyle}" />
-                                <TextBlock Style="{StaticResource SetDescStyle}"
-                                           Text="不同国家和地区对内容分发、镜像与在线服务的要求不一样，启动器按这一项决定某些内容给不给、从哪拿。判断只看出口 IP 的注册地：不读设备信息、不做定位，也不会上报给任何人。" />
-                            </neg:NegiStackPanel>
                         </Border>
                     </neg:NegiStackPanel>
                 </Border>
@@ -3400,6 +3497,13 @@
                                 </neg:NegiStackPanel>
                                 <TextBlock Text="美观、优雅、又有点笨蛋的 Minecraft 启动器。"
                                            Style="{StaticResource SetDescStyle}" />
+                            </neg:NegiStackPanel>
+                            <neg:NegiStackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding UpdateStatusText}" Style="{StaticResource SetDescStyle}" VerticalAlignment="Center" />
+                                <Button Style="{StaticResource SetActionBtnStyle}"
+                                        Content="{Binding CheckUpdateButtonText}"
+                                        IsEnabled="{Binding CanCheckUpdate}"
+                                        Command="{Binding CheckLauncherUpdateCommand}" />
                             </neg:NegiStackPanel>
                         </neg:NegiGrid>
                         <Border Height="1" Background="{DynamicResource GlassRowDividerBrush}" />

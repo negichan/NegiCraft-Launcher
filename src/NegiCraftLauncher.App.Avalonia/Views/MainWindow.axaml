@@ -1485,164 +1485,228 @@
                                 </StackPanel>
                             </ScrollViewer>
 
-                            <!-- 1b. 设置：分组玻璃卡片（游戏与环境 / 内存分配 / 窗口显示，去掉多余说明文字） -->
+                            <!-- 1b. 设置：PCL 风格分组玻璃卡片（游戏与环境 / 内存分配 / 高级选项默认折叠） -->
                             <ScrollViewer VerticalScrollBarVisibility="Auto"
                                           IsVisible="{Binding ConfigTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='设置'}">
                                 <StackPanel Spacing="14" Margin="0,0,0,12">
                                     <!-- 游戏与环境 -->
                                     <StackPanel Spacing="8">
                                         <TextBlock Text="游戏与环境" FontSize="12" FontWeight="SemiBold" Foreground="#8FFFFFFF" Margin="4,0,0,0"/>
-                                        <Border Background="{DynamicResource InstCardBaseBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}" BorderThickness="1" CornerRadius="18" Padding="24,4">
+                                        <Border Background="{DynamicResource InstCardBaseBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}" BorderThickness="1" CornerRadius="18" Padding="24,6">
                                             <StackPanel>
-                                                <Border MinHeight="52" Padding="0,10" BorderBrush="#14FFFFFF" BorderThickness="0,0,0,1">
+                                                <Border MinHeight="46" Padding="0,8" BorderBrush="#14FFFFFF" BorderThickness="0,0,0,1">
                                                     <Grid ColumnDefinitions="* Auto">
-                                                        <TextBlock Text="置顶实例" FontWeight="Medium" Foreground="#F2FFFFFF" FontSize="13.5"
-                                                                   VerticalAlignment="Center" Margin="0,0,16,0"/>
-                                                        <CheckBox Grid.Column="1" Classes="Tick" VerticalAlignment="Center" IsChecked="{Binding ConfigInstPinned, Mode=TwoWay}"/>
+                                                        <TextBlock Text="置顶实例" FontWeight="Medium" Foreground="#F2FFFFFF" FontSize="13.5" VerticalAlignment="Center"/>
+                                                        <ToggleSwitch Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding ConfigInstPinned, Mode=TwoWay}" OnContent="" OffContent=""/>
                                                     </Grid>
                                                 </Border>
-                                                <Border MinHeight="52" Padding="0,10" BorderBrush="#14FFFFFF" BorderThickness="0,0,0,1">
+                                                <Border MinHeight="46" Padding="0,8" BorderBrush="#14FFFFFF" BorderThickness="0,0,0,1">
                                                     <Grid ColumnDefinitions="* Auto">
-                                                        <TextBlock Text="版本隔离" FontWeight="Medium" Foreground="#F2FFFFFF" FontSize="13.5"
-                                                                   VerticalAlignment="Center" Margin="0,0,16,0"/>
-                                                        <CheckBox Grid.Column="1" Classes="Tick" VerticalAlignment="Center" IsChecked="{Binding ConfigInstIsolated}"/>
+                                                        <TextBlock Text="版本隔离" FontWeight="Medium" Foreground="#F2FFFFFF" FontSize="13.5" VerticalAlignment="Center"/>
+                                                        <ToggleSwitch Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding ConfigInstIsolated}" OnContent="" OffContent=""/>
                                                     </Grid>
                                                 </Border>
-                                                <Border MinHeight="52" Padding="0,10" BorderBrush="#14FFFFFF" BorderThickness="0,0,0,1">
-                                                    <Grid ColumnDefinitions="* Auto">
-                                                        <TextBlock Text="独立 Java 运行时" FontWeight="Medium" Foreground="#F2FFFFFF" FontSize="13.5"
-                                                                   VerticalAlignment="Center" Margin="0,0,16,0"/>
-                                                        <CheckBox Grid.Column="1" Classes="Tick" VerticalAlignment="Center" IsChecked="{Binding ConfigInstCustomJava}"/>
-                                                    </Grid>
-                                                </Border>
-                                                <Border MinHeight="58" Padding="0,12" BorderBrush="#14FFFFFF" BorderThickness="0,0,0,1"
-                                                        IsVisible="{Binding ConfigInstCustomJava}">
-                                                    <Grid ColumnDefinitions="* Auto">
-                                                        <StackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
-                                                            <TextBlock Text="运行时版本" FontWeight="Medium" Foreground="#F2FFFFFF" FontSize="13.5"/>
-                                                            <TextBlock Text="{Binding ConfigInstJavaLabel}" FontSize="12" Foreground="#8FFFFFFF" TextTrimming="CharacterEllipsis"/>
-                                                        </StackPanel>
-                                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                                            <Button Classes="InstManageActionBtn" Height="32" Width="148" Padding="12,0"
-                                                                    HorizontalContentAlignment="Stretch"
-                                                                    Command="{Binding ToggleInstJavaChooserCommand}">
-                                                                <Grid ColumnDefinitions="* Auto">
-                                                                    <TextBlock Grid.Column="0" Text="选择…" VerticalAlignment="Center" FontSize="12.5"/>
-                                                                    <materialIcons:MaterialIcon Grid.Column="1" Kind="ChevronDown" Width="14" Height="14" Foreground="#A6FFFFFF"/>
-                                                                </Grid>
-                                                            </Button>
-                                                            <Button Classes="InstManageActionBtn" Height="32" Padding="9,0,12,0" Click="OnPickInstJavaClick" ToolTip.Tip="浏览自定义路径">
+
+                                                <!-- Java 模式（跟随全局 / 自动选择 / 使用指定的 Java） -->
+                                                <Border MinHeight="52" Padding="0,9" BorderBrush="#14FFFFFF" BorderThickness="0,0,0,1">
+                                                    <StackPanel Spacing="10">
+                                                        <Grid ColumnDefinitions="112 *">
+                                                            <TextBlock Text="Java" FontWeight="Medium" Foreground="#F2FFFFFF" FontSize="13.5" VerticalAlignment="Center"/>
+                                                            <ComboBox Grid.Column="1" Classes="DlVersionCombo" Height="34"
+                                                                      HorizontalAlignment="Stretch"
+                                                                      ItemsSource="{Binding InstJavaModeChoices}"
+                                                                      SelectedItem="{Binding SelectedInstJavaMode, Mode=TwoWay}"
+                                                                      VerticalAlignment="Center"/>
+                                                        </Grid>
+                                                        <Grid ColumnDefinitions="112 * Auto" IsVisible="{Binding IsInstSpecificJava}">
+                                                            <TextBlock Text="指定路径" FontSize="12.5" Foreground="#A6FFFFFF" VerticalAlignment="Center"/>
+                                                            <ComboBox Grid.Column="1" Classes="DlVersionCombo" Height="34"
+                                                                      HorizontalAlignment="Stretch"
+                                                                      ItemsSource="{Binding InstJavaOptions}"
+                                                                      SelectedItem="{Binding SelectedInstJavaOption, Mode=TwoWay}"
+                                                                      VerticalAlignment="Center"/>
+                                                            <Button Grid.Column="2" Classes="InstManageActionBtn" Height="34" Padding="12,0" Margin="8,0,0,0"
+                                                                    CornerRadius="9"
+                                                                    Click="OnPickInstJavaClick" ToolTip.Tip="浏览自定义 Java 路径">
                                                                 <StackPanel Orientation="Horizontal" Spacing="5">
                                                                     <materialIcons:MaterialIcon Kind="FolderSearchOutline" Width="14" Height="14"
                                                                                                 Foreground="{Binding $parent[Button].Foreground}"/>
                                                                     <TextBlock Text="浏览…" FontSize="12.5" VerticalAlignment="Center"/>
                                                                 </StackPanel>
                                                             </Button>
-                                                        </StackPanel>
-                                                    </Grid>
+                                                        </Grid>
+                                                    </StackPanel>
                                                 </Border>
-                                                <Border BorderBrush="#1AFFFFFF" BorderThickness="1" CornerRadius="10" Background="#4009090B" Padding="4"
-                                                        Margin="0,10,0,10" IsVisible="{Binding IsInstJavaChooserOpen}">
-                                                    <ItemsControl ItemsSource="{Binding InstJavaOptions}">
-                                                        <ItemsControl.ItemTemplate>
-                                                            <DataTemplate x:DataType="models:JavaOptionModel">
-                                                                <Button Classes="MenuItem"
-                                                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectInstJavaCommand}"
-                                                                        CommandParameter="{Binding .}">
-                                                                    <Grid ColumnDefinitions="* Auto">
-                                                                        <TextBlock Text="{Binding Label}" FontSize="12.5" Foreground="#E6FFFFFF"
-                                                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                                                        <materialIcons:MaterialIcon Grid.Column="1" Kind="Check" Width="14" Height="14"
-                                                                                                    Foreground="#FAFAFA" IsVisible="{Binding IsSelected}"/>
-                                                                    </Grid>
-                                                                </Button>
-                                                            </DataTemplate>
-                                                        </ItemsControl.ItemTemplate>
-                                                    </ItemsControl>
-                                                </Border>
-                                                <Border MinHeight="52" Padding="0,10">
-                                                    <Grid ColumnDefinitions="* Auto">
-                                                        <TextBlock Text="JVM 附加启动参数" FontWeight="Medium" Foreground="#F2FFFFFF" FontSize="13.5"
-                                                                   VerticalAlignment="Center" Margin="0,0,16,0"/>
-                                                        <TextBox Grid.Column="1" Width="240" Height="32" MinHeight="32" VerticalAlignment="Center"
-                                                                 CornerRadius="9" Background="#4009090B" BorderBrush="#1AFFFFFF"
-                                                                 Foreground="#F2FFFFFF" FontFamily="Consolas"
-                                                                 PlaceholderText="-XX:+UseG1GC" FontSize="12"
-                                                                 Text="{Binding ConfigInstExtraJvmArgs, Mode=TwoWay, Delay=500}"/>
-                                                    </Grid>
+
+                                                <!-- 窗口大小（默认 / 全屏 / 最大化 / 自定义尺寸，不含与启动器尺寸一致） -->
+                                                <Border MinHeight="52" Padding="0,9">
+                                                    <StackPanel Spacing="10">
+                                                        <Grid ColumnDefinitions="112 *">
+                                                            <TextBlock Text="窗口大小" FontWeight="Medium" Foreground="#F2FFFFFF" FontSize="13.5" VerticalAlignment="Center"/>
+                                                            <ComboBox Grid.Column="1" Classes="DlVersionCombo" Height="34"
+                                                                      HorizontalAlignment="Stretch"
+                                                                      ItemsSource="{Binding InstWindowModeChoices}"
+                                                                      SelectedItem="{Binding SelectedInstWindowMode, Mode=TwoWay}"
+                                                                      VerticalAlignment="Center"/>
+                                                        </Grid>
+                                                        <Grid ColumnDefinitions="112 *" IsVisible="{Binding IsInstCustomWindowSize}">
+                                                            <TextBlock Text="分辨率" FontSize="12.5" Foreground="#A6FFFFFF" VerticalAlignment="Center"/>
+                                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                                <TextBox Width="92" Height="34" MinHeight="34" VerticalAlignment="Center" MaxLength="5"
+                                                                         CornerRadius="9" Background="#4009090B" BorderBrush="#1AFFFFFF"
+                                                                         Foreground="#F2FFFFFF" FontSize="12.5" TextAlignment="Center"
+                                                                         PlaceholderText="宽"
+                                                                         Text="{Binding ConfigInstWidthText, Mode=TwoWay, Delay=500}"/>
+                                                                <TextBlock Text="×" FontSize="13" VerticalAlignment="Center" Foreground="#80FFFFFF"/>
+                                                                <TextBox Width="92" Height="34" MinHeight="34" VerticalAlignment="Center" MaxLength="5"
+                                                                         CornerRadius="9" Background="#4009090B" BorderBrush="#1AFFFFFF"
+                                                                         Foreground="#F2FFFFFF" FontSize="12.5" TextAlignment="Center"
+                                                                         PlaceholderText="高"
+                                                                         Text="{Binding ConfigInstHeightText, Mode=TwoWay, Delay=500}"/>
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </StackPanel>
                                                 </Border>
                                             </StackPanel>
                                         </Border>
                                     </StackPanel>
 
-                                    <!-- 内存分配 -->
+                                    <!-- 内存分配（与全局设置页保持一致） -->
                                     <StackPanel Spacing="8">
                                         <TextBlock Text="内存分配" FontSize="12" FontWeight="SemiBold" Foreground="#8FFFFFFF" Margin="4,0,0,0"/>
-                                        <Border Background="{DynamicResource InstCardBaseBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}" BorderThickness="1" CornerRadius="18" Padding="24,4">
-                                            <StackPanel>
-                                                <Border MinHeight="52" Padding="0,10" BorderBrush="#14FFFFFF" BorderThickness="0,0,0,1">
+                                        <Border Background="{DynamicResource InstCardBaseBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}" BorderThickness="1" CornerRadius="18" Padding="24,14,24,4">
+                                            <StackPanel Spacing="12">
+                                                <Grid ColumnDefinitions="* Auto">
+                                                    <TextBlock Text="最大内存" FontWeight="Medium" Foreground="#F2FFFFFF" FontSize="13.5" VerticalAlignment="Center"/>
+                                                    <Border Grid.Column="1" Background="{DynamicResource AccentBrush}" CornerRadius="10" Padding="3">
+                                                        <StackPanel Orientation="Horizontal" Spacing="2">
+                                                            <Button Classes="SegmentBtn" Content="跟随全局"
+                                                                    Classes.On="{Binding IsInstFollowGlobalMemory}"
+                                                                    Command="{Binding SetInstMemoryModeCommand}" CommandParameter="global"/>
+                                                            <Button Classes="SegmentBtn" Content="自定义"
+                                                                    Classes.On="{Binding ConfigInstCustomMemory}"
+                                                                    Command="{Binding SetInstMemoryModeCommand}" CommandParameter="custom"/>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </Grid>
+
+                                                <Grid ColumnDefinitions="* Auto" IsVisible="{Binding ConfigInstCustomMemory}">
+                                                    <Slider Grid.Column="0" x:Name="InstMemSlider"
+                                                            Value="{Binding ConfigInstMemoryGb, Delay=200}"
+                                                            Minimum="1" Maximum="{Binding SystemMemoryMaxSliderGb}"
+                                                            VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                                    <TextBlock Grid.Column="1" Text="{Binding ConfigInstMemoryGb, StringFormat='{}{0} GB'}"
+                                                               Width="48" TextAlignment="Right" Foreground="#FAFAFA" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"/>
+                                                </Grid>
+
+                                                <StackPanel Spacing="8">
+                                                    <Panel Height="7">
+                                                        <ProgressBar Height="7" MinHeight="0" CornerRadius="3.5" Minimum="0" Maximum="100"
+                                                                     Value="{Binding InstMemoryBarTotalUsedAndAllocPercent, Mode=OneWay}"
+                                                                     Foreground="#86EFAC" Background="#1FFFFFFF"/>
+                                                        <ProgressBar Height="7" MinHeight="0" CornerRadius="3.5" Minimum="0" Maximum="100"
+                                                                     Value="{Binding MemoryBarUsedPercent, Mode=OneWay}"
+                                                                     Foreground="#60A5FA" Background="Transparent"/>
+                                                    </Panel>
                                                     <Grid ColumnDefinitions="* Auto">
-                                                        <TextBlock Text="独立最大内存" FontWeight="Medium" Foreground="#F2FFFFFF" FontSize="13.5"
-                                                                   VerticalAlignment="Center" Margin="0,0,16,0"/>
-                                                        <CheckBox Grid.Column="1" Classes="Tick" VerticalAlignment="Center" IsChecked="{Binding ConfigInstCustomMemory}"/>
-                                                    </Grid>
-                                                </Border>
-                                                <Border MinHeight="52" Padding="0,10" BorderBrush="#14FFFFFF" BorderThickness="0,0,0,1"
-                                                        IsVisible="{Binding ConfigInstCustomMemory}">
-                                                    <Grid ColumnDefinitions="* Auto">
-                                                        <TextBlock Text="分配给这个实例" FontWeight="Medium" Foreground="#F2FFFFFF" FontSize="13.5"
-                                                                   VerticalAlignment="Center" Margin="0,0,16,0"/>
-                                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                                                            <Slider x:Name="InstMemSlider" Value="{Binding ConfigInstMemoryGb, Delay=300}"
-                                                                    Maximum="{Binding MemorySliderMax}" Minimum="1" Width="180"/>
-                                                            <TextBlock Text="{Binding #InstMemSlider.Value, StringFormat='{}{0} GB'}"
-                                                                       Width="48" TextAlignment="Right" Foreground="#FAFAFA" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"/>
+                                                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                            <Border Width="8" Height="8" CornerRadius="4" Background="#60A5FA" VerticalAlignment="Center"/>
+                                                            <TextBlock Text="已使用内存" FontSize="12" Foreground="#8FFFFFFF" VerticalAlignment="Center"/>
+                                                            <TextBlock Text="{Binding MemoryUsedLabel}" FontSize="12" FontWeight="Medium"
+                                                                       Foreground="#F2FFFFFF" VerticalAlignment="Center"/>
+                                                        </StackPanel>
+                                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                            <Border Width="8" Height="8" CornerRadius="4" Background="#86EFAC" VerticalAlignment="Center"/>
+                                                            <TextBlock Text="游戏分配" FontSize="12" Foreground="#8FFFFFFF" VerticalAlignment="Center"/>
+                                                            <TextBlock Text="{Binding InstMemoryAllocatedLabel}" FontSize="12" FontWeight="Medium"
+                                                                       Foreground="#F2FFFFFF" VerticalAlignment="Center"/>
                                                         </StackPanel>
                                                     </Grid>
-                                                </Border>
-                                                <Border MinHeight="52" Padding="0,10">
+                                                </StackPanel>
+
+                                                <Border MinHeight="48" Padding="0,10" BorderBrush="#14FFFFFF" BorderThickness="0,1,0,0">
                                                     <Grid ColumnDefinitions="* Auto">
                                                         <TextBlock Text="内存预分配 (Xms)" FontWeight="Medium" Foreground="#F2FFFFFF" FontSize="13.5"
                                                                    VerticalAlignment="Center" Margin="0,0,16,0"/>
-                                                        <CheckBox Grid.Column="1" Classes="Tick" VerticalAlignment="Center" IsChecked="{Binding ConfigInstPreallocate}"/>
+                                                        <ToggleSwitch Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding ConfigInstPreallocate}" OnContent="" OffContent=""/>
                                                     </Grid>
                                                 </Border>
                                             </StackPanel>
                                         </Border>
                                     </StackPanel>
 
-                                    <!-- 窗口显示 -->
-                                    <StackPanel Spacing="8">
-                                        <TextBlock Text="窗口显示" FontSize="12" FontWeight="SemiBold" Foreground="#8FFFFFFF" Margin="4,0,0,0"/>
-                                        <Border Background="{DynamicResource InstCardBaseBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}" BorderThickness="1" CornerRadius="18" Padding="24,4">
-                                            <StackPanel>
-                                                <Border MinHeight="52" Padding="0,10" BorderBrush="#14FFFFFF" BorderThickness="0,0,0,1">
+                                    <!-- 高级选项（默认折叠，所有项默认跟随全局设置） -->
+                                    <Border Background="{DynamicResource InstCardBaseBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}" BorderThickness="1" CornerRadius="18" Padding="24,14">
+                                        <StackPanel Spacing="12">
+                                            <Button Background="Transparent" BorderThickness="0" Padding="0" Cursor="Hand"
+                                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                    Command="{Binding ToggleAdvancedInstSettingsCommand}">
+                                                <Grid ColumnDefinitions="* Auto">
+                                                    <TextBlock Text="高级选项" FontSize="13.5" FontWeight="SemiBold" Foreground="#F2FFFFFF" VerticalAlignment="Center"/>
+                                                    <materialIcons:MaterialIcon Grid.Column="1" Kind="{Binding AdvancedInstChevronKind}" Width="16" Height="16"
+                                                                                Foreground="#A6FFFFFF" VerticalAlignment="Center"/>
+                                                </Grid>
+                                            </Button>
+
+                                            <StackPanel Spacing="12" IsVisible="{Binding IsAdvancedInstSettingsOpen}">
+                                                <Grid ColumnDefinitions="112 *">
+                                                    <TextBlock Text="Java 虚拟机参数" FontSize="12.5" Foreground="#E0FFFFFF" VerticalAlignment="Top" Margin="0,8,0,0"/>
+                                                    <TextBox Grid.Column="1" MinHeight="64" AcceptsReturn="True" TextWrapping="Wrap"
+                                                             VerticalContentAlignment="Top" Padding="10,8"
+                                                             CornerRadius="9" Background="#4009090B" BorderBrush="#1AFFFFFF"
+                                                             Foreground="#F2FFFFFF" FontFamily="Consolas, Microsoft YaHei UI" FontSize="12"
+                                                             PlaceholderText="跟随全局设置"
+                                                             Text="{Binding ConfigInstExtraJvmArgs, Mode=TwoWay, Delay=500}"/>
+                                                </Grid>
+
+                                                <Grid ColumnDefinitions="112 *">
+                                                    <TextBlock Text="游戏参数" FontSize="12.5" Foreground="#E0FFFFFF" VerticalAlignment="Center"/>
+                                                    <TextBox Grid.Column="1" Height="34" MinHeight="34" VerticalAlignment="Center" Padding="10,0"
+                                                             CornerRadius="9" Background="#4009090B" BorderBrush="#1AFFFFFF"
+                                                             Foreground="#F2FFFFFF" FontFamily="Consolas, Microsoft YaHei UI" FontSize="12"
+                                                             PlaceholderText="跟随全局设置"
+                                                             Text="{Binding ConfigInstExtraGameArgs, Mode=TwoWay, Delay=500}"/>
+                                                </Grid>
+
+                                                <Grid ColumnDefinitions="112 *">
+                                                    <TextBlock Text="内存管理" FontSize="12.5" Foreground="#E0FFFFFF" VerticalAlignment="Center"/>
+                                                    <ComboBox Grid.Column="1" Classes="DlVersionCombo" Height="34"
+                                                              HorizontalAlignment="Stretch"
+                                                              ItemsSource="{Binding InstGcChoices}"
+                                                              SelectedItem="{Binding SelectedInstGcOption, Mode=TwoWay}"
+                                                              VerticalAlignment="Center"/>
+                                                </Grid>
+
+                                                <Grid ColumnDefinitions="112 *">
+                                                    <TextBlock Text="启动前执行命令" FontSize="12.5" Foreground="#E0FFFFFF" VerticalAlignment="Center"/>
+                                                    <TextBox Grid.Column="1" Height="34" MinHeight="34" VerticalAlignment="Center" Padding="10,0"
+                                                             CornerRadius="9" Background="#4009090B" BorderBrush="#1AFFFFFF"
+                                                             Foreground="#F2FFFFFF" FontFamily="Consolas, Microsoft YaHei UI" FontSize="12"
+                                                             PlaceholderText="跟随全局设置"
+                                                             Text="{Binding ConfigInstPreLaunchCmd, Mode=TwoWay, Delay=500}"/>
+                                                </Grid>
+
+                                                <Grid ColumnDefinitions="112 *">
+                                                    <TextBlock Text="退出后执行命令" FontSize="12.5" Foreground="#E0FFFFFF" VerticalAlignment="Center"/>
+                                                    <TextBox Grid.Column="1" Height="34" MinHeight="34" VerticalAlignment="Center" Padding="10,0"
+                                                             CornerRadius="9" Background="#4009090B" BorderBrush="#1AFFFFFF"
+                                                             Foreground="#F2FFFFFF" FontFamily="Consolas, Microsoft YaHei UI" FontSize="12"
+                                                             PlaceholderText="留空不执行"
+                                                             Text="{Binding ConfigInstPostExitCmd, Mode=TwoWay, Delay=500}"/>
+                                                </Grid>
+
+                                                <Border Padding="0,8,0,0" BorderBrush="#14FFFFFF" BorderThickness="0,1,0,0">
                                                     <Grid ColumnDefinitions="* Auto">
-                                                        <TextBlock Text="窗口分辨率" FontWeight="Medium" Foreground="#F2FFFFFF" FontSize="13.5"
-                                                                   VerticalAlignment="Center" Margin="0,0,16,0"/>
-                                                        <CheckBox Grid.Column="1" Classes="Tick" VerticalAlignment="Center" IsChecked="{Binding ConfigInstCustomResolution}"/>
-                                                    </Grid>
-                                                </Border>
-                                                <Border MinHeight="52" Padding="0,10" IsVisible="{Binding ConfigInstCustomResolution}">
-                                                    <Grid ColumnDefinitions="* Auto">
-                                                        <TextBlock Text="启动时的窗口大小" FontWeight="Medium" Foreground="#F2FFFFFF" FontSize="13.5"
-                                                                   VerticalAlignment="Center" Margin="0,0,16,0"/>
-                                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                                            <TextBox Width="78" Height="32" MinHeight="32" VerticalAlignment="Center" MaxLength="5"
-                                                                     CornerRadius="9" Background="#4009090B" BorderBrush="#1AFFFFFF"
-                                                                     Foreground="#F2FFFFFF" FontSize="12.5" TextAlignment="Center"
-                                                                     Text="{Binding ConfigInstWidthText, Mode=TwoWay, Delay=500}"/>
-                                                            <TextBlock Text="×" FontSize="13" VerticalAlignment="Center" Foreground="#80FFFFFF"/>
-                                                            <TextBox Width="78" Height="32" MinHeight="32" VerticalAlignment="Center" MaxLength="5"
-                                                                     CornerRadius="9" Background="#4009090B" BorderBrush="#1AFFFFFF"
-                                                                     Foreground="#F2FFFFFF" FontSize="12.5" TextAlignment="Center"
-                                                                     Text="{Binding ConfigInstHeightText, Mode=TwoWay, Delay=500}"/>
+                                                        <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
+                                                            <TextBlock Text="检查游戏完整性" FontWeight="Medium" Foreground="#F2FFFFFF" FontSize="13"/>
+                                                            <TextBlock Text="启动前校验核心、库与资源文件，关闭可加快启动速度。" FontSize="11.5" Foreground="#7AFFFFFF"/>
                                                         </StackPanel>
+                                                        <ToggleSwitch Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding ConfigInstVerifyIntegrity}" OnContent="" OffContent=""/>
                                                     </Grid>
                                                 </Border>
                                             </StackPanel>
-                                        </Border>
-                                    </StackPanel>
+                                        </StackPanel>
+                                    </Border>
                                 </StackPanel>
                             </ScrollViewer>
 
@@ -1705,7 +1769,7 @@
                                   IsVisible="{Binding ConfigTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='模组'}">
                                 <!-- 工具栏（未选中时显示搜索、启用状态筛选与常规操作；选中 ≥1 项时原位切为批量操作条） -->
                                 <Grid Grid.Row="0" Height="34" Margin="0,2,0,0">
-                                    <Grid ColumnDefinitions="Auto Auto * Auto Auto Auto"
+                                    <Grid ColumnDefinitions="Auto Auto * Auto Auto Auto Auto"
                                           IsVisible="{Binding !HasSelectedMods}">
                                         <TextBox Grid.Column="0" Classes="SearchBox InstToolbarSearch" Width="196" Height="32" MinHeight="32"
                                                  CornerRadius="9" Background="{DynamicResource InstCardBaseBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
@@ -1743,7 +1807,12 @@
                                                 <TextBlock Text="打开" VerticalAlignment="Center"/>
                                             </StackPanel>
                                         </Button>
-                                        <Button Grid.Column="5" Classes="InstManageToolbarBtn" Width="32" Padding="0"
+                                        <Button Grid.Column="5" Classes="InstManageToolbarBtn" Width="32" Padding="0" Margin="0,0,6,0"
+                                                Command="{Binding CheckCurrentInstanceModUpdatesCommand}" ToolTip.Tip="检查模组更新（Modrinth）">
+                                            <materialIcons:MaterialIcon Kind="Update" Width="14" Height="14"
+                                                                        Foreground="{Binding $parent[Button].Foreground}"/>
+                                        </Button>
+                                        <Button Grid.Column="6" Classes="InstManageToolbarBtn" Width="32" Padding="0"
                                                 Command="{Binding RefreshInstanceManageDataCommand}" ToolTip.Tip="刷新模组列表">
                                             <materialIcons:MaterialIcon Kind="Refresh" Width="14" Height="14"
                                                                         Foreground="{Binding $parent[Button].Foreground}"/>
@@ -2901,12 +2970,6 @@
                                 <Button Classes="SetNavBtn" Content="下载"
                                         Classes.On="{Binding CurrentSettingsTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='下载'}"
                                         Command="{Binding SelectSettingsTabCommand}" CommandParameter="下载"/>
-                                <!-- 「地区」暂时只在 Debug 构建里出现（见 ViewModels/RegionFeature.cs）：
-                                     Release 下 IsRegionVisible 恒 false，这一项连同右侧卡片都到不了。 -->
-                                <Button Classes="SetNavBtn" Content="地区"
-                                        IsVisible="{Binding IsRegionVisible}"
-                                        Classes.On="{Binding CurrentSettingsTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='地区'}"
-                                        Command="{Binding SelectSettingsTabCommand}" CommandParameter="地区"/>
                                 <Button Classes="SetNavBtn" Content="外观"
                                         Classes.On="{Binding CurrentSettingsTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='外观'}"
                                         Command="{Binding SelectSettingsTabCommand}" CommandParameter="外观"/>
@@ -2920,146 +2983,273 @@
                             <Panel x:Name="SettingsCardsPanel" Grid.Column="2" VerticalAlignment="Top">
 
                                 <!-- 游戏 -->
-                                <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="14" Padding="18,0"
-                                        IsVisible="{Binding CurrentSettingsTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='游戏'}">
-                                    <StackPanel>
-                                        <Border Height="58" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
-                                            <Grid ColumnDefinitions="* Auto">
-                                                <StackPanel VerticalAlignment="Center" Spacing="2">
-                                                    <TextBlock Text="最大内存" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
-                                                    <TextBlock Text="分配给游戏的堆内存，建议不超过物理内存的一半。"
-                                                               FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
-                                                </StackPanel>
-                                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" Width="280" VerticalAlignment="Center">
-                                                    <Slider Value="{Binding MaxMemoryGb}" Minimum="1" Maximum="32" Width="210"/>
-                                                    <TextBlock Text="{Binding MaxMemoryGb, StringFormat='{}{0} GB'}"
-                                                               Width="48" TextAlignment="Right" VerticalAlignment="Center"
-                                                               Foreground="{DynamicResource ForegroundBrush}"/>
-                                                </StackPanel>
-                                            </Grid>
-                                        </Border>
+                                <StackPanel Spacing="12"
+                                            IsVisible="{Binding CurrentSettingsTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='游戏'}">
+                                    <!-- 启动选项 -->
+                                    <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="14" Padding="18,0">
+                                        <StackPanel>
+                                            <Border Height="58" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
+                                                <Grid ColumnDefinitions="* Auto">
+                                                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                                                        <TextBlock Text="默认版本隔离" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
+                                                        <TextBlock Text="每个实例有独立的存档、Mod 和配置文件。" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
+                                                    </StackPanel>
+                                                    <ToggleSwitch Grid.Column="1" IsChecked="{Binding VersionIsolation}" OnContent="" OffContent=""/>
+                                                </Grid>
+                                            </Border>
 
-                                        <Border Height="58" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
-                                            <Grid ColumnDefinitions="* Auto">
-                                                <StackPanel VerticalAlignment="Center" Spacing="2">
-                                                    <TextBlock Text="版本隔离" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
-                                                    <TextBlock Text="每个实例有独立的存档、Mod 和配置文件。"
-                                                               FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
-                                                </StackPanel>
-                                                <ToggleSwitch Grid.Column="1" IsChecked="{Binding VersionIsolation}" OnContent="" OffContent=""/>
-                                            </Grid>
-                                        </Border>
+                                            <Border Height="58" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
+                                                <Grid ColumnDefinitions="* Auto">
+                                                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                                                        <TextBlock Text="启动后隐藏启动器" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
+                                                        <TextBlock Text="游戏退出后会自动恢复。" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
+                                                    </StackPanel>
+                                                    <ToggleSwitch Grid.Column="1" IsChecked="{Binding HideOnLaunch}" OnContent="" OffContent=""/>
+                                                </Grid>
+                                            </Border>
 
-                                        <Border Height="58" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
-                                            <Grid ColumnDefinitions="* Auto">
-                                                <StackPanel VerticalAlignment="Center" Spacing="2">
-                                                    <TextBlock Text="启动后隐藏启动器" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
-                                                    <TextBlock Text="游戏退出后会自动恢复。" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
-                                                </StackPanel>
-                                                <ToggleSwitch Grid.Column="1" IsChecked="{Binding HideOnLaunch}" OnContent="" OffContent=""/>
-                                            </Grid>
-                                        </Border>
+                                            <Border Height="58" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
+                                                <Grid ColumnDefinitions="* Auto">
+                                                    <TextBlock Text="关闭窗口时" FontWeight="Medium" VerticalAlignment="Center" Foreground="{DynamicResource ForegroundBrush}"/>
+                                                    <Border Grid.Column="1" Background="{DynamicResource AccentBrush}" CornerRadius="10" Padding="3" VerticalAlignment="Center">
+                                                        <StackPanel Orientation="Horizontal" Spacing="2">
+                                                            <Button Classes="SegmentBtn" Content="每次询问"
+                                                                    Classes.On="{Binding CloseWindowBehavior, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='ask'}"
+                                                                    Command="{Binding SetCloseWindowBehaviorCommand}" CommandParameter="ask"/>
+                                                            <Button Classes="SegmentBtn" Content="收进托盘"
+                                                                    Classes.On="{Binding CloseWindowBehavior, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='tray'}"
+                                                                    Command="{Binding SetCloseWindowBehaviorCommand}" CommandParameter="tray"/>
+                                                            <Button Classes="SegmentBtn" Content="直接退出"
+                                                                    Classes.On="{Binding CloseWindowBehavior, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='exit'}"
+                                                                    Command="{Binding SetCloseWindowBehaviorCommand}" CommandParameter="exit"/>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </Grid>
+                                            </Border>
 
-                                        <Border Height="58" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
+                                            <Border Height="58" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
+                                                <Grid ColumnDefinitions="* Auto">
+                                                    <TextBlock Text="进程优先级" FontWeight="Medium" VerticalAlignment="Center" Foreground="{DynamicResource ForegroundBrush}"/>
+                                                    <Border Grid.Column="1" Background="{DynamicResource AccentBrush}" CornerRadius="10" Padding="3" VerticalAlignment="Center">
+                                                        <StackPanel Orientation="Horizontal" Spacing="2">
+                                                            <Button Classes="SegmentBtn" Content="高"
+                                                                    Classes.On="{Binding ProcessPriority, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='high'}"
+                                                                    Command="{Binding SetProcessPriorityCommand}" CommandParameter="high"/>
+                                                            <Button Classes="SegmentBtn" Content="较高"
+                                                                    Classes.On="{Binding ProcessPriority, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='aboveNormal'}"
+                                                                    Command="{Binding SetProcessPriorityCommand}" CommandParameter="aboveNormal"/>
+                                                            <Button Classes="SegmentBtn" Content="中"
+                                                                    Classes.On="{Binding ProcessPriority, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='normal'}"
+                                                                    Command="{Binding SetProcessPriorityCommand}" CommandParameter="normal"/>
+                                                            <Button Classes="SegmentBtn" Content="较低"
+                                                                    Classes.On="{Binding ProcessPriority, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='belowNormal'}"
+                                                                    Command="{Binding SetProcessPriorityCommand}" CommandParameter="belowNormal"/>
+                                                            <Button Classes="SegmentBtn" Content="低"
+                                                                    Classes.On="{Binding ProcessPriority, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='low'}"
+                                                                    Command="{Binding SetProcessPriorityCommand}" CommandParameter="low"/>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </Grid>
+                                            </Border>
+
+                                            <Border Height="58">
+                                                <Grid ColumnDefinitions="* Auto">
+                                                    <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
+                                                        <TextBlock Text="游戏目录" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
+                                                        <TextBlock Text="{Binding GameRoot}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"
+                                                                   TextTrimming="CharacterEllipsis"/>
+                                                    </StackPanel>
+                                                    <Button Grid.Column="1" Classes="BtnSm BtnOutline" VerticalAlignment="Center"
+                                                            Command="{Binding OpenGameRootCommand}">
+                                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                                            <materialIcons:MaterialIcon Kind="FolderOpenOutline" Width="14" Height="14"/>
+                                                            <TextBlock Text="打开" VerticalAlignment="Center"/>
+                                                        </StackPanel>
+                                                    </Button>
+                                                </Grid>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- 内存分配 -->
+                                    <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="14" Padding="18,16">
+                                        <StackPanel Spacing="12">
                                             <Grid ColumnDefinitions="* Auto">
-                                                <StackPanel VerticalAlignment="Center" Spacing="2">
-                                                    <TextBlock Text="关闭窗口时" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
-                                                    <TextBlock Text="点 ✕ 或按 Alt+F4 的时候走哪条路。" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
-                                                </StackPanel>
-                                                <Border Grid.Column="1" Background="{DynamicResource AccentBrush}" CornerRadius="10" Padding="3" VerticalAlignment="Center">
+                                                <TextBlock Text="内存分配" FontWeight="Medium" VerticalAlignment="Center" Foreground="{DynamicResource ForegroundBrush}"/>
+                                                <Border Grid.Column="1" Background="{DynamicResource AccentBrush}" CornerRadius="10" Padding="3">
                                                     <StackPanel Orientation="Horizontal" Spacing="2">
-                                                        <Button Classes="SegmentBtn" Content="每次询问"
-                                                                Classes.On="{Binding CloseWindowBehavior, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='ask'}"
-                                                                Command="{Binding SetCloseWindowBehaviorCommand}" CommandParameter="ask"/>
-                                                        <Button Classes="SegmentBtn" Content="收进托盘"
-                                                                Classes.On="{Binding CloseWindowBehavior, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='tray'}"
-                                                                Command="{Binding SetCloseWindowBehaviorCommand}" CommandParameter="tray"/>
-                                                        <Button Classes="SegmentBtn" Content="直接退出"
-                                                                Classes.On="{Binding CloseWindowBehavior, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='exit'}"
-                                                                Command="{Binding SetCloseWindowBehaviorCommand}" CommandParameter="exit"/>
+                                                        <Button Classes="SegmentBtn" Content="自动配置"
+                                                                Classes.On="{Binding AutoMemory}"
+                                                                Command="{Binding SetAutoMemoryCommand}" CommandParameter="auto"/>
+                                                        <Button Classes="SegmentBtn" Content="自定义"
+                                                                Classes.On="{Binding IsManualMemory}"
+                                                                Command="{Binding SetAutoMemoryCommand}" CommandParameter="manual"/>
                                                     </StackPanel>
                                                 </Border>
                                             </Grid>
-                                        </Border>
 
-                                        <Border Height="58">
-                                            <Grid ColumnDefinitions="* Auto">
-                                                <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                    <TextBlock Text="游戏目录" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
-                                                    <TextBlock Text="{Binding GameRoot}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"
-                                                               TextTrimming="CharacterEllipsis"/>
-                                                </StackPanel>
-                                                <Button Grid.Column="1" Classes="BtnSm BtnOutline" VerticalAlignment="Center"
-                                                        Command="{Binding OpenGameRootCommand}">
-                                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                                        <materialIcons:MaterialIcon Kind="FolderOpenOutline" Width="14" Height="14"/>
-                                                        <TextBlock Text="打开" VerticalAlignment="Center"/>
-                                                    </StackPanel>
-                                                </Button>
+                                            <Grid ColumnDefinitions="* Auto" IsVisible="{Binding IsManualMemory}">
+                                                <Slider Grid.Column="0" Value="{Binding MaxMemoryGb}" Minimum="1" Maximum="{Binding SystemMemoryMaxSliderGb}"
+                                                        VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding MaxMemoryGb, StringFormat='{}{0} GB'}"
+                                                           Width="48" TextAlignment="Right" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource ForegroundBrush}"/>
                                             </Grid>
-                                        </Border>
-                                    </StackPanel>
-                                </Border>
 
-                                <!-- Java -->
-                                <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="14" Padding="18,0"
-                                        IsVisible="{Binding CurrentSettingsTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='Java'}">
-                                    <StackPanel>
-                                        <Border Height="58" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
+                                            <StackPanel Spacing="8">
+                                                <!-- 一体化双段内存条：底层绿=已使用+游戏分配，顶层蓝=已使用 -->
+                                                <Panel Height="7">
+                                                    <ProgressBar Height="7" MinHeight="0" CornerRadius="3.5" Minimum="0" Maximum="100"
+                                                                 Value="{Binding MemoryBarTotalUsedAndAllocPercent, Mode=OneWay}"
+                                                                 Foreground="#86EFAC" Background="#1FFFFFFF"/>
+                                                    <ProgressBar Height="7" MinHeight="0" CornerRadius="3.5" Minimum="0" Maximum="100"
+                                                                 Value="{Binding MemoryBarUsedPercent, Mode=OneWay}"
+                                                                 Foreground="#60A5FA" Background="Transparent"/>
+                                                </Panel>
+                                                <Grid ColumnDefinitions="* Auto">
+                                                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                        <Border Width="8" Height="8" CornerRadius="4" Background="#60A5FA" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="已使用内存" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding MemoryUsedLabel}" FontSize="12" FontWeight="Medium"
+                                                                   Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                        <Border Width="8" Height="8" CornerRadius="4" Background="#86EFAC" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="游戏分配" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding MemoryAllocatedLabel}" FontSize="12" FontWeight="Medium"
+                                                                   Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- 高级选项（默认折叠） -->
+                                    <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="14" Padding="18,14">
+                                        <StackPanel Spacing="12">
+                                            <Button Background="Transparent" BorderThickness="0" Padding="0" Cursor="Hand"
+                                                    HorizontalContentAlignment="Stretch"
+                                                    Command="{Binding ToggleAdvancedGameSettingsCommand}">
+                                                <Grid ColumnDefinitions="* Auto">
+                                                    <TextBlock Text="高级选项" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center"/>
+                                                    <materialIcons:MaterialIcon Grid.Column="1" Kind="{Binding AdvancedGameChevronKind}" Width="16" Height="16"
+                                                                                Foreground="{DynamicResource SubtleForegroundBrush}" VerticalAlignment="Center"/>
+                                                </Grid>
+                                            </Button>
+
+                                            <StackPanel Spacing="12" IsVisible="{Binding IsAdvancedGameSettingsOpen}">
+                                                <Grid ColumnDefinitions="* Auto">
+                                                    <TextBlock Text="内存管理（GC）" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center"/>
+                                                    <Border Grid.Column="1" Background="{DynamicResource AccentBrush}" CornerRadius="10" Padding="3">
+                                                        <StackPanel Orientation="Horizontal" Spacing="2">
+                                                            <Button Classes="SegmentBtn" Content="默认"
+                                                                    Classes.On="{Binding GcStrategy, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='default'}"
+                                                                    Command="{Binding SetGcStrategyCommand}" CommandParameter="default"/>
+                                                            <Button Classes="SegmentBtn" Content="调优 G1GC"
+                                                                    Classes.On="{Binding GcStrategy, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='g1gc'}"
+                                                                    Command="{Binding SetGcStrategyCommand}" CommandParameter="g1gc"/>
+                                                            <Button Classes="SegmentBtn" Content="ZGC"
+                                                                    Classes.On="{Binding GcStrategy, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='zgc'}"
+                                                                    Command="{Binding SetGcStrategyCommand}" CommandParameter="zgc"/>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </Grid>
+
+                                                <StackPanel Spacing="5">
+                                                    <TextBlock Text="Java 虚拟机参数" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
+                                                    <TextBox Classes="OfflineInputBox" FontFamily="Consolas, Microsoft YaHei UI"
+                                                             Text="{Binding GlobalJvmArguments, Mode=TwoWay}"
+                                                             PlaceholderText="例如：-XX:+UseStringDeduplication"/>
+                                                </StackPanel>
+
+                                                <StackPanel Spacing="5">
+                                                    <TextBlock Text="游戏参数" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
+                                                    <TextBox Classes="OfflineInputBox" FontFamily="Consolas, Microsoft YaHei UI"
+                                                             Text="{Binding GlobalGameArguments, Mode=TwoWay}"
+                                                             PlaceholderText="附加到游戏命令行末尾"/>
+                                                </StackPanel>
+
+                                                <StackPanel Spacing="5">
+                                                    <TextBlock Text="启动前执行命令" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
+                                                    <TextBox Classes="OfflineInputBox" FontFamily="Consolas, Microsoft YaHei UI"
+                                                             Text="{Binding GlobalPreLaunchCommand, Mode=TwoWay}"
+                                                             PlaceholderText="启动 JVM 前执行的命令（留空不执行）"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+
+                                <!-- Java（上方选择 + 下方纯展示列表，无点击动画） -->
+                                <StackPanel Spacing="12"
+                                            IsVisible="{Binding CurrentSettingsTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='Java'}">
+                                    <!-- 选择卡片 -->
+                                    <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="14" Padding="18,14">
+                                        <Grid ColumnDefinitions="* Auto">
+                                            <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
+                                                <TextBlock Text="默认 Java" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
+                                                <TextBlock Text="选择自动匹配或指定某个已检测到的 Java。" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
+                                            </StackPanel>
+                                            <ComboBox Grid.Column="1" Classes="DlVersionCombo" Width="300" Height="34"
+                                                      ItemsSource="{Binding JavaOptions}"
+                                                      SelectedItem="{Binding SelectedJavaOption, Mode=TwoWay}"
+                                                      VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </Border>
+
+                                    <!-- 纯展示列表（无 Button，无点击动画） -->
+                                    <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="14" Padding="18,16">
+                                        <StackPanel Spacing="12">
                                             <Grid ColumnDefinitions="* Auto">
                                                 <StackPanel VerticalAlignment="Center" Spacing="2">
-                                                    <TextBlock Text="Java 运行时" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
-                                                    <TextBlock Text="自动模式会按版本要求挑选合适的 Java。" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
+                                                    <TextBlock Text="已检测到的 Java" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
+                                                    <TextBlock Text="{Binding JavaCountText}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
                                                 </StackPanel>
-                                                <Button Grid.Column="1" Classes="BtnSm BtnOutline" Width="240"
-                                                        HorizontalContentAlignment="Stretch"
-                                                        Command="{Binding ToggleJavaChooserCommand}">
-                                                    <Grid ColumnDefinitions="* Auto">
-                                                        <TextBlock Text="{Binding JavaLabel}" VerticalAlignment="Center"
-                                                                   TextTrimming="CharacterEllipsis"/>
-                                                        <materialIcons:MaterialIcon Grid.Column="1" Kind="ChevronDown"
-                                                                                    Width="14" Height="14" Foreground="{DynamicResource SubtleForegroundBrush}"/>
-                                                    </Grid>
-                                                </Button>
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                    <Button Classes="BtnSm BtnOutline" Content="刷新" Command="{Binding RefreshJavaListCommand}"/>
+                                                    <Button Classes="BtnSm BtnOutline" Content="添加 Java…" Click="OnPickJavaClick"/>
+                                                    <Button Classes="BtnSm BtnOutline" Content="打开目录" Command="{Binding OpenOfficialJavaDirCommand}"/>
+                                                </StackPanel>
                                             </Grid>
-                                        </Border>
 
-                                        <Border Padding="0,8" IsVisible="{Binding IsJavaChooserOpen}">
-                                            <StackPanel Spacing="2">
-                                                <ItemsControl ItemsSource="{Binding JavaOptions}">
+                                            <Border Background="{DynamicResource GlassIconTileBrush}"
+                                                    BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
+                                                    BorderThickness="1" CornerRadius="12" Padding="8">
+                                                <ItemsControl ItemsSource="{Binding DetectedJavaList}">
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate x:DataType="models:JavaOptionModel">
-                                                            <Button Classes="MenuItem"
-                                                                    Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectJavaCommand}"
-                                                                    CommandParameter="{Binding .}">
+                                                            <Border Classes="JavaInfoRow" Classes.Current="{Binding IsSelected}" CornerRadius="10" Margin="0,2" Padding="12,9">
                                                                 <Grid ColumnDefinitions="* Auto">
-                                                                    <TextBlock Text="{Binding Label}" FontSize="13" Foreground="{DynamicResource ForegroundBrush}"
-                                                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                                                    <materialIcons:MaterialIcon Grid.Column="1" Kind="Check" Width="16" Height="16"
-                                                                                                Foreground="{DynamicResource ForegroundBrush}" IsVisible="{Binding IsSelected}"/>
+                                                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                                                                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                                            <TextBlock Text="{Binding Label}" FontSize="13" FontWeight="Medium"
+                                                                                       Foreground="{DynamicResource ForegroundBrush}" TextTrimming="CharacterEllipsis"
+                                                                                       VerticalAlignment="Center"/>
+                                                                            <Border Background="{DynamicResource QuietTagBgBrush}" CornerRadius="6"
+                                                                                    Padding="7,1.5" VerticalAlignment="Center">
+                                                                                <TextBlock Text="{Binding Badge}" FontSize="10.5" FontWeight="Medium"
+                                                                                           Foreground="{DynamicResource ForegroundBrush}"/>
+                                                                            </Border>
+                                                                        </StackPanel>
+                                                                        <TextBlock Text="{Binding DisplayPath}" FontSize="11" FontFamily="Consolas, Microsoft YaHei UI"
+                                                                                   Foreground="{DynamicResource SubtleForegroundBrush}" TextTrimming="CharacterEllipsis"/>
+                                                                    </StackPanel>
+                                                                    <Button Grid.Column="1" Classes="BtnSm BtnOutline" Width="28" Height="28" Padding="0" Margin="8,0,0,0"
+                                                                            ToolTip.Tip="移除自定义 Java" VerticalAlignment="Center"
+                                                                            IsVisible="{Binding IsCustom}"
+                                                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RemoveCustomJavaCommand}"
+                                                                            CommandParameter="{Binding .}">
+                                                                        <materialIcons:MaterialIcon Kind="Close" Width="13" Height="13"/>
+                                                                    </Button>
                                                                 </Grid>
-                                                            </Button>
+                                                            </Border>
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>
                                                 </ItemsControl>
-
-                                                <Button Classes="MenuItem" Click="OnPickJavaClick">
-                                                    <StackPanel Orientation="Horizontal" Spacing="10">
-                                                        <materialIcons:MaterialIcon Kind="FolderSearchOutline" Width="18" Height="18"
-                                                                                    Foreground="{DynamicResource MutedForegroundBrush}" Margin="7,0"/>
-                                                        <TextBlock Text="浏览 javaw.exe…" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center"/>
-                                                    </StackPanel>
-                                                </Button>
-                                            </StackPanel>
-                                        </Border>
-
-                                        <Border Height="58">
-                                            <TextBlock Text="缺少合适的 Java 时，启动会询问是否自动下载。"
-                                                       FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}" VerticalAlignment="Center"
-                                                       TextWrapping="Wrap"/>
-                                        </Border>
-                                    </StackPanel>
-                                </Border>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
 
                                 <!-- 下载 -->
                                 <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="14" Padding="18,0"
@@ -3089,8 +3279,6 @@
                                             </Grid>
                                         </Border>
 
-                                        <!-- BMCLAPI's terms require the sponsor to be credited wherever the mirror is
-                                             offered, so the line stays put no matter which source is selected. -->
                                         <Border Padding="0,14" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                             <StackPanel Spacing="6">
                                                 <TextBlock Text="{Binding SourceHint}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"
@@ -3103,7 +3291,7 @@
                                         <Border Height="58" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                             <Grid ColumnDefinitions="* Auto">
                                                 <StackPanel VerticalAlignment="Center" Spacing="2">
-                                                    <TextBlock Text="下载线程" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
+                                                    <TextBlock Text="最大线程数" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
                                                     <TextBlock Text="同时下载的连接数，大文件会拆成多段并行。"
                                                                FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"/>
                                                 </StackPanel>
@@ -3116,7 +3304,19 @@
                                             </Grid>
                                         </Border>
 
-                                        <Border Padding="0,14" BorderBrush="{DynamicResource GlassRowDividerBrush}" BorderThickness="0,0,0,1">
+                                        <Border Height="58" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
+                                            <Grid ColumnDefinitions="* Auto">
+                                                <TextBlock Text="速度限制" FontWeight="Medium" VerticalAlignment="Center" Foreground="{DynamicResource ForegroundBrush}"/>
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" Width="280" VerticalAlignment="Center">
+                                                    <Slider Value="{Binding DownloadSpeedLimitMb}" Minimum="0" Maximum="100" Width="196"/>
+                                                    <TextBlock Text="{Binding DownloadSpeedLimitText}"
+                                                               Width="62" TextAlignment="Right" VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource ForegroundBrush}"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+
+                                        <Border Padding="0,14" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                             <StackPanel Spacing="8">
                                                 <Grid ColumnDefinitions="* Auto">
                                                     <StackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
@@ -3134,16 +3334,15 @@
                                             </StackPanel>
                                         </Border>
 
-                                        <Border Padding="0,14" BorderBrush="{DynamicResource GlassRowDividerBrush}" BorderThickness="0,0,0,1">
+                                        <Border Height="58" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
                                             <Grid ColumnDefinitions="* Auto">
-                                                <StackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
-                                                    <TextBlock Text="启动器更新" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
-                                                    <TextBlock Text="{Binding UpdateStatusText}" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}"/>
+                                                <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
+                                                    <TextBlock Text="目标文件夹" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
+                                                    <TextBlock Text="{Binding GameRoot}" FontSize="12" FontFamily="Consolas"
+                                                               Foreground="{DynamicResource SubtleForegroundBrush}" TextTrimming="CharacterEllipsis"/>
                                                 </StackPanel>
-                                                <Button Grid.Column="1" Classes="BtnSm BtnOutline"
-                                                        Content="{Binding CheckUpdateButtonText}"
-                                                        IsEnabled="{Binding !IsCheckingUpdate}"
-                                                        Command="{Binding CheckLauncherUpdateCommand}"/>
+                                                <Button Grid.Column="1" Classes="BtnSm BtnOutline" Content="打开"
+                                                        Command="{Binding OpenGameRootCommand}"/>
                                             </Grid>
                                         </Border>
 
@@ -3171,37 +3370,6 @@
                                                 <TextBlock Text="暂无下载任务" IsVisible="{Binding !HasDownloads}"
                                                            FontSize="13" Foreground="{DynamicResource SubtleForegroundBrush}"
                                                            HorizontalAlignment="Center" Margin="0,16"/>
-                                            </StackPanel>
-                                        </Border>
-                                    </StackPanel>
-                                </Border>
-
-                                <!-- 地区 -->
-                                <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="14" Padding="18,0"
-                                        IsVisible="{Binding CurrentSettingsTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='地区'}">
-                                    <StackPanel>
-                                        <Border Height="58" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="0,0,0,1">
-                                            <Grid ColumnDefinitions="* Auto">
-                                                <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                                                    <TextBlock Text="所在地区" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
-                                                    <TextBlock Text="{Binding RegionHint}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"
-                                                               TextWrapping="Wrap"/>
-                                                </StackPanel>
-                                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10"
-                                                            VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding RegionLabel}" FontSize="14" FontWeight="Medium"
-                                                               Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center"/>
-                                                    <Button Classes="BtnSm BtnOutline" Content="重新检测"
-                                                            Command="{Binding RefreshRegionCommand}"/>
-                                                </StackPanel>
-                                            </Grid>
-                                        </Border>
-
-                                        <Border Padding="0,14,0,16">
-                                            <StackPanel VerticalAlignment="Center" Spacing="2">
-                                                <TextBlock Text="为什么需要它" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
-                                                <TextBlock FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}" TextWrapping="Wrap"
-                                                           Text="不同国家和地区对内容分发、镜像与在线服务的要求不一样，启动器按这一项决定某些内容给不给、从哪拿。判断只看出口 IP 的注册地：不读设备信息、不做定位，也不会上报给任何人。"/>
                                             </StackPanel>
                                         </Border>
                                     </StackPanel>
@@ -3286,14 +3454,21 @@
                                 <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1" CornerRadius="14" Padding="18,18"
                                         IsVisible="{Binding CurrentSettingsTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='关于'}">
                                     <StackPanel Spacing="14">
-                                        <StackPanel Orientation="Horizontal" Spacing="12">
-                                            <Image Source="avares://NegiCraftLauncher.Avalonia/Assets/app.png" Width="40" Height="40"/>
-                                            <StackPanel VerticalAlignment="Center" Spacing="2">
+                                        <Grid ColumnDefinitions="Auto * Auto">
+                                            <Image Grid.Column="0" Source="avares://NegiCraftLauncher.Avalonia/Assets/app.png" Width="40" Height="40"/>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2" Margin="12,0">
                                                 <TextBlock Text="NegiCraft Launcher" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}"/>
                                                 <TextBlock Text="{Binding LauncherVersion, StringFormat='版本 {0}'}"
                                                            FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}"/>
                                             </StackPanel>
-                                        </StackPanel>
+                                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding UpdateStatusText}" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}" VerticalAlignment="Center"/>
+                                                <Button Classes="BtnSm BtnOutline"
+                                                        Content="{Binding CheckUpdateButtonText}"
+                                                        IsEnabled="{Binding CanCheckUpdate}"
+                                                        Command="{Binding CheckLauncherUpdateCommand}"/>
+                                            </StackPanel>
+                                        </Grid>
                                         <TextBlock FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}" TextWrapping="Wrap" LineHeight="20"
                                                    Text="本项目与 Mojang Studios 及 Microsoft 无关联。Minecraft 是 Mojang Studios 的商标。"/>
                                     </StackPanel>
@@ -3394,6 +3569,15 @@
                             <materialIcons:MaterialIcon Kind="AccountPlusOutline" Width="16" Height="16"
                                                         Foreground="{DynamicResource MutedForegroundBrush}" Margin="6,0"/>
                             <TextBlock Text="添加离线账户" FontSize="12.5"
+                                       Foreground="#D6FFFFFF" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Button Classes="AccPopAction" Command="{Binding OpenExternalAuthDialogCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <materialIcons:MaterialIcon Kind="ServerNetwork" Width="16" Height="16"
+                                                        Foreground="{DynamicResource MutedForegroundBrush}" Margin="6,0"/>
+                            <TextBlock Text="添加外置账户" FontSize="12.5"
                                        Foreground="#D6FFFFFF" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
@@ -4151,6 +4335,71 @@
                                     CornerRadius="10" Content="重试"
                                     IsVisible="{Binding CanRetryMsLogin}"
                                     Command="{Binding StartMicrosoftLoginCommand}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Panel>
+
+            <!-- ========================================== -->
+            <!-- 10.3 添加外置账户（Yggdrasil）                -->
+            <!-- ========================================== -->
+            <Panel ZIndex="71">
+                <Border Background="{DynamicResource ModalScrimBrush}"
+                        IsVisible="{Binding IsExternalAuthDialogOpen}"
+                        PointerPressed="OnExternalAuthBackdropPointerPressed"/>
+
+                <Border HorizontalAlignment="Center" VerticalAlignment="Center" Width="390"
+                        Background="{DynamicResource InstPopGlassBrush}" BorderBrush="#26FFFFFF" BorderThickness="1"
+                        CornerRadius="18" Padding="22,20"
+                        Classes="Popover"
+                        pop:Pop.Anchor="Center"
+                        pop:Pop.IsOpen="{Binding IsExternalAuthDialogOpen}"
+                        Classes.Open="{Binding IsExternalAuthDialogOpen}">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnDefinitions="* Auto">
+                            <TextBlock Grid.Column="0" Text="添加外置账户" FontSize="15" FontWeight="SemiBold"
+                                       Foreground="#F5FFFFFF" VerticalAlignment="Center"/>
+                            <Button Grid.Column="1" Classes="WinCtrl" Width="28" Height="28"
+                                    CornerRadius="8" VerticalAlignment="Center"
+                                    Command="{Binding CancelExternalAuthCommand}" ToolTip.Tip="关闭">
+                                <Path Data="M 0,0 L 10,10 M 10,0 L 0,10" Width="10" Height="10"
+                                      Stroke="{Binding $parent[Button].Foreground}"
+                                      StrokeThickness="1.25" StrokeLineCap="Round"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Button>
+                        </Grid>
+
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="认证服务器" FontSize="12" Foreground="#CCFFFFFF"/>
+                            <TextBox Classes="OfflineInputBox"
+                                     Text="{Binding ExternalAuthServerInput, Mode=TwoWay}"
+                                     PlaceholderText="https://littleskin.cn/api/yggdrasil"/>
+                        </StackPanel>
+
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="邮箱 / 用户名" FontSize="12" Foreground="#CCFFFFFF"/>
+                            <TextBox Classes="OfflineInputBox"
+                                     Text="{Binding ExternalAuthUserInput, Mode=TwoWay}"/>
+                        </StackPanel>
+
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="密码" FontSize="12" Foreground="#CCFFFFFF"/>
+                            <TextBox Classes="OfflineInputBox"
+                                     PasswordChar="●"
+                                     Text="{Binding ExternalAuthPasswordInput, Mode=TwoWay}"/>
+                        </StackPanel>
+
+                        <TextBlock Text="{Binding ExternalAuthErrorText}" FontSize="11.5" Foreground="#FDA4AF"
+                                   TextWrapping="Wrap" IsVisible="{Binding HasExternalAuthError}"/>
+
+                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,4,0,0">
+                            <Button Classes="BtnSm BtnOutline" Height="36" Padding="16,0"
+                                    CornerRadius="10" Content="取消"
+                                    Command="{Binding CancelExternalAuthCommand}"/>
+                            <Button Classes="BtnSm BtnPrimary" Height="36" MinWidth="92" Padding="18,0"
+                                    CornerRadius="10" Content="{Binding ExternalAuthConfirmText}"
+                                    IsEnabled="{Binding CanSubmitExternalAuth}"
+                                    Command="{Binding ConfirmExternalAuthCommand}"/>
                         </StackPanel>
                     </StackPanel>
                 </Border>
@@ -4956,7 +5205,7 @@
                         <!-- 中间内容区 -->
                         <Panel Grid.Row="2">
                             <!-- 详情页签 -->
-                            <ScrollViewer Padding="22,14,18,16" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                            <ScrollViewer Padding="22,14,22,16" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                                           IsVisible="{Binding ResDetailTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='detail'}">
                                 <StackPanel Spacing="12">
                                     <TextBlock Text="{Binding ResDetailSummary}" FontSize="13.5" LineHeight="21"
@@ -5070,10 +5319,35 @@
                                               ToolTip.Tip="按加载器筛选"/>
                                 </Grid>
 
-                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0"
-                                              IsVisible="{Binding HasResDetailVersions}">
-                                    <ItemsControl ItemsSource="{Binding ResDetailVersions}">
-                                        <ItemsControl.ItemTemplate>
+                                <!-- 版本列表（UI 虚拟化，避免数百上千个版本一次性实例化卡顿） -->
+                                <ListBox Grid.Row="1"
+                                         ItemsSource="{Binding ResDetailVersions}"
+                                         IsVisible="{Binding HasResDetailVersions}"
+                                         Background="Transparent"
+                                         BorderThickness="0"
+                                         Padding="0,0,14,0"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListBox.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <VirtualizingStackPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ListBox.ItemsPanel>
+                                    <ListBox.Styles>
+                                        <Style Selector="ListBoxItem">
+                                            <Setter Property="Padding" Value="0"/>
+                                            <Setter Property="Margin" Value="0"/>
+                                            <Setter Property="Background" Value="Transparent"/>
+                                            <Setter Property="BorderThickness" Value="0"/>
+                                            <Setter Property="MinHeight" Value="0"/>
+                                        </Style>
+                                        <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                                            <Setter Property="Background" Value="Transparent"/>
+                                        </Style>
+                                        <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+                                            <Setter Property="Background" Value="Transparent"/>
+                                        </Style>
+                                    </ListBox.Styles>
+                                    <ListBox.ItemTemplate>
                                             <DataTemplate x:DataType="models:ResDetailVersionModel">
                                                 <Border Classes="ResVerCard" Classes.Selected="{Binding IsSelected}">
                                                     <StackPanel Spacing="7">
@@ -5084,7 +5358,7 @@
                                                                 <StackPanel Spacing="4">
                                                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                                                         <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"
-                                                                                   Foreground="#F5FFFFFF" TextTrimming="CharacterEllipsis" MaxWidth="380" VerticalAlignment="Center"/>
+                                                                                   Foreground="#F5FFFFFF" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                                                                         <Border Classes="ResVerChannel"
                                                                                 Classes.Beta="{Binding VersionType, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='beta'}"
                                                                                 Classes.Alpha="{Binding VersionType, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='alpha'}">
@@ -5132,9 +5406,8 @@
                                                     </StackPanel>
                                                 </Border>
                                             </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </ScrollViewer>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
 
                                 <Border Grid.Row="1" CornerRadius="14" Background="#0AFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1"
                                         Padding="20,40" VerticalAlignment="Top"

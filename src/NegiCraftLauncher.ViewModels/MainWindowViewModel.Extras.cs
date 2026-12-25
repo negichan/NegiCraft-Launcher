@@ -4,15 +4,17 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using NegiCraftLauncher.Core.Auth;
 using NegiCraftLauncher.Core.Modrinth;
 using NegiCraftLauncher.Core.Net;
+using NegiCraftLauncher.Raster;
 
 namespace NegiCraftLauncher.ViewModels;
 
 public partial class MainWindowViewModel
 {
     // ==========================================================
-    // 网络代理、启动器更新检查与模组更新检查
+    // 网络代理、启动器更新检查、模组更新检查、外置登录与皮肤管理
     // ==========================================================
 
     [ObservableProperty]
@@ -81,7 +83,7 @@ public partial class MainWindowViewModel
     {
         if (IsCheckingUpdate) return;
         IsCheckingUpdate = true;
-        UpdateStatusText = "正在检查最新版本…";
+        UpdateStatusText = "正在检查…";
 
         try
         {
@@ -101,7 +103,7 @@ public partial class MainWindowViewModel
             }
             else
             {
-                UpdateStatusText = $"已是最新版本（{_launcher.Version}）";
+                UpdateStatusText = "已是最新版本";
                 ShowBanner($"当前已是最新版本（{_launcher.Version}）。");
             }
         }
@@ -170,6 +172,128 @@ public partial class MainWindowViewModel
         catch (Exception ex)
         {
             ShowBanner($"检查模组更新失败：{ex.Message}");
+        }
+    }
+
+    // ---- 外置登录（Yggdrasil / authlib-injector）弹窗 ----
+
+    [ObservableProperty]
+    private bool _isExternalAuthDialogOpen;
+
+    [ObservableProperty]
+    private string _externalAuthServerInput = "https://littleskin.cn/api/yggdrasil";
+
+    [ObservableProperty]
+    private string _externalAuthUserInput = "";
+
+    [ObservableProperty]
+    private string _externalAuthPasswordInput = "";
+
+    [ObservableProperty]
+    private string _externalAuthErrorText = "";
+
+    [ObservableProperty]
+    private bool _isExternalAuthBusy;
+
+    public bool HasExternalAuthError => !string.IsNullOrWhiteSpace(ExternalAuthErrorText);
+    public bool CanSubmitExternalAuth => !IsExternalAuthBusy;
+    public string ExternalAuthConfirmText => IsExternalAuthBusy ? "登录中…" : "登录";
+
+    partial void OnExternalAuthErrorTextChanged(string value) =>
+        OnPropertyChanged(nameof(HasExternalAuthError));
+
+    partial void OnIsExternalAuthBusyChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CanSubmitExternalAuth));
+        OnPropertyChanged(nameof(ExternalAuthConfirmText));
+    }
+
+    [RelayCommand]
+    private void OpenExternalAuthDialog()
+    {
+        IsAccPopOpen = false;
+        IsAccountInfoOpen = false;
+        ExternalAuthErrorText = "";
+        ExternalAuthPasswordInput = "";
+        IsExternalAuthDialogOpen = true;
+    }
+
+    [RelayCommand]
+    private void CancelExternalAuth()
+    {
+        ExternalAuthPasswordInput = "";
+        IsExternalAuthDialogOpen = false;
+    }
+
+    [RelayCommand]
+    private async Task ConfirmExternalAuthAsync()
+    {
+        if (IsExternalAuthBusy) return;
+        if (string.IsNullOrWhiteSpace(ExternalAuthServerInput) ||
+            string.IsNullOrWhiteSpace(ExternalAuthUserInput) ||
+            string.IsNullOrEmpty(ExternalAuthPasswordInput))
+        {
+            ExternalAuthErrorText = "请填写认证服务器地址、邮箱/用户名和密码。";
+            return;
+        }
+
+        IsExternalAuthBusy = true;
+        ExternalAuthErrorText = "";
+        try
+        {
+            var client = new YggdrasilAuthClient();
+            var profiles = await client.AuthenticateAsync(
+                ExternalAuthServerInput,
+                ExternalAuthUserInput,
+                ExternalAuthPasswordInput);
+
+            foreach (var profile in profiles)
+            {
+                _launcher.Accounts.Add(profile);
+            }
+
+            ExternalAuthPasswordInput = "";
+            IsExternalAuthDialogOpen = false;
+            RefreshAccounts();
+            ShowBanner($"已登录外置账户：{profiles[0].Name}");
+        }
+        catch (Exception ex)
+        {
+            ExternalAuthErrorText = ex.Message;
+        }
+        finally
+        {
+            IsExternalAuthBusy = false;
+        }
+    }
+
+    // ---- 皮肤导入 / 正版换肤 ----
+
+    public async Task ImportSkinFileForCurrentAccountAsync(string pngPath)
+    {
+        if (CurrentAccount is not { } account)
+        {
+            ShowBanner("请先选择一个账户。");
+            return;
+        }
+
+        try
+        {
+            var data = await SkinRepository.ImportLocalSkinAsync(account.Name, pngPath);
+            if (account.IsMicrosoft)
+            {
+                await new SkinUploader().UploadMicrosoftSkinAsync(account.Source, pngPath, data.IsSlim);
+            }
+
+            var pixels = SkinTexture.Decode(data.Bytes)?.ToRenderPixels() ?? DefaultSkins.Pixels(data.IsSlim);
+            var avatar = AvatarComposer.Create(pixels);
+            account.AvatarBitmap = avatar;
+            AvatarBitmap = avatar;
+            ShowBanner(account.IsMicrosoft ? "已上传正版皮肤并更新预览。" : "已导入本地皮肤并更新预览。");
+        }
+        catch (Exception ex)
+        {
+            ShowBanner($"更换皮肤失败：{ex.Message}");
         }
     }
 }
