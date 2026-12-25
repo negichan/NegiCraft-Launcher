@@ -2464,16 +2464,12 @@
                                                                 Command="{Binding DataContext.OpenInstallSheetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                 CommandParameter="{Binding .}">
                                                             <neg:NegiGrid Columns="Auto * Auto Auto">
-                                                                <!-- 36px 图标磁贴（白 6%，圆角 10，内图标 26px） -->
-                                                                <Border Grid.Column="0" Width="36" Height="36" CornerRadius="10"
-                                                                        Margin="0,0,12,0"
-                                                                        Background="{DynamicResource GlassIconTileBrush}"
-                                                                        VerticalAlignment="Center">
-                                                                    <Image Width="26" Height="26"
-                                                                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                                           Source="{Binding Icon, Converter={StaticResource PixelsToBitmap}}"
-                                                                           RenderOptions.BitmapScalingMode="HighQuality" />
-                                                                </Border>
+                                                                <!-- 裸图标无背景槽：总占位宽保持 48（2+32+14），与原 36+12 槽中心一致 -->
+                                                                <Image Grid.Column="0" Width="32" Height="32"
+                                                                       Margin="2,0,14,2"
+                                                                       Source="{Binding Icon, Converter={StaticResource PixelsToBitmap}}"
+                                                                       RenderOptions.BitmapScalingMode="HighQuality"
+                                                                       VerticalAlignment="Center" />
 
                                                                 <!-- 左列：版本名（超长省略）+ 安静「最新」/ 类型 Tag，副标题仅 Java XX -->
                                                                 <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
