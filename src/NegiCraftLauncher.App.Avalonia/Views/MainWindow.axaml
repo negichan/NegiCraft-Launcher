@@ -447,21 +447,16 @@
                     <!-- Bottom Nav: Account Avatar -->
                     <Button x:Name="AccountAvatar"
                             Grid.Row="3"
-                            Width="42" Height="42"
-                            CornerRadius="12"
-                            Padding="0"
-                            Background="Transparent"
-                            BorderThickness="0"
+                            Classes="AccountAvatarBtn"
+                            Classes.On="{Binding IsAccPopOpen}"
                             Margin="0,6,0,0"
-                            Cursor="Hand"
                             Command="{Binding ToggleAccPopCommand}"
-                            ToolTip.Tip="账户"
-                            HorizontalAlignment="Center"
-                            HorizontalContentAlignment="Center"
-                            VerticalContentAlignment="Center">
-                        <Image Source="{Binding AvatarBitmap, Converter={StaticResource PixelsToBitmap}}"
-                               Width="38" Height="38"
-                               RenderOptions.BitmapInterpolationMode="None"/>
+                            ToolTip.Tip="{Binding AccountInfoTooltip}">
+                        <Border Width="34" Height="34" CornerRadius="9" ClipToBounds="True">
+                            <Image Source="{Binding AvatarBitmap, Converter={StaticResource PixelsToBitmap}}"
+                                   Width="34" Height="34"
+                                   RenderOptions.BitmapInterpolationMode="None"/>
+                        </Border>
                     </Button>
                 </Grid>
             </Border>
@@ -3287,11 +3282,11 @@
             <!-- ========================================== -->
             <!-- 7. POPOVERS (1:1 with Image 2 & mockup)    -->
             <!-- ========================================== -->
-            <!-- #accPop: left: 84px; bottom: 12px; width: 280px; -->
+            <!-- #accPop: left: 84px; bottom: 12px; width: 296px; -->
             <Border HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                    Margin="84,0,0,12" Width="280"
-                    Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
-                    CornerRadius="14" Padding="6"
+                    Margin="84,0,0,12" Width="296"
+                    Background="{DynamicResource InstPopGlassBrush}" BorderBrush="#24FFFFFF" BorderThickness="1"
+                    CornerRadius="18" Padding="8"
                     BoxShadow="0 30 80 -20 #EE000000"
                     Classes="Popover"
                     pop:Pop.Anchor="BottomLeft"
@@ -3299,41 +3294,91 @@
                     pop:Pop.IsOpen="{Binding IsAccPopOpen}"
                     Classes.Open="{Binding IsAccPopOpen}"
                     ZIndex="50">
-                <StackPanel Spacing="2">
-                    <ScrollViewer MaxHeight="260">
+                <StackPanel Spacing="4">
+                    <!-- 顶部标题栏 -->
+                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="6,2,6,2" VerticalAlignment="Center">
+                        <TextBlock Text="账户" FontSize="12.5" FontWeight="SemiBold" Foreground="#C4FFFFFF" VerticalAlignment="Center"/>
+                        <Border CornerRadius="6" Padding="6,1" Background="#1AFFFFFF" VerticalAlignment="Center"
+                                IsVisible="{Binding HasAccounts}">
+                            <TextBlock Text="{Binding AccountCountText}" FontSize="11" FontWeight="Medium" Foreground="#E0FFFFFF"/>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- 空态提示 -->
+                    <Border CornerRadius="12" Background="#0DFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1"
+                            Padding="14,16" Margin="0,2"
+                            IsVisible="{Binding !HasAccounts}">
+                        <StackPanel Spacing="6" HorizontalAlignment="Center">
+                            <Border Width="36" Height="36" CornerRadius="10" Background="#14FFFFFF"
+                                    BorderBrush="#1EFFFFFF" BorderThickness="1" HorizontalAlignment="Center">
+                                <materialIcons:MaterialIcon Kind="AccountOutline" Width="18" Height="18"
+                                                            Foreground="#B3FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <TextBlock Text="暂无游戏账户" FontSize="13" FontWeight="SemiBold" Foreground="#E8FFFFFF" HorizontalAlignment="Center"/>
+                            <TextBlock Text="添加离线账户即可开始游玩" FontSize="11.5" Foreground="#8AFFFFFF" HorizontalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <ScrollViewer MaxHeight="264" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                  IsVisible="{Binding HasAccounts}">
                         <ItemsControl ItemsSource="{Binding Accounts}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="models:AccountModel">
                                     <Grid ColumnDefinitions="* Auto" Margin="0,1">
-                                        <Button Grid.Column="0" Classes="MenuItem"
+                                        <Button Grid.Column="0" Classes="AccPopRow"
+                                                Classes.Current="{Binding IsCurrent}"
+                                                ToolTip.Tip="{Binding AccountTooltip}"
                                                 Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectAccountCommand}"
                                                 CommandParameter="{Binding .}">
                                             <Button.ContextMenu>
                                                 <ContextMenu>
-                                                    <MenuItem Header="删除账户"
+                                                    <MenuItem Header="删除账户" Classes="Danger"
                                                               Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RemoveAccountCommand}"
-                                                              CommandParameter="{Binding .}"/>
+                                                              CommandParameter="{Binding .}">
+                                                        <MenuItem.Icon>
+                                                            <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="15" Height="15" Foreground="#FDA4AF"/>
+                                                        </MenuItem.Icon>
+                                                    </MenuItem>
                                                 </ContextMenu>
                                             </Button.ContextMenu>
                                             <Grid ColumnDefinitions="Auto * Auto">
-                                                <Border Grid.Column="0" Width="30" Height="30" CornerRadius="8" ClipToBounds="True" Margin="0,0,10,0">
-                                                    <Image Source="{Binding AvatarBitmap, Converter={StaticResource PixelsToBitmap}}" Width="30" Height="30" RenderOptions.BitmapInterpolationMode="None"/>
+                                                <Border Grid.Column="0" Classes="AccAvatarFrame"
+                                                        Classes.Current="{Binding IsCurrent}"
+                                                        Width="34" Height="34" CornerRadius="9"
+                                                        BorderThickness="1" Padding="1" Background="#200A0D10"
+                                                        Margin="0,0,10,0" VerticalAlignment="Center">
+                                                    <Border CornerRadius="7" ClipToBounds="True">
+                                                        <Image Source="{Binding AvatarBitmap, Converter={StaticResource PixelsToBitmap}}"
+                                                               Width="30" Height="30" RenderOptions.BitmapInterpolationMode="None"/>
+                                                    </Border>
                                                 </Border>
-                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" TextTrimming="CharacterEllipsis"/>
-                                                    <TextBlock Text="{Binding Type}" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}"/>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13.5"
+                                                               Foreground="{DynamicResource GlassTextPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+                                                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding TypeShort}" FontSize="11.5" Foreground="#9EFFFFFF"/>
+                                                        <TextBlock Text="·" FontSize="11.5" Foreground="#4DFFFFFF"/>
+                                                        <TextBlock Text="{Binding ShortUuid}" FontSize="11" Foreground="#73FFFFFF"
+                                                                   FontFamily="Consolas, Microsoft YaHei UI"/>
+                                                    </StackPanel>
                                                 </StackPanel>
-                                                <!-- Checkmark if active -->
-                                                <materialIcons:MaterialIcon Grid.Column="2" Kind="Check" Width="16" Height="16" Foreground="{DynamicResource ForegroundBrush}"
-                                                                            IsVisible="{Binding IsCurrent}" Margin="0,0,4,0"/>
+                                                <!-- 当前账号徽章 -->
+                                                <Border Grid.Column="2" Width="20" Height="20" CornerRadius="10"
+                                                        Background="#26FFFFFF" BorderBrush="#38FFFFFF" BorderThickness="1"
+                                                        Margin="6,0,2,0" VerticalAlignment="Center"
+                                                        IsVisible="{Binding IsCurrent}">
+                                                    <materialIcons:MaterialIcon Kind="Check" Width="12" Height="12" Foreground="#FFFFFF"
+                                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
                                             </Grid>
                                         </Button>
-                                        <!-- Direct Delete Button -->
-                                        <Button Grid.Column="1" Classes="IconBtn Danger" Width="28" Height="28" Margin="4,0,2,0"
+                                        <!-- 右侧删除按钮 -->
+                                        <Button Grid.Column="1" Classes="AccRowDeleteBtn" Margin="4,0,2,0"
                                                 ToolTip.Tip="删除账户"
                                                 Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RemoveAccountCommand}"
                                                 CommandParameter="{Binding .}">
-                                            <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="15" Height="15" Foreground="{DynamicResource SubtleForegroundBrush}"/>
+                                            <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="14" Height="14"
+                                                                        Foreground="{Binding $parent[Button].Foreground}"/>
                                         </Button>
                                     </Grid>
                                 </DataTemplate>
@@ -3342,21 +3387,40 @@
                     </ScrollViewer>
 
                     <!-- Separator -->
-                    <Rectangle Height="1" Fill="{DynamicResource BorderLineBrush}" Margin="0,6" IsVisible="{Binding HasAccounts}"/>
+                    <Rectangle Height="1" Fill="{DynamicResource GlassRowDividerBrush}" Margin="4,4,4,2"/>
 
-                    <Button Classes="MenuItem" Command="{Binding AddOfflineAccountCommand}">
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <materialIcons:MaterialIcon Kind="AccountPlusOutline" Width="18" Height="18" Foreground="{DynamicResource MutedForegroundBrush}" Margin="7,0"/>
-                            <TextBlock Text="添加离线账户" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center"/>
-                        </StackPanel>
+                    <Button Classes="AccPopActionRow" Command="{Binding AddOfflineAccountCommand}">
+                        <Grid ColumnDefinitions="Auto * Auto">
+                            <Border Grid.Column="0" Width="28" Height="28" CornerRadius="8"
+                                    Background="#18FFFFFF" BorderBrush="#24FFFFFF" BorderThickness="1"
+                                    Margin="0,0,10,0" VerticalAlignment="Center">
+                                <materialIcons:MaterialIcon Kind="AccountPlusOutline" Width="15" Height="15"
+                                                            Foreground="#F2FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <TextBlock Grid.Column="1" Text="添加离线账户" FontSize="13" FontWeight="Medium"
+                                       Foreground="{DynamicResource GlassTextPrimaryBrush}" VerticalAlignment="Center"/>
+                            <materialIcons:MaterialIcon Grid.Column="2" Kind="Plus" Width="14" Height="14"
+                                                        Foreground="#7AFFFFFF" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                        </Grid>
                     </Button>
 
                     <!-- Reserved until an Azure application id is available; the command explains why -->
-                    <Button Classes="MenuItem" Command="{Binding AddMicrosoftAccountCommand}">
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <materialIcons:MaterialIcon Kind="Microsoft" Width="18" Height="18" Foreground="{DynamicResource MutedForegroundBrush}" Margin="7,0"/>
-                            <TextBlock Text="添加微软账户" FontSize="13" Foreground="{DynamicResource SubtleForegroundBrush}" VerticalAlignment="Center"/>
-                        </StackPanel>
+                    <Button Classes="AccPopActionRow" Command="{Binding AddMicrosoftAccountCommand}">
+                        <Grid ColumnDefinitions="Auto * Auto">
+                            <Border Grid.Column="0" Width="28" Height="28" CornerRadius="8"
+                                    Background="#10FFFFFF" BorderBrush="#18FFFFFF" BorderThickness="1"
+                                    Margin="0,0,10,0" VerticalAlignment="Center">
+                                <materialIcons:MaterialIcon Kind="Microsoft" Width="14" Height="14"
+                                                            Foreground="#99FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <TextBlock Grid.Column="1" Text="添加微软账户" FontSize="13"
+                                       Foreground="#A6FFFFFF" VerticalAlignment="Center"/>
+                            <Border Grid.Column="2" CornerRadius="5" Padding="5,1"
+                                    Background="#12FFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1"
+                                    Margin="0,0,2,0" VerticalAlignment="Center">
+                                <TextBlock Text="未开放" FontSize="10.5" Foreground="#80FFFFFF"/>
+                            </Border>
+                        </Grid>
                     </Button>
                 </StackPanel>
             </Border>
@@ -3877,17 +3941,17 @@
 
                 <Border HorizontalAlignment="Center" VerticalAlignment="Center"
                         Width="400"
-                        Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
-                        CornerRadius="16" Padding="22,20"
+                        Background="{DynamicResource InstPopGlassBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}" BorderThickness="1"
+                        CornerRadius="18" Padding="22,20"
                         BoxShadow="0 30 80 -20 #EE000000"
                         Classes="Popover"
                         pop:Pop.Anchor="Center"
                         pop:Pop.IsOpen="{Binding IsDialogOpen}"
                         Classes.Open="{Binding IsDialogOpen}">
                     <StackPanel Spacing="14">
-                        <TextBlock Text="{Binding DialogTitle}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource ForegroundBrush}"/>
+                        <TextBlock Text="{Binding DialogTitle}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource GlassTextPrimaryBrush}"/>
 
-                        <TextBlock Text="{Binding DialogMessage}" FontSize="13" Foreground="{DynamicResource MutedForegroundBrush}"
+                        <TextBlock Text="{Binding DialogMessage}" FontSize="13" Foreground="{DynamicResource GlassTextSecondaryBrush}"
                                    TextWrapping="Wrap" LineHeight="20"
                                    IsVisible="{Binding HasDialogMessage}"/>
 
@@ -3895,14 +3959,183 @@
                                  Text="{Binding DialogInput, Mode=TwoWay}"
                                  PlaceholderText="{Binding DialogPlaceholder}"
                                  IsVisible="{Binding DialogHasInput}"
-                                 Background="{DynamicResource AccentBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1"
-                                 CornerRadius="10" Foreground="{DynamicResource ForegroundBrush}"
+                                 Background="{DynamicResource ControlBgBrush}" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1"
+                                 CornerRadius="10" Foreground="{DynamicResource GlassTextPrimaryBrush}"
                                  KeyDown="OnDialogInputKeyDown"/>
 
                         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
                             <Button Classes="BtnSm BtnOutline" Content="{Binding DialogCancelText}" Command="{Binding CancelDialogCommand}"/>
-                            <Button Classes="BtnSm BtnPrimary" Content="{Binding DialogConfirmText}"
+                            <Button Classes="BtnSm BtnPrimary" Classes.Danger="{Binding IsDialogDanger}"
+                                    Content="{Binding DialogConfirmText}"
                                     Command="{Binding ConfirmDialogCommand}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Panel>
+
+            <!-- ========================================== -->
+            <!-- 10.1 添加离线账户（实时预览皮肤头像）          -->
+            <!-- ========================================== -->
+            <Panel ZIndex="71">
+                <Border Background="{DynamicResource ModalScrimBrush}"
+                        IsVisible="{Binding IsOfflineAccountDialogOpen}"
+                        PointerPressed="OnOfflineBackdropPointerPressed"/>
+
+                <Border HorizontalAlignment="Center" VerticalAlignment="Center" Width="444"
+                        Background="{DynamicResource InstPopGlassBrush}" BorderBrush="#26FFFFFF" BorderThickness="1"
+                        CornerRadius="20" Padding="24,22"
+                        BoxShadow="0 30 80 -20 #EE000000"
+                        Classes="Popover"
+                        pop:Pop.Anchor="Center"
+                        pop:Pop.IsOpen="{Binding IsOfflineAccountDialogOpen}"
+                        Classes.Open="{Binding IsOfflineAccountDialogOpen}">
+                    <StackPanel Spacing="16">
+                        <!-- 头部 -->
+                        <Grid ColumnDefinitions="Auto * Auto">
+                            <Border Grid.Column="0" Width="36" Height="36" CornerRadius="10"
+                                    Background="#18FFFFFF" BorderBrush="#22FFFFFF" BorderThickness="1"
+                                    Margin="0,0,12,0" VerticalAlignment="Center">
+                                <materialIcons:MaterialIcon Kind="AccountPlusOutline" Width="18" Height="18"
+                                                            Foreground="#F2FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Text="添加离线账户" FontSize="16" FontWeight="SemiBold" Foreground="#F5FFFFFF"/>
+                                <TextBlock Text="仅保存在本机，可随时切换或删除" FontSize="12" Foreground="#8CFFFFFF"/>
+                            </StackPanel>
+                            <Button Grid.Column="2" Classes="WinCtrl" Width="28" Height="28"
+                                    CornerRadius="8" VerticalAlignment="Center"
+                                    Command="{Binding CancelOfflineAccountCommand}" ToolTip.Tip="关闭">
+                                <Path Data="M 0,0 L 10,10 M 10,0 L 0,10" Width="10" Height="10"
+                                      Stroke="{Binding $parent[Button].Foreground}"
+                                      StrokeThickness="1.25" StrokeLineCap="Round"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Button>
+                        </Grid>
+
+                        <!-- 皮肤头像实时预览卡片 -->
+                        <Border CornerRadius="15" Background="#12FFFFFF" BorderBrush="#1EFFFFFF" BorderThickness="1"
+                                Padding="16,14">
+                            <Grid ColumnDefinitions="Auto *">
+                                <!-- 头像 -->
+                                <Panel Grid.Column="0" Width="72" Height="72" Margin="0,0,16,0" VerticalAlignment="Center">
+                                    <Border Classes="OfflineAvatarFrame"
+                                            Classes.Matched="{Binding IsOfflineAvatarMatched}"
+                                            Classes.Invalid="{Binding IsOfflineInputInvalid}"
+                                            Classes.Loading="{Binding IsOfflineAvatarLoading}"
+                                            CornerRadius="16" BorderThickness="1.5" Background="#260A0D10" Padding="2">
+                                        <Border CornerRadius="12" ClipToBounds="True">
+                                            <Image Classes="OfflineAvatarImg"
+                                                   Classes.Empty="{Binding IsOfflineInputEmpty}"
+                                                   Classes.Invalid="{Binding IsOfflineInputInvalid}"
+                                                   Source="{Binding OfflineAvatarBitmap, Converter={StaticResource PixelsToBitmap}}"
+                                                   Stretch="UniformToFill"
+                                                   RenderOptions.BitmapInterpolationMode="None"/>
+                                        </Border>
+                                    </Border>
+
+                                    <!-- 加载中角标 -->
+                                    <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-2,-2"
+                                            Width="22" Height="22" CornerRadius="11"
+                                            Background="#EB0E1216" BorderBrush="#4038BDF8" BorderThickness="1"
+                                            IsVisible="{Binding IsOfflineAvatarLoading}">
+                                        <materialIcons:MaterialIcon Kind="Refresh" Width="12" Height="12" Foreground="#7DD3FC"
+                                                                    Classes="SpinLoading"
+                                                                    Classes.Active="{Binding IsOfflineAvatarLoading}"
+                                                                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                    RenderTransformOrigin="0.5,0.5"/>
+                                    </Border>
+                                </Panel>
+
+                                <!-- 预览信息 -->
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
+                                    <Grid ColumnDefinitions="* Auto">
+                                        <TextBlock Grid.Column="0" Text="{Binding OfflinePreviewDisplayName}"
+                                                   FontSize="15.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="#F5FFFFFF"
+                                                   IsVisible="{Binding !IsOfflineInputEmpty}"/>
+                                        <TextBlock Grid.Column="0" Text="{Binding OfflinePreviewDisplayName}"
+                                                   FontSize="15.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="#8CFFFFFF"
+                                                   IsVisible="{Binding IsOfflineInputEmpty}"/>
+                                        <Button Grid.Column="1" Classes="IconBtn" Width="26" Height="26"
+                                                ToolTip.Tip="重新获取皮肤头像"
+                                                Command="{Binding RefreshOfflineAvatarCommand}"
+                                                IsEnabled="{Binding CanRefreshOfflineAvatar}"
+                                                IsVisible="{Binding IsOfflineInputValid}">
+                                            <materialIcons:MaterialIcon Kind="Refresh" Width="14" Height="14" Foreground="#C4FFFFFF"/>
+                                        </Button>
+                                    </Grid>
+
+                                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                        <Ellipse Classes="OfflineStatusDot"
+                                                 Classes.Loading="{Binding IsOfflineAvatarLoading}"
+                                                 Classes.Matched="{Binding IsOfflineAvatarMatched}"
+                                                 Classes.Invalid="{Binding IsOfflineInputInvalid}"
+                                                 Width="6" Height="6" VerticalAlignment="Center"/>
+                                        <TextBlock Classes="OfflineStatusText"
+                                                   Classes.Loading="{Binding IsOfflineAvatarLoading}"
+                                                   Classes.Matched="{Binding IsOfflineAvatarMatched}"
+                                                   Classes.Invalid="{Binding IsOfflineInputInvalid}"
+                                                   Text="{Binding OfflineAvatarStatusText}"
+                                                   FontSize="12" VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+
+                                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                        <Border CornerRadius="5" Padding="6,2" Background="#16FFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1"
+                                                IsVisible="{Binding HasOfflineAvatarModel}">
+                                            <TextBlock Text="{Binding OfflineAvatarModelText}" FontSize="10.5" Foreground="#C4FFFFFF"/>
+                                        </Border>
+                                        <TextBlock Text="{Binding OfflinePreviewUuidText}" FontSize="11" Foreground="#6EFFFFFF"
+                                                   FontFamily="Consolas, Microsoft YaHei UI" VerticalAlignment="Center"
+                                                   ToolTip.Tip="{Binding OfflinePreviewUuidFull}" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- 玩家名输入 -->
+                        <StackPanel Spacing="7">
+                            <Grid ColumnDefinitions="* Auto">
+                                <TextBlock Grid.Column="0" Text="玩家名称" FontSize="12.5" FontWeight="Medium" Foreground="#D4FFFFFF"/>
+                                <TextBlock Grid.Column="1" Text="{Binding OfflineInputLengthText}" FontSize="11.5"
+                                           FontFamily="Consolas, Microsoft YaHei UI" Foreground="#7AFFFFFF"
+                                           IsVisible="{Binding !IsOfflineInputInvalid}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding OfflineInputLengthText}" FontSize="11.5"
+                                           FontFamily="Consolas, Microsoft YaHei UI" Foreground="#FDA4AF"
+                                           IsVisible="{Binding IsOfflineInputInvalid}"/>
+                            </Grid>
+
+                            <TextBox x:Name="OfflineNameBox"
+                                     Classes="OfflineInputBox"
+                                     Classes.Invalid="{Binding IsOfflineInputInvalid}"
+                                     Text="{Binding OfflineAccountInput, Mode=TwoWay}"
+                                     PlaceholderText="例如：Steve、Notch、Miku_Mew"
+                                     KeyDown="OnOfflineNameKeyDown"
+                                     LostFocus="OnOfflineNameLostFocus"/>
+
+                            <TextBlock Classes="OfflineHintText"
+                                       Classes.Invalid="{Binding IsOfflineInputInvalid}"
+                                       Text="{Binding OfflineInlineHintText}"
+                                       FontSize="11.5"
+                                       IsVisible="{Binding HasOfflineInlineHint}"/>
+
+                            <TextBlock Text="支持 3–16 位字母、数字或下划线，输入完成后自动获取对应皮肤头像"
+                                       FontSize="11.5" Foreground="#73FFFFFF"
+                                       IsVisible="{Binding !HasOfflineInlineHint}"/>
+                        </StackPanel>
+
+                        <!-- 底栏按钮 -->
+                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,2,0,0">
+                            <Button Classes="BtnSm BtnOutline" Height="36" Padding="16,0"
+                                    CornerRadius="10" Content="取消"
+                                    Command="{Binding CancelOfflineAccountCommand}"/>
+                            <Button Classes="BtnSm BtnPrimary" Height="36" MinWidth="96" Padding="18,0"
+                                    CornerRadius="10" Content="{Binding OfflineConfirmButtonText}"
+                                    IsEnabled="{Binding IsOfflineInputValid}"
+                                    Command="{Binding ConfirmOfflineAccountCommand}"/>
                         </StackPanel>
                     </StackPanel>
                 </Border>

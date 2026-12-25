@@ -449,20 +449,17 @@
              系统那个浅色小提示会跟它抢镜头。 -->
                     <Button x:Name="AccountAvatar"
                             Grid.Row="3"
-                            Width="42" Height="42"
-                            neg:Negi.CornerRadius="12"
-                            Padding="0"
-                            Background="Transparent"
-                            BorderThickness="0"
+                            Style="{StaticResource AccountAvatarBtnStyle}"
+                            neg:Negi.On="{Binding IsAccPopOpen}"
                             Margin="0,6,0,0"
-                            Cursor="Hand"
-                            Command="{Binding ToggleAccPopCommand}"
-                            HorizontalAlignment="Center"
-                            HorizontalContentAlignment="Center"
-                            VerticalContentAlignment="Center">
-                        <Image Source="{Binding AvatarBitmap, Converter={StaticResource PixelsToBitmap}}"
-                               Width="38" Height="38"
-                               RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                            Command="{Binding ToggleAccPopCommand}">
+                        <Rectangle Width="34" Height="34" RadiusX="9" RadiusY="9"
+                                   RenderOptions.BitmapScalingMode="NearestNeighbor">
+                            <Rectangle.Fill>
+                                <ImageBrush ImageSource="{Binding AvatarBitmap, Converter={StaticResource PixelsToBitmap}}"
+                                            Stretch="UniformToFill" />
+                            </Rectangle.Fill>
+                        </Rectangle>
                     </Button>
                 </neg:NegiGrid>
             </Border>
@@ -3340,7 +3337,7 @@
                      （它从侧栏右边飞出来，横向滑更像"从头像那儿展开"）。 -->
             <Border x:Name="AccountInfoPanel"
                     HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                    Margin="64,0,0,18" Width="256"
+                    Margin="64,0,0,18" Width="272"
                     Background="Transparent"
                     Opacity="0" IsHitTestVisible="False"
                     pop:Pop.Tip="True" pop:Pop.TipAxis="X"
@@ -3350,73 +3347,145 @@
                     controls:HoverReveal.Delay="130"
                     controls:HoverReveal.PollInterval="140"
                     Panel.ZIndex="44">
-                <Border Background="{DynamicResource InstPopGlassBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}" BorderThickness="1"
-                        CornerRadius="14" Padding="12,10" Margin="16,0,0,0"
+                <Border Background="{DynamicResource InstPopGlassBrush}" BorderBrush="#24FFFFFF" BorderThickness="1"
+                        CornerRadius="16" Padding="12,11" Margin="16,0,0,0"
                         Effect="{StaticResource ShadowLg}">
                     <neg:NegiGrid Columns="Auto *">
-                        <Border Grid.Column="0" Width="34" Height="34" CornerRadius="9"
-                                ClipToBounds="True" VerticalAlignment="Center">
-                            <Image Source="{Binding AvatarBitmap, Converter={StaticResource PixelsToBitmap}}"
-                                   Width="34" Height="34" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                        <Border Grid.Column="0" Width="40" Height="40" CornerRadius="10"
+                                BorderBrush="#2BFFFFFF" BorderThickness="1" Background="#220A0D10"
+                                Padding="1" VerticalAlignment="Center">
+                            <Rectangle RadiusX="8" RadiusY="8" RenderOptions.BitmapScalingMode="NearestNeighbor">
+                                <Rectangle.Fill>
+                                    <ImageBrush ImageSource="{Binding AvatarBitmap, Converter={StaticResource PixelsToBitmap}}"
+                                                Stretch="UniformToFill" />
+                                </Rectangle.Fill>
+                            </Rectangle>
                         </Border>
-                        <neg:NegiStackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="1">
-                            <TextBlock Text="{Binding AccountInfoName}" FontWeight="Bold" FontSize="13"
-                                       Foreground="{DynamicResource ForegroundBrush}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="{Binding AccountInfoType}" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}" />
+                        <neg:NegiStackPanel Grid.Column="1" Margin="11,0,0,0" VerticalAlignment="Center" Spacing="3">
+                            <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding AccountInfoName}" FontWeight="SemiBold" FontSize="13.5"
+                                           Foreground="{DynamicResource GlassTextPrimaryBrush}" TextTrimming="CharacterEllipsis"
+                                           MaxWidth="128" VerticalAlignment="Center" />
+                                <Border CornerRadius="5" Padding="5,1" Background="#1AFFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="1"
+                                        VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding AccountInfoTypeShort}" FontSize="10.5" Foreground="#C4FFFFFF" />
+                                </Border>
+                            </neg:NegiStackPanel>
+                            <TextBlock Text="{Binding AccountInfoHint}" FontSize="11.5" Foreground="#8CFFFFFF"
+                                       TextTrimming="CharacterEllipsis" />
                         </neg:NegiStackPanel>
                     </neg:NegiGrid>
                 </Border>
             </Border>
 
-            <!-- #accPop：left 84 / bottom 12 / 宽 280 -->
+            <!-- #accPop：left 84 / bottom 12 / 宽 296 -->
             <Grid HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                    Margin="84,0,0,12" Width="280"
+                    Margin="84,0,0,12" Width="296"
                     Style="{StaticResource PopoverStyle}"
                     pop:Pop.Anchor="BottomLeft"
                     pop:Pop.Trigger="{Binding ElementName=AccountAvatar}"
                     pop:Pop.IsOpen="{Binding IsAccPopOpen}"
                     Panel.ZIndex="50">
-                <Border Background="{DynamicResource InstPopGlassBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}" BorderThickness="1"
-                        CornerRadius="14" Padding="6" Effect="{StaticResource ShadowLg}">
-                <neg:NegiStackPanel Spacing="2">
-                    <!-- ⚠️ 必须写 VerticalScrollBarVisibility="Auto"：WPF 的默认值是 Visible，
-                         哪怕只有三行、根本不用滚，ScrollViewer 也会在右边留出滚动条那一列
-                         （实测卡片内右侧空出一条 10px 的死白，左右不对称）。 -->
-                    <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto">
+                <Border Background="{DynamicResource InstPopGlassBrush}" BorderBrush="#24FFFFFF" BorderThickness="1"
+                        CornerRadius="18" Padding="8" Effect="{StaticResource ShadowLg}">
+                <neg:NegiStackPanel Spacing="4">
+                    <!-- 顶部标题栏 -->
+                    <neg:NegiGrid Columns="* Auto" Margin="6,2,6,2">
+                        <neg:NegiStackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <TextBlock Text="账户" FontSize="12.5" FontWeight="SemiBold" Foreground="#C4FFFFFF" VerticalAlignment="Center" />
+                            <Border CornerRadius="6" Padding="6,1" Background="#1AFFFFFF" VerticalAlignment="Center"
+                                    Visibility="{Binding HasAccounts, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding AccountCountText}" FontSize="11" FontWeight="Medium" Foreground="#E0FFFFFF" />
+                            </Border>
+                        </neg:NegiStackPanel>
+                    </neg:NegiGrid>
+
+                    <!-- 空态提示 -->
+                    <Border CornerRadius="12" Background="#0DFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1"
+                            Padding="14,16" Margin="0,2,0,2"
+                            Visibility="{Binding HasAccounts, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                        <neg:NegiStackPanel Spacing="6" HorizontalAlignment="Center">
+                            <Border Width="36" Height="36" CornerRadius="10" Background="#14FFFFFF"
+                                    BorderBrush="#1EFFFFFF" BorderThickness="1" HorizontalAlignment="Center">
+                                <materialIcons:MaterialIcon Kind="AccountOutline" Width="18" Height="18"
+                                                            Foreground="#B3FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <TextBlock Text="暂无游戏账户" FontSize="13" FontWeight="SemiBold" Foreground="#E8FFFFFF" HorizontalAlignment="Center" />
+                            <TextBlock Text="添加离线账户即可开始游玩" FontSize="11.5" Foreground="#8AFFFFFF" HorizontalAlignment="Center" />
+                        </neg:NegiStackPanel>
+                    </Border>
+
+                    <!-- ⚠️ 必须写 VerticalScrollBarVisibility="Auto"，避免右侧留出空白轨道 -->
+                    <ScrollViewer MaxHeight="264" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                  Visibility="{Binding HasAccounts, Converter={StaticResource BoolToVis}}">
                         <ItemsControl ItemsSource="{Binding Accounts}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <neg:NegiGrid Columns="* Auto" Margin="0,1,0,1">
-                                        <Button Grid.Column="0" Style="{StaticResource MenuRowStyle}"
+                                        <Button Grid.Column="0" Style="{StaticResource AccPopRowStyle}"
                                                 Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                ToolTip="{Binding AccountTooltip}"
                                                 Command="{Binding DataContext.SelectAccountCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                 CommandParameter="{Binding .}">
                                             <Button.ContextMenu>
                                                 <ContextMenu>
-                                                    <MenuItem Header="删除账户"
+                                                    <MenuItem Header="删除账户" Style="{StaticResource InstDangerMenuItemStyle}"
                                                               Command="{Binding PlacementTarget.Tag.RemoveAccountCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                                                              CommandParameter="{Binding .}" />
+                                                              CommandParameter="{Binding .}">
+                                                        <MenuItem.Icon>
+                                                            <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="15" Height="15" Foreground="#FDA4AF" />
+                                                        </MenuItem.Icon>
+                                                    </MenuItem>
                                                 </ContextMenu>
                                             </Button.ContextMenu>
                                             <neg:NegiGrid Columns="Auto * Auto">
-                                                <Border Grid.Column="0" Width="30" Height="30" CornerRadius="8" ClipToBounds="True" Margin="0,0,10,0">
-                                                    <Image Source="{Binding AvatarBitmap, Converter={StaticResource PixelsToBitmap}}" Width="30" Height="30" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                                                <Border Grid.Column="0" Width="34" Height="34" CornerRadius="9"
+                                                        BorderThickness="1" Padding="1" Background="#200A0D10"
+                                                        Margin="0,0,10,0" VerticalAlignment="Center">
+                                                    <Border.Style>
+                                                        <Style TargetType="{x:Type Border}">
+                                                            <Setter Property="BorderBrush" Value="#24FFFFFF" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                                                    <Setter Property="BorderBrush" Value="#5CFFFFFF" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <Rectangle RadiusX="7" RadiusY="7" RenderOptions.BitmapScalingMode="NearestNeighbor">
+                                                        <Rectangle.Fill>
+                                                            <ImageBrush ImageSource="{Binding AvatarBitmap, Converter={StaticResource PixelsToBitmap}}"
+                                                                        Stretch="UniformToFill" />
+                                                        </Rectangle.Fill>
+                                                    </Rectangle>
                                                 </Border>
-                                                <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock Text="{Binding Type}" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}" />
+                                                <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13.5"
+                                                               Foreground="{DynamicResource GlassTextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding TypeShort}" FontSize="11.5" Foreground="#9EFFFFFF" />
+                                                        <TextBlock Text="·" FontSize="11.5" Foreground="#4DFFFFFF" />
+                                                        <TextBlock Text="{Binding ShortUuid}" FontSize="11" Foreground="#73FFFFFF"
+                                                                   FontFamily="Consolas, Microsoft YaHei UI" />
+                                                    </neg:NegiStackPanel>
                                                 </neg:NegiStackPanel>
-                                                <!-- 当前账号打勾 -->
-                                                <materialIcons:MaterialIcon Grid.Column="2" Kind="Check" Width="16" Height="16" Foreground="{DynamicResource ForegroundBrush}"
-                                                                            Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVis}}" Margin="0,0,4,0" />
+                                                <!-- 当前账号徽章 -->
+                                                <Border Grid.Column="2" Width="20" Height="20" CornerRadius="10"
+                                                        Background="#26FFFFFF" BorderBrush="#38FFFFFF" BorderThickness="1"
+                                                        Margin="6,0,2,0" VerticalAlignment="Center"
+                                                        Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVis}}">
+                                                    <materialIcons:MaterialIcon Kind="Check" Width="12" Height="12" Foreground="#FFFFFF"
+                                                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Border>
                                             </neg:NegiGrid>
                                         </Button>
-                                        <!-- 直接删除按钮 -->
-                                        <Button Grid.Column="1" Style="{StaticResource IconBtnDangerStyle}" Width="28" Height="28" Margin="4,0,2,0"
+                                        <!-- 右侧删除按钮 -->
+                                        <Button Grid.Column="1" Style="{StaticResource AccRowDeleteBtnStyle}" Margin="4,0,2,0"
                                                 ToolTip="删除账户"
                                                 Command="{Binding DataContext.RemoveAccountCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                 CommandParameter="{Binding .}">
-                                            <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="15" Height="15" Foreground="{DynamicResource SubtleForegroundBrush}" />
+                                            <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="14" Height="14"
+                                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
                                         </Button>
                                     </neg:NegiGrid>
                                 </DataTemplate>
@@ -3425,21 +3494,40 @@
                     </ScrollViewer>
 
                     <!-- 分隔线 -->
-                    <Rectangle Height="1" Fill="{DynamicResource GlassRowDividerBrush}" Margin="0,6,0,6" Visibility="{Binding HasAccounts, Converter={StaticResource BoolToVis}}" />
+                    <Rectangle Height="1" Fill="{DynamicResource GlassRowDividerBrush}" Margin="4,4,4,2" />
 
-                    <Button Style="{StaticResource MenuRowStyle}" Command="{Binding AddOfflineAccountCommand}">
-                        <neg:NegiStackPanel Orientation="Horizontal" Spacing="10">
-                            <materialIcons:MaterialIcon Kind="AccountPlusOutline" Width="18" Height="18" Foreground="{DynamicResource MutedForegroundBrush}" Margin="7,0" />
-                            <TextBlock Text="添加离线账户" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center" />
-                        </neg:NegiStackPanel>
+                    <Button Style="{StaticResource AccPopActionRowStyle}" Command="{Binding AddOfflineAccountCommand}">
+                        <neg:NegiGrid Columns="Auto * Auto">
+                            <Border Grid.Column="0" Width="28" Height="28" CornerRadius="8"
+                                    Background="#18FFFFFF" BorderBrush="#24FFFFFF" BorderThickness="1"
+                                    Margin="0,0,10,0" VerticalAlignment="Center">
+                                <materialIcons:MaterialIcon Kind="AccountPlusOutline" Width="15" Height="15"
+                                                            Foreground="#F2FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <TextBlock Grid.Column="1" Text="添加离线账户" FontSize="13" FontWeight="Medium"
+                                       Foreground="{DynamicResource GlassTextPrimaryBrush}" VerticalAlignment="Center" />
+                            <materialIcons:MaterialIcon Grid.Column="2" Kind="Plus" Width="14" Height="14"
+                                                        Foreground="#7AFFFFFF" Margin="0,0,4,0" VerticalAlignment="Center" />
+                        </neg:NegiGrid>
                     </Button>
 
                     <!-- 等有 Azure 应用 id 之后再开放；命令里会说明原因 -->
-                    <Button Style="{StaticResource MenuRowStyle}" Command="{Binding AddMicrosoftAccountCommand}">
-                        <neg:NegiStackPanel Orientation="Horizontal" Spacing="10">
-                            <materialIcons:MaterialIcon Kind="Microsoft" Width="18" Height="18" Foreground="{DynamicResource MutedForegroundBrush}" Margin="7,0" />
-                            <TextBlock Text="添加微软账户" FontSize="13" Foreground="{DynamicResource SubtleForegroundBrush}" VerticalAlignment="Center" />
-                        </neg:NegiStackPanel>
+                    <Button Style="{StaticResource AccPopActionRowStyle}" Command="{Binding AddMicrosoftAccountCommand}">
+                        <neg:NegiGrid Columns="Auto * Auto">
+                            <Border Grid.Column="0" Width="28" Height="28" CornerRadius="8"
+                                    Background="#10FFFFFF" BorderBrush="#18FFFFFF" BorderThickness="1"
+                                    Margin="0,0,10,0" VerticalAlignment="Center">
+                                <materialIcons:MaterialIcon Kind="Microsoft" Width="14" Height="14"
+                                                            Foreground="#99FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <TextBlock Grid.Column="1" Text="添加微软账户" FontSize="13"
+                                       Foreground="#A6FFFFFF" VerticalAlignment="Center" />
+                            <Border Grid.Column="2" CornerRadius="5" Padding="5,1"
+                                    Background="#12FFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1"
+                                    Margin="0,0,2,0" VerticalAlignment="Center">
+                                <TextBlock Text="未开放" FontSize="10.5" Foreground="#80FFFFFF" />
+                            </Border>
+                        </neg:NegiGrid>
                     </Button>
                 </neg:NegiStackPanel>
                 </Border>
@@ -4082,10 +4170,294 @@
 
                         <neg:NegiStackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
                             <Button Style="{StaticResource BtnSmOutlineStyle}" Content="{Binding DialogCancelText}" Command="{Binding CancelDialogCommand}" />
-                            <Button Style="{StaticResource BtnSmPrimaryStyle}" Content="{Binding DialogConfirmText}"
-                                    Command="{Binding ConfirmDialogCommand}" />
+                            <Button Content="{Binding DialogConfirmText}" Command="{Binding ConfirmDialogCommand}">
+                                <Button.Style>
+                                    <Style TargetType="{x:Type Button}" BasedOn="{StaticResource BtnSmPrimaryStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsDialogDanger}" Value="True">
+                                                <Setter Property="Background" Value="#D63A1420" />
+                                                <Setter Property="BorderBrush" Value="#66F43F5E" />
+                                                <Setter Property="BorderThickness" Value="1" />
+                                                <Setter Property="Foreground" Value="#FECDD3" />
+                                            </DataTrigger>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding IsDialogDanger}" Value="True" />
+                                                    <Condition Binding="{Binding RelativeSource={RelativeSource Self}, Path=IsMouseOver}" Value="True" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Background" Value="#E04D1A2B" />
+                                                <Setter Property="BorderBrush" Value="#88F43F5E" />
+                                                <Setter Property="Foreground" Value="#FFF1F2" />
+                                            </MultiDataTrigger>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding IsDialogDanger}" Value="True" />
+                                                    <Condition Binding="{Binding RelativeSource={RelativeSource Self}, Path=IsPressed}" Value="True" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Background" Value="#EB591F32" />
+                                                <Setter Property="BorderBrush" Value="#99F43F5E" />
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
                         </neg:NegiStackPanel>
                     </neg:NegiStackPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <!-- ========================================== -->
+            <!-- 10.1 添加离线账户（实时预览皮肤头像）          -->
+            <!-- ========================================== -->
+            <Grid Panel.ZIndex="71">
+                <Border Background="{DynamicResource ModalScrimBrush}"
+                        Visibility="{Binding IsOfflineAccountDialogOpen, Converter={StaticResource BoolToVis}}"
+                        MouseLeftButtonDown="OnOfflineBackdropMouseDown" />
+
+                <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Width="444"
+                        Style="{StaticResource PopoverStyle}"
+                        pop:Pop.Anchor="Center"
+                        pop:Pop.IsOpen="{Binding IsOfflineAccountDialogOpen}">
+                    <Border Background="{DynamicResource InstPopGlassBrush}" BorderBrush="#26FFFFFF" BorderThickness="1"
+                            CornerRadius="20" Padding="24,22" Effect="{StaticResource ShadowLg}">
+                        <neg:NegiStackPanel Spacing="16">
+                            <!-- 头部 -->
+                            <neg:NegiGrid Columns="Auto * Auto">
+                                <Border Grid.Column="0" Width="36" Height="36" CornerRadius="10"
+                                        Background="#18FFFFFF" BorderBrush="#22FFFFFF" BorderThickness="1"
+                                        Margin="0,0,12,0" VerticalAlignment="Center">
+                                    <materialIcons:MaterialIcon Kind="AccountPlusOutline" Width="18" Height="18"
+                                                                Foreground="#F2FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="添加离线账户" FontSize="16" FontWeight="SemiBold" Foreground="#F5FFFFFF" />
+                                    <TextBlock Text="仅保存在本机，可随时切换或删除" FontSize="12" Foreground="#8CFFFFFF" />
+                                </neg:NegiStackPanel>
+                                <Button Grid.Column="2" Style="{StaticResource WinCtrlStyle}" Width="28" Height="28"
+                                        neg:Negi.CornerRadius="8" VerticalAlignment="Center"
+                                        Command="{Binding CancelOfflineAccountCommand}" ToolTip="关闭">
+                                    <Path Data="M 0,0 L 10,10 M 10,0 L 0,10" Width="10" Height="10"
+                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                          StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Button>
+                            </neg:NegiGrid>
+
+                            <!-- 皮肤头像实时预览卡片 -->
+                            <Border CornerRadius="15" Background="#12FFFFFF" BorderBrush="#1EFFFFFF" BorderThickness="1"
+                                    Padding="16,14">
+                                <neg:NegiGrid Columns="Auto *">
+                                    <!-- 头像 -->
+                                    <Grid Grid.Column="0" Width="72" Height="72" Margin="0,0,16,0" VerticalAlignment="Center">
+                                        <Border CornerRadius="16" BorderThickness="1.5" Background="#260A0D10" Padding="2">
+                                            <Border.Style>
+                                                <Style TargetType="{x:Type Border}">
+                                                    <Setter Property="BorderBrush" Value="#2AFFFFFF" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsOfflineAvatarMatched}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="#6634D399" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsOfflineInputInvalid}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="#73F43F5E" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsOfflineAvatarLoading}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="#6638BDF8" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <Rectangle RadiusX="12" RadiusY="12" RenderOptions.BitmapScalingMode="NearestNeighbor">
+                                                <Rectangle.Style>
+                                                    <Style TargetType="{x:Type Rectangle}">
+                                                        <Setter Property="Opacity" Value="1" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsOfflineInputEmpty}" Value="True">
+                                                                <Setter Property="Opacity" Value="0.58" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsOfflineInputInvalid}" Value="True">
+                                                                <Setter Property="Opacity" Value="0.48" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Rectangle.Style>
+                                                <Rectangle.Fill>
+                                                    <ImageBrush ImageSource="{Binding OfflineAvatarBitmap, Converter={StaticResource PixelsToBitmap}}"
+                                                                Stretch="UniformToFill" />
+                                                </Rectangle.Fill>
+                                            </Rectangle>
+                                        </Border>
+
+                                        <!-- 加载中角标 -->
+                                        <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-2,-2"
+                                                Width="22" Height="22" CornerRadius="11"
+                                                Background="#EB0E1216" BorderBrush="#4038BDF8" BorderThickness="1"
+                                                Visibility="{Binding IsOfflineAvatarLoading, Converter={StaticResource BoolToVis}}">
+                                            <materialIcons:MaterialIcon Kind="Refresh" Width="12" Height="12" Foreground="#7DD3FC"
+                                                                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                        RenderTransformOrigin="0.5,0.5">
+                                                <materialIcons:MaterialIcon.RenderTransform>
+                                                    <RotateTransform Angle="0" />
+                                                </materialIcons:MaterialIcon.RenderTransform>
+                                                <materialIcons:MaterialIcon.Style>
+                                                    <Style TargetType="{x:Type materialIcons:MaterialIcon}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsOfflineAvatarLoading}" Value="True">
+                                                                <DataTrigger.EnterActions>
+                                                                    <BeginStoryboard x:Name="OfflineSpinSb">
+                                                                        <Storyboard RepeatBehavior="Forever">
+                                                                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                                                             From="0" To="360" Duration="0:0:0.9" />
+                                                                        </Storyboard>
+                                                                    </BeginStoryboard>
+                                                                </DataTrigger.EnterActions>
+                                                                <DataTrigger.ExitActions>
+                                                                    <StopStoryboard BeginStoryboardName="OfflineSpinSb" />
+                                                                </DataTrigger.ExitActions>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </materialIcons:MaterialIcon.Style>
+                                            </materialIcons:MaterialIcon>
+                                        </Border>
+                                    </Grid>
+
+                                    <!-- 预览信息 -->
+                                    <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
+                                        <neg:NegiGrid Columns="* Auto">
+                                            <TextBlock Grid.Column="0" Text="{Binding OfflinePreviewDisplayName}"
+                                                       FontSize="15.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="{x:Type TextBlock}">
+                                                        <Setter Property="Foreground" Value="#F5FFFFFF" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsOfflineInputEmpty}" Value="True">
+                                                                <Setter Property="Foreground" Value="#8CFFFFFF" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <Button Grid.Column="1" Style="{StaticResource IconBtnStyle}" Width="26" Height="26"
+                                                    ToolTip="重新获取皮肤头像"
+                                                    Command="{Binding RefreshOfflineAvatarCommand}"
+                                                    IsEnabled="{Binding CanRefreshOfflineAvatar}"
+                                                    Visibility="{Binding IsOfflineInputValid, Converter={StaticResource BoolToVis}}">
+                                                <materialIcons:MaterialIcon Kind="Refresh" Width="14" Height="14" Foreground="#C4FFFFFF" />
+                                            </Button>
+                                        </neg:NegiGrid>
+
+                                        <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                            <Ellipse Width="6" Height="6" VerticalAlignment="Center">
+                                                <Ellipse.Style>
+                                                    <Style TargetType="{x:Type Ellipse}">
+                                                        <Setter Property="Fill" Value="#7AFFFFFF" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsOfflineAvatarLoading}" Value="True">
+                                                                <Setter Property="Fill" Value="#38BDF8" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsOfflineAvatarMatched}" Value="True">
+                                                                <Setter Property="Fill" Value="#34D399" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsOfflineInputInvalid}" Value="True">
+                                                                <Setter Property="Fill" Value="#FB7185" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Ellipse.Style>
+                                            </Ellipse>
+                                            <TextBlock Text="{Binding OfflineAvatarStatusText}" FontSize="12" VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="{x:Type TextBlock}">
+                                                        <Setter Property="Foreground" Value="#A6FFFFFF" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsOfflineAvatarLoading}" Value="True">
+                                                                <Setter Property="Foreground" Value="#BAE6FD" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsOfflineAvatarMatched}" Value="True">
+                                                                <Setter Property="Foreground" Value="#A7F3D0" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsOfflineInputInvalid}" Value="True">
+                                                                <Setter Property="Foreground" Value="#FDA4AF" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </neg:NegiStackPanel>
+
+                                        <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                            <Border CornerRadius="5" Padding="6,2" Background="#16FFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1"
+                                                    Visibility="{Binding HasOfflineAvatarModel, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="{Binding OfflineAvatarModelText}" FontSize="10.5" Foreground="#C4FFFFFF" />
+                                            </Border>
+                                            <TextBlock Text="{Binding OfflinePreviewUuidText}" FontSize="11" Foreground="#6EFFFFFF"
+                                                       FontFamily="Consolas, Microsoft YaHei UI" VerticalAlignment="Center"
+                                                       ToolTip="{Binding OfflinePreviewUuidFull}" TextTrimming="CharacterEllipsis" />
+                                        </neg:NegiStackPanel>
+                                    </neg:NegiStackPanel>
+                                </neg:NegiGrid>
+                            </Border>
+
+                            <!-- 玩家名输入 -->
+                            <neg:NegiStackPanel Spacing="7">
+                                <neg:NegiGrid Columns="* Auto">
+                                    <TextBlock Grid.Column="0" Text="玩家名称" FontSize="12.5" FontWeight="Medium" Foreground="#D4FFFFFF" />
+                                    <TextBlock Grid.Column="1" Text="{Binding OfflineInputLengthText}" FontSize="11.5"
+                                               FontFamily="Consolas, Microsoft YaHei UI">
+                                        <TextBlock.Style>
+                                            <Style TargetType="{x:Type TextBlock}">
+                                                <Setter Property="Foreground" Value="#7AFFFFFF" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsOfflineInputInvalid}" Value="True">
+                                                        <Setter Property="Foreground" Value="#FDA4AF" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </neg:NegiGrid>
+
+                                <TextBox x:Name="OfflineNameBox"
+                                         Style="{StaticResource OfflineInputBoxStyle}"
+                                         Text="{Binding OfflineAccountInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         neg:Negi.Placeholder="例如：Steve、Notch、Miku_Mew"
+                                         neg:Negi.On="{Binding IsOfflineInputInvalid}"
+                                         KeyDown="OnOfflineNameKeyDown"
+                                         LostFocus="OnOfflineNameLostFocus" />
+
+                                <TextBlock Text="{Binding OfflineInlineHintText}" FontSize="11.5"
+                                           Visibility="{Binding HasOfflineInlineHint, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="{x:Type TextBlock}">
+                                            <Setter Property="Foreground" Value="#FCD34D" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsOfflineInputInvalid}" Value="True">
+                                                    <Setter Property="Foreground" Value="#FDA4AF" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+
+                                <TextBlock Text="支持 3–16 位字母、数字或下划线，输入完成后自动获取对应皮肤头像"
+                                           FontSize="11.5" Foreground="#73FFFFFF"
+                                           Visibility="{Binding HasOfflineInlineHint, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                            </neg:NegiStackPanel>
+
+                            <!-- 底栏按钮 -->
+                            <neg:NegiStackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,2,0,0">
+                                <Button Style="{StaticResource BtnSmOutlineStyle}" Height="36" Padding="16,0"
+                                        neg:Negi.CornerRadius="10" Content="取消"
+                                        Command="{Binding CancelOfflineAccountCommand}" />
+                                <Button Style="{StaticResource BtnSmPrimaryStyle}" Height="36" MinWidth="96" Padding="18,0"
+                                        neg:Negi.CornerRadius="10" Content="{Binding OfflineConfirmButtonText}"
+                                        IsEnabled="{Binding IsOfflineInputValid}"
+                                        Command="{Binding ConfirmOfflineAccountCommand}" />
+                            </neg:NegiStackPanel>
+                        </neg:NegiStackPanel>
                     </Border>
                 </Grid>
             </Grid>

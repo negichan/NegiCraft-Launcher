@@ -117,6 +117,9 @@ public partial class MainWindow
     private void OnPackBackdropPointerPressed(object? sender, PointerPressedEventArgs e) =>
         _vm?.ClosePackImportCommand.Execute(null);
 
+    private void OnOfflineBackdropPointerPressed(object? sender, PointerPressedEventArgs e) =>
+        _vm?.CancelOfflineAccountCommand.Execute(null);
+
     private void OnAddFolderBackdropPointerPressed(object? sender, PointerPressedEventArgs e) =>
         _vm?.CloseAddFolderCommand.Execute(null);
 
