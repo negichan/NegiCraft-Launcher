@@ -8069,28 +8069,41 @@ public partial class MainWindowViewModel : ViewModelBase
             _ = LoaderCatalog.EnsureFreshAsync(source, NclHttp.Shared);
             var manifest = await _launcher.Manifests.GetAsync(source, force).ConfigureAwait(true);
 
-            var icon = _gameIcon ??= BlockAssets.Load("grass", 64)
-                                   ?? PixelArt.CreateBlockCube("grass", BlockIconSize);
+            var grassIcon = _gameIcon ??= BlockAssets.Load("grass", 64)
+                                         ?? PixelArt.CreateBlockCube("grass", BlockIconSize);
+            var dirtIcon = BlockAssets.Load("dirt", 64) ?? grassIcon;
+            var goldIcon = BlockAssets.Load("gold", 64) ?? grassIcon;
+            var cobbleIcon = BlockAssets.Load("cobble", 64) ?? grassIcon;
 
             _gameLoadError = null;
             _allGameVersions.Clear();
             foreach (var version in manifest.Versions)
             {
+                var kind = version.Type switch
+                {
+                    "release" => "release",
+                    "snapshot" when AprilFoolsIds.Contains(version.Id) => "april",
+                    "snapshot" => "snapshot",
+                    _ => "old",
+                };
+                // 列表图标按版本类型区分：正式版草方块、快照泥土、愚人节金块、远古圆石。
+                // 统一取 64px（32 DIP 在 200% 缩放下的物理尺寸，带缓存只解码一次）。
+                var icon = kind switch
+                {
+                    "snapshot" => dirtIcon,
+                    "april" => goldIcon,
+                    "old" => cobbleIcon,
+                    _ => grassIcon,
+                };
                 _allGameVersions.Add(new GameVersionModel
                 {
                     Id = version.Id,
-                    Kind = version.Type switch
-                    {
-                        "release" => "release",
-                        "snapshot" when AprilFoolsIds.Contains(version.Id) => "april",
-                        "snapshot" => "snapshot",
-                        _ => "old",
-                    },
-                    KindLabel = version.Type switch
+                    Kind = kind,
+                    KindLabel = kind switch
                     {
                         "release" => "正式版",
-                        "snapshot" when AprilFoolsIds.Contains(version.Id) => "愚人节",
                         "snapshot" => "快照",
+                        "april" => "愚人节",
                         _ => "远古",
                     },
                     ReleasedAt = version.EffectiveDate,
