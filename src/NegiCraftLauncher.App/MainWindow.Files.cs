@@ -165,7 +165,60 @@ public partial class MainWindow
     private void OnAddFolderBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
         _vm?.CloseAddFolderCommand.Execute(null);
 
-    private void OnPickPackFileClick(object sender, MouseButtonEventArgs e)
+    private void OnPickPackFileClick(object sender, MouseButtonEventArgs e) => PickPackFile();
+
+    private void OnPickPackFileButtonClick(object sender, RoutedEventArgs e) => PickPackFile();
+
+    private void OnPickInstanceIconClick(object sender, RoutedEventArgs e)
+    {
+        var vm = _vm;
+        if (vm is null) return;
+
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "选择实例图标",
+            Filter = "图片文件|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp|所有文件|*.*",
+            Multiselect = false,
+        };
+
+        if (dialog.ShowDialog(this) != true) return;
+
+        try
+        {
+            var path = dialog.FileName;
+            byte[] pngBytes;
+            if (Path.GetExtension(path).Equals(".png", StringComparison.OrdinalIgnoreCase) &&
+                new FileInfo(path).Length <= 512 * 1024)
+            {
+                pngBytes = File.ReadAllBytes(path);
+            }
+            else
+            {
+                using var stream = File.OpenRead(path);
+                var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+                BitmapSource frame = decoder.Frames[0];
+                var maxDim = Math.Max(frame.PixelWidth, frame.PixelHeight);
+                if (maxDim > 256)
+                {
+                    var scale = 256.0 / maxDim;
+                    frame = new TransformedBitmap(frame, new ScaleTransform(scale, scale));
+                }
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(frame));
+                using var ms = new MemoryStream();
+                encoder.Save(ms);
+                pngBytes = ms.ToArray();
+            }
+
+            vm.SetInstanceCustomIconPngCommand.Execute(pngBytes);
+        }
+        catch (Exception ex)
+        {
+            vm.ShowBanner($"无法读取这张图片：{ex.Message}");
+        }
+    }
+
+    private void PickPackFile()
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
