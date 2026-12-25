@@ -322,6 +322,17 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (e.PropertyName == nameof(MainWindowViewModel.IsOfflineAccountDialogOpen) && _vm!.IsOfflineAccountDialogOpen)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!_vm.IsOfflineAccountDialogOpen) return;
+                OfflineNameBox.Focus();
+                OfflineNameBox.SelectAll();
+            }, DispatcherPriority.Input);
+            return;
+        }
+
         if (e.PropertyName != nameof(MainWindowViewModel.IsDialogOpen) || !_vm!.IsDialogOpen) return;
         // The prompt is the whole point of the dialog, so it takes focus and starts selected.
         Dispatcher.UIThread.Post(() =>
@@ -372,6 +383,26 @@ public partial class MainWindow : Window
             e.Handled = true;
         }
     }
+
+    private void OnOfflineNameKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            if (_vm?.IsOfflineInputValid == true)
+            {
+                _vm.ConfirmOfflineAccountCommand.Execute(null);
+            }
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            _vm?.CancelOfflineAccountCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void OnOfflineNameLostFocus(object? sender, RoutedEventArgs e) =>
+        _vm?.FetchOfflinePreviewNow();
 
     // ==========================================================
     // 实例页：列数与「⋯」—— 与 App/MainWindow.xaml.cs 逐段对照

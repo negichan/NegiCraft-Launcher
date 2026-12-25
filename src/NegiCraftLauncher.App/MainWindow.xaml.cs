@@ -675,6 +675,19 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (e.PropertyName == nameof(MainWindowViewModel.IsOfflineAccountDialogOpen) && _vm is not null && _vm.IsOfflineAccountDialogOpen)
+        {
+            Dispatcher.BeginInvoke(
+                System.Windows.Threading.DispatcherPriority.Input,
+                new Action(() =>
+                {
+                    if (_vm is null || !_vm.IsOfflineAccountDialogOpen) return;
+                    OfflineNameBox.Focus();
+                    OfflineNameBox.SelectAll();
+                }));
+            return;
+        }
+
         if (e.PropertyName != nameof(MainWindowViewModel.IsDialogOpen) || _vm is null || !_vm.IsDialogOpen) return;
 
         // 输入框才是这个对话框存在的理由，所以它拿焦点并全选。
@@ -744,6 +757,26 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnOfflineNameKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            if (_vm?.IsOfflineInputValid == true)
+            {
+                _vm.ConfirmOfflineAccountCommand.Execute(null);
+            }
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            _vm?.CancelOfflineAccountCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void OnOfflineNameLostFocus(object sender, RoutedEventArgs e) =>
+        _vm?.FetchOfflinePreviewNow();
+
     // ==========================================================
     // 提示胶囊与画中画的页面内拖动
     // ==========================================================
@@ -806,6 +839,9 @@ public partial class MainWindow : Window
     private void OnDialogBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
         // 点外面是取消而不是确认，对话框就不可能被误提交。
         _vm?.CancelDialogCommand.Execute(null);
+
+    private void OnOfflineBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
+        _vm?.CancelOfflineAccountCommand.Execute(null);
 
     private void OnInstallBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
         _vm?.CloseInstallSheetCommand.Execute(null);

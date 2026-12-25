@@ -1034,15 +1034,304 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>信息卡上的登录方式；一个账户都没有时，这行改成引导去添加。</summary>
     public string AccountInfoType => CurrentAccount?.Type ?? "点击头像添加账户";
 
+    public string AccountInfoTypeShort => CurrentAccount?.TypeShort ?? "未登录";
+
+    public string AccountInfoHint => CurrentAccount is null ? "点击头像添加或登录账户" : "点击头像切换或管理账户";
+
+    public string AccountInfoTooltip => CurrentAccount is null ? "未登录 · 点击添加账户" : $"{CurrentAccount.Name} · {CurrentAccount.Type}";
+
+    public bool HasCurrentAccount => CurrentAccount is not null;
+
+    public string AccountCountText => Accounts.Count.ToString();
+
+    // ---- 添加离线账户弹窗（实时按玩家名预览皮肤头像） ----
+    private CancellationTokenSource? _offlinePreviewCts;
+    private int _offlinePreviewSeq;
+    private string? _lastFetchedOfflineName;
+    private bool _offlineFetchStarted;
+
+    [ObservableProperty]
+    private bool _isOfflineAccountDialogOpen;
+
+    [ObservableProperty]
+    private string _offlineAccountInput = "";
+
+    [ObservableProperty]
+    private PixelBuffer? _offlineAvatarBitmap;
+
+    [ObservableProperty]
+    private bool _isOfflineAvatarLoading;
+
+    /// <summary>idle / invalid / loading / online / cached / bundled / fallback</summary>
+    [ObservableProperty]
+    private string _offlineAvatarState = "idle";
+
+    [ObservableProperty]
+    private string _offlineAvatarStatusText = "输入 3–16 位玩家名自动获取皮肤";
+
+    [ObservableProperty]
+    private string _offlineAvatarModelText = "";
+
+    public string OfflineTrimmedName => OfflineAccountInput.Trim();
+
+    public int OfflineInputLength => OfflineTrimmedName.Length;
+
+    public string OfflineInputLengthText => $"{OfflineInputLength}/16";
+
+    public bool IsOfflineInputEmpty => OfflineTrimmedName.Length == 0;
+
+    public bool IsOfflineInputValid => OfflineAccountFactory.IsValidPlayerName(OfflineTrimmedName);
+
+    public bool IsOfflineInputInvalid => !IsOfflineInputEmpty && !IsOfflineInputValid;
+
+    public bool IsOfflineDuplicateName =>
+        IsOfflineInputValid &&
+        Accounts.Any(a => !a.IsMicrosoft &&
+                          string.Equals(a.Name, OfflineTrimmedName, StringComparison.OrdinalIgnoreCase));
+
+    public string OfflinePreviewDisplayName => IsOfflineInputEmpty ? "输入玩家名" : OfflineTrimmedName;
+
+    public string OfflinePreviewUuidText => IsOfflineInputValid
+        ? $"UUID {OfflineAuthenticator.GenerateOfflineUuid(OfflineTrimmedName).ToString()[..13]}…"
+        : "UUID 将在输入有效名称后生成";
+
+    public string OfflinePreviewUuidFull => IsOfflineInputValid
+        ? OfflineAuthenticator.GenerateOfflineUuid(OfflineTrimmedName).ToString()
+        : "";
+
+    public string OfflineConfirmButtonText => IsOfflineDuplicateName ? "切换账户" : "添加账户";
+
+    public bool HasOfflineAvatarModel => OfflineAvatarModelText.Length > 0;
+
+    public bool IsOfflineAvatarMatched => OfflineAvatarState is "online" or "cached" or "bundled";
+
+    public bool IsOfflineAvatarFallback => OfflineAvatarState == "fallback";
+
+    public bool CanRefreshOfflineAvatar => IsOfflineInputValid && !IsOfflineAvatarLoading;
+
+    public bool HasOfflineInlineHint => IsOfflineInputInvalid || IsOfflineDuplicateName;
+
+    public string OfflineInlineHintText =>
+        IsOfflineInputInvalid
+            ? "玩家名需为 3–16 位字母、数字或下划线"
+            : IsOfflineDuplicateName
+                ? "该离线账户已存在，确认后将直接切换到此账户"
+                : "";
+
+    partial void OnIsOfflineAvatarLoadingChanged(bool value) =>
+        OnPropertyChanged(nameof(CanRefreshOfflineAvatar));
+
+    partial void OnOfflineAvatarStateChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsOfflineAvatarMatched));
+        OnPropertyChanged(nameof(IsOfflineAvatarFallback));
+    }
+
+    partial void OnOfflineAvatarModelTextChanged(string value) =>
+        OnPropertyChanged(nameof(HasOfflineAvatarModel));
+
+    partial void OnIsOfflineAccountDialogOpenChanged(bool value)
+    {
+        if (!value)
+        {
+            CancelOfflinePreview();
+        }
+    }
+
+    partial void OnOfflineAccountInputChanged(string value)
+    {
+        NotifyOfflinePreviewMetadata();
+        ScheduleOfflinePreview(delayMs: 360, forceRefresh: false);
+    }
+
+    private void NotifyOfflinePreviewMetadata()
+    {
+        OnPropertyChanged(nameof(OfflineTrimmedName));
+        OnPropertyChanged(nameof(OfflineInputLength));
+        OnPropertyChanged(nameof(OfflineInputLengthText));
+        OnPropertyChanged(nameof(IsOfflineInputEmpty));
+        OnPropertyChanged(nameof(IsOfflineInputValid));
+        OnPropertyChanged(nameof(IsOfflineInputInvalid));
+        OnPropertyChanged(nameof(IsOfflineDuplicateName));
+        OnPropertyChanged(nameof(OfflinePreviewDisplayName));
+        OnPropertyChanged(nameof(OfflinePreviewUuidText));
+        OnPropertyChanged(nameof(OfflinePreviewUuidFull));
+        OnPropertyChanged(nameof(OfflineConfirmButtonText));
+        OnPropertyChanged(nameof(CanRefreshOfflineAvatar));
+        OnPropertyChanged(nameof(HasOfflineInlineHint));
+        OnPropertyChanged(nameof(OfflineInlineHintText));
+    }
+
+    private void CancelOfflinePreview()
+    {
+        _offlinePreviewSeq++;
+        _offlineFetchStarted = false;
+        _offlinePreviewCts?.Cancel();
+        _offlinePreviewCts?.Dispose();
+        _offlinePreviewCts = null;
+        IsOfflineAvatarLoading = false;
+    }
+
+    private void ScheduleOfflinePreview(int delayMs, bool forceRefresh)
+    {
+        CancelOfflinePreview();
+
+        var name = OfflineTrimmedName;
+        if (name.Length == 0)
+        {
+            _lastFetchedOfflineName = null;
+            OfflineAvatarBitmap = NoAccountAvatar;
+            OfflineAvatarState = "idle";
+            OfflineAvatarStatusText = "输入 3–16 位玩家名自动获取皮肤";
+            OfflineAvatarModelText = "";
+            return;
+        }
+
+        if (!OfflineAccountFactory.IsValidPlayerName(name))
+        {
+            _lastFetchedOfflineName = null;
+            OfflineAvatarBitmap = NoAccountAvatar;
+            OfflineAvatarState = "invalid";
+            OfflineAvatarStatusText = "名称格式不符合要求";
+            OfflineAvatarModelText = "";
+            return;
+        }
+
+        if (!forceRefresh && SkinRepository.TryGetCached(name) is { } cached)
+        {
+            var cachedPixels = SkinTexture.Decode(cached.Bytes)?.ToRenderPixels()
+                               ?? DefaultSkins.Pixels(cached.IsSlim);
+            OfflineAvatarBitmap = AvatarComposer.Create(cachedPixels);
+            OfflineAvatarState = "cached";
+            OfflineAvatarStatusText = "已匹配皮肤头像";
+            OfflineAvatarModelText = cached.IsSlim ? "Alex · 细臂" : "Steve · 宽臂";
+            _lastFetchedOfflineName = name;
+            return;
+        }
+
+        // 先给出该名称对应的默认头（Steve/Alex），避免输入途中空白闪烁
+        var guessSlim = SkinRepository.IsSlimForPlayerName(name);
+        OfflineAvatarBitmap = guessSlim ? NoAccountAvatar : DefaultAvatar;
+        OfflineAvatarState = "loading";
+        OfflineAvatarStatusText = "正在获取皮肤头像…";
+        OfflineAvatarModelText = "";
+        IsOfflineAvatarLoading = true;
+
+        var cts = new CancellationTokenSource();
+        _offlinePreviewCts = cts;
+        var seq = _offlinePreviewSeq;
+        _lastFetchedOfflineName = null;
+        _ = FetchOfflinePreviewAsync(name, seq, forceRefresh, delayMs, cts.Token);
+    }
+
+    /// <summary>输入框失焦时立即结束防抖并拉取该名称的皮肤头像。</summary>
+    public void FetchOfflinePreviewNow()
+    {
+        if (!IsOfflineAccountDialogOpen || !IsOfflineInputValid) return;
+        if (string.Equals(_lastFetchedOfflineName, OfflineTrimmedName, StringComparison.OrdinalIgnoreCase)) return;
+        if (_offlineFetchStarted) return;
+        ScheduleOfflinePreview(delayMs: 0, forceRefresh: false);
+    }
+
+    private async Task FetchOfflinePreviewAsync(
+        string name,
+        int seq,
+        bool forceRefresh,
+        int delayMs,
+        CancellationToken ct)
+    {
+        try
+        {
+            if (delayMs > 0)
+            {
+                await Task.Delay(delayMs, ct);
+            }
+
+            if (seq != _offlinePreviewSeq || ct.IsCancellationRequested) return;
+            _offlineFetchStarted = true;
+
+            var result = await SkinRepository.GetOrFetchWithSourceAsync(name, forceRefresh, ct);
+            if (seq != _offlinePreviewSeq || ct.IsCancellationRequested) return;
+
+            PixelBuffer avatar;
+            string state;
+            string status;
+            string modelText;
+
+            if (result is not null)
+            {
+                var pixels = SkinTexture.Decode(result.Data.Bytes)?.ToRenderPixels()
+                             ?? DefaultSkins.Pixels(result.Data.IsSlim);
+                avatar = AvatarComposer.Create(pixels);
+                state = result.Source switch
+                {
+                    SkinSource.Bundled => "bundled",
+                    SkinSource.Online => "online",
+                    _ => "cached",
+                };
+                status = result.Source switch
+                {
+                    SkinSource.Bundled => "已匹配内置皮肤",
+                    SkinSource.Online => "已匹配在线皮肤",
+                    _ => "已匹配缓存皮肤",
+                };
+                modelText = result.Data.IsSlim ? "Alex · 细臂" : "Steve · 宽臂";
+            }
+            else
+            {
+                var isSlim = SkinRepository.IsSlimForPlayerName(name);
+                avatar = isSlim ? NoAccountAvatar : DefaultAvatar;
+                state = "fallback";
+                status = "未找到在线皮肤，已使用默认头像";
+                modelText = isSlim ? "Alex · 默认" : "Steve · 默认";
+            }
+
+            await AppDispatcher.Current.InvokeAsync(() =>
+            {
+                if (seq != _offlinePreviewSeq || ct.IsCancellationRequested) return;
+                _lastFetchedOfflineName = name;
+                _offlineFetchStarted = false;
+                OfflineAvatarBitmap = avatar;
+                OfflineAvatarState = state;
+                OfflineAvatarStatusText = status;
+                OfflineAvatarModelText = modelText;
+                IsOfflineAvatarLoading = false;
+            });
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // 输入继续变化或弹窗关闭，静默忽略。
+        }
+        catch
+        {
+            await AppDispatcher.Current.InvokeAsync(() =>
+            {
+                if (seq != _offlinePreviewSeq || ct.IsCancellationRequested) return;
+                var isSlim = SkinRepository.IsSlimForPlayerName(name);
+                _lastFetchedOfflineName = name;
+                _offlineFetchStarted = false;
+                OfflineAvatarBitmap = isSlim ? NoAccountAvatar : DefaultAvatar;
+                OfflineAvatarState = "fallback";
+                OfflineAvatarStatusText = "皮肤获取失败，已使用默认头像";
+                OfflineAvatarModelText = isSlim ? "Alex · 默认" : "Steve · 默认";
+                IsOfflineAvatarLoading = false;
+            });
+        }
+    }
+
     partial void OnCurrentAccountChanged(AccountModel? value)
     {
         foreach (var a in Accounts) a.IsCurrent = ReferenceEquals(a, value);
         AvatarBitmap = value?.AvatarBitmap ?? NoAccountAvatar;
         OnPropertyChanged(nameof(HasAccount));
+        OnPropertyChanged(nameof(HasCurrentAccount));
         OnPropertyChanged(nameof(ShowHomeSkinModel));
         OnPropertyChanged(nameof(EffectivePetName));
         OnPropertyChanged(nameof(AccountInfoName));
         OnPropertyChanged(nameof(AccountInfoType));
+        OnPropertyChanged(nameof(AccountInfoTypeShort));
+        OnPropertyChanged(nameof(AccountInfoHint));
+        OnPropertyChanged(nameof(AccountInfoTooltip));
     }
 
     [RelayCommand]
@@ -1063,23 +1352,44 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task AddOfflineAccountAsync()
+    private void AddOfflineAccount()
     {
         IsAccPopOpen = false;
+        IsAccountInfoOpen = false;
+        CancelOfflinePreview();
+        _lastFetchedOfflineName = null;
+        OfflineAccountInput = "";
+        OfflineAvatarBitmap = NoAccountAvatar;
+        OfflineAvatarState = "idle";
+        OfflineAvatarStatusText = "输入 3–16 位玩家名自动获取皮肤";
+        OfflineAvatarModelText = "";
+        NotifyOfflinePreviewMetadata();
+        IsOfflineAccountDialogOpen = true;
+    }
 
-        var name = await ShowDialogAsync("添加离线账户", "离线账户只在这台电脑上有效，名字可以随时改。",
-            "玩家名", "", "添加");
-        if (name is null) return;
+    [RelayCommand]
+    private void RefreshOfflineAvatar()
+    {
+        if (!IsOfflineInputValid) return;
+        ScheduleOfflinePreview(delayMs: 0, forceRefresh: true);
+    }
 
-        name = name.Trim();
-        if (!OfflineAccountFactory.IsValidPlayerName(name))
-        {
-            ShowBanner("玩家名需要是 3-16 位的字母、数字或下划线。");
-            return;
-        }
-
+    [RelayCommand]
+    private void ConfirmOfflineAccount()
+    {
+        if (!IsOfflineInputValid) return;
+        var name = OfflineTrimmedName;
+        CancelOfflinePreview();
+        IsOfflineAccountDialogOpen = false;
         _launcher.Accounts.AddOffline(name);
         RefreshAccounts();
+    }
+
+    [RelayCommand]
+    private void CancelOfflineAccount()
+    {
+        CancelOfflinePreview();
+        IsOfflineAccountDialogOpen = false;
     }
 
     [RelayCommand]
@@ -1095,7 +1405,10 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         IsAccPopOpen = false;
 
-        var ok = await ShowDialogAsync("删除账户", $"确定要删除「{account.Name}」吗？", null, null, "删除");
+        var ok = await ShowDialogAsync(
+            "删除账户",
+            $"确定要删除「{account.Name}」（{account.Type}）吗？此操作不会删除本地存档和皮肤缓存。",
+            null, null, "删除", isDanger: true);
         if (ok is null) return;
 
         _launcher.Accounts.Remove(account.Source);
@@ -1119,6 +1432,7 @@ public partial class MainWindowViewModel : ViewModelBase
         CurrentAccount = Accounts.FirstOrDefault(a => a.Id == currentId) ?? Accounts.FirstOrDefault();
         AvatarBitmap = CurrentAccount?.AvatarBitmap ?? NoAccountAvatar;
         OnPropertyChanged(nameof(HasAccounts));
+        OnPropertyChanged(nameof(AccountCountText));
     }
 
     private static PixelBuffer DefaultAvatar { get; } = AvatarComposer.Create(DefaultSkins.Pixels(slim: false));
@@ -9067,6 +9381,9 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private bool _dialogHasInput;
 
+    [ObservableProperty]
+    private bool _isDialogDanger;
+
     public bool HasDialogMessage => DialogMessage.Length > 0;
 
     partial void OnDialogMessageChanged(string value) => OnPropertyChanged(nameof(HasDialogMessage));
@@ -9076,7 +9393,7 @@ public partial class MainWindowViewModel : ViewModelBase
     /// null when the user cancelled.
     /// </summary>
     private Task<string?> ShowDialogAsync(string title, string message, string? placeholder,
-        string? initial, string confirmText, string cancelText = "取消")
+        string? initial, string confirmText, string cancelText = "取消", bool isDanger = false)
     {
         _dialogTcs?.TrySetResult(null);
 
@@ -9090,6 +9407,7 @@ public partial class MainWindowViewModel : ViewModelBase
         DialogInput = initial ?? "";
         DialogConfirmText = confirmText;
         DialogCancelText = cancelText;
+        IsDialogDanger = isDanger;
         IsDialogOpen = true;
 
         return tcs.Task;
