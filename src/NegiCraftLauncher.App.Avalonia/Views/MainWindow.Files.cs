@@ -19,6 +19,7 @@ using NegiCraftLauncher.ViewModels;
 using NegiCraftLauncher.Pet;
 using NegiCraftLauncher.Pet.Avalonia;
 using NegiCraftLauncher.Raster;
+using SkiaSharp;
 
 namespace NegiCraftLauncher.App.Avalonia.Views;
 
@@ -120,7 +121,11 @@ public partial class MainWindow
         _vm?.CloseAddFolderCommand.Execute(null);
 
     /// <summary>拖拽区那格点一下 = 浏览文件，和把文件拖进窗口是同一件事（都走 <see cref="MainWindowViewModel.OfferPackFile"/>）。</summary>
-    private async void OnPickPackFileClick(object? sender, PointerReleasedEventArgs e)
+    private async void OnPickPackFileClick(object? sender, PointerReleasedEventArgs e) => await PickPackFileAsync();
+
+    private async void OnPickPackFileButtonClick(object? sender, RoutedEventArgs e) => await PickPackFileAsync();
+
+    private async Task PickPackFileAsync()
     {
         if (_vm is null) return;
 
@@ -138,6 +143,82 @@ public partial class MainWindow
         });
 
         if (files.Count > 0) _vm.OfferPackFile(files[0].Path.LocalPath);
+    }
+
+    private async void OnPickInstanceIconClick(object? sender, RoutedEventArgs e) =>
+        await PickCustomIconPngAsync(bytes => _vm?.SetInstanceCustomIconPngCommand.Execute(bytes));
+
+    private async void OnPickInstallIconClick(object? sender, RoutedEventArgs e) =>
+        await PickCustomIconPngAsync(bytes => _vm?.SetInstallCustomIconPngCommand.Execute(bytes));
+
+    private async Task PickCustomIconPngAsync(Action<byte[]> applyPng)
+    {
+        var vm = _vm;
+        if (vm is null) return;
+
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "选择实例图标",
+            AllowMultiple = false,
+            FileTypeFilter = new[]
+            {
+                new FilePickerFileType("图片文件")
+                {
+                    Patterns = new[] { "*.png", "*.jpg", "*.jpeg", "*.bmp", "*.gif", "*.webp" }
+                },
+                new FilePickerFileType("所有文件") { Patterns = new[] { "*" } },
+            }
+        });
+
+        if (files.Count == 0) return;
+
+        try
+        {
+            var path = files[0].Path.LocalPath;
+            byte[] pngBytes;
+            if (Path.GetExtension(path).Equals(".png", StringComparison.OrdinalIgnoreCase) &&
+                new FileInfo(path).Length <= 512 * 1024)
+            {
+                pngBytes = await File.ReadAllBytesAsync(path);
+            }
+            else
+            {
+                using var stream = File.OpenRead(path);
+                using var original = SKBitmap.Decode(stream)
+                    ?? throw new InvalidDataException("无法解码所选图片。");
+
+                var maxDim = Math.Max(original.Width, original.Height);
+                SKBitmap target = original;
+                SKBitmap? resized = null;
+                try
+                {
+                    if (maxDim > 256)
+                    {
+                        var scale = 256.0 / maxDim;
+                        var w = Math.Max(1, (int)Math.Round(original.Width * scale));
+                        var h = Math.Max(1, (int)Math.Round(original.Height * scale));
+                        resized = original.Resize(new SKImageInfo(w, h), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear))
+                            ?? throw new InvalidOperationException("缩放图片失败。");
+                        target = resized;
+                    }
+
+                    using var image = SKImage.FromBitmap(target);
+                    using var encoded = image.Encode(SKEncodedImageFormat.Png, 100)
+                        ?? throw new InvalidOperationException("编码 PNG 失败。");
+                    pngBytes = encoded.ToArray();
+                }
+                finally
+                {
+                    resized?.Dispose();
+                }
+            }
+
+            applyPng(pngBytes);
+        }
+        catch (Exception ex)
+        {
+            vm.ShowBanner($"无法读取这张图片：{ex.Message}");
+        }
     }
 
     /// <summary>导出实例：先选保存位置，再交给 VM 跑长活；任务列表里能看到进度与取消。</summary>

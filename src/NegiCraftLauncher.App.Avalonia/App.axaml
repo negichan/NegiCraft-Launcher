@@ -12,6 +12,23 @@
         <StyleInclude Source="avares://NegiCraftLauncher.Theme.Avalonia/Theme.axaml"/>
         <!-- 图标控件不用注册样式：它在 Render 里自绘（默认前景色由控件自己给）。 -->
 
+        <!-- 全局屏蔽默认虚线焦点框（如按住 Alt 再点击控件时弹出的虚框）。 -->
+        <Style Selector=":is(Control)">
+            <Setter Property="FocusAdorner" Value="{x:Null}"/>
+        </Style>
+
+        <!-- 全局深色磨砂玻璃 ToolTip，覆盖主题默认亮白底色（无 BoxShadow 黑角）。 -->
+        <Style Selector="ToolTip">
+            <Setter Property="Background" Value="{DynamicResource InstMenuGlassBrush}"/>
+            <Setter Property="Foreground" Value="#F2FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#24FFFFFF"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="10,5"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="MaxWidth" Value="320"/>
+        </Style>
+
         <!-- Shadcn 按钮那套：主窗口和背景调节窗共用。放在这里而不是某扇窗的 Styles 里，
              是因为 Avalonia 的 Window.Styles 只对自己生效 —— 抄两份到两扇窗，
              迟早有一天只改得动一边。与 WPF 侧 App.xaml 里那组同名样式一一对应。 -->
@@ -34,6 +51,10 @@
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.BtnSm:disabled">
+            <Setter Property="Opacity" Value="0.38"/>
+            <Setter Property="Cursor" Value="Arrow"/>
         </Style>
         <Style Selector="Button.BtnPrimary">
             <Setter Property="Background" Value="{DynamicResource PrimaryBrush}"/>
