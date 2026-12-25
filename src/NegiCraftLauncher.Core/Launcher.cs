@@ -184,6 +184,14 @@ public sealed class Launcher
         return _source;
     }
 
+    /// <summary>重新并发测速所有下载源；处于「自动」模式时同步更新缓存的下载源。</summary>
+    public async Task<IDownloadSource> ReprobeSourceAsync(CancellationToken ct = default)
+    {
+        var best = await AutoDownloadSource.ProbeAsync(NclHttp.Shared, ct).ConfigureAwait(false);
+        if (Settings.DownloadSource == DownloadSource.Auto) _source = best;
+        return best;
+    }
+
     /// <summary>Drops the resolved source so a settings change takes effect immediately.</summary>
     public void InvalidateSource() => _source = null;
 

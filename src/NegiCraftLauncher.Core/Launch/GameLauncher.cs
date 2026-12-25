@@ -65,13 +65,19 @@ public sealed class GameLauncher
 
         progress?.Report(new InstallProgress("检查 Java", InstallShare));
         var java = JavaRuntimeLocator.FindSuitable(
-            resolved.RequiredJavaMajor,
-            instance.JavaPath ?? _settings.JavaPath);
+                       resolved.RequiredJavaMajor,
+                       instance.JavaPath ?? _settings.JavaPath)
+                   ?? JavaRuntimeLocator.FindSuitable(
+                       resolved.RequiredJavaMajor,
+                       instance.JavaPath ?? _settings.JavaPath,
+                       refresh: true);
 
         if (java is null)
         {
-            throw new LaunchException(
-                $"没有找到 Java {resolved.RequiredJavaMajor} 或更新的运行时。请在「设置 → Java」中选择，或安装 Java {resolved.RequiredJavaMajor} 后重试。");
+            throw new MissingJavaException(
+                resolved.RequiredJavaMajor,
+                resolved.Profile.JavaVersion?.Component,
+                $"没有找到 Java {resolved.RequiredJavaMajor} 或更新的运行时。请在「设置 → Java」中选择或下载后重试。");
         }
 
         var gameDirectory = _instances.GameDirectoryFor(instance);

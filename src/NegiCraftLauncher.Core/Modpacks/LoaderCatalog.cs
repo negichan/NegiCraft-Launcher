@@ -102,7 +102,6 @@ public static class LoaderCatalog
     private static readonly Dictionary<(string Kind, string McVersion), IReadOnlyList<LoaderBuildEntry>> PerVersionCache = new();
     private static readonly Dictionary<(string Kind, string McVersion), Task<IReadOnlyList<LoaderBuildEntry>?>> PerVersionInflight = new();
     private static Task<bool>? _refreshing;
-    private static Task? _neoForgePrewarming;
     private static string _cacheDirectory = Path.Combine(NclPaths.CacheDirectory, CacheFolderName);
     private static readonly TimeSpan PerVersionTimeout = TimeSpan.FromSeconds(8);
 
@@ -378,67 +377,12 @@ public static class LoaderCatalog
     }
 
     /// <summary>
-    /// 当 NeoForge 全量 maven-metadata.xml 不可达时（如国内直连超时、BMCLAPI 重定向节点断开），
-    /// 在进入下载页后按正式版列表低并发一次性预热 BMCLAPI 轻量 JSON 并统一落盘，
-    /// 避免每次点开一个新版本都重新发请求。
+    /// 保留入口以兼容调用方，但不再后台批量请求 BMCLAPI <c>/neoforge/list/{ver}</c>：
+    /// BMCLAPI 对中心节点有极严的短周期限流（约 10 次/分钟），进入下载页就全量预热会直接触发 429，
+    /// 反而导致用户紧接着安装 NeoForge 时下载失败。现改为点开对应版本时按需拉取并落盘缓存。
     /// </summary>
-    public static Task PrewarmNeoForgeFromBmclapiAsync(IReadOnlyList<string> mcVersions, HttpClient http)
-    {
-        if (mcVersions.Count == 0 || IsKindReady("neoforge")) return Task.CompletedTask;
-
-        lock (Gate)
-        {
-            if (_neoForgePrewarming is { IsCompleted: false } running) return running;
-            var task = PrewarmNeoForgeCoreAsync(mcVersions, http);
-            _neoForgePrewarming = task.IsCompleted ? null : task;
-            return task;
-        }
-    }
-
-    private static async Task PrewarmNeoForgeCoreAsync(IReadOnlyList<string> mcVersions, HttpClient http)
-    {
-        try
-        {
-            List<string> missing;
-            lock (Gate)
-            {
-                missing = mcVersions
-                    .Where(v => !string.IsNullOrWhiteSpace(v) && !PerVersionCache.ContainsKey(("neoforge", v)))
-                    .Distinct(StringComparer.Ordinal)
-                    .ToList();
-            }
-
-            if (missing.Count == 0) return;
-
-            var fetchedAny = false;
-            using var gate = new SemaphoreSlim(4);
-            var tasks = missing.Select(async version =>
-            {
-                await gate.WaitAsync().ConfigureAwait(false);
-                try
-                {
-                    if (IsKindReady("neoforge")) return;
-                    var result = await FetchPerVersionCoreAsync("neoforge", version, http, saveImmediately: false)
-                        .ConfigureAwait(false);
-                    if (result is not null) fetchedAny = true;
-                }
-                finally
-                {
-                    gate.Release();
-                }
-            });
-
-            await Task.WhenAll(tasks).ConfigureAwait(false);
-            if (fetchedAny) SavePerVersionCache();
-        }
-        finally
-        {
-            lock (Gate)
-            {
-                _neoForgePrewarming = null;
-            }
-        }
-    }
+    public static Task PrewarmNeoForgeFromBmclapiAsync(IReadOnlyList<string> mcVersions, HttpClient http) =>
+        Task.CompletedTask;
 
     public static async Task<IReadOnlyDictionary<string, IReadOnlyList<LoaderBuildEntry>>> ListAllForVersionAsync(
         string minecraftVersion, IDownloadSource source, HttpClient http, CancellationToken ct = default)
@@ -833,7 +777,6 @@ public static class LoaderCatalog
             Kinds.Clear();
             PerVersionCache.Clear();
             PerVersionInflight.Clear();
-            _neoForgePrewarming = null;
             _refreshing = null;
             _cacheDirectory = cacheDirectory ?? Path.Combine(NclPaths.CacheDirectory, CacheFolderName);
         }

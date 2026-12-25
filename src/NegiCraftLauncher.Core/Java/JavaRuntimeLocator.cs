@@ -44,7 +44,43 @@ public static partial class JavaRuntimeLocator
 
     private static List<JavaRuntime>? _cache;
 
+    /// <summary>官方启动器与 PCL 共用的 Java 运行时根目录（Windows: <c>%APPDATA%\.minecraft\runtime</c>）。</summary>
+    public static string OfficialRuntimeRoot
+    {
+        get
+        {
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            {
+                return Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                    ".minecraft", "runtime");
+            }
+
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
+            {
+                return Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                    "Library", "Application Support", "minecraft", "runtime");
+            }
+
+            return Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                ".minecraft", "runtime");
+        }
+    }
+
+    /// <summary>微软商店版官方启动器的运行时目录，仅用于扫描识别。</summary>
+    public static string? OfficialStoreRuntimeRoot =>
+        RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
+            ? Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Packages", "Microsoft.4297127D64EC6_8wekyb3d8bbwe",
+                "LocalCache", "Roaming", ".minecraft", "runtime")
+            : null;
+
     public static string ManagedJavaRoot => Path.Combine(NclPaths.AppDataRoot, "java");
+
+    public static void InvalidateCache() => _cache = null;
 
     public static IReadOnlyList<JavaRuntime> FindAll(bool refresh = false)
     {
@@ -73,23 +109,55 @@ public static partial class JavaRuntimeLocator
         Consider(PathFromJavaHome());
         foreach (var fromPath in FromSearchPath()) Consider(fromPath);
 
+        var exeName = JavaExecutableName();
+
+        void ScanRuntimeTree(string? root, string sourceTag)
+        {
+            if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root)) return;
+
+            // 官方与 PCL 布局：<root>\<component>\<platform>\<component>\bin\javaw.exe
+            foreach (var componentDir in SafeDirectories(root!))
+            {
+                var componentName = Path.GetFileName(componentDir);
+                foreach (var platformDir in SafeDirectories(componentDir))
+                {
+                    Consider(Path.Combine(platformDir, componentName, "bin", exeName),
+                        $"{sourceTag} · {componentName}");
+                    foreach (var nested in SafeDirectories(platformDir))
+                    {
+                        Consider(Path.Combine(nested, "bin", exeName),
+                            $"{sourceTag} · {Path.GetFileName(nested)}");
+                    }
+
+                    Consider(Path.Combine(platformDir, "bin", exeName),
+                        $"{sourceTag} · {componentName}");
+                }
+
+                Consider(Path.Combine(componentDir, "bin", exeName),
+                    $"{sourceTag} · {componentName}");
+            }
+        }
+
+        ScanRuntimeTree(OfficialRuntimeRoot, "官方");
+        ScanRuntimeTree(OfficialStoreRuntimeRoot, "官方(商店版)");
+
         foreach (var root in CandidateRoots())
         {
             if (!Directory.Exists(root)) continue;
 
             // Vendor layouts are either <root>\bin\javaw.exe or <root>\<build>\bin\javaw.exe.
-            Consider(Path.Combine(root, "bin", "javaw.exe"), Path.GetFileName(root));
+            Consider(Path.Combine(root, "bin", exeName), Path.GetFileName(root));
             foreach (var child in SafeDirectories(root))
             {
-                var exe = Path.Combine(child, "bin", "javaw.exe");
+                var exe = Path.Combine(child, "bin", exeName);
                 Consider(exe, Path.GetFileName(child));
             }
         }
 
-        Consider(Path.Combine(ManagedJavaRoot, "bin", "javaw.exe"), "NCL 托管");
+        Consider(Path.Combine(ManagedJavaRoot, "bin", exeName), "NCL 托管");
         foreach (var child in SafeDirectories(ManagedJavaRoot))
         {
-            Consider(Path.Combine(child, "bin", "javaw.exe"), Path.GetFileName(child));
+            Consider(Path.Combine(child, "bin", exeName), Path.GetFileName(child));
         }
 
         _cache = found
@@ -255,7 +323,7 @@ public static partial class JavaRuntimeLocator
         }
     }
 
-    private static string JavaExecutableName() =>
+    public static string JavaExecutableName() =>
         RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? "javaw.exe" : "java";
 
     private static IEnumerable<string> SafeDirectories(string root)
