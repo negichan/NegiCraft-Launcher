@@ -14,7 +14,7 @@ public partial class MainWindowViewModel
     private BackgroundAssetModel? _currentBackground;
 
     [ObservableProperty]
-    private string _backgroundVideoQuality = "efficient";
+    private string _backgroundVideoQuality = "original";
 
     [ObservableProperty]
     private bool _isPreparingBackgroundVideo;
@@ -32,7 +32,7 @@ public partial class MainWindowViewModel
     {
         if (value is not ("efficient" or "clear" or "original"))
         {
-            BackgroundVideoQuality = "efficient";
+            BackgroundVideoQuality = "original";
             return;
         }
         PersistSettings();

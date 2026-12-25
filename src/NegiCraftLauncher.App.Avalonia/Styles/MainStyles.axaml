@@ -68,7 +68,7 @@
             <Setter Property="Height" Value="32"/>
             <Setter Property="CornerRadius" Value="9"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#a1a1aa"/>
+            <Setter Property="Foreground" Value="#E6FFFFFF"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Padding" Value="0"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
@@ -76,12 +76,20 @@
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
         <Style Selector="Button.WinCtrl:pointerover">
-            <Setter Property="Background" Value="#1c1c21"/>
-            <Setter Property="Foreground" Value="#fafafa"/>
+            <Setter Property="Background" Value="#24FFFFFF"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+        </Style>
+        <Style Selector="Button.WinCtrl:pressed">
+            <Setter Property="Background" Value="#38FFFFFF"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
         </Style>
         <Style Selector="Button.WinCtrl.Close:pointerover">
-            <Setter Property="Background" Value="#e81123"/>
-            <Setter Property="Foreground" Value="#ffffff"/>
+            <Setter Property="Background" Value="#E81123"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+        </Style>
+        <Style Selector="Button.WinCtrl.Close:pressed">
+            <Setter Property="Background" Value="#C40D1D"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
         </Style>
 
         <!-- Shadcn 按钮那套（Button.Btn / BtnSm / BtnPrimary / BtnOutline）在 App.axaml ——
@@ -236,7 +244,23 @@
             <Setter Property="CornerRadius" Value="10"/>
             <Setter Property="Background" Value="{DynamicResource InstCardBaseBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource InstSurfaceBorderBrush}"/>
-            <Setter Property="Padding" Value="6,0,6,0"/>
+            <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}"/>
+            <Setter Property="Padding" Value="10,0,6,0"/>
+        </Style>
+        <Style Selector="TextBox.InstToolbarSearch /template/ Path#PART_SearchIcon">
+            <Setter Property="Fill" Value="#9EFFFFFF"/>
+            <Setter Property="Width" Value="14"/>
+            <Setter Property="Height" Value="14"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+        </Style>
+        <Style Selector="TextBox.InstToolbarSearch /template/ TextBlock#Watermark">
+            <Setter Property="Foreground" Value="#9EFFFFFF"/>
+        </Style>
+        <Style Selector="TextBox.InstToolbarSearch:pointerover /template/ Border#Border">
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderHoverBrush}"/>
+        </Style>
+        <Style Selector="TextBox.InstToolbarSearch:focus /template/ Border#Border">
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderActiveBrush}"/>
         </Style>
 
         <Style Selector="Button.InstToolbarChip">
@@ -372,20 +396,23 @@
             <Setter Property="Margin" Value="0,1"/>
             <Setter Property="CornerRadius" Value="12"/>
             <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="BorderThickness" Value="0"/>
-        </Style>
-        <Style Selector="Button.InstPopRow.Current">
-            <Setter Property="Background" Value="{DynamicResource InstPopRowSelectedBrush}"/>
         </Style>
         <Style Selector="Button.InstPopRow:pointerover">
             <Setter Property="Background" Value="{DynamicResource InstPopRowHoverBrush}"/>
         </Style>
+        <Style Selector="Button.InstPopRow.Current">
+            <Setter Property="Background" Value="{DynamicResource InstPopRowSelectedBrush}"/>
+            <Setter Property="BorderBrush" Value="#42FFFFFF"/>
+        </Style>
         <Style Selector="Button.InstPopRow.Current:pointerover">
             <Setter Property="Background" Value="{DynamicResource InstPopRowSelectedHoverBrush}"/>
+            <Setter Property="BorderBrush" Value="#5CFFFFFF"/>
         </Style>
 
         <Style Selector="Button.InstPopFooter">
@@ -424,6 +451,130 @@
             <Setter Property="Background" Value="{DynamicResource DangerSurfaceBrush}"/>
         </Style>
 
+        <!-- Account Popover Row Card: selected highlight covers the whole row (incl. delete slot) -->
+        <Style Selector="Border.AccRowCard">
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Margin" Value="0,1"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style Selector="Border.AccRowCard:pointerover">
+            <Setter Property="Background" Value="{DynamicResource InstPopRowHoverBrush}"/>
+        </Style>
+        <Style Selector="Border.AccRowCard.Current">
+            <Setter Property="Background" Value="{DynamicResource InstPopRowSelectedBrush}"/>
+            <Setter Property="BorderBrush" Value="#42FFFFFF"/>
+        </Style>
+        <Style Selector="Border.AccRowCard.Current:pointerover">
+            <Setter Property="Background" Value="{DynamicResource InstPopRowSelectedHoverBrush}"/>
+            <Setter Property="BorderBrush" Value="#5CFFFFFF"/>
+        </Style>
+
+        <!-- Row select button: fully transparent so the card highlight shows through -->
+        <Style Selector="Button.AccSelectBtn">
+            <Setter Property="MinHeight" Value="52"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="FocusAdorner" Value="{x:Null}"/>
+        </Style>
+        <Style Selector="Button.AccSelectBtn:pointerover">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+
+        <!-- Row delete button: plain icon without background, turns rose on hover -->
+        <Style Selector="Button.AccDeleteBtn">
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="#A6FFFFFF"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="FocusAdorner" Value="{x:Null}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.AccDeleteBtn:pointerover">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#FDA4AF"/>
+        </Style>
+
+        <!-- Footer add-account action row: shorter and smaller than account rows -->
+        <Style Selector="Button.AccPopAction">
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="FocusAdorner" Value="{x:Null}"/>
+        </Style>
+        <Style Selector="Button.AccPopAction:pointerover">
+            <Setter Property="Background" Value="{DynamicResource InstPopRowHoverBrush}"/>
+        </Style>
+
+        <Style Selector="TextBox.OfflineInputBox">
+            <Setter Property="Height" Value="42"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}"/>
+            <Setter Property="CaretBrush" Value="#F5FFFFFF"/>
+            <Setter Property="CornerRadius" Value="11"/>
+        </Style>
+        <Style Selector="TextBox.OfflineInputBox:pointerover">
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderHoverBrush}"/>
+        </Style>
+        <Style Selector="TextBox.OfflineInputBox:focus">
+            <Setter Property="BorderBrush" Value="#66FFFFFF"/>
+        </Style>
+        <Style Selector="TextBox.OfflineInputBox.Invalid">
+            <Setter Property="BorderBrush" Value="#99F43F5E"/>
+        </Style>
+
+        <Style Selector="Button.BtnPrimary.Danger">
+            <Setter Property="Background" Value="#D63A1420"/>
+            <Setter Property="BorderBrush" Value="#66F43F5E"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="#FECDD3"/>
+        </Style>
+        <Style Selector="Button.BtnPrimary.Danger:pointerover">
+            <Setter Property="Background" Value="#E04D1A2B"/>
+            <Setter Property="BorderBrush" Value="#88F43F5E"/>
+            <Setter Property="Foreground" Value="#FFF1F2"/>
+        </Style>
+        <Style Selector="Button.BtnPrimary.Danger:pressed">
+            <Setter Property="Background" Value="#EB591F32"/>
+            <Setter Property="BorderBrush" Value="#99F43F5E"/>
+        </Style>
+
+        <Style Selector="TextBlock.OfflineHintText">
+            <Setter Property="Foreground" Value="#FCD34D"/>
+        </Style>
+        <Style Selector="TextBlock.OfflineHintText.Invalid">
+            <Setter Property="Foreground" Value="#FDA4AF"/>
+        </Style>
+
         <!-- 「实例图标」那排预设方块：每块一个 38x38 的槽（+4 间距 = 步进 42）。
              步进是量着定的：配置页可用宽约 789 DIP，18 块 × 42 = 756 刚好排成一行；
              再大一点就掉到第二行只剩铁砧一个，很难看。窗口拉窄时仍然会自动换行，不算错。
@@ -434,7 +585,9 @@
             <Setter Property="Width" Value="38"/>
             <Setter Property="Height" Value="38"/>
             <Setter Property="Padding" Value="0"/>
-            <Setter Property="Margin" Value="0,0,4,4"/>
+            <Setter Property="Margin" Value="2"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="1"/>
@@ -444,14 +597,31 @@
             <Setter Property="FocusAdorner" Value="{x:Null}"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
         </Style>
         <Style Selector="Button.IconTile:pointerover">
-            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource SeparatorBrush}"/>
+            <Setter Property="Background" Value="#1AFFFFFF"/>
+            <Setter Property="BorderBrush" Value="#33FFFFFF"/>
+        </Style>
+        <Style Selector="Button.IconTile:pressed">
+            <Setter Property="Background" Value="#24FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#40FFFFFF"/>
         </Style>
         <Style Selector="Button.IconTile.On">
-            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource MutedForegroundBrush}"/>
+            <Setter Property="Background" Value="#24FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#8CFFFFFF"/>
         </Style>
 
         <Style Selector="Border.InstTagPill">
@@ -833,7 +1003,7 @@
                 <ControlTemplate>
                     <Grid Background="Transparent" Width="16" Height="16">
                         <Border Name="Box" CornerRadius="5"
-                                Background="{DynamicResource AccentBrush}" BorderBrush="{DynamicResource BorderLineBrush}" BorderThickness="1">
+                                Background="#2609090B" BorderBrush="#38FFFFFF" BorderThickness="1">
                             <materialIcons:MaterialIcon Name="Tick" Kind="Check" Width="12" Height="12"
                                                         Foreground="{DynamicResource PrimaryForegroundBrush}" IsVisible="False"
                                                         HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -851,7 +1021,7 @@
         </Style>
         <!-- 勾选态已经是实心白，hover 再描一圈灰就脏了，所以只管未勾选的那半。 -->
         <Style Selector="CheckBox.Tick:pointerover:not(:checked) /template/ Border#Box">
-            <Setter Property="BorderBrush" Value="{DynamicResource RingBrush}"/>
+            <Setter Property="BorderBrush" Value="#73FFFFFF"/>
         </Style>
 
         <!-- 配置弹窗左侧的 tab。和设置页那条 SetNavBtn 分开写：
@@ -917,10 +1087,1123 @@
              Border 画不出虚线，所以这格用 Rectangle。描边色写在样式里，
              hover 那条挂在祖先 Panel 上（稿子是整格亮，不是只亮线本身）。 -->
         <Style Selector="Rectangle.DropRing">
-            <Setter Property="Stroke" Value="{DynamicResource BorderLineBrush}"/>
+            <Setter Property="Fill" Value="#0EFFFFFF"/>
+            <Setter Property="Stroke" Value="#2EFFFFFF"/>
         </Style>
         <Style Selector="Panel.DropZone:pointerover Rectangle.DropRing">
-            <Setter Property="Stroke" Value="{DynamicResource RingBrush}"/>
+            <Setter Property="Fill" Value="#17FFFFFF"/>
+            <Setter Property="Stroke" Value="#59FFFFFF"/>
+        </Style>
+
+        <!-- 深色磨砂右键菜单（同步 WPF Controls.xaml / LauncherStyles.xaml，不手改 Generated/Controls.g.axaml） -->
+        <Style Selector="MenuFlyoutPresenter">
+            <Setter Property="Background" Value="{DynamicResource InstMenuGlassBrush}"/>
+            <Setter Property="BorderBrush" Value="#24FFFFFF"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="5"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="MinWidth" Value="160"/>
+            <Setter Property="MaxWidth" Value="280"/>
+        </Style>
+        <Style Selector="MenuItem">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#E6FFFFFF"/>
+            <Setter Property="Padding" Value="10,6,14,6"/>
+            <Setter Property="CornerRadius" Value="7"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="MenuItem /template/ Border#PART_LayoutRoot">
+            <Setter Property="Margin" Value="0"/>
+        </Style>
+        <Style Selector="MenuItem /template/ ContentPresenter#PART_IconPresenter">
+            <Setter Property="Margin" Value="0,0,9,0"/>
+        </Style>
+        <Style Selector="MenuItem:pointerover /template/ Border#PART_LayoutRoot, MenuItem:selected /template/ Border#PART_LayoutRoot">
+            <Setter Property="Background" Value="#1CFFFFFF"/>
+        </Style>
+        <Style Selector="MenuItem:pointerover, MenuItem:selected">
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+        </Style>
+        <Style Selector="MenuItem.Danger">
+            <Setter Property="Foreground" Value="#FDA4AF"/>
+        </Style>
+        <Style Selector="MenuItem.Danger:pointerover /template/ Border#PART_LayoutRoot, MenuItem.Danger:selected /template/ Border#PART_LayoutRoot">
+            <Setter Property="Background" Value="#33E11D48"/>
+        </Style>
+        <Style Selector="MenuItem.Danger:pointerover, MenuItem.Danger:selected">
+            <Setter Property="Foreground" Value="#FFF1F2"/>
+        </Style>
+
+        <!-- 实例管理页：顶部「返回」按钮 -->
+        <Style Selector="Button.InstManageBackBtn">
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Padding" Value="8,0,14,0"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Background" Value="{DynamicResource InstCardBaseBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource InstSurfaceBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="#E6FFFFFF"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+        </Style>
+        <Style Selector="Button.InstManageBackBtn:pointerover">
+            <Setter Property="Background" Value="{DynamicResource InstCardHoverTintBrush}"/>
+            <Setter Property="BorderBrush" Value="#2EFFFFFF"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+        </Style>
+
+        <!-- 实例管理页：左侧无底板 Tab 按钮 -->
+        <Style Selector="Button.InstManageNavBtn">
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="Padding" Value="10,0,12,0"/>
+            <Setter Property="CornerRadius" Value="11"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="#B8FFFFFF"/>
+            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+        </Style>
+        <Style Selector="Button.InstManageNavBtn:pointerover">
+            <Setter Property="Background" Value="#14FFFFFF"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+        </Style>
+        <Style Selector="Button.InstManageNavBtn.On">
+            <Setter Property="Background" Value="{DynamicResource InstCardBaseBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource InstSurfaceBorderBrush}"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <!-- 实例管理页：卡片内操作按钮 -->
+        <Style Selector="Button.InstManageActionBtn">
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Padding" Value="14,0"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Background" Value="#12FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#21FFFFFF"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="#E6FFFFFF"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+        </Style>
+        <Style Selector="Button.InstManageActionBtn:pointerover">
+            <Setter Property="Background" Value="#21FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#36FFFFFF"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+        </Style>
+
+        <!-- 实例管理页：概览页快捷目录磁贴按钮 -->
+        <Style Selector="Button.InstManageFolderTileBtn">
+            <Setter Property="Height" Value="54"/>
+            <Setter Property="Padding" Value="12,0,14,0"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Background" Value="{DynamicResource InstCardBaseBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource InstSurfaceBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="#E6FFFFFF"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+        </Style>
+        <Style Selector="Button.InstManageFolderTileBtn:pointerover">
+            <Setter Property="Background" Value="{DynamicResource InstCardHoverTintBrush}"/>
+            <Setter Property="BorderBrush" Value="#2EFFFFFF"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+        </Style>
+
+        <!-- 实例管理页：工具栏玻璃操作按钮 -->
+        <Style Selector="Button.InstManageToolbarBtn">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="CornerRadius" Value="9"/>
+            <Setter Property="Background" Value="{DynamicResource InstCardBaseBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource InstSurfaceBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="#E6FFFFFF"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+        </Style>
+        <Style Selector="Button.InstManageToolbarBtn:pointerover">
+            <Setter Property="Background" Value="{DynamicResource InstCardHoverTintBrush}"/>
+            <Setter Property="BorderBrush" Value="#2EFFFFFF"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+        </Style>
+
+        <!-- 实例管理页：深色玫瑰玻璃危险按钮 -->
+        <Style Selector="Button.InstManageDangerBtn">
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Padding" Value="14,0"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Background" Value="#D63A1420"/>
+            <Setter Property="BorderBrush" Value="#66F43F5E"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="#FECDD3"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+        </Style>
+        <Style Selector="Button.InstManageDangerBtn:pointerover">
+            <Setter Property="Background" Value="#E04D1A2B"/>
+            <Setter Property="BorderBrush" Value="#88F43F5E"/>
+            <Setter Property="Foreground" Value="#FFF1F2"/>
+        </Style>
+        <Style Selector="Button.InstManageDangerBtn:pressed">
+            <Setter Property="Background" Value="#EB591F32"/>
+            <Setter Property="BorderBrush" Value="#99F43F5E"/>
+            <Setter Property="Foreground" Value="#FFF1F2"/>
+        </Style>
+
+        <!-- 实例管理页：行内悬浮图标按钮（无暗淡 Opacity，悬停轻亮） -->
+        <Style Selector="Button.InstManageRowIconBtn">
+            <Setter Property="Width" Value="30"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="#B8FFFFFF"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.InstManageRowIconBtn:pointerover">
+            <Setter Property="Background" Value="#1AFFFFFF"/>
+            <Setter Property="BorderBrush" Value="#24FFFFFF"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+        </Style>
+        <Style Selector="Button.InstManageRowDangerIconBtn">
+            <Setter Property="Width" Value="30"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="#C4FDA4AF"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.InstManageRowDangerIconBtn:pointerover">
+            <Setter Property="Background" Value="#2EE11D48"/>
+            <Setter Property="BorderBrush" Value="#4DF43F5E"/>
+            <Setter Property="Foreground" Value="#FFE4E6"/>
+        </Style>
+
+        <!-- 实例管理页：概览大图标磁贴按钮 -->
+        <Style Selector="Button.InstManageHeroIconBtn">
+            <Setter Property="Width" Value="58"/>
+            <Setter Property="Height" Value="58"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.InstManageHeroIconBtn:pointerover">
+            <Setter Property="Background" Value="#14FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#24FFFFFF"/>
+        </Style>
+
+        <!-- 分段按钮（模组启用状态筛选 / 下载源等） -->
+        <Style Selector="Button.DlSegBtn">
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="#A6FFFFFF"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.DlSegBtn:pointerover">
+            <Setter Property="Background" Value="#12FFFFFF"/>
+            <Setter Property="Foreground" Value="#E6FFFFFF"/>
+        </Style>
+        <Style Selector="Button.DlSegBtn.On">
+            <Setter Property="Background" Value="{DynamicResource GlassSegActiveBrush}"/>
+            <Setter Property="Foreground" Value="#FAFAFA"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <!-- 模组虚拟化列表项：Theme 未生成 ListBox ControlTheme，必须显式给 Template -->
+        <Style Selector="ListBox.ModList">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate>
+                    <VirtualizingStackPanel/>
+                </ItemsPanelTemplate>
+            </Setter>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                        <ScrollViewer Name="PART_ScrollViewer"
+                                      HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                                      VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}"
+                                      AllowAutoHide="{TemplateBinding (ScrollViewer.AllowAutoHide)}">
+                            <ItemsPresenter Name="PART_ItemsPresenter"
+                                            ItemsPanel="{TemplateBinding ItemsPanel}"
+                                            Margin="{TemplateBinding Padding}"/>
+                        </ScrollViewer>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox.ModList > ListBoxItem">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      HorizontalAlignment="Stretch"
+                                      VerticalAlignment="Stretch"/>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Border.ModRow > Border.ModRowBg">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="10,8"/>
+        </Style>
+        <Style Selector="Border.ModRow.Disabled > Border.ModRowBg">
+            <Setter Property="Background" Value="#14F59E0B"/>
+            <Setter Property="BorderBrush" Value="#38F59E0B"/>
+        </Style>
+        <Style Selector="Border.ModRow:pointerover > Border.ModRowBg">
+            <Setter Property="Background" Value="#0CFFFFFF"/>
+        </Style>
+        <Style Selector="Border.ModRow.Disabled:pointerover > Border.ModRowBg">
+            <Setter Property="Background" Value="#20F59E0B"/>
+            <Setter Property="BorderBrush" Value="#52F59E0B"/>
+        </Style>
+        <Style Selector="Border.ModRow.Selected > Border.ModRowBg">
+            <Setter Property="Background" Value="#1DFFFFFF"/>
+            <Setter Property="BorderBrush" Value="#59FFFFFF"/>
+        </Style>
+        <Style Selector="Border.ModRow.Disabled.Selected > Border.ModRowBg">
+            <Setter Property="Background" Value="#28F59E0B"/>
+            <Setter Property="BorderBrush" Value="#99FBBF24"/>
+        </Style>
+        <Style Selector="Border.ModRow StackPanel.ModRowActions">
+            <Setter Property="Opacity" Value="0"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+        </Style>
+        <Style Selector="Border.ModRow:pointerover StackPanel.ModRowActions">
+            <Setter Property="Opacity" Value="1"/>
+            <Setter Property="IsHitTestVisible" Value="True"/>
+        </Style>
+        <Style Selector="Border.ModRow.Disabled Border.ModIconWrap">
+            <Setter Property="Opacity" Value="0.5"/>
+        </Style>
+        <Style Selector="Border.ModRow TextBlock.ModTitle">
+            <Setter Property="Foreground" Value="#F2FFFFFF"/>
+        </Style>
+        <Style Selector="Border.ModRow.Disabled TextBlock.ModTitle">
+            <Setter Property="Foreground" Value="#D9FDE68A"/>
+        </Style>
+
+        <!-- 资源包 / 世界列表行悬停高亮 -->
+        <Style Selector="Border.ManageRow:pointerover > Border.ManageRowBg">
+            <Setter Property="Background" Value="#0CFFFFFF"/>
+        </Style>
+
+        <!-- 置顶按钮图标色与状态 -->
+        <Style Selector="materialIcons|MaterialIcon.PinIcon">
+            <Setter Property="Foreground" Value="#80FFFFFF"/>
+        </Style>
+        <Style Selector="materialIcons|MaterialIcon.PinIcon.Pinned">
+            <Setter Property="Foreground" Value="#FAFAFA"/>
+        </Style>
+
+        <!-- 下载任务行可点击头部 -->
+        <Style Selector="Button.TaskHeader">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+        </Style>
+        <Style Selector="Button.TaskHeader:pointerover">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+
+        <!-- 下载任务状态与步骤颜色 -->
+        <Style Selector="TextBlock.TaskStatus">
+            <Setter Property="Foreground" Value="#B3FFFFFF"/>
+        </Style>
+        <Style Selector="TextBlock.TaskStatus.Done">
+            <Setter Property="Foreground" Value="#4ADE80"/>
+        </Style>
+        <Style Selector="TextBlock.TaskStatus.Failed">
+            <Setter Property="Foreground" Value="#FDA4AF"/>
+        </Style>
+        <Style Selector="TextBlock.TaskStatus.Paused">
+            <Setter Property="Foreground" Value="#99FFFFFF"/>
+        </Style>
+        <Style Selector="ProgressBar.TaskProgress">
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}"/>
+        </Style>
+        <Style Selector="ProgressBar.TaskProgress.Done">
+            <Setter Property="Foreground" Value="#4ADE80"/>
+        </Style>
+        <Style Selector="ProgressBar.TaskProgress.Failed">
+            <Setter Property="Foreground" Value="#F43F5E"/>
+        </Style>
+        <Style Selector="ProgressBar.TaskProgress.Paused">
+            <Setter Property="Foreground" Value="#8CFFFFFF"/>
+        </Style>
+        <Style Selector="TextBlock.StepTitle">
+            <Setter Property="Foreground" Value="#D4FFFFFF"/>
+        </Style>
+        <Style Selector="TextBlock.StepTitle.Running">
+            <Setter Property="Foreground" Value="#F5FFFFFF"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+        </Style>
+        <Style Selector="TextBlock.StepTitle.Failed">
+            <Setter Property="Foreground" Value="#FECDD3"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+        </Style>
+        <Style Selector="TextBlock.StepTitle.Cancelled">
+            <Setter Property="Foreground" Value="#99FFFFFF"/>
+        </Style>
+        <Style Selector="TextBlock.StepPercent">
+            <Setter Property="Foreground" Value="#9EFFFFFF"/>
+        </Style>
+        <Style Selector="TextBlock.StepPercent.Done">
+            <Setter Property="Foreground" Value="#4ADE80"/>
+        </Style>
+        <Style Selector="TextBlock.StepPercent.Failed">
+            <Setter Property="Foreground" Value="#FDA4AF"/>
+        </Style>
+        <Style Selector="TextBlock.StepPercent.Running">
+            <Setter Property="Foreground" Value="#E6FFFFFF"/>
+        </Style>
+        <Style Selector="ProgressBar.StepProgress">
+            <Setter Property="Foreground" Value="#E6FFFFFF"/>
+        </Style>
+        <Style Selector="ProgressBar.StepProgress.Done">
+            <Setter Property="Foreground" Value="#4ADE80"/>
+        </Style>
+        <Style Selector="ProgressBar.StepProgress.Failed">
+            <Setter Property="Foreground" Value="#F43F5E"/>
+        </Style>
+        <Style Selector="ProgressBar.StepProgress.Cancelled">
+            <Setter Property="Foreground" Value="#66FFFFFF"/>
+        </Style>
+        <Style Selector="TextBlock.StepDetail">
+            <Setter Property="Foreground" Value="#80FFFFFF"/>
+        </Style>
+        <Style Selector="TextBlock.StepDetail.Failed">
+            <Setter Property="Foreground" Value="#CCFECDD3"/>
+        </Style>
+
+        <!-- 导入整合包下拉按钮与选项 -->
+        <Style Selector="Button.PackTargetDropdown">
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Background" Value="#18000000"/>
+            <Setter Property="BorderBrush" Value="#1FFFFFFF"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="#F2FFFFFF"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+        </Style>
+        <Style Selector="Button.PackTargetDropdown:pointerover">
+            <Setter Property="Background" Value="#14FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#2EFFFFFF"/>
+        </Style>
+        <Style Selector="Button.PackTargetDropdown.Open">
+            <Setter Property="Background" Value="#1AFFFFFF"/>
+            <Setter Property="BorderBrush" Value="#3BFFFFFF"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+        </Style>
+        <Style Selector="Button.PackTargetItem">
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="Margin" Value="0,1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+        </Style>
+        <Style Selector="Button.PackTargetItem:pointerover">
+            <Setter Property="Background" Value="#14FFFFFF"/>
+        </Style>
+        <Style Selector="Button.PackTargetItem.On">
+            <Setter Property="Background" Value="#1FFFFFFF"/>
+        </Style>
+
+        <!-- ================= 下载页 / 安装弹窗 / 资源详情弹窗样式 ================= -->
+        <Style Selector="Button.DlRailBtn">
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="#BFFFFFFF"/>
+            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.DlRailBtn:pointerover">
+            <Setter Property="Background" Value="{DynamicResource GlassRowHoverBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}"/>
+        </Style>
+        <Style Selector="Button.DlRailBtn.On">
+            <Setter Property="Background" Value="{DynamicResource GlassRailSelectedBrush}"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <Style Selector="Button.DlSelect">
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Padding" Value="12,0,10,0"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.DlSelect:pointerover">
+            <Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderHoverBrush}"/>
+        </Style>
+        <Style Selector="Button.DlSelect.On">
+            <Setter Property="Background" Value="{DynamicResource ControlActiveBgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderActiveBrush}"/>
+        </Style>
+
+        <Style Selector="Button.DlSortItem">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="#FAFAFA"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.DlSortItem:pointerover">
+            <Setter Property="Background" Value="{DynamicResource InstPopRowHoverBrush}"/>
+        </Style>
+        <Style Selector="Button.DlSortItem.On">
+            <Setter Property="Background" Value="{DynamicResource InstPopRowSelectedBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <Style Selector="ListBox.DlGameList">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="2,2,6,2"/>
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate>
+                    <VirtualizingStackPanel/>
+                </ItemsPanelTemplate>
+            </Setter>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                        <ScrollViewer Name="PART_ScrollViewer"
+                                      HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                                      VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}"
+                                      AllowAutoHide="{TemplateBinding (ScrollViewer.AllowAutoHide)}">
+                            <ItemsPresenter Name="PART_ItemsPresenter"
+                                            ItemsPanel="{TemplateBinding ItemsPanel}"
+                                            Margin="{TemplateBinding Padding}"/>
+                        </ScrollViewer>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox.DlGameList > ListBoxItem">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      HorizontalAlignment="Stretch"
+                                      VerticalAlignment="Stretch"/>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+
+        <Style Selector="Button.DlRow">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="12,10"/>
+            <Setter Property="MinHeight" Value="58"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid>
+                        <Border Name="RowBg"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="10"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        </Border>
+                        <Border Name="RowDivider"
+                                Height="1" Margin="60,0,12,0"
+                                VerticalAlignment="Bottom"
+                                Background="{DynamicResource GlassRowDividerBrush}"
+                                IsHitTestVisible="False"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.DlRow:pointerover /template/ Border#RowBg">
+            <Setter Property="Background" Value="{DynamicResource GlassRowHoverBrush}"/>
+        </Style>
+        <Style Selector="Button.DlRow:pointerover /template/ Border#RowDivider">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="Button.DlRow Border.DlArrowBox">
+            <Setter Property="Opacity" Value="0.38"/>
+            <Setter Property="Background" Value="#08FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#14FFFFFF"/>
+        </Style>
+        <Style Selector="Button.DlRow:pointerover Border.DlArrowBox">
+            <Setter Property="Opacity" Value="1"/>
+            <Setter Property="Background" Value="#14FFFFFF"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource RingBrush}"/>
+        </Style>
+
+        <Style Selector="Border.DlTagAccent">
+            <Setter Property="Padding" Value="9,3"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Background" Value="{DynamicResource QuietTagBgBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.DlKindTag">
+            <Setter Property="Padding" Value="7,2"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Background" Value="{DynamicResource DlTagOldBgBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.DlKindTag.Snapshot">
+            <Setter Property="Background" Value="{DynamicResource InstTagForgeBgBrush}"/>
+        </Style>
+        <Style Selector="Border.DlKindTag.April">
+            <Setter Property="Background" Value="{DynamicResource DlTagAprilBgBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.DlKindTagText">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Foreground" Value="{DynamicResource DlTagOldFgBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.DlKindTagText.Snapshot">
+            <Setter Property="Foreground" Value="{DynamicResource InstTagForgeFgBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.DlKindTagText.April">
+            <Setter Property="Foreground" Value="{DynamicResource DlTagAprilFgBrush}"/>
+        </Style>
+
+        <Style Selector="Border.DlResTag">
+            <Setter Property="Padding" Value="6,2"/>
+            <Setter Property="CornerRadius" Value="5"/>
+            <Setter Property="Background" Value="#14FFFFFF"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.DlResTag.Fabric">
+            <Setter Property="Background" Value="#2E3B8EEB"/>
+        </Style>
+        <Style Selector="Border.DlResTag.NeoForge">
+            <Setter Property="Background" Value="#2EE05D54"/>
+        </Style>
+        <Style Selector="Border.DlResTag.Forge">
+            <Setter Property="Background" Value="#2EE08A2E"/>
+        </Style>
+        <Style Selector="Border.DlResTag.Quilt">
+            <Setter Property="Background" Value="#2E8B5CF6"/>
+        </Style>
+        <Style Selector="TextBlock.DlResTagText">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Foreground" Value="#B8FFFFFF"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.DlResTagText.Fabric">
+            <Setter Property="Foreground" Value="#FF8CC2F8"/>
+        </Style>
+        <Style Selector="TextBlock.DlResTagText.NeoForge">
+            <Setter Property="Foreground" Value="#FFF59891"/>
+        </Style>
+        <Style Selector="TextBlock.DlResTagText.Forge">
+            <Setter Property="Foreground" Value="#FFF0B36A"/>
+        </Style>
+        <Style Selector="TextBlock.DlResTagText.Quilt">
+            <Setter Property="Foreground" Value="#FFC0A6FA"/>
+        </Style>
+
+        <Style Selector="Button.DlResSearchBtn">
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Padding" Value="16,0"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Background" Value="#FAFAFA"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="#141418"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.DlResSearchBtn:pointerover">
+            <Setter Property="Background" Value="#FFFFFF"/>
+        </Style>
+        <Style Selector="Button.DlResSearchBtn:pressed">
+            <Setter Property="Opacity" Value="0.88"/>
+        </Style>
+
+        <Style Selector="Button.DlResFilterResetBtn">
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Background" Value="#0DFFFFFF"/>
+            <Setter Property="BorderBrush" Value="#1FFFFFFF"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="#D9FFFFFF"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+        </Style>
+        <Style Selector="Button.DlResFilterResetBtn:pointerover">
+            <Setter Property="Background" Value="#1AFFFFFF"/>
+            <Setter Property="BorderBrush" Value="#38FFFFFF"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+        </Style>
+        <Style Selector="Button.DlResFilterResetBtn:disabled">
+            <Setter Property="Opacity" Value="0.4"/>
+            <Setter Property="Cursor" Value="Arrow"/>
+        </Style>
+
+        <Style Selector="Button.DlResCard">
+            <Setter Property="Background" Value="#09FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#14FFFFFF"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="CardBg"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="14"
+                            ClipToBounds="True">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.DlResCard:pointerover /template/ Border#CardBg">
+            <Setter Property="Background" Value="#11FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#29FFFFFF"/>
+        </Style>
+
+        <Style Selector="Border.DlCardInstallBtn">
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Padding" Value="11,0"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Background" Value="#14FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#24FFFFFF"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <Style Selector="Button.DlPageBtn">
+            <Setter Property="MinWidth" Value="30"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Padding" Value="9,0"/>
+            <Setter Property="CornerRadius" Value="7"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="{DynamicResource GlassTextSecondaryBrush}"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.DlPageBtn:pointerover">
+            <Setter Property="Background" Value="#12FFFFFF"/>
+            <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}"/>
+        </Style>
+        <Style Selector="Button.DlPageBtn.On">
+            <Setter Property="Background" Value="{DynamicResource GlassSegActiveBrush}"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="Button.DlPageBtn:disabled">
+            <Setter Property="Opacity" Value="0.28"/>
+            <Setter Property="Cursor" Value="Arrow"/>
+        </Style>
+        <Style Selector="Button.DlPageBtn.Nav">
+            <Setter Property="Width" Value="30"/>
+            <Setter Property="MinWidth" Value="30"/>
+            <Setter Property="Padding" Value="0"/>
+        </Style>
+
+        <Style Selector="Button.DlFab">
+            <Setter Property="Width" Value="40"/>
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}"/>
+            <Setter Property="BorderBrush" Value="#24FFFFFF"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="20"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.DlFab:pointerover">
+            <Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}"/>
+            <Setter Property="BorderBrush" Value="#3DFFFFFF"/>
+        </Style>
+
+        <Style Selector="Button.DlIconBtn">
+            <Setter Property="Width" Value="40"/>
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.DlIconBtn:pointerover">
+            <Setter Property="Background" Value="#14FFFFFF"/>
+        </Style>
+
+        <Style Selector="Button.DlLoaderTile">
+            <Setter Property="Height" Value="78"/>
+            <Setter Property="Padding" Value="6,8"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.DlLoaderTile.Loading">
+            <Setter Property="Opacity" Value="0.68"/>
+        </Style>
+        <Style Selector="Button.DlLoaderTile:pointerover">
+            <Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderHoverBrush}"/>
+        </Style>
+        <Style Selector="Button.DlLoaderTile:disabled">
+            <Setter Property="Opacity" Value="0.42"/>
+            <Setter Property="BorderBrush" Value="#1AFFFFFF"/>
+            <Setter Property="Cursor" Value="Arrow"/>
+        </Style>
+        <Style Selector="Button.DlLoaderTile.On">
+            <Setter Property="Background" Value="#29FFFFFF"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderActiveBrush}"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+        </Style>
+        <Style Selector="Button.DlLoaderTile.On:pointerover">
+            <Setter Property="Background" Value="#33FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#59FFFFFF"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+        </Style>
+
+        <Style Selector="Button.DlTileClearBtn">
+            <Setter Property="Width" Value="18"/>
+            <Setter Property="Height" Value="18"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#A6FFFFFF"/>
+            <Setter Property="CornerRadius" Value="9"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.DlTileClearBtn:pointerover">
+            <Setter Property="Background" Value="#29FFFFFF"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+        </Style>
+
+        <Style Selector="Border.TagInstallDyn">
+            <Setter Property="Padding" Value="8,2"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Background" Value="{DynamicResource InstTagNeutralBgBrush}"/>
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource InstTagNeutralFgBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.TagInstallDyn.Mc">
+            <Setter Property="Background" Value="{DynamicResource InstTagVersionBgBrush}"/>
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource InstTagVersionFgBrush}"/>
+        </Style>
+        <Style Selector="Border.TagInstallDyn.Forge">
+            <Setter Property="Background" Value="{DynamicResource InstTagForgeBgBrush}"/>
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource InstTagForgeFgBrush}"/>
+        </Style>
+        <Style Selector="Border.TagInstallDyn.NeoForge">
+            <Setter Property="Background" Value="{DynamicResource InstTagNeoForgeBgBrush}"/>
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource InstTagNeoForgeFgBrush}"/>
+        </Style>
+        <Style Selector="Border.TagInstallDyn.OptiFine">
+            <Setter Property="Background" Value="{DynamicResource InstTagOptiFineBgBrush}"/>
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource InstTagOptiFineFgBrush}"/>
+        </Style>
+        <Style Selector="Border.TagInstallDyn.Fabric">
+            <Setter Property="Background" Value="{DynamicResource InstTagFabricBgBrush}"/>
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource InstTagFabricFgBrush}"/>
+        </Style>
+        <Style Selector="Border.TagInstallDyn.Quilt">
+            <Setter Property="Background" Value="{DynamicResource InstTagQuiltBgBrush}"/>
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource InstTagQuiltFgBrush}"/>
+        </Style>
+
+        <!-- 深色玻璃 ComboBox（Themes 未生成 ComboBox ControlTheme，这里给完整模板） -->
+        <Style Selector="ComboBox.DlVersionCombo">
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="MaxDropDownHeight" Value="220"/>
+            <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid>
+                        <Border Name="Box"
+                                Height="34"
+                                Background="{DynamicResource ControlBgBrush}"
+                                BorderBrush="{DynamicResource ControlBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="9"
+                                Padding="11,0,9,0">
+                            <Grid ColumnDefinitions="* Auto">
+                                <ContentPresenter Name="ContentPresenter" Grid.Column="0"
+                                                  IsHitTestVisible="False"
+                                                  Content="{TemplateBinding SelectionBoxItem}"
+                                                  ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                                  VerticalAlignment="Center"
+                                                  HorizontalAlignment="Left"/>
+                                <TextBlock Name="PlaceholderText" Grid.Column="0"
+                                           IsHitTestVisible="False"
+                                           Text="{TemplateBinding PlaceholderText}"
+                                           Foreground="{DynamicResource GlassTextSecondaryBrush}"
+                                           VerticalAlignment="Center"
+                                           IsVisible="{TemplateBinding SelectionBoxItem, Converter={x:Static ObjectConverters.IsNull}}"/>
+                                <Path Grid.Column="1" Data="M 0,0 L 4,4 L 8,0" Width="8" Height="5" Stretch="Uniform"
+                                      Stroke="#9EFFFFFF" StrokeThickness="1.4" StrokeLineCap="Round" StrokeJoin="Round"
+                                      VerticalAlignment="Center" Margin="8,0,0,0" IsHitTestVisible="False"/>
+                            </Grid>
+                        </Border>
+                        <Popup Name="PART_Popup"
+                               IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
+                               MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
+                               MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                               PlacementTarget="Box"
+                               Placement="Bottom"
+                               VerticalOffset="4"
+                               IsLightDismissEnabled="True"
+                               WindowManagerAddShadowHint="False">
+                            <Border Background="{DynamicResource InstMenuGlassBrush}"
+                                    BorderBrush="#24FFFFFF"
+                                    BorderThickness="1"
+                                    CornerRadius="11"
+                                    Padding="4">
+                                <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                                              VerticalScrollBarVisibility="Auto">
+                                    <ItemsPresenter Name="PART_ItemsPresenter"
+                                                    ItemsPanel="{TemplateBinding ItemsPanel}"/>
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ComboBox.DlVersionCombo:pointerover /template/ Border#Box">
+            <Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderHoverBrush}"/>
+        </Style>
+        <Style Selector="ComboBox.DlVersionCombo:disabled">
+            <Setter Property="Opacity" Value="0.5"/>
+        </Style>
+        <Style Selector="ComboBox.DlVersionCombo ComboBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="Margin" Value="0,1"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="CornerRadius" Value="7"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Bd"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ComboBox.DlVersionCombo ComboBoxItem:pointerover /template/ Border#Bd">
+            <Setter Property="Background" Value="#18FFFFFF"/>
+        </Style>
+        <Style Selector="ComboBox.DlVersionCombo ComboBoxItem:selected /template/ Border#Bd">
+            <Setter Property="Background" Value="#29FFFFFF"/>
+        </Style>
+        <Style Selector="ComboBox.DlVersionCombo ComboBoxItem:selected">
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <!-- 资源详情版本卡 & 渠道标签 & 按钮态 -->
+        <Style Selector="Border.ResVerCard">
+            <Setter Property="Background" Value="#0EFFFFFF"/>
+            <Setter Property="BorderBrush" Value="#16FFFFFF"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="13,10"/>
+            <Setter Property="Margin" Value="0,0,0,7"/>
+        </Style>
+        <Style Selector="Border.ResVerCard.Selected">
+            <Setter Property="Background" Value="#1CFFFFFF"/>
+            <Setter Property="BorderBrush" Value="#4DFFFFFF"/>
+        </Style>
+        <Style Selector="Border.ResVerChannel">
+            <Setter Property="CornerRadius" Value="5"/>
+            <Setter Property="Padding" Value="6,1"/>
+            <Setter Property="Background" Value="#264ADE80"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.ResVerChannel.Beta">
+            <Setter Property="Background" Value="#29F59E0B"/>
+        </Style>
+        <Style Selector="Border.ResVerChannel.Alpha">
+            <Setter Property="Background" Value="#29F43F5E"/>
+        </Style>
+        <Style Selector="TextBlock.ResVerChannelText">
+            <Setter Property="FontSize" Value="10.5"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Foreground" Value="#86EFAC"/>
+        </Style>
+        <Style Selector="TextBlock.ResVerChannelText.Beta">
+            <Setter Property="Foreground" Value="#FCD34D"/>
+        </Style>
+        <Style Selector="TextBlock.ResVerChannelText.Alpha">
+            <Setter Property="Foreground" Value="#FDA4AF"/>
+        </Style>
+        <Style Selector="Button.ResVerSelectBtn">
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="Padding" Value="11,0"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="CornerRadius" Value="7"/>
+            <Setter Property="Background" Value="{DynamicResource InstCardBaseBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource InstSurfaceBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="#E6FFFFFF"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+        </Style>
+        <Style Selector="Button.ResVerSelectBtn.Selected">
+            <Setter Property="Background" Value="#FAFAFA"/>
+            <Setter Property="BorderBrush" Value="#FAFAFA"/>
+            <Setter Property="Foreground" Value="#141418"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
 
         <!-- 页面入场过渡**不在这里**了：XAML 样式读不到"上一页是谁"，

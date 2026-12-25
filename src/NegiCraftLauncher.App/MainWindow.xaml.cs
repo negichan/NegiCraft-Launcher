@@ -6,10 +6,12 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using NegiCraftLauncher.Pet;
 using NegiCraftLauncher.Raster;
@@ -514,6 +516,8 @@ public partial class MainWindow : Window
             _vm.RequestAddModFile -= OnRequestAddModFile;
             _vm.RequestAddResourcePackFile -= OnRequestAddResourcePackFile;
             _vm.RequestExportInstance -= OnRequestExportInstance;
+            _vm.CopyTextRequested -= OnCopyTextRequested;
+            _vm.ResScrollToTopRequested -= OnResScrollToTopRequested;
         }
 
         _vm = DataContext as MainWindowViewModel;
@@ -535,6 +539,8 @@ public partial class MainWindow : Window
             _vm.RequestAddModFile += OnRequestAddModFile;
             _vm.RequestAddResourcePackFile += OnRequestAddResourcePackFile;
             _vm.RequestExportInstance += OnRequestExportInstance;
+            _vm.CopyTextRequested += OnCopyTextRequested;
+            _vm.ResScrollToTopRequested += OnResScrollToTopRequested;
 
             // 动画档位要在第一帧之前就定下来：DataContext 换完才定的话，
             // 首页那一下入场动画会按旧的（可能是"关"）跑。
@@ -550,6 +556,7 @@ public partial class MainWindow : Window
             ApplyBackgroundFraming();
             ApplyWallpaperSurfaceTokens(_vm.WallpaperDominantRgb);
             UpdateDlTaskProgressRing(_vm.ActiveDownloadProgress);
+            UpdateResDetailMarkdown(_vm.ResDetailBodyMarkdown);
         }
 
         OnDebugSectionAttach(_vm);
@@ -615,6 +622,12 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (e.PropertyName == nameof(MainWindowViewModel.ResDetailBodyMarkdown) && _vm is not null)
+        {
+            UpdateResDetailMarkdown(_vm.ResDetailBodyMarkdown);
+            return;
+        }
+
         // 换片 / 清空视频：重建画刷并挂到两个元素上。
         if (e.PropertyName is nameof(MainWindowViewModel.VideoBackgroundPath)
             or nameof(MainWindowViewModel.BackgroundVideoQuality))
@@ -662,6 +675,19 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (e.PropertyName == nameof(MainWindowViewModel.IsOfflineAccountDialogOpen) && _vm is not null && _vm.IsOfflineAccountDialogOpen)
+        {
+            Dispatcher.BeginInvoke(
+                System.Windows.Threading.DispatcherPriority.Input,
+                new Action(() =>
+                {
+                    if (_vm is null || !_vm.IsOfflineAccountDialogOpen) return;
+                    OfflineNameBox.Focus();
+                    OfflineNameBox.SelectAll();
+                }));
+            return;
+        }
+
         if (e.PropertyName != nameof(MainWindowViewModel.IsDialogOpen) || _vm is null || !_vm.IsDialogOpen) return;
 
         // 输入框才是这个对话框存在的理由，所以它拿焦点并全选。
@@ -705,6 +731,7 @@ public partial class MainWindow : Window
         Resources["InstCardNewBrush"] = FreezeBrush(Color.FromArgb(0x73, tintR, tintG, tintB));
         Resources["SidebarBgBrush"] = FreezeBrush(Color.FromArgb(0xB3, tintR, tintG, tintB));
         Resources["InstPopGlassBrush"] = FreezeBrush(Color.FromArgb(0xDB, tintR, tintG, tintB));
+        Resources["InstMenuGlassBrush"] = FreezeBrush(Color.FromArgb(0xF5, tintR, tintG, tintB));
         Resources["InstCurrentBgBrush"] = Resources["InstCardSelectedBrush"];
         Resources["InstCurrentHoverBgBrush"] = FreezeBrush(Color.FromArgb(0xE0, selR, selG, selB));
     }
@@ -729,6 +756,26 @@ public partial class MainWindow : Window
             e.Handled = true;
         }
     }
+
+    private void OnOfflineNameKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            if (_vm?.IsOfflineInputValid == true)
+            {
+                _vm.ConfirmOfflineAccountCommand.Execute(null);
+            }
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            _vm?.CancelOfflineAccountCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void OnOfflineNameLostFocus(object sender, RoutedEventArgs e) =>
+        _vm?.FetchOfflinePreviewNow();
 
     // ==========================================================
     // 提示胶囊与画中画的页面内拖动
@@ -793,11 +840,385 @@ public partial class MainWindow : Window
         // 点外面是取消而不是确认，对话框就不可能被误提交。
         _vm?.CancelDialogCommand.Execute(null);
 
+    private void OnOfflineBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
+        _vm?.CancelOfflineAccountCommand.Execute(null);
+
     private void OnInstallBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
         _vm?.CloseInstallSheetCommand.Execute(null);
 
     private void OnInstallIconBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
         _vm?.CloseInstallIconPickerCommand.Execute(null);
+
+    private void OnResDetailBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
+        _vm?.CloseResDetailCommand.Execute(null);
+
+    private void OnResGalleryBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
+        _vm?.CloseResGalleryPreviewCommand.Execute(null);
+
+    private void UpdateResDetailMarkdown(string? markdown)
+    {
+        if (ResDetailMarkdownViewer is null) return;
+        ResDetailMarkdownViewer.Document = BuildMarkdownDocument(markdown);
+    }
+
+    private FlowDocument BuildMarkdownDocument(string? markdown)
+    {
+        var doc = new FlowDocument
+        {
+            PagePadding = new Thickness(0),
+            FontSize = 13,
+            LineHeight = 21,
+            Foreground = new SolidColorBrush(Color.FromArgb(0xDC, 0xFF, 0xFF, 0xFF)),
+            FontFamily = FontFamily,
+        };
+        if (string.IsNullOrWhiteSpace(markdown)) return doc;
+
+        var normalized = System.Net.WebUtility.HtmlDecode(markdown.Replace("\r\n", "\n").Replace('\r', '\n'));
+        // Convert simple HTML tags frequently found in Modrinth READMEs into Markdown-friendly form.
+        normalized = System.Text.RegularExpressions.Regex.Replace(normalized, @"<\s*br\s*/?\s*>", "\n", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        normalized = System.Text.RegularExpressions.Regex.Replace(normalized, @"<\s*a[^>]*href\s*=\s*[""']([^""']+)[""'][^>]*>(.*?)<\s*/\s*a\s*>",
+            m =>
+            {
+                var inner = System.Text.RegularExpressions.Regex.Replace(m.Groups[2].Value, @"<[^>]+>", "").Trim();
+                return inner.Length > 0 ? $"[{inner}]({m.Groups[1].Value})" : "";
+            },
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Singleline);
+        normalized = System.Text.RegularExpressions.Regex.Replace(normalized, @"<\s*h1[^>]*>(.*?)<\s*/\s*h1\s*>", "\n# $1\n", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Singleline);
+        normalized = System.Text.RegularExpressions.Regex.Replace(normalized, @"<\s*h2[^>]*>(.*?)<\s*/\s*h2\s*>", "\n## $1\n", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Singleline);
+        normalized = System.Text.RegularExpressions.Regex.Replace(normalized, @"<\s*h3[^>]*>(.*?)<\s*/\s*h3\s*>", "\n### $1\n", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Singleline);
+        normalized = System.Text.RegularExpressions.Regex.Replace(normalized, @"<\s*(?:strong|b)[^>]*>(.*?)<\s*/\s*(?:strong|b)\s*>", "**$1**", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Singleline);
+        normalized = System.Text.RegularExpressions.Regex.Replace(normalized, @"<\s*(?:em|i)[^>]*>(.*?)<\s*/\s*(?:em|i)\s*>", "*$1*", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Singleline);
+        normalized = System.Text.RegularExpressions.Regex.Replace(normalized, @"<\s*code[^>]*>(.*?)<\s*/\s*code\s*>", "`$1`", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Singleline);
+        normalized = System.Text.RegularExpressions.Regex.Replace(normalized, @"<\s*/?\s*(?:p|div|center|section|summary|details|ul|ol|li|hr)[^>]*>", "\n", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        normalized = System.Text.RegularExpressions.Regex.Replace(normalized, @"<img[^>]*>", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        normalized = System.Text.RegularExpressions.Regex.Replace(normalized, @"<[^>]+>", "");
+
+        var lines = normalized.Split('\n');
+        var i = 0;
+        var inCode = false;
+        var codeLines = new List<string>();
+        var headingFg = new SolidColorBrush(Color.FromRgb(0xFA, 0xFA, 0xFA));
+        var mutedFg = new SolidColorBrush(Color.FromArgb(0xB8, 0xFF, 0xFF, 0xFF));
+        var quoteBorder = new SolidColorBrush(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF));
+        var codeBg = new SolidColorBrush(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
+        var hrBrush = new SolidColorBrush(Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF));
+
+        void FlushCodeBlock()
+        {
+            if (codeLines.Count == 0) return;
+            var p = new Paragraph(new Run(string.Join("\n", codeLines)))
+            {
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 12,
+                LineHeight = 18,
+                Foreground = new SolidColorBrush(Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF)),
+                Background = codeBg,
+                Padding = new Thickness(12, 9, 12, 9),
+                Margin = new Thickness(0, 4, 0, 10),
+            };
+            doc.Blocks.Add(p);
+            codeLines.Clear();
+        }
+
+        while (i < lines.Length)
+        {
+            var rawLine = lines[i];
+            var trimmed = rawLine.Trim();
+
+            if (trimmed.StartsWith("```", StringComparison.Ordinal))
+            {
+                if (inCode)
+                {
+                    inCode = false;
+                    FlushCodeBlock();
+                }
+                else
+                {
+                    inCode = true;
+                }
+                i++;
+                continue;
+            }
+
+            if (inCode)
+            {
+                codeLines.Add(rawLine);
+                i++;
+                continue;
+            }
+
+            if (trimmed.Length == 0)
+            {
+                i++;
+                continue;
+            }
+
+            // Skip image-only lines after cleanup
+            var strippedImgs = System.Text.RegularExpressions.Regex.Replace(trimmed, @"!\[[^\]]*\]\([^)]+\)", "").Trim();
+            if (strippedImgs.Length == 0)
+            {
+                i++;
+                continue;
+            }
+            trimmed = strippedImgs;
+
+            // Horizontal rule
+            if (trimmed is "---" or "***" or "___" ||
+                System.Text.RegularExpressions.Regex.IsMatch(trimmed, @"^([-*_]\s*){3,}$"))
+            {
+                doc.Blocks.Add(new BlockUIContainer(new Border
+                {
+                    Height = 1,
+                    Background = hrBrush,
+                    Margin = new Thickness(0, 8, 0, 8),
+                }));
+                i++;
+                continue;
+            }
+
+            // Heading
+            var hMatch = System.Text.RegularExpressions.Regex.Match(trimmed, @"^(#{1,6})\s+(.*)$");
+            if (hMatch.Success)
+            {
+                var level = hMatch.Groups[1].Value.Length;
+                var hp = new Paragraph
+                {
+                    Foreground = headingFg,
+                    FontWeight = FontWeights.SemiBold,
+                    FontSize = level switch { 1 => 18, 2 => 15.5, 3 => 14, _ => 13 },
+                    Margin = new Thickness(0, doc.Blocks.Count == 0 ? 0 : 12, 0, 5),
+                    LineHeight = level switch { 1 => 25, 2 => 22, _ => 20 },
+                };
+                AppendMarkdownInlines(hp.Inlines, hMatch.Groups[2].Value.Trim());
+                doc.Blocks.Add(hp);
+                i++;
+                continue;
+            }
+
+            // Blockquote
+            if (trimmed.StartsWith(">", StringComparison.Ordinal))
+            {
+                var quoteText = new List<string>();
+                while (i < lines.Length && lines[i].Trim().StartsWith(">", StringComparison.Ordinal))
+                {
+                    quoteText.Add(lines[i].Trim().TrimStart('>').Trim());
+                    i++;
+                }
+                var qp = new Paragraph
+                {
+                    Foreground = mutedFg,
+                    BorderBrush = quoteBorder,
+                    BorderThickness = new Thickness(3, 0, 0, 0),
+                    Padding = new Thickness(12, 2, 0, 2),
+                    Margin = new Thickness(2, 4, 0, 8),
+                };
+                AppendMarkdownInlines(qp.Inlines, string.Join("\n", quoteText));
+                doc.Blocks.Add(qp);
+                continue;
+            }
+
+            // Pipe table
+            if (trimmed.Contains('|') && i + 1 < lines.Length &&
+                System.Text.RegularExpressions.Regex.IsMatch(lines[i + 1].Trim(), @"^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?$"))
+            {
+                var tableRows = new List<string[]> { SplitTableRow(trimmed) };
+                i += 2;
+                while (i < lines.Length && lines[i].Trim().Contains('|') && lines[i].Trim().Length > 0)
+                {
+                    tableRows.Add(SplitTableRow(lines[i].Trim()));
+                    i++;
+                }
+                var colCount = tableRows.Max(r => r.Length);
+                var table = new Table { CellSpacing = 0, Margin = new Thickness(0, 4, 0, 10) };
+                for (var c = 0; c < colCount; c++) table.Columns.Add(new TableColumn());
+                var rowGroup = new TableRowGroup();
+                for (var r = 0; r < tableRows.Count; r++)
+                {
+                    var tr = new TableRow
+                    {
+                        Background = r == 0 ? new SolidColorBrush(Color.FromArgb(0x16, 0xFF, 0xFF, 0xFF)) : Brushes.Transparent,
+                    };
+                    for (var c = 0; c < colCount; c++)
+                    {
+                        var cellText = c < tableRows[r].Length ? tableRows[r][c] : "";
+                        var cp = new Paragraph { Margin = new Thickness(0), FontWeight = r == 0 ? FontWeights.SemiBold : FontWeights.Normal };
+                        AppendMarkdownInlines(cp.Inlines, cellText);
+                        tr.Cells.Add(new TableCell(cp)
+                        {
+                            Padding = new Thickness(8, 5, 8, 5),
+                            BorderBrush = hrBrush,
+                            BorderThickness = new Thickness(0, 0, 0, 1),
+                        });
+                    }
+                    rowGroup.Rows.Add(tr);
+                }
+                table.RowGroups.Add(rowGroup);
+                doc.Blocks.Add(table);
+                continue;
+            }
+
+            // Bullet or numbered list
+            var ulMatch = System.Text.RegularExpressions.Regex.Match(trimmed, @"^[-*+]\s+(.*)$");
+            var olMatch = System.Text.RegularExpressions.Regex.Match(trimmed, @"^(\d+)\.\s+(.*)$");
+            if (ulMatch.Success || olMatch.Success)
+            {
+                var lp = new Paragraph
+                {
+                    Margin = new Thickness(16, 1, 0, 3),
+                    TextIndent = -12,
+                };
+                var prefix = ulMatch.Success ? "•  " : $"{olMatch.Groups[1].Value}. ";
+                lp.Inlines.Add(new Run(prefix) { Foreground = mutedFg });
+                AppendMarkdownInlines(lp.Inlines, ulMatch.Success ? ulMatch.Groups[1].Value : olMatch.Groups[2].Value);
+                doc.Blocks.Add(lp);
+                i++;
+                continue;
+            }
+
+            // Normal paragraph
+            var para = new Paragraph { Margin = new Thickness(0, 0, 0, 8) };
+            AppendMarkdownInlines(para.Inlines, trimmed);
+            doc.Blocks.Add(para);
+            i++;
+        }
+
+        if (inCode) FlushCodeBlock();
+        return doc;
+    }
+
+    private static string[] SplitTableRow(string line) =>
+        line.Trim().Trim('|').Split('|').Select(c => c.Trim()).ToArray();
+
+    private void AppendMarkdownInlines(InlineCollection inlines, string text)
+    {
+        if (string.IsNullOrEmpty(text)) return;
+        const string pattern =
+            @"(\[([^\]]+)\]\((https?://[^\s)]+)\))" +
+            @"|(`([^`]+)`)" +
+            @"|(\*\*([^*]+)\*\*|__([^_]+)__)" +
+            @"|(~~([^~]+)~~)" +
+            @"|(\*([^*\s][^*]*)\*)" +
+            @"|(https?://[^\s<>]+)";
+
+        var linkFg = new SolidColorBrush(Color.FromRgb(0x93, 0xC5, 0xFD));
+        var inlineCodeBg = new SolidColorBrush(Color.FromArgb(0x20, 0xFF, 0xFF, 0xFF));
+        var last = 0;
+
+        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(text, pattern))
+        {
+            if (m.Index > last)
+                inlines.Add(new Run(text[last..m.Index]));
+
+            if (m.Groups[1].Success)
+            {
+                var url = m.Groups[3].Value;
+                var link = new Hyperlink(new Run(m.Groups[2].Value))
+                {
+                    Foreground = linkFg,
+                    TextDecorations = null,
+                    Cursor = Cursors.Hand,
+                };
+                link.Click += (_, _) => _vm?.OpenResDetailLinkCommand.Execute(url);
+                inlines.Add(link);
+            }
+            else if (m.Groups[4].Success)
+            {
+                inlines.Add(new Run(m.Groups[5].Value)
+                {
+                    FontFamily = new FontFamily("Consolas"),
+                    FontSize = 12,
+                    Background = inlineCodeBg,
+                });
+            }
+            else if (m.Groups[6].Success)
+            {
+                var val = m.Groups[7].Success ? m.Groups[7].Value : m.Groups[8].Value;
+                inlines.Add(new Bold(new Run(val)));
+            }
+            else if (m.Groups[9].Success)
+            {
+                inlines.Add(new Run(m.Groups[10].Value) { TextDecorations = TextDecorations.Strikethrough });
+            }
+            else if (m.Groups[11].Success)
+            {
+                inlines.Add(new Italic(new Run(m.Groups[12].Value)));
+            }
+            else if (m.Groups[13].Success)
+            {
+                var url = m.Groups[13].Value;
+                var link = new Hyperlink(new Run(url))
+                {
+                    Foreground = linkFg,
+                    TextDecorations = null,
+                    Cursor = Cursors.Hand,
+                };
+                link.Click += (_, _) => _vm?.OpenResDetailLinkCommand.Execute(url);
+                inlines.Add(link);
+            }
+
+            last = m.Index + m.Length;
+        }
+
+        if (last < text.Length)
+            inlines.Add(new Run(text[last..]));
+    }
+
+    private void OnResScrollToTopRequested() => DlResScrollViewer?.ScrollToTop();
+
+    private void OnCopyTextRequested(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return;
+        try { Clipboard.SetText(text); } catch { }
+    }
+
+    private void OnPickInstallIconClick(object sender, RoutedEventArgs e)
+    {
+        var vm = _vm;
+        if (vm is null) return;
+
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "选择实例图标",
+            Filter = "图片文件|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp|所有文件|*.*",
+            Multiselect = false,
+        };
+
+        if (dialog.ShowDialog(this) != true) return;
+
+        try
+        {
+            var path = dialog.FileName;
+            byte[] pngBytes;
+            if (Path.GetExtension(path).Equals(".png", StringComparison.OrdinalIgnoreCase) &&
+                new FileInfo(path).Length <= 512 * 1024)
+            {
+                pngBytes = File.ReadAllBytes(path);
+            }
+            else
+            {
+                using var stream = File.OpenRead(path);
+                var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+                BitmapSource frame = decoder.Frames[0];
+                var maxDim = Math.Max(frame.PixelWidth, frame.PixelHeight);
+                if (maxDim > 256)
+                {
+                    var scale = 256.0 / maxDim;
+                    frame = new TransformedBitmap(frame, new ScaleTransform(scale, scale));
+                }
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(frame));
+                using var ms = new MemoryStream();
+                encoder.Save(ms);
+                pngBytes = ms.ToArray();
+            }
+
+            vm.SetInstallCustomIconPngCommand.Execute(pngBytes);
+        }
+        catch (Exception ex)
+        {
+            vm.ShowBanner($"无法读取这张图片：{ex.Message}");
+        }
+    }
 
     private void OnTileSubTextLoaded(object sender, RoutedEventArgs e) =>
         ScheduleTileSubMarquee(sender as TextBlock);
@@ -899,20 +1320,6 @@ public partial class MainWindow : Window
         try { Clipboard.SetText(path); } catch { }
     }
 
-    private void OnCopyInstancePathClick(object sender, RoutedEventArgs e)
-    {
-        if (_vm is null || string.IsNullOrEmpty(_vm.EditingGameDirectory)) return;
-        try
-        {
-            Clipboard.SetText(_vm.EditingGameDirectory);
-            _vm.ShowBanner("已复制实例路径到剪贴板。");
-        }
-        catch
-        {
-            _vm.ShowBanner("复制路径失败，请手动复制。");
-        }
-    }
-
     private void OnInstRenameVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         if (e.NewValue is true && sender is System.Windows.Controls.TextBox tb)
@@ -1001,6 +1408,23 @@ public partial class MainWindow : Window
             if (vm.IsInstallIconPickerOpen)
             {
                 vm.IsInstallIconPickerOpen = false;
+                e.Handled = true;
+            }
+            else if (vm.IsResGalleryPreviewOpen)
+            {
+                vm.CloseResGalleryPreviewCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsResTargetMenuOpen || vm.IsResWorldMenuOpen || vm.IsResPackTargetMenuOpen)
+            {
+                vm.IsResTargetMenuOpen = false;
+                vm.IsResWorldMenuOpen = false;
+                vm.IsResPackTargetMenuOpen = false;
+                e.Handled = true;
+            }
+            else if (vm.IsResDetailOpen)
+            {
+                vm.CloseResDetailCommand.Execute(null);
                 e.Handled = true;
             }
             else if (vm.IsModDetailOpen)

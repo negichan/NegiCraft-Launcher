@@ -18,6 +18,10 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            DragScroll.Register();
+            ScrollBarEffects.Register();
+            ProgressBarEffects.Register();
+
             // A bare pet process used to be reachable here via --pet. That is now the standalone
             // NegiPet.exe (src/NegiCraftLauncher.Pet.App.Avalonia), so this entry point only starts the launcher.
 

@@ -55,6 +55,8 @@
       <Code Type="Fragment" Language="cs">
         <![CDATA[
 var kindRx = new Regex("Kind\\s*=\\s*\"([A-Za-z0-9_]+)\"");
+var setterKindRx = new Regex("Property\\s*=\\s*\"Kind\"\\s+Value\\s*=\\s*\"([A-Za-z0-9_]+)\"");
+var setterKindRevRx = new Regex("Value\\s*=\\s*\"([A-Za-z0-9_]+)\"\\s+Property\\s*=\\s*\"Kind\"");
 var commentRx = new Regex("<!--.*?-->", RegexOptions.Singleline);
 var names = new SortedSet<string>(StringComparer.Ordinal);
 
@@ -63,6 +65,8 @@ foreach (ITaskItem item in XamlFiles)
     if (!File.Exists(item.ItemSpec)) continue;
     var text = commentRx.Replace(File.ReadAllText(item.ItemSpec), string.Empty);
     foreach (Match m in kindRx.Matches(text)) names.Add(m.Groups[1].Value);
+    foreach (Match m in setterKindRx.Matches(text)) names.Add(m.Groups[1].Value);
+    foreach (Match m in setterKindRevRx.Matches(text)) names.Add(m.Groups[1].Value);
 }
 
 if (names.Count == 0)
@@ -141,7 +145,7 @@ Log.LogMessage(MessageImportance.High, "已生成 " + names.Count + " 个图标�
        被跳过时挂在它上面的 target 会一起不跑 —— 那样在别的工程里新写一个 Kind="NewIcon"
        就不会重新生成枚举，直接编译失败。BeforeCompile 是纯扩展点，每次构建都会走到。 -->
   <Target Name="GenerateMaterialIconData" BeforeTargets="BeforeCompile"
-          Inputs="@(IconSourceXaml);$(MaterialIconsAssembly)"
+          Inputs="@(IconSourceXaml);$(MaterialIconsAssembly);$(MSBuildProjectFile)"
           Outputs="$(IconDataSourceFile)">
     <GenerateMaterialIconData XamlFiles="@(IconSourceXaml)"
                               IconAssembly="$(MaterialIconsAssembly)"

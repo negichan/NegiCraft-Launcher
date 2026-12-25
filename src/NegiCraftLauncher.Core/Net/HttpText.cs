@@ -26,29 +26,38 @@ public sealed record HttpTextResult(string? Text, HttpValidators Validators, boo
 public static class HttpText
 {
     public static async Task<string> FetchAsync(HttpClient http, IReadOnlyList<string> urls,
-        CancellationToken ct = default)
+        CancellationToken ct = default, TimeSpan? perAttemptTimeout = null)
     {
+        var timeout = perAttemptTimeout ?? (urls.Count > 1 ? TimeSpan.FromSeconds(10) : TimeSpan.FromSeconds(25));
+        var maxAttempts = urls.Count > 1 ? 1 : 2;
         Exception? last = null;
         foreach (var url in urls)
         {
-            for (var attempt = 1; attempt <= 2; attempt++)
+            for (var attempt = 1; attempt <= maxAttempts; attempt++)
             {
                 ct.ThrowIfCancellationRequested();
+                using var attemptCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                if (timeout > TimeSpan.Zero) attemptCts.CancelAfter(timeout);
                 try
                 {
-                    using var response = await http.GetAsync(url, ct).ConfigureAwait(false);
+                    using var response = await http.GetAsync(url, attemptCts.Token).ConfigureAwait(false);
                     response.EnsureSuccessStatusCode();
-                    var bytes = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+                    var bytes = await response.Content.ReadAsByteArrayAsync(attemptCts.Token).ConfigureAwait(false);
                     return Encoding.UTF8.GetString(bytes);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
                     throw;
                 }
+                catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden or HttpStatusCode.Gone)
+                {
+                    last = ex;
+                    break;
+                }
                 catch (Exception ex)
                 {
                     last = ex;
-                    if (attempt == 1) await Task.Delay(300, ct).ConfigureAwait(false);
+                    if (attempt < maxAttempts) await Task.Delay(250, ct).ConfigureAwait(false);
                 }
             }
         }
@@ -62,14 +71,25 @@ public static class HttpText
     /// 镜像回退与重试的节奏和 <see cref="FetchAsync"/> 一致。
     /// </summary>
     public static async Task<HttpTextResult> FetchConditionalAsync(HttpClient http, IReadOnlyList<string> urls,
-        HttpValidators? validators, CancellationToken ct = default)
+        HttpValidators? validators, CancellationToken ct = default, TimeSpan? perAttemptTimeout = null)
     {
         Exception? last = null;
         foreach (var url in urls)
         {
-            for (var attempt = 1; attempt <= 2; attempt++)
+            // 多候选源时每个候选先试一次快速回退；单候选源才重试两次。
+            var maxAttempts = urls.Count > 1 ? 1 : 2;
+            for (var attempt = 1; attempt <= maxAttempts; attempt++)
             {
                 ct.ThrowIfCancellationRequested();
+                CancellationTokenSource? attemptCts = null;
+                var effectiveCt = ct;
+                if (perAttemptTimeout is { } limit && limit > TimeSpan.Zero)
+                {
+                    attemptCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    attemptCts.CancelAfter(limit);
+                    effectiveCt = attemptCts.Token;
+                }
+
                 try
                 {
                     using var request = new HttpRequestMessage(HttpMethod.Get, url);
@@ -82,7 +102,7 @@ public static class HttpText
                         request.Headers.TryAddWithoutValidation("If-Modified-Since", modified);
                     }
 
-                    using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct)
+                    using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, effectiveCt)
                         .ConfigureAwait(false);
                     if (response.StatusCode == HttpStatusCode.NotModified)
                     {
@@ -91,7 +111,7 @@ public static class HttpText
                     }
 
                     response.EnsureSuccessStatusCode();
-                    var bytes = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+                    var bytes = await response.Content.ReadAsByteArrayAsync(effectiveCt).ConfigureAwait(false);
                     var next = new HttpValidators(
                         response.Headers.ETag?.ToString(),
                         response.Content.Headers.LastModified?.ToString("R"));
@@ -104,7 +124,11 @@ public static class HttpText
                 catch (Exception ex)
                 {
                     last = ex;
-                    if (attempt == 1) await Task.Delay(300, ct).ConfigureAwait(false);
+                    if (attempt < maxAttempts) await Task.Delay(300, ct).ConfigureAwait(false);
+                }
+                finally
+                {
+                    attemptCts?.Dispose();
                 }
             }
         }
@@ -113,14 +137,18 @@ public static class HttpText
     }
 
     public static async Task<byte[]> FetchBytesAsync(HttpClient http, IReadOnlyList<string> urls,
-        CancellationToken ct = default)
+        CancellationToken ct = default, TimeSpan? perAttemptTimeout = null)
     {
+        var timeout = perAttemptTimeout ?? (urls.Count > 1 ? TimeSpan.FromSeconds(10) : TimeSpan.FromSeconds(25));
         Exception? last = null;
         foreach (var url in urls)
         {
+            ct.ThrowIfCancellationRequested();
+            using var attemptCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            if (timeout > TimeSpan.Zero) attemptCts.CancelAfter(timeout);
             try
             {
-                return await http.GetByteArrayAsync(url, ct).ConfigureAwait(false);
+                return await http.GetByteArrayAsync(url, attemptCts.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {

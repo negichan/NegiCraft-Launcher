@@ -341,15 +341,21 @@ public class Pop
                 var gap = GetPinGap(_target);
                 var wantX = pin switch
                 {
-                    "UnderCenter" => tLeft.X + (tw - _popW) / 2,
-                    "UnderRight" => tLeft.X + tw - _popW,
+                    "UnderCenter" or "AboveCenter" => tLeft.X + (tw - _popW) / 2,
+                    "UnderRight" or "AboveRight" => tLeft.X + tw - _popW,
                     _ => tLeft.X
                 };
                 var maxX = Math.Max(12, host.Bounds.Width - _popW - 12);
                 wantX = Math.Clamp(wantX, 12, maxX);
 
+                var wantY = pin.StartsWith("Above", StringComparison.Ordinal)
+                    ? tLeft.Y - _popH - gap
+                    : tLeft.Y + th + gap;
+                var maxY = Math.Max(12, host.Bounds.Height - _popH - 12);
+                wantY = Math.Clamp(wantY, 12, maxY);
+
                 _pinX = wantX - pLeft.X;
-                _pinY = tLeft.Y + th + gap - pLeft.Y;
+                _pinY = wantY - pLeft.Y;
                 _offsetX -= _pinX;
                 _offsetY -= _pinY;
             }

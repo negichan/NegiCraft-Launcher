@@ -66,6 +66,7 @@ internal sealed class ThemeCompiler
         new GenericAdapter("Button", "Button", new GenericOptions
         {
             DropButtonMotion = true,
+            DropUseLayoutRounding = true,
         }),
         new GenericAdapter("ProgressBar", "ProgressBar", new GenericOptions
         {

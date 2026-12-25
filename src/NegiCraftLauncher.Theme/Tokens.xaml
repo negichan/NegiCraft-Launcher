@@ -83,6 +83,7 @@
     <SolidColorBrush x:Key="InstViewActiveBrush" Color="#29FFFFFF" />
     <SolidColorBrush x:Key="InstCurrentPillBgBrush" Color="#24FFFFFF" />
     <SolidColorBrush x:Key="InstPopGlassBrush" Color="#DB101618" />
+    <SolidColorBrush x:Key="InstMenuGlassBrush" Color="#F5101618" />
 
     <!-- 下载页 / 实例页共用 Panel、Control、玻璃文本、安静徽标与侧栏 Token -->
     <SolidColorBrush x:Key="SidebarBgBrush" Color="#B30D1114" />

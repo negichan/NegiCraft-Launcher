@@ -7,6 +7,18 @@ namespace NegiCraftLauncher.Raster;
 /// <summary>一张皮肤：PNG 原始字节 + 是否为细手臂模型。</summary>
 public sealed record SkinData(byte[] Bytes, bool IsSlim);
 
+/// <summary>皮肤来源，用于界面显示命中状态（缓存 / 内置 / 在线）。</summary>
+public enum SkinSource
+{
+    MemoryCache,
+    DiskCache,
+    Bundled,
+    Online,
+}
+
+/// <summary>携带来源信息的皮肤获取结果。</summary>
+public sealed record SkinFetchResult(SkinData Data, SkinSource Source);
+
 /// <summary>
 /// 皮肤获取：内存缓存 → 磁盘缓存（<c>%APPDATA%\NCL\cache\skins</c>）→ 内置资源 → 在线拉取。
 ///
@@ -25,90 +37,132 @@ public static class SkinRepository
     public static string CacheDirectory { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NCL", "cache", "skins");
 
-    public static async Task<SkinData?> GetOrFetchAsync(string username)
+    /// <summary>仅查询内存缓存（零 IO），供输入预览时瞬时命中。</summary>
+    public static SkinData? TryGetCached(string username) =>
+        !string.IsNullOrWhiteSpace(username) && MemoryCache.TryGetValue(username, out var cached)
+            ? cached
+            : null;
+
+    public static async Task<SkinData?> GetOrFetchAsync(string username, CancellationToken ct = default) =>
+        (await GetOrFetchWithSourceAsync(username, forceRefresh: false, ct))?.Data;
+
+    public static async Task<SkinFetchResult?> GetOrFetchWithSourceAsync(
+        string username,
+        bool forceRefresh = false,
+        CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(username)) return null;
+        ct.ThrowIfCancellationRequested();
 
-        if (MemoryCache.TryGetValue(username, out var cached))
+        if (!forceRefresh && MemoryCache.TryGetValue(username, out var cached))
         {
-            return cached;
+            return new SkinFetchResult(cached, SkinSource.MemoryCache);
         }
 
         var diskPath = Path.Combine(CacheDirectory, $"{username}.png");
         var modelPath = Path.Combine(CacheDirectory, $"{username}.model");
 
         // 1. 磁盘缓存
-        try
+        if (!forceRefresh)
         {
-            if (File.Exists(diskPath))
+            try
             {
-                var bytes = await File.ReadAllBytesAsync(diskPath);
-                if (bytes.Length > 0 && bytes.Length != MinotarDummyLength)
+                if (File.Exists(diskPath))
                 {
-                    bool isSlim;
-                    if (File.Exists(modelPath))
+                    var bytes = await File.ReadAllBytesAsync(diskPath, ct);
+                    if (bytes.Length > 0 && bytes.Length != MinotarDummyLength)
                     {
-                        var modelText = (await File.ReadAllTextAsync(modelPath)).Trim();
-                        isSlim = string.Equals(modelText, "slim", StringComparison.OrdinalIgnoreCase);
-                    }
-                    else
-                    {
-                        isSlim = InferIsSlim(bytes, username);
-                        try
+                        bool isSlim;
+                        if (File.Exists(modelPath))
                         {
-                            await File.WriteAllTextAsync(modelPath, isSlim ? "slim" : "classic");
+                            var modelText = (await File.ReadAllTextAsync(modelPath, ct)).Trim();
+                            isSlim = string.Equals(modelText, "slim", StringComparison.OrdinalIgnoreCase);
                         }
-                        catch
+                        else
                         {
-                            // 缓存写不进去不影响这次使用。
+                            isSlim = InferIsSlim(bytes, username);
+                            try
+                            {
+                                await File.WriteAllTextAsync(modelPath, isSlim ? "slim" : "classic", ct);
+                            }
+                            catch
+                            {
+                                // 缓存写不进去不影响这次使用。
+                            }
                         }
+
+                        var skinData = new SkinData(bytes, isSlim);
+                        MemoryCache[username] = skinData;
+                        return new SkinFetchResult(skinData, SkinSource.DiskCache);
                     }
 
-                    var skinData = new SkinData(bytes, isSlim);
+                    if (bytes.Length == MinotarDummyLength)
+                    {
+                        File.Delete(diskPath);
+                        if (File.Exists(modelPath)) File.Delete(modelPath);
+                    }
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch
+            {
+                // 缓存目录不可读就当作没有。
+            }
+        }
+
+        // 2. 内置资源（skin_miku_mew.png 之类）；强制刷新时优先在线拉取
+        if (!forceRefresh)
+        {
+            try
+            {
+                var bundled = DefaultSkins.TryRead(username.ToLowerInvariant());
+                if (bundled is not null && bundled.Length > 0)
+                {
+                    var isSlim = InferIsSlim(bundled, username);
+                    var skinData = new SkinData(bundled, isSlim);
                     MemoryCache[username] = skinData;
-                    return skinData;
-                }
-
-                if (bytes.Length == MinotarDummyLength)
-                {
-                    File.Delete(diskPath);
-                    if (File.Exists(modelPath)) File.Delete(modelPath);
+                    await WriteCacheAsync(diskPath, modelPath, bundled, isSlim);
+                    return new SkinFetchResult(skinData, SkinSource.Bundled);
                 }
             }
-        }
-        catch
-        {
-            // 缓存目录不可读就当作没有。
-        }
-
-        // 2. 内置资源（skin_miku_mew.png 之类）
-        try
-        {
-            var bundled = DefaultSkins.TryRead(username.ToLowerInvariant());
-            if (bundled is not null && bundled.Length > 0)
+            catch
             {
-                var isSlim = InferIsSlim(bundled, username);
-                var skinData = new SkinData(bundled, isSlim);
-                MemoryCache[username] = skinData;
-                await WriteCacheAsync(diskPath, modelPath, bundled, isSlim);
-                return skinData;
+                // 内置资源缺失不是错误。
             }
-        }
-        catch
-        {
-            // 内置资源缺失不是错误。
         }
 
         // 3. 在线：官方 → mineskin → minotar
-        var online = await FetchFromMojangAsync(username)
-                  ?? await FetchFromMineskinAsync(username)
-                  ?? await FetchFromMinotarAsync(username);
+        var online = await FetchFromMojangAsync(username, ct)
+                  ?? await FetchFromMineskinAsync(username, ct)
+                  ?? await FetchFromMinotarAsync(username, ct);
 
         if (online is not null && online.Bytes.Length > 0 && online.Bytes.Length != MinotarDummyLength)
         {
             MemoryCache[username] = online;
             await WriteCacheAsync(diskPath, modelPath, online.Bytes, online.IsSlim);
-            return online;
+            return new SkinFetchResult(online, SkinSource.Online);
+        }
+
+        if (forceRefresh)
+        {
+            try
+            {
+                var bundled = DefaultSkins.TryRead(username.ToLowerInvariant());
+                if (bundled is not null && bundled.Length > 0)
+                {
+                    var isSlim = InferIsSlim(bundled, username);
+                    var skinData = new SkinData(bundled, isSlim);
+                    MemoryCache[username] = skinData;
+                    await WriteCacheAsync(diskPath, modelPath, bundled, isSlim);
+                    return new SkinFetchResult(skinData, SkinSource.Bundled);
+                }
+            }
+            catch
+            {
+            }
         }
 
         return null;
@@ -139,17 +193,18 @@ public static class SkinRepository
         return IsSlimForPlayerName(username);
     }
 
-    private static async Task<SkinData?> FetchFromMojangAsync(string username)
+    private static async Task<SkinData?> FetchFromMojangAsync(string username, CancellationToken ct)
     {
+        var encoded = Uri.EscapeDataString(username);
         try
         {
-            var profileJson = await Http.GetStringAsync($"https://api.mojang.com/users/profiles/minecraft/{username}");
+            var profileJson = await Http.GetStringAsync($"https://api.mojang.com/users/profiles/minecraft/{encoded}", ct);
             using var profileDoc = JsonDocument.Parse(profileJson);
             if (!profileDoc.RootElement.TryGetProperty("id", out var idElem)) return null;
             var uuid = idElem.GetString() ?? "";
             if (string.IsNullOrEmpty(uuid)) return null;
 
-            var sessionJson = await Http.GetStringAsync($"https://sessionserver.mojang.com/session/minecraft/profile/{uuid}");
+            var sessionJson = await Http.GetStringAsync($"https://sessionserver.mojang.com/session/minecraft/profile/{uuid}", ct);
             using var sessionDoc = JsonDocument.Parse(sessionJson);
             if (!sessionDoc.RootElement.TryGetProperty("properties", out var props)) return null;
 
@@ -176,7 +231,7 @@ public static class SkinRepository
                         var skinUrl = urlElem.GetString() ?? "";
                         if (!string.IsNullOrEmpty(skinUrl))
                         {
-                            var bytes = await Http.GetByteArrayAsync(skinUrl.Replace("http://", "https://"));
+                            var bytes = await Http.GetByteArrayAsync(skinUrl.Replace("http://", "https://"), ct);
                             if (bytes.Length > 0 && bytes.Length != MinotarDummyLength)
                             {
                                 return new SkinData(bytes, isSlim);
@@ -186,6 +241,10 @@ public static class SkinRepository
                 }
             }
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
         catch
         {
             // 网络失败就交给下一个来源。
@@ -194,15 +253,20 @@ public static class SkinRepository
         return null;
     }
 
-    private static async Task<SkinData?> FetchFromMineskinAsync(string username)
+    private static async Task<SkinData?> FetchFromMineskinAsync(string username, CancellationToken ct)
     {
+        var encoded = Uri.EscapeDataString(username);
         try
         {
-            var bytes = await Http.GetByteArrayAsync($"https://mineskin.eu/skin/{username}");
+            var bytes = await Http.GetByteArrayAsync($"https://mineskin.eu/skin/{encoded}", ct);
             if (bytes.Length > 0 && bytes.Length != MinotarDummyLength)
             {
                 return new SkinData(bytes, InferIsSlim(bytes, username));
             }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch
         {
@@ -211,15 +275,20 @@ public static class SkinRepository
         return null;
     }
 
-    private static async Task<SkinData?> FetchFromMinotarAsync(string username)
+    private static async Task<SkinData?> FetchFromMinotarAsync(string username, CancellationToken ct)
     {
+        var encoded = Uri.EscapeDataString(username);
         try
         {
-            var bytes = await Http.GetByteArrayAsync($"https://minotar.net/skin/{username}");
+            var bytes = await Http.GetByteArrayAsync($"https://minotar.net/skin/{encoded}", ct);
             if (bytes.Length > 0 && bytes.Length != MinotarDummyLength)
             {
                 return new SkinData(bytes, InferIsSlim(bytes, username));
             }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch
         {

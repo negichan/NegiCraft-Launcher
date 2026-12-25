@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -13,8 +14,9 @@ using NegiCraftLauncher.Core.Net;
 namespace NegiCraftLauncher.Core.Modrinth;
 
 /// <summary>
-/// Read-only access to the Modrinth API, which needs no key. Only search and version lookup are
-/// implemented: those cover mods, resource packs and shaders, everything the resources page lists.
+/// Read-only access to the Modrinth v2 API, which needs no key. Covers project search, full
+/// project details, version lists/lookup, and single-version lookup across mods, modpacks,
+/// resource packs, and shaders.
 /// </summary>
 public sealed class ModrinthClient
 {
@@ -29,6 +31,7 @@ public sealed class ModrinthClient
     public const string ProjectTypeModpack = "modpack";
     public const string ProjectTypeResourcePack = "resourcepack";
     public const string ProjectTypeShader = "shader";
+    public const string ProjectTypeDatapack = "datapack";
 
     public async Task<ModrinthSearchPage> SearchAsync(
         string projectType,
@@ -41,22 +44,28 @@ public sealed class ModrinthClient
         string sort = "downloads",
         CancellationToken ct = default)
     {
-        var facets = new List<string> { $"[\"project_type:{projectType}\"]" };
-        if (!string.IsNullOrWhiteSpace(gameVersion)) facets.Add($"[\"versions:{gameVersion}\"]");
-        if (!string.IsNullOrWhiteSpace(loader)) facets.Add($"[\"categories:{loader}\"]");
-        if (!string.IsNullOrWhiteSpace(category)) facets.Add($"[\"categories:{category}\"]");
+        var facets = new List<string> { SerializeSingleFacet("project_type:" + projectType.Trim()) };
+        if (!string.IsNullOrWhiteSpace(gameVersion))
+            facets.Add(SerializeSingleFacet("versions:" + gameVersion.Trim()));
+        if (!string.IsNullOrWhiteSpace(loader))
+            facets.Add(SerializeSingleFacet("categories:" + loader.Trim().ToLowerInvariant()));
+        if (!string.IsNullOrWhiteSpace(category))
+            facets.Add(SerializeSingleFacet("categories:" + category.Trim().ToLowerInvariant()));
 
         var index = sort switch
         {
             "follows" => "follows",
-            "modified" => "updated",
+            "modified" or "updated" => "updated",
             "relevance" => "relevance",
             _ => "downloads",
         };
 
+        var safeLimit = Math.Clamp(limit, 1, 100);
+        var safeOffset = Math.Max(0, offset);
+
         var url = ApiRoot + "/search?"
-                  + "limit=" + limit.ToString(CultureInfo.InvariantCulture)
-                  + "&offset=" + offset.ToString(CultureInfo.InvariantCulture)
+                  + "limit=" + safeLimit.ToString(CultureInfo.InvariantCulture)
+                  + "&offset=" + safeOffset.ToString(CultureInfo.InvariantCulture)
                   + "&index=" + index
                   + "&facets=" + Uri.EscapeDataString("[" + string.Join(",", facets) + "]");
 
@@ -91,6 +100,135 @@ public sealed class ModrinthClient
     }
 
     /// <summary>
+    /// Full metadata for a project (markdown body, gallery, links, license, client/server support),
+    /// or null when Modrinth returns 404.
+    /// </summary>
+    public async Task<ModrinthProjectDetail?> GetProjectAsync(
+        string projectIdOrSlug,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(projectIdOrSlug))
+            throw new ArgumentException("项目 ID 或 slug 不能为空。", nameof(projectIdOrSlug));
+
+        var url = ApiRoot + "/project/" + Uri.EscapeDataString(projectIdOrSlug.Trim());
+        var json = await FetchOptionalAsync(url, ct).ConfigureAwait(false);
+        if (json is null) return null;
+
+        var entry = JsonSerializer.Deserialize<ProjectEntry>(json, NclJson.Options);
+        if (entry is null) return null;
+
+        var license = entry.License is { } lic &&
+                      (!string.IsNullOrWhiteSpace(lic.Id) ||
+                       !string.IsNullOrWhiteSpace(lic.Name) ||
+                       !string.IsNullOrWhiteSpace(lic.Url))
+            ? new ModrinthLicense(lic.Id, lic.Name, lic.Url)
+            : null;
+
+        var gallery = (entry.Gallery ?? new List<GalleryEntry>())
+            .Where(g => !string.IsNullOrWhiteSpace(g.Url))
+            .OrderByDescending(g => g.Featured)
+            .ThenBy(g => g.Ordering)
+            .Select(g => new ModrinthGalleryImage(
+                g.Url,
+                g.Featured,
+                g.Title,
+                g.Description,
+                g.Created,
+                g.Ordering,
+                g.RawUrl))
+            .ToList();
+
+        return new ModrinthProjectDetail(
+            entry.Id,
+            entry.Slug ?? "",
+            entry.ProjectType ?? "",
+            entry.Title ?? "",
+            entry.Description ?? "",
+            entry.Body ?? "",
+            entry.Categories ?? (IReadOnlyList<string>)Array.Empty<string>(),
+            entry.Loaders ?? (IReadOnlyList<string>)Array.Empty<string>(),
+            entry.GameVersions ?? (IReadOnlyList<string>)Array.Empty<string>(),
+            entry.ClientSide ?? "",
+            entry.ServerSide ?? "",
+            entry.Downloads,
+            entry.Followers,
+            entry.Updated,
+            entry.Published,
+            entry.IconUrl,
+            license,
+            entry.SourceUrl,
+            entry.IssuesUrl,
+            entry.WikiUrl,
+            entry.DiscordUrl,
+            gallery,
+            entry.AdditionalCategories ?? (IReadOnlyList<string>)Array.Empty<string>(),
+            entry.Status);
+    }
+
+    /// <summary>
+    /// All published versions matching the optional game version and loader filters, newest first.
+    /// Returns an empty list when Modrinth returns 404 or no versions ship files.
+    /// </summary>
+    public async Task<IReadOnlyList<ModrinthVersion>> ListVersionsAsync(
+        string projectIdOrSlug,
+        string? gameVersion = null,
+        string? loader = null,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(projectIdOrSlug))
+            throw new ArgumentException("项目 ID 或 slug 不能为空。", nameof(projectIdOrSlug));
+
+        var url = ApiRoot + "/project/" + Uri.EscapeDataString(projectIdOrSlug.Trim()) + "/version";
+
+        var filters = new List<string>();
+        if (!string.IsNullOrWhiteSpace(gameVersion))
+        {
+            filters.Add("game_versions=" + Uri.EscapeDataString(JsonSerializer.Serialize(new[] { gameVersion.Trim() })));
+        }
+
+        if (!string.IsNullOrWhiteSpace(loader))
+        {
+            filters.Add("loaders=" + Uri.EscapeDataString(JsonSerializer.Serialize(new[] { loader.Trim().ToLowerInvariant() })));
+        }
+
+        if (filters.Count > 0) url += "?" + string.Join("&", filters);
+
+        var json = await FetchOptionalAsync(url, ct).ConfigureAwait(false);
+        if (json is null) return Array.Empty<ModrinthVersion>();
+
+        var entries = JsonSerializer.Deserialize<List<VersionEntry>>(json, NclJson.Options);
+        if (entries is null || entries.Count == 0) return Array.Empty<ModrinthVersion>();
+
+        var result = new List<ModrinthVersion>(entries.Count);
+        foreach (var entry in entries)
+        {
+            var mapped = MapVersion(entry);
+            if (mapped is not null) result.Add(mapped);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Look up one specific published version by ID, or null when Modrinth returns 404 or the
+    /// version has no files.
+    /// </summary>
+    public async Task<ModrinthVersion?> GetVersionAsync(
+        string versionId,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(versionId))
+            throw new ArgumentException("版本 ID 不能为空。", nameof(versionId));
+
+        var url = ApiRoot + "/version/" + Uri.EscapeDataString(versionId.Trim());
+        var json = await FetchOptionalAsync(url, ct).ConfigureAwait(false);
+        if (json is null) return null;
+
+        var entry = JsonSerializer.Deserialize<VersionEntry>(json, NclJson.Options);
+        return entry is null ? null : MapVersion(entry);
+    }
+
+    /// <summary>
     /// The newest published file that runs on the given game version and loader, or null when the
     /// project has nothing compatible.
     /// </summary>
@@ -100,32 +238,71 @@ public sealed class ModrinthClient
         string? loader = null,
         CancellationToken ct = default)
     {
-        var url = ApiRoot + "/project/" + Uri.EscapeDataString(projectId) + "/version";
+        var versions = await ListVersionsAsync(projectId, gameVersion, loader, ct).ConfigureAwait(false);
+        return versions.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v.Url));
+    }
 
-        var filters = new List<string>();
-        if (!string.IsNullOrWhiteSpace(gameVersion))
+    private async Task<string?> FetchOptionalAsync(string url, CancellationToken ct)
+    {
+        try
         {
-            filters.Add("game_versions=" + Uri.EscapeDataString("[\"" + gameVersion + "\"]"));
+            return await HttpText.FetchAsync(_http, new[] { url }, ct).ConfigureAwait(false);
         }
-
-        if (!string.IsNullOrWhiteSpace(loader))
+        catch (IOException ex) when (ex.InnerException is HttpRequestException { StatusCode: HttpStatusCode.NotFound })
         {
-            filters.Add("loaders=" + Uri.EscapeDataString("[\"" + loader + "\"]"));
+            return null;
         }
+    }
 
-        if (filters.Count > 0) url += "?" + string.Join("&", filters);
+    private static string SerializeSingleFacet(string facet) =>
+        JsonSerializer.Serialize(new[] { facet });
 
-        var json = await HttpText.FetchAsync(_http, new[] { url }, ct).ConfigureAwait(false);
-        var versions = JsonSerializer.Deserialize<List<VersionEntry>>(json, NclJson.Options);
-        if (versions is null || versions.Count == 0) return null;
+    private static ModrinthVersion? MapVersion(VersionEntry entry)
+    {
+        if (entry.Files is null || entry.Files.Count == 0) return null;
 
-        // The API returns newest first; take the first entry that actually ships a file.
-        var entry = versions.FirstOrDefault(v => v.Files.Count > 0);
-        if (entry is null) return null;
+        var primary = entry.Files.FirstOrDefault(f => f.Primary)
+                      ?? entry.Files.FirstOrDefault(f => f.Filename.EndsWith(".mrpack", StringComparison.OrdinalIgnoreCase))
+                      ?? entry.Files[0];
 
-        var primary = entry.Files.FirstOrDefault(f => f.Primary) ?? entry.Files[0];
-        return new ModrinthVersion(entry.Id, entry.Name, primary.Url, primary.Filename,
-            primary.Sha1, primary.Size);
+        var files = entry.Files.Select(f => new ModrinthVersionFile(
+                f.Url,
+                f.Filename,
+                f.Primary,
+                f.Size,
+                f.Hashes?.Sha1 ?? f.Sha1,
+                f.Hashes?.Sha512 ?? f.Sha512))
+            .ToList();
+
+        var deps = (entry.Dependencies ?? new List<DependencyEntry>())
+            .Select(d => new ModrinthDependency(
+                string.IsNullOrWhiteSpace(d.VersionId) ? null : d.VersionId,
+                string.IsNullOrWhiteSpace(d.ProjectId) ? null : d.ProjectId,
+                d.DependencyType ?? "",
+                string.IsNullOrWhiteSpace(d.FileName) ? null : d.FileName))
+            .ToList();
+
+        var primarySha1 = primary.Hashes?.Sha1 ?? primary.Sha1;
+        var primarySha512 = primary.Hashes?.Sha512 ?? primary.Sha512;
+
+        return new ModrinthVersion(
+            entry.Id,
+            string.IsNullOrWhiteSpace(entry.Name) ? entry.VersionNumber ?? entry.Id : entry.Name,
+            primary.Url,
+            primary.Filename,
+            primarySha1,
+            primary.Size,
+            string.IsNullOrWhiteSpace(entry.ProjectId) ? null : entry.ProjectId,
+            entry.VersionNumber ?? "",
+            string.IsNullOrWhiteSpace(entry.VersionType) ? "release" : entry.VersionType,
+            entry.Changelog,
+            entry.DatePublished,
+            entry.Downloads,
+            entry.GameVersions ?? (IReadOnlyList<string>)Array.Empty<string>(),
+            entry.Loaders ?? (IReadOnlyList<string>)Array.Empty<string>(),
+            files,
+            deps,
+            primarySha512);
     }
 
     private sealed class SearchPage
@@ -182,16 +359,154 @@ public sealed class ModrinthClient
         public DateTimeOffset? DateModified { get; set; }
     }
 
+    private sealed class ProjectEntry
+    {
+        [JsonPropertyName("id")]
+        public string Id { get; set; } = "";
+
+        [JsonPropertyName("slug")]
+        public string? Slug { get; set; }
+
+        [JsonPropertyName("project_type")]
+        public string? ProjectType { get; set; }
+
+        [JsonPropertyName("title")]
+        public string? Title { get; set; }
+
+        [JsonPropertyName("description")]
+        public string? Description { get; set; }
+
+        [JsonPropertyName("body")]
+        public string? Body { get; set; }
+
+        [JsonPropertyName("categories")]
+        public List<string>? Categories { get; set; }
+
+        [JsonPropertyName("additional_categories")]
+        public List<string>? AdditionalCategories { get; set; }
+
+        [JsonPropertyName("loaders")]
+        public List<string>? Loaders { get; set; }
+
+        [JsonPropertyName("game_versions")]
+        public List<string>? GameVersions { get; set; }
+
+        [JsonPropertyName("client_side")]
+        public string? ClientSide { get; set; }
+
+        [JsonPropertyName("server_side")]
+        public string? ServerSide { get; set; }
+
+        [JsonPropertyName("downloads")]
+        public long Downloads { get; set; }
+
+        [JsonPropertyName("followers")]
+        public long Followers { get; set; }
+
+        [JsonPropertyName("updated")]
+        public DateTimeOffset? Updated { get; set; }
+
+        [JsonPropertyName("published")]
+        public DateTimeOffset? Published { get; set; }
+
+        [JsonPropertyName("icon_url")]
+        public string? IconUrl { get; set; }
+
+        [JsonPropertyName("license")]
+        public LicenseEntry? License { get; set; }
+
+        [JsonPropertyName("source_url")]
+        public string? SourceUrl { get; set; }
+
+        [JsonPropertyName("issues_url")]
+        public string? IssuesUrl { get; set; }
+
+        [JsonPropertyName("wiki_url")]
+        public string? WikiUrl { get; set; }
+
+        [JsonPropertyName("discord_url")]
+        public string? DiscordUrl { get; set; }
+
+        [JsonPropertyName("gallery")]
+        public List<GalleryEntry>? Gallery { get; set; }
+
+        [JsonPropertyName("status")]
+        public string? Status { get; set; }
+    }
+
+    private sealed class LicenseEntry
+    {
+        [JsonPropertyName("id")]
+        public string? Id { get; set; }
+
+        [JsonPropertyName("name")]
+        public string? Name { get; set; }
+
+        [JsonPropertyName("url")]
+        public string? Url { get; set; }
+    }
+
+    private sealed class GalleryEntry
+    {
+        [JsonPropertyName("url")]
+        public string Url { get; set; } = "";
+
+        [JsonPropertyName("raw_url")]
+        public string? RawUrl { get; set; }
+
+        [JsonPropertyName("featured")]
+        public bool Featured { get; set; }
+
+        [JsonPropertyName("title")]
+        public string? Title { get; set; }
+
+        [JsonPropertyName("description")]
+        public string? Description { get; set; }
+
+        [JsonPropertyName("created")]
+        public DateTimeOffset? Created { get; set; }
+
+        [JsonPropertyName("ordering")]
+        public int Ordering { get; set; }
+    }
+
     private sealed class VersionEntry
     {
         [JsonPropertyName("id")]
         public string Id { get; set; } = "";
 
+        [JsonPropertyName("project_id")]
+        public string? ProjectId { get; set; }
+
         [JsonPropertyName("name")]
         public string Name { get; set; } = "";
 
+        [JsonPropertyName("version_number")]
+        public string? VersionNumber { get; set; }
+
+        [JsonPropertyName("version_type")]
+        public string? VersionType { get; set; }
+
+        [JsonPropertyName("changelog")]
+        public string? Changelog { get; set; }
+
+        [JsonPropertyName("date_published")]
+        public DateTimeOffset? DatePublished { get; set; }
+
+        [JsonPropertyName("downloads")]
+        public long Downloads { get; set; }
+
+        [JsonPropertyName("game_versions")]
+        public List<string>? GameVersions { get; set; }
+
+        [JsonPropertyName("loaders")]
+        public List<string>? Loaders { get; set; }
+
         [JsonPropertyName("files")]
         public List<FileEntry> Files { get; set; } = new();
+
+        [JsonPropertyName("dependencies")]
+        public List<DependencyEntry>? Dependencies { get; set; }
     }
 
     private sealed class FileEntry
@@ -202,8 +517,14 @@ public sealed class ModrinthClient
         [JsonPropertyName("filename")]
         public string Filename { get; set; } = "";
 
+        [JsonPropertyName("hashes")]
+        public FileHashes? Hashes { get; set; }
+
         [JsonPropertyName("sha1")]
         public string? Sha1 { get; set; }
+
+        [JsonPropertyName("sha512")]
+        public string? Sha512 { get; set; }
 
         [JsonPropertyName("size")]
         public long Size { get; set; }
@@ -211,37 +532,28 @@ public sealed class ModrinthClient
         [JsonPropertyName("primary")]
         public bool Primary { get; set; }
     }
-}
 
-public sealed record ModrinthSearchPage(
-    IReadOnlyList<ModrinthProject> Hits, int TotalHits);
-
-public sealed record ModrinthProject(
-    string Id,
-    string Title,
-    string Description,
-    int Downloads,
-    string ProjectType,
-    string Author = "",
-    string? IconUrl = null,
-    string? CoverUrl = null,
-    IReadOnlyList<string>? Categories = null,
-    IReadOnlyList<string>? DisplayCategories = null,
-    IReadOnlyList<string>? Versions = null,
-    int Follows = 0,
-    DateTimeOffset? DateModified = null);
-
-public sealed record ModrinthVersion(
-    string Id, string Name, string Url, string FileName, string? Sha1, long Size)
-{
-    /// <summary>Keeps a hostile server from writing outside the target directory.</summary>
-    public string SafeFileName
+    private sealed class FileHashes
     {
-        get
-        {
-            var name = Path.GetFileName(FileName.Replace('\\', '/'));
-            foreach (var invalid in Path.GetInvalidFileNameChars()) name = name.Replace(invalid, '_');
-            return string.IsNullOrWhiteSpace(name) ? Id + ".jar" : name;
-        }
+        [JsonPropertyName("sha1")]
+        public string? Sha1 { get; set; }
+
+        [JsonPropertyName("sha512")]
+        public string? Sha512 { get; set; }
+    }
+
+    private sealed class DependencyEntry
+    {
+        [JsonPropertyName("version_id")]
+        public string? VersionId { get; set; }
+
+        [JsonPropertyName("project_id")]
+        public string? ProjectId { get; set; }
+
+        [JsonPropertyName("file_name")]
+        public string? FileName { get; set; }
+
+        [JsonPropertyName("dependency_type")]
+        public string? DependencyType { get; set; }
     }
 }

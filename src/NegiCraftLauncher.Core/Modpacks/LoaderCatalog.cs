@@ -37,6 +37,7 @@ public static class LoaderCatalog
 {
     private const int MaxVersions = 60;
     private static readonly TimeSpan PerEndpointTimeout = TimeSpan.FromSeconds(12);
+    private static readonly TimeSpan PerAttemptTimeout = TimeSpan.FromSeconds(4);
 
     /// <summary>多久之内不再向服务器确认有没有更新。进下载页、开弹窗都不会触发比这更频繁的刷新。</summary>
     public static readonly TimeSpan FreshFor = TimeSpan.FromMinutes(10);
@@ -46,6 +47,7 @@ public static class LoaderCatalog
 
     private const int CacheFormatVersion = 1;
     private const string CacheFolderName = "loader-catalog";
+    private const string PerVersionCacheFileName = "per-version.json";
 
     private const string ForgeMetadataUrl = "https://maven.minecraftforge.net/net/minecraftforge/forge/maven-metadata.xml";
     private const string NeoForgeMetadataUrl = "https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml";
@@ -97,8 +99,11 @@ public static class LoaderCatalog
     private static readonly object Gate = new();
 
     private static readonly Dictionary<string, KindState> Kinds = new(StringComparer.Ordinal);
+    private static readonly Dictionary<(string Kind, string McVersion), IReadOnlyList<LoaderBuildEntry>> PerVersionCache = new();
+    private static readonly Dictionary<(string Kind, string McVersion), Task<IReadOnlyList<LoaderBuildEntry>?>> PerVersionInflight = new();
     private static Task<bool>? _refreshing;
     private static string _cacheDirectory = Path.Combine(NclPaths.CacheDirectory, CacheFolderName);
+    private static readonly TimeSpan PerVersionTimeout = TimeSpan.FromSeconds(8);
 
     private sealed class EndpointState
     {
@@ -136,8 +141,8 @@ public static class LoaderCatalog
 
         return kind switch
         {
-            "neoforge" => (!hasReleaseDate || releasedAt!.Value >= new DateTimeOffset(2023, 9, 1, 0, 0, 0, TimeSpan.Zero)) &&
-                          (!hasNumeric || major != 1 || minor > 20 || (minor == 20 && patch >= 2)),
+            "neoforge" => (!hasReleaseDate || releasedAt!.Value >= new DateTimeOffset(2023, 6, 1, 0, 0, 0, TimeSpan.Zero)) &&
+                          (!hasNumeric || major != 1 || minor > 20 || (minor == 20 && patch >= 1)),
             "fabric" or "fabricapi" or "quilt" or "qsl" =>
                 (!hasReleaseDate || releasedAt!.Value >= new DateTimeOffset(2018, 10, 24, 0, 0, 0, TimeSpan.Zero)) &&
                 (!hasNumeric || major != 1 || minor >= 14),
@@ -200,6 +205,15 @@ public static class LoaderCatalog
         }
     }
 
+    public static bool IsKindReadyForVersion(string kind, string minecraftVersion)
+    {
+        lock (Gate)
+        {
+            if (Kinds.TryGetValue(kind, out var state) && state.HasData) return true;
+            return PerVersionCache.ContainsKey((kind, minecraftVersion));
+        }
+    }
+
     public static bool IsSessionCatalogReady() => OrderedKinds.All(IsKindReady);
 
     /// <summary>
@@ -211,41 +225,164 @@ public static class LoaderCatalog
         if (string.IsNullOrWhiteSpace(minecraftVersion)) return true;
 
         var pieces = SnapshotData(kind);
-        if (pieces is null) return false;
+        if (pieces is not null)
+        {
+            var found = Lookup(kind, pieces, minecraftVersion);
+            // 1.20.1 的早期 NeoForge 发布在 net.neoforged:forge 下，不在 neoforge 的 maven-metadata.xml 里。
+            if (found.Count > 0 || !(kind == "neoforge" && string.Equals(minecraftVersion, "1.20.1", StringComparison.Ordinal)))
+            {
+                entries = found;
+                return true;
+            }
+        }
 
-        entries = Lookup(kind, pieces, minecraftVersion);
-        return true;
+        lock (Gate)
+        {
+            if (PerVersionCache.TryGetValue((kind, minecraftVersion), out var cached))
+            {
+                entries = cached;
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static async Task<IReadOnlyList<LoaderBuildEntry>> ListEntriesAsync(
         string kind, string minecraftVersion, IDownloadSource source, HttpClient http,
-        CancellationToken ct = default)
+        CancellationToken ct = default, bool ignoreRetryCooldown = false)
     {
         if (!CouldSupportMinecraftVersion(kind, minecraftVersion)) return Array.Empty<LoaderBuildEntry>();
 
         var pieces = SnapshotData(kind);
-        if (pieces is null)
+        if (pieces is not null)
         {
-            // 手上一点数据都没有（头一回运行、磁盘上也没缓存）：现拉一次，等它回来。
-            try
+            var found = Lookup(kind, pieces, minecraftVersion);
+            if (found.Count > 0 || !(kind == "neoforge" && string.Equals(minecraftVersion, "1.20.1", StringComparison.Ordinal)))
             {
-                await RefreshKindAsync(kind, source, http).WaitAsync(ct).ConfigureAwait(false);
+                return found;
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception)
-            {
-                // 没拿到：回空列表，调用方用 IsKindReady 区分「没有」和「没拿到」。
-            }
-
-            pieces = SnapshotData(kind);
-            if (pieces is null) return Array.Empty<LoaderBuildEntry>();
         }
 
-        return Lookup(kind, pieces, minecraftVersion);
+        if (!ignoreRetryCooldown)
+        {
+            lock (Gate)
+            {
+                if (PerVersionCache.TryGetValue((kind, minecraftVersion), out var cached))
+                {
+                    return cached;
+                }
+            }
+        }
+
+        // Forge / NeoForge 在 BMCLAPI 下全量 maven-metadata.xml 经常断连或超时，
+        // 优先走按 MC 版本查询的轻量 JSON 端点（通常 <100ms）。
+        var preferBmclapiList = (kind is "neoforge" or "forge") &&
+                                !string.Equals(source.Map(NeoForgeMetadataUrl), NeoForgeMetadataUrl, StringComparison.OrdinalIgnoreCase);
+
+        if (preferBmclapiList)
+        {
+            var fast = await TryFetchPerVersionFromBmclapiAsync(kind, minecraftVersion, http, ct).ConfigureAwait(false);
+            if (fast is not null)
+            {
+                // 单版本先给界面兜底，同时在后台单飞拉取一次全量目录（成功落盘后所有版本都走本地 0ms）。
+                _ = RefreshKindAsync(kind, source, http);
+                return fast;
+            }
+        }
+
+        // 手上一点数据都没有（头一回运行、磁盘上也没缓存）：现拉一次全量目录。
+        try
+        {
+            await RefreshKindAsync(kind, source, http, ignoreRetryCooldown).WaitAsync(ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            // 没拿到：下面继续尝试按版本兜底（如果有）。
+        }
+
+        pieces = SnapshotData(kind);
+        if (pieces is not null) return Lookup(kind, pieces, minecraftVersion);
+
+        if (!preferBmclapiList && kind is "neoforge" or "forge")
+        {
+            var fallback = await TryFetchPerVersionFromBmclapiAsync(kind, minecraftVersion, http, ct).ConfigureAwait(false);
+            if (fallback is not null) return fallback;
+        }
+
+        return Array.Empty<LoaderBuildEntry>();
     }
+
+    private static Task<IReadOnlyList<LoaderBuildEntry>?> TryFetchPerVersionFromBmclapiAsync(
+        string kind, string minecraftVersion, HttpClient http, CancellationToken ct)
+    {
+        var key = (kind, minecraftVersion);
+        Task<IReadOnlyList<LoaderBuildEntry>?> task;
+        lock (Gate)
+        {
+            if (PerVersionInflight.TryGetValue(key, out var existing))
+            {
+                task = existing;
+            }
+            else
+            {
+                task = FetchPerVersionCoreAsync(kind, minecraftVersion, http);
+                PerVersionInflight[key] = task.IsCompleted ? null! : task;
+                if (task.IsCompleted) PerVersionInflight.Remove(key);
+            }
+        }
+
+        return task.WaitAsync(ct);
+    }
+
+    private static async Task<IReadOnlyList<LoaderBuildEntry>?> FetchPerVersionCoreAsync(
+        string kind, string minecraftVersion, HttpClient http, bool saveImmediately = true)
+    {
+        var key = (kind, minecraftVersion);
+        try
+        {
+            var url = kind == "neoforge"
+                ? $"https://{BmclapiDownloadSource.Host}/neoforge/list/{Uri.EscapeDataString(minecraftVersion)}"
+                : $"https://{BmclapiDownloadSource.Host}/forge/minecraft/{Uri.EscapeDataString(minecraftVersion)}";
+
+            using var timeout = new CancellationTokenSource(PerVersionTimeout);
+            var json = await HttpText.FetchAsync(http, new[] { url }, timeout.Token).ConfigureAwait(false);
+            var entries = kind == "neoforge"
+                ? ParseBmclapiNeoForgeList(json)
+                : ParseBmclapiForgeList(json);
+
+            lock (Gate)
+            {
+                PerVersionCache[key] = entries;
+            }
+
+            if (saveImmediately) SavePerVersionCache();
+            return entries;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+        finally
+        {
+            lock (Gate)
+            {
+                PerVersionInflight.Remove(key);
+            }
+        }
+    }
+
+    /// <summary>
+    /// 保留入口以兼容调用方，但不再后台批量请求 BMCLAPI <c>/neoforge/list/{ver}</c>：
+    /// BMCLAPI 对中心节点有极严的短周期限流（约 10 次/分钟），进入下载页就全量预热会直接触发 429，
+    /// 反而导致用户紧接着安装 NeoForge 时下载失败。现改为点开对应版本时按需拉取并落盘缓存。
+    /// </summary>
+    public static Task PrewarmNeoForgeFromBmclapiAsync(IReadOnlyList<string> mcVersions, HttpClient http) =>
+        Task.CompletedTask;
 
     public static async Task<IReadOnlyDictionary<string, IReadOnlyList<LoaderBuildEntry>>> ListAllForVersionAsync(
         string minecraftVersion, IDownloadSource source, HttpClient http, CancellationToken ct = default)
@@ -310,6 +447,62 @@ public static class LoaderCatalog
 
     private sealed record KindDto(int Format, string Kind, EndpointDto[] Endpoints);
 
+    private sealed record PerVersionEntryDto(string Kind, string McVersion, List<LoaderBuildEntry> Entries, DateTimeOffset FetchedAt);
+    private sealed record PerVersionCacheDto(int Format, PerVersionEntryDto[] Items);
+
+    private static void LoadPerVersionCache()
+    {
+        try
+        {
+            var path = Path.Combine(_cacheDirectory, PerVersionCacheFileName);
+            if (!File.Exists(path)) return;
+
+            var dto = NclJson.Deserialize<PerVersionCacheDto>(File.ReadAllText(path));
+            if (dto is null || dto.Format != CacheFormatVersion || dto.Items is null) return;
+
+            var cutoff = DateTimeOffset.Now - TimeSpan.FromHours(12);
+            lock (Gate)
+            {
+                foreach (var item in dto.Items)
+                {
+                    if (string.IsNullOrWhiteSpace(item.Kind) || string.IsNullOrWhiteSpace(item.McVersion) || item.Entries is null)
+                    {
+                        continue;
+                    }
+                    if (item.FetchedAt < cutoff) continue;
+                    PerVersionCache[(item.Kind, item.McVersion)] = item.Entries;
+                }
+            }
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private static void SavePerVersionCache()
+    {
+        try
+        {
+            PerVersionEntryDto[] items;
+            var now = DateTimeOffset.Now;
+            lock (Gate)
+            {
+                items = PerVersionCache
+                    .Select(kv => new PerVersionEntryDto(kv.Key.Kind, kv.Key.McVersion, kv.Value.ToList(), now))
+                    .ToArray();
+            }
+
+            Directory.CreateDirectory(_cacheDirectory);
+            var path = Path.Combine(_cacheDirectory, PerVersionCacheFileName);
+            var temp = path + ".tmp";
+            File.WriteAllText(temp, NclJson.Serialize(new PerVersionCacheDto(CacheFormatVersion, items)));
+            File.Move(temp, path, overwrite: true);
+        }
+        catch (Exception)
+        {
+        }
+    }
+
     /// <summary>
     /// 把上次缓存的目录读进内存。开软件时调一次：七个很小的 JSON，几毫秒，不值得再等一个异步调度。
     /// 内存里已经有数据的种类不动（那是更新的）。
@@ -333,6 +526,8 @@ public static class LoaderCatalog
                 state.LastAttempt = loaded.Max(e => e.FetchedAt);
             }
         }
+
+        LoadPerVersionCache();
     }
 
     private static EndpointState[]? ReadKind(string kind)
@@ -495,13 +690,14 @@ public static class LoaderCatalog
     }
 
     /// <summary>单个种类的刷新，单飞：同时在刷的只刷一次。失败不抛，回 false。</summary>
-    private static Task<bool> RefreshKindAsync(string kind, IDownloadSource source, HttpClient http)
+    private static Task<bool> RefreshKindAsync(
+        string kind, IDownloadSource source, HttpClient http, bool ignoreRetryCooldown = false)
     {
         lock (Gate)
         {
             var state = StateFor(kind);
             if (state.Refreshing is { } running) return running;
-            if (DateTimeOffset.Now < state.RetryNotBefore) return Task.FromResult(false);
+            if (!ignoreRetryCooldown && DateTimeOffset.Now < state.RetryNotBefore) return Task.FromResult(false);
 
             // 刷新有可能同步就跑完了（上游秒回、或者同步失败）。那时它自己的 finally 已经把登记清过一次，
             // 这里就不能再拿一个已完成的任务占着位子 —— 否则以后每次刷新都把这一次的旧结果原样吐回来。
@@ -529,7 +725,8 @@ public static class LoaderCatalog
                 var urls = def.ViaSource ? source.Candidates(def.Url) : new[] { def.Url };
                 var previous = i < prior.Length ? prior[i] : null;
                 using var timeout = new CancellationTokenSource(PerEndpointTimeout);
-                var result = await HttpText.FetchConditionalAsync(http, urls, previous?.Validators, timeout.Token)
+                var result = await HttpText.FetchConditionalAsync(
+                        http, urls, previous?.Validators, timeout.Token, PerAttemptTimeout)
                     .ConfigureAwait(false);
 
                 return result.NotModified && previous?.Data is not null
@@ -578,6 +775,8 @@ public static class LoaderCatalog
         lock (Gate)
         {
             Kinds.Clear();
+            PerVersionCache.Clear();
+            PerVersionInflight.Clear();
             _refreshing = null;
             _cacheDirectory = cacheDirectory ?? Path.Combine(NclPaths.CacheDirectory, CacheFolderName);
         }
@@ -629,6 +828,55 @@ public static class LoaderCatalog
         }
 
         return ToVersioned(grouped);
+    }
+
+    private static IReadOnlyList<LoaderBuildEntry> ParseBmclapiNeoForgeList(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != JsonValueKind.Array) return Array.Empty<LoaderBuildEntry>();
+
+        var result = new List<LoaderBuildEntry>();
+        var items = doc.RootElement.EnumerateArray().ToArray();
+        for (var i = items.Length - 1; i >= 0 && result.Count < MaxVersions; i--)
+        {
+            var item = items[i];
+            var version = item.TryGetProperty("version", out var vProp) ? vProp.GetString() : null;
+            if (string.IsNullOrWhiteSpace(version)) continue;
+            // 1.20.1 的早期条目（如 47.1.5）在 rawVersion 中带 MC 前缀，保留完整坐标方便安装器直接匹配。
+            if (item.TryGetProperty("mcversion", out var mcProp) &&
+                string.Equals(mcProp.GetString(), "1.20.1", StringComparison.Ordinal) &&
+                !version.StartsWith("1.20.1-", StringComparison.Ordinal))
+            {
+                version = $"1.20.1-{version}";
+            }
+            if (result.Any(e => string.Equals(e.Version, version, StringComparison.Ordinal))) continue;
+            result.Add(new LoaderBuildEntry(version));
+        }
+
+        return result;
+    }
+
+    private static IReadOnlyList<LoaderBuildEntry> ParseBmclapiForgeList(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != JsonValueKind.Array) return Array.Empty<LoaderBuildEntry>();
+
+        var rows = new List<(long Build, string Version)>();
+        foreach (var item in doc.RootElement.EnumerateArray())
+        {
+            var version = item.TryGetProperty("version", out var vProp) ? vProp.GetString() : null;
+            if (string.IsNullOrWhiteSpace(version)) continue;
+            var build = item.TryGetProperty("build", out var bProp) && bProp.TryGetInt64(out var b) ? b : 0;
+            rows.Add((build, version));
+        }
+
+        return rows
+            .OrderByDescending(r => r.Build)
+            .Select(r => r.Version)
+            .Distinct(StringComparer.Ordinal)
+            .Take(MaxVersions)
+            .Select(v => new LoaderBuildEntry(v))
+            .ToArray();
     }
 
     private static VersionedPiece ParseNeoForge(string xml)

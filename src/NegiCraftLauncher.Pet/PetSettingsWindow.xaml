@@ -8,292 +8,923 @@
         xmlns:theme="clr-namespace:NegiCraftLauncher.Theme;assembly=NegiCraftLauncher.Theme"
         mc:Ignorable="d"
         Title="桌宠设置"
-        Width="750" Height="740"
+        Width="908" Height="696"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
         ResizeMode="NoResize"
-        ShowInTaskbar="True">
+        ShowInTaskbar="True"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        FontFamily="Segoe UI, Microsoft YaHei UI"
+        FocusVisualStyle="{x:Null}"
+        KeyDown="OnWindowKeyDown">
 
-    <Border Background="#111114"
-            BorderBrush="#26262B"
-            BorderThickness="1"
-            CornerRadius="16"
-            ClipToBounds="True">
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="36" ShadowDepth="0" Opacity="0.75" Color="Black" />
-        </Border.Effect>
+    <Window.Resources>
+        <!-- 全局禁用系统 Alt 虚线聚焦框（独立进程 Pet.App 未在 App.xaml 覆写，这里兜底） -->
+        <Style x:Key="{x:Static SystemParameters.FocusVisualStyleKey}" TargetType="{x:Type Control}">
+            <Setter Property="Template" Value="{x:Null}" />
+        </Style>
 
-        <Grid>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="56" />   <!-- 标题栏 -->
-                <RowDefinition Height="*" />    <!-- 主体区域 -->
-                <RowDefinition Height="56" />   <!-- 底部按钮栏 -->
-            </Grid.RowDefinitions>
+        <!-- 深色磨砂玻璃 ToolTip -->
+        <Style TargetType="{x:Type ToolTip}">
+            <Setter Property="Background" Value="{DynamicResource InstMenuGlassBrush}" />
+            <Setter Property="BorderBrush" Value="#26FFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="#F2FFFFFF" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Padding" Value="9,5" />
+            <Setter Property="MaxWidth" Value="280" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ToolTip}">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter TextBlock.Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
-            <!-- 1. 标题栏（可拖拽） -->
-            <Border Grid.Row="0" Background="#16161A" BorderBrush="#26262B" BorderThickness="0,0,0,1"
-                    MouseDown="OnHeaderMouseDown">
-                <Grid Margin="18,0,14,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
+        <!-- 分组玻璃卡片 -->
+        <Style x:Key="PetCardStyle" TargetType="{x:Type Border}">
+            <Setter Property="Background" Value="#8F0C1014" />
+            <Setter Property="BorderBrush" Value="#16FFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Padding" Value="14,8" />
+        </Style>
 
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <materialIcons:MaterialIcon Kind="Tune" Width="20" Height="20" Foreground="#FAFAFA" Margin="0,0,10,0" />
-                        <TextBlock x:Name="TxtTitle" Text="桌宠设置" FontSize="15" FontWeight="SemiBold" Foreground="#FAFAFA" VerticalAlignment="Center" />
-                        <TextBlock x:Name="TxtSubtitle" Text="个性化桌面宠物的形象、皮肤、外观与行为" FontSize="12" Foreground="#A1A1AA" Margin="14,2,0,0" VerticalAlignment="Center" />
-                    </StackPanel>
+        <!-- 卡片小标题行 -->
+        <Style x:Key="PetCardHeaderTextStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="#CCFFFFFF" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
 
-                    <Button Grid.Column="1" x:Name="BtnClose" Width="30" Height="30"
-                            Background="Transparent" BorderThickness="0" Cursor="Hand"
-                            Click="OnCloseClick" VerticalAlignment="Center">
-                        <materialIcons:MaterialIcon Kind="Close" Width="16" Height="16" Foreground="#A1A1AA" />
-                    </Button>
-                </Grid>
-            </Border>
+        <!-- 行标题与简短副标题 -->
+        <Style x:Key="PetRowTitleStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
 
-            <!-- 2. 主体内容（左右分栏） -->
-            <Grid Grid.Row="1" Margin="18,14,18,10">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="250" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
+        <Style x:Key="PetRowDescStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Foreground" Value="#8CFFFFFF" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
 
-                <!-- 左栏：3D 舞台与小人实时交互预览 -->
-                <Border Grid.Column="0" Background="#16161A" BorderBrush="#26262B" BorderThickness="1"
-                        CornerRadius="12" Padding="12,10" Margin="0,0,12,0">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
+        <!-- 分割线 -->
+        <Style x:Key="PetDividerStyle" TargetType="{x:Type Border}">
+            <Setter Property="Height" Value="1" />
+            <Setter Property="Background" Value="#12FFFFFF" />
+            <Setter Property="Margin" Value="0,6" />
+        </Style>
 
-                        <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,6">
-                            <materialIcons:MaterialIcon Kind="CubeOutline" Width="16" Height="16" Foreground="#A1A1AA" Margin="0,0,6,0" VerticalAlignment="Center" />
-                            <TextBlock Text="3D 舞台实时预览" FontSize="12" FontWeight="SemiBold" Foreground="#A1A1AA" VerticalAlignment="Center" />
+        <!-- 关闭按钮（同主启动器 WinCtrlCloseStyle） -->
+        <Style x:Key="PetCloseBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#A6FFFFFF" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="theme:Negi.CornerRadius" Value="8" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#E81123" />
+                    <Setter Property="Foreground" Value="#FFFFFF" />
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="#C40D1D" />
+                    <Setter Property="Foreground" Value="#FFFFFF" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 玻璃次级按钮 -->
+        <Style x:Key="PetSecondaryBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="13,0" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="theme:Negi.CornerRadius" Value="9" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderHoverBrush}" />
+                    <Setter Property="Foreground" Value="#FFFFFF" />
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource ControlActiveBgBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderActiveBrush}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 主确认按钮（白底黑字） -->
+        <Style x:Key="PetPrimaryBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="18,0" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="theme:Negi.CornerRadius" Value="9" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#FFFFFF" />
+                    <Setter Property="Opacity" Value="0.92" />
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Opacity" Value="0.82" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 紧凑胶囊芯片按钮（预设皮肤 / 快捷缩放 / 预览姿势） -->
+        <Style x:Key="PetChipBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Height" Value="26" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Background" Value="#12FFFFFF" />
+            <Setter Property="Foreground" Value="#C8FFFFFF" />
+            <Setter Property="BorderBrush" Value="#1CFFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="theme:Negi.CornerRadius" Value="7" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#1FFFFFFF" />
+                    <Setter Property="BorderBrush" Value="#30FFFFFF" />
+                    <Setter Property="Foreground" Value="#FFFFFF" />
+                </Trigger>
+                <Trigger Property="theme:Negi.On" Value="True">
+                    <Setter Property="Background" Value="#2EFFFFFF" />
+                    <Setter Property="BorderBrush" Value="#4DFFFFFF" />
+                    <Setter Property="Foreground" Value="#FFFFFF" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 分段外壳 -->
+        <Style x:Key="PetSegWrapStyle" TargetType="{x:Type Border}">
+            <Setter Property="Background" Value="#80090C0E" />
+            <Setter Property="BorderBrush" Value="#1CFFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Padding" Value="3" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!-- 分段 RadioButton（替换 WPF 丑陋原生单选圆点，保留 GroupName / IsChecked / Checked） -->
+        <Style x:Key="PetSegRadioStyle" TargetType="{x:Type RadioButton}">
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Padding" Value="11,0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="#A6FFFFFF" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type RadioButton}">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                              RecognizesAccessKey="True" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="#F2FFFFFF" />
+                                <Setter TargetName="Bd" Property="Background" Value="#12FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource GlassSegActiveBrush}" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 深色玻璃 TextBox（继承 Theme.xaml 的 Placeholder / CornerRadius 模板） -->
+        <Style x:Key="PetTextBoxStyle" TargetType="{x:Type TextBox}" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="theme:Negi.CornerRadius" Value="9" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderHoverBrush}" />
+                </Trigger>
+                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderActiveBrush}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 细轨道高亮滑块（修复 Theme.xaml 中两侧轨道同色导致看不出进度的问题） -->
+        <Style x:Key="PetSliderStyle" TargetType="{x:Type Slider}">
+            <Setter Property="MinHeight" Value="20" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="IsMoveToPointEnabled" Value="True" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Slider}">
+                        <Grid Background="Transparent" VerticalAlignment="Center">
+                            <Track x:Name="PART_Track" VerticalAlignment="Center">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Focusable="False">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="{x:Type RepeatButton}">
+                                                <Border Height="4" CornerRadius="2" Background="#F5FAFAFA" VerticalAlignment="Center" />
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Focusable="False">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="{x:Type RepeatButton}">
+                                                <Border Height="4" CornerRadius="2" Background="#24FFFFFF" VerticalAlignment="Center" />
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Width="14" Height="14" Cursor="Hand" Focusable="False">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="{x:Type Thumb}">
+                                                <Border x:Name="ThumbCircle"
+                                                        Width="14" Height="14"
+                                                        CornerRadius="7"
+                                                        Background="#FAFAFA"
+                                                        BorderBrush="#D9101618"
+                                                        BorderThickness="2" />
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="ThumbCircle" Property="BorderBrush" Value="#4DFFFFFF" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 对齐右侧的开关样式（整行可点击，左侧文字与右侧开关两端对齐） -->
+        <Style x:Key="PetToggleRowStyle" TargetType="{x:Type CheckBox}">
+            <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Padding" Value="6,4" />
+            <Setter Property="Margin" Value="-6,0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type CheckBox}">
+                        <Border x:Name="RowBg"
+                                Background="Transparent"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ContentPresenter Grid.Column="0"
+                                                  Content="{TemplateBinding Content}"
+                                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                  VerticalAlignment="Center"
+                                                  Margin="0,0,14,0" />
+                                <Grid Grid.Column="1" Width="36" Height="20" VerticalAlignment="Center">
+                                    <Border x:Name="Track"
+                                            Background="#26FFFFFF"
+                                            BorderBrush="#1AFFFFFF"
+                                            BorderThickness="1"
+                                            CornerRadius="10" />
+                                    <Border x:Name="Knob"
+                                            Width="14" Height="14"
+                                            CornerRadius="7"
+                                            Background="#E4E4E7"
+                                            HorizontalAlignment="Left"
+                                            Margin="3,0,0,0" />
+                                </Grid>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="RowBg" Property="Background" Value="#0AFFFFFF" />
+                                <Setter TargetName="Track" Property="Background" Value="#34FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource PrimaryBrush}" />
+                                <Setter TargetName="Track" Property="BorderBrush" Value="Transparent" />
+                                <Setter TargetName="Knob" Property="Background" Value="#18181B" />
+                                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
+                                <Setter TargetName="Knob" Property="Margin" Value="0,0,3,0" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <!-- 零 Margin 根容器包裹阴影留白层，避免 RenderTargetBitmap.Render(Content) 因 Margin 偏移裁切右侧/底部 -->
+    <Grid Background="Transparent">
+    <Grid Margin="22">
+        <Border CornerRadius="20"
+                Background="#A8000000"
+                Margin="4,10,4,-2"
+                IsHitTestVisible="False">
+            <Border.Effect>
+                <BlurEffect Radius="24" />
+            </Border.Effect>
+        </Border>
+
+        <!-- 主磨砂玻璃窗口壳（不加 ClipToBounds，子层按圆角收边） -->
+        <Border Background="{DynamicResource InstMenuGlassBrush}"
+                BorderBrush="#26FFFFFF"
+                BorderThickness="1"
+                CornerRadius="20">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="50" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="52" />
+                </Grid.RowDefinitions>
+
+                <!-- 1. 头部标题栏（可拖拽） -->
+                <Border Grid.Row="0"
+                        Background="#0AFFFFFF"
+                        BorderBrush="#14FFFFFF"
+                        BorderThickness="0,0,0,1"
+                        CornerRadius="19,19,0,0"
+                        MouseDown="OnHeaderMouseDown">
+                    <Grid Margin="20,0,14,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0"
+                                Width="32" Height="32"
+                                CornerRadius="9"
+                                Background="#16FFFFFF"
+                                BorderBrush="#22FFFFFF"
+                                BorderThickness="1"
+                                Margin="0,0,12,0"
+                                VerticalAlignment="Center">
+                            <materialIcons:MaterialIcon Kind="Tune" Width="16" Height="16"
+                                                        Foreground="#F2FFFFFF"
+                                                        HorizontalAlignment="Center"
+                                                        VerticalAlignment="Center" />
+                        </Border>
+
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="TxtTitle" Text="桌宠设置"
+                                       FontSize="15.5" FontWeight="SemiBold"
+                                       Foreground="#F5FFFFFF"
+                                       VerticalAlignment="Center" />
+                            <TextBlock x:Name="TxtSubtitle" Text="形象、皮肤与行为"
+                                       FontSize="12" Foreground="#80FFFFFF"
+                                       Margin="10,1,0,0"
+                                       VerticalAlignment="Center" />
                         </StackPanel>
 
-                        <!-- 3D 预览控件（支持鼠标左键拖动 360° 旋转视角） -->
-                        <Viewbox Grid.Row="1" Stretch="Uniform" Margin="0,4">
-                            <skin:SkinPreviewControl x:Name="StagePreview"
-                                                     Width="180" Height="280"
-                                                     StageOffsetY="48"
-                                                     CanDragRotate="True"
-                                                     SpineFlexible="True"
-                                                     LimbFlexible="True"
-                                                     HeadFollowsHostMouse="True" />
-                        </Viewbox>
-
-                        <!-- 视角与姿势测试按钮组 -->
-                        <StackPanel Grid.Row="2" Orientation="Vertical" Margin="0,6,0,0">
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,6">
-                                <Button x:Name="BtnResetRotation" Content="重置视角" Height="26" Padding="8,0"
-                                        FontSize="11" Background="#26262B" Foreground="#FAFAFA" BorderThickness="0"
-                                        Cursor="Hand" Click="OnResetRotationClick" Margin="0,0,6,0" />
-                                <Button x:Name="BtnPoseStand" Content="站姿" Height="26" Padding="8,0"
-                                        FontSize="11" Background="#26262B" Foreground="#FAFAFA" BorderThickness="0"
-                                        Cursor="Hand" Click="OnPoseStandClick" Margin="0,0,4,0" />
-                                <Button x:Name="BtnPoseSway" Content="叉腰扭胯" Height="26" Padding="8,0"
-                                        FontSize="11" Background="#26262B" Foreground="#FAFAFA" BorderThickness="0"
-                                        Cursor="Hand" Click="OnPoseSwayClick" />
-                            </StackPanel>
-                        </StackPanel>
-
-                        <TextBlock Grid.Row="3" Text="💡 按住左键拖拽可 360° 旋转小人"
-                                   FontSize="11" Foreground="#71717A" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                        <Button Grid.Column="2" x:Name="BtnClose"
+                                Style="{StaticResource PetCloseBtnStyle}"
+                                ToolTip="关闭 (Esc)"
+                                Click="OnCloseClick"
+                                VerticalAlignment="Center">
+                            <Path Data="M 0,0 L 10,10 M 10,0 L 0,10"
+                                  Width="10" Height="10"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="1.35"
+                                  StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center" />
+                        </Button>
                     </Grid>
                 </Border>
 
-                <!-- 右栏：配置选项卡片列表 -->
-                <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Orientation="Vertical" Margin="4,0,4,0">
-
-                        <!-- 卡片 1: 身份与昵称 -->
-                        <Border Background="#16161A" BorderBrush="#26262B" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,0,10">
-                            <StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                    <materialIcons:MaterialIcon Kind="AccountOutline" Width="16" Height="16" Foreground="#FAFAFA" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                    <TextBlock Text="桌宠昵称" FontWeight="SemiBold" FontSize="13" Foreground="#FAFAFA" VerticalAlignment="Center" />
-                                </StackPanel>
-
-                                <Grid Margin="0,0,0,4">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBox x:Name="TxtPetName" Height="32" Background="#1C1C21" Foreground="#FAFAFA"
-                                             BorderBrush="#26262B" BorderThickness="1" Padding="8,0"
-                                             VerticalContentAlignment="Center" TextChanged="OnPetNameChanged" />
-                                </Grid>
-                                <TextBlock Text="显示在桌宠头顶的名牌（支持中英文，随时可修改）" FontSize="11" Foreground="#71717A" />
-                            </StackPanel>
-                        </Border>
-
-                        <!-- 卡片 2: 皮肤外观 -->
-                        <Border Background="#16161A" BorderBrush="#26262B" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,0,10">
-                            <StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                                    <materialIcons:MaterialIcon Kind="PaletteOutline" Width="16" Height="16" Foreground="#FAFAFA" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                    <TextBlock Text="皮肤外观" FontWeight="SemiBold" FontSize="13" Foreground="#FAFAFA" VerticalAlignment="Center" />
-                                </StackPanel>
-
-                                <!-- 皮肤来源切换 -->
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                                    <RadioButton x:Name="RbSkinOnline" Content="正版在线皮肤 (玩家 ID)"
-                                                 GroupName="SkinSourceGroup" Foreground="#FAFAFA" IsChecked="True"
-                                                 Checked="OnSkinSourceChanged" Margin="0,0,16,0" VerticalAlignment="Center" />
-                                    <RadioButton x:Name="RbSkinLocal" Content="本地皮肤文件 (.png)"
-                                                 GroupName="SkinSourceGroup" Foreground="#FAFAFA"
-                                                 Checked="OnSkinSourceChanged" VerticalAlignment="Center" />
-                                </StackPanel>
-
-                                <!-- 在线获取 -->
-                                <Grid x:Name="PanelSkinOnline" Margin="0,0,0,6">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBox x:Name="TxtOnlineUsername" Height="32" Background="#1C1C21" Foreground="#FAFAFA"
-                                             BorderBrush="#26262B" BorderThickness="1" Padding="8,0"
-                                             VerticalContentAlignment="Center" Margin="0,0,8,0" />
-                                    <Button Grid.Column="1" x:Name="BtnFetchOnline" Content="获取并应用" Height="32" Padding="12,0"
-                                            Background="#26262B" Foreground="#FAFAFA" BorderThickness="0"
-                                            Cursor="Hand" Click="OnFetchOnlineSkinClick" />
-                                </Grid>
-
-                                <!-- 本地文件选择 -->
-                                <Grid x:Name="PanelSkinLocal" Margin="0,0,0,6" Visibility="Collapsed">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBox x:Name="TxtLocalSkinPath" Height="32" Background="#1C1C21" Foreground="#FAFAFA"
-                                             BorderBrush="#26262B" BorderThickness="1" Padding="8,0"
-                                             IsReadOnly="True" VerticalContentAlignment="Center" Margin="0,0,8,0" />
-                                    <Button Grid.Column="1" x:Name="BtnBrowseSkin" Content="浏览文件…" Height="32" Padding="12,0"
-                                            Background="#26262B" Foreground="#FAFAFA" BorderThickness="0"
-                                            Cursor="Hand" Click="OnBrowseLocalSkinClick" />
-                                </Grid>
-
-                                <!-- 快捷预设皮肤 -->
-                                <StackPanel Orientation="Horizontal" Margin="0,6,0,0" VerticalAlignment="Center">
-                                    <TextBlock Text="快捷预设：" FontSize="11" Foreground="#A1A1AA" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                    <Button Content="Steve (经典)" Height="24" Padding="8,0" FontSize="11" Background="#26262B"
-                                            Foreground="#FAFAFA" BorderThickness="0" Cursor="Hand" Click="OnPresetSteveClick" Margin="0,0,6,0" />
-                                    <Button Content="Alex (纤细)" Height="24" Padding="8,0" FontSize="11" Background="#26262B"
-                                            Foreground="#FAFAFA" BorderThickness="0" Cursor="Hand" Click="OnPresetAlexClick" Margin="0,0,6,0" />
-                                    <Button Content="Miku (初音)" Height="24" Padding="8,0" FontSize="11" Background="#26262B"
-                                            Foreground="#FAFAFA" BorderThickness="0" Cursor="Hand" Click="OnPresetMikuClick" />
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- 卡片 3: 尺寸与动态表现 -->
-                        <Border Background="#16161A" BorderBrush="#26262B" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,0,10">
-                            <StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                    <materialIcons:MaterialIcon Kind="ArrowExpandAll" Width="16" Height="16" Foreground="#FAFAFA" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                    <TextBlock Text="尺寸与动态表现" FontWeight="SemiBold" FontSize="13" Foreground="#FAFAFA" VerticalAlignment="Center" />
-                                </StackPanel>
-
-                                <!-- 缩放比例 -->
-                                <Grid Margin="0,2,0,8">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="45" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="显示比例：" FontSize="12" Foreground="#A1A1AA" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                    <Slider Grid.Column="1" x:Name="SliderScale" Minimum="0.5" Maximum="2.0" Value="1.0"
-                                            TickFrequency="0.25" IsSnapToTickEnabled="False"
-                                            ValueChanged="OnScaleValueChanged" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="2" x:Name="TxtScaleValue" Text="100%" FontSize="12"
-                                               Foreground="#FAFAFA" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                                </Grid>
-
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                                    <Button Content="75%" Height="24" Padding="8,0" FontSize="11" Background="#26262B"
-                                            Foreground="#FAFAFA" BorderThickness="0" Cursor="Hand" Click="OnScaleQuick75Click" Margin="0,0,6,0" />
-                                    <Button Content="100%" Height="24" Padding="8,0" FontSize="11" Background="#26262B"
-                                            Foreground="#FAFAFA" BorderThickness="0" Cursor="Hand" Click="OnScaleQuick100Click" Margin="0,0,6,0" />
-                                    <Button Content="125%" Height="24" Padding="8,0" FontSize="11" Background="#26262B"
-                                            Foreground="#FAFAFA" BorderThickness="0" Cursor="Hand" Click="OnScaleQuick125Click" Margin="0,0,6,0" />
-                                    <Button Content="150%" Height="24" Padding="8,0" FontSize="11" Background="#26262B"
-                                            Foreground="#FAFAFA" BorderThickness="0" Cursor="Hand" Click="OnScaleQuick150Click" />
-                                </StackPanel>
-
-                                <CheckBox x:Name="ChkLookAtMouse" Content="视线跟随鼠标 (光标在屏幕移动时头部注视追踪)"
-                                          Foreground="#FAFAFA" IsChecked="True" Margin="0,0,0,8" />
-                                <CheckBox x:Name="ChkSpineFlexible" Content="细分脊椎与四肢自由弯曲形变 (扭胯、折肘连续自然)"
-                                          Foreground="#FAFAFA" IsChecked="True" Margin="0,0,0,8" />
-                                <CheckBox x:Name="ChkSwayWithAudio" Content="跟随桌面音频律动扭胯 (随音乐节奏与能量动态摆动)"
-                                          Foreground="#FAFAFA" IsChecked="False" />
-                            </StackPanel>
-                        </Border>
-
-                        <!-- 卡片 4: 渲染与系统行为 -->
-                        <Border Background="#16161A" BorderBrush="#26262B" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,0,10">
-                            <StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                    <materialIcons:MaterialIcon Kind="CogOutline" Width="16" Height="16" Foreground="#FAFAFA" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                    <TextBlock Text="渲染与系统" FontWeight="SemiBold" FontSize="13" Foreground="#FAFAFA" VerticalAlignment="Center" />
-                                </StackPanel>
-
-                                <CheckBox x:Name="ChkUseGpu" Content="启用 GPU 硬件加速渲染 (Viewport3D，降低高刷屏幕 CPU 开销)"
-                                          Foreground="#FAFAFA" Margin="0,0,0,8" />
-                                <CheckBox x:Name="ChkTopmost" Content="窗口始终置顶显示"
-                                          Foreground="#FAFAFA" IsChecked="True" Margin="0,0,0,8" />
-
-                                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                    <TextBlock Text="默认行为模式：" FontSize="12" Foreground="#A1A1AA" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                    <RadioButton x:Name="RbModeFree" Content="自由待机" GroupName="ModeGroup"
-                                                 Foreground="#FAFAFA" IsChecked="True" Margin="0,0,14,0" VerticalAlignment="Center" />
-                                    <RadioButton x:Name="RbModeControl" Content="操控模式 (WASD)" GroupName="ModeGroup"
-                                                 Foreground="#FAFAFA" Margin="0,0,14,0" VerticalAlignment="Center" />
-                                    <RadioButton x:Name="RbModeFollow" Content="鼠标跟随" GroupName="ModeGroup"
-                                                 Foreground="#FAFAFA" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
-
-                    </StackPanel>
-                </ScrollViewer>
-            </Grid>
-
-            <!-- 3. 底部操作栏 -->
-            <Border Grid.Row="2" Background="#16161A" BorderBrush="#26262B" BorderThickness="0,1,0,0">
-                <Grid Margin="18,0,18,0">
+                <!-- 2. 主体内容（左：3D 舞台预览 / 右：配置卡片） -->
+                <Grid Grid.Row="1" Margin="18,12,18,10">
                     <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="252" />
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <TextBlock x:Name="TxtFooterHint" Text="配置将自动保存至 %APPDATA%\NCL\pet.json"
-                               FontSize="11" Foreground="#71717A" VerticalAlignment="Center" />
+                    <!-- 左栏：3D 舞台预览卡片 -->
+                    <Border Grid.Column="0"
+                            CornerRadius="16"
+                            BorderBrush="#16FFFFFF"
+                            BorderThickness="1"
+                            Padding="14,12"
+                            Margin="0,0,14,0">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#990C1116" Offset="0" />
+                                <GradientStop Color="#B3080B0F" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
 
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button x:Name="BtnCancel" Content="取消" Height="32" Padding="16,0"
-                                Background="#26262B" Foreground="#A1A1AA" BorderThickness="0"
-                                Cursor="Hand" Click="OnCancelClick" Margin="0,0,10,0">
-                            <theme:Negi.CornerRadius>
-                                <CornerRadius>8</CornerRadius>
-                            </theme:Negi.CornerRadius>
-                        </Button>
-                        <Button x:Name="BtnSave" Content="保存并应用" Height="32" Padding="20,0"
-                                Background="#FAFAFA" Foreground="#18181B" FontWeight="Medium" BorderThickness="0"
-                                Cursor="Hand" Click="OnSaveClick">
-                            <theme:Negi.CornerRadius>
-                                <CornerRadius>8</CornerRadius>
-                            </theme:Negi.CornerRadius>
-                        </Button>
-                    </StackPanel>
+                            <!-- 舞台标题 -->
+                            <Grid Grid.Row="0" Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <materialIcons:MaterialIcon Kind="CubeOutline" Width="14" Height="14"
+                                                                Foreground="#9EFFFFFF"
+                                                                Margin="0,0,6,0"
+                                                                VerticalAlignment="Center" />
+                                    <TextBlock Text="实时预览" FontSize="12" FontWeight="SemiBold"
+                                               Foreground="#CCFFFFFF" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <Border Grid.Column="1"
+                                        Background="#14FFFFFF"
+                                        BorderBrush="#18FFFFFF"
+                                        BorderThickness="1"
+                                        CornerRadius="6"
+                                        Padding="7,2"
+                                        VerticalAlignment="Center">
+                                    <TextBlock Text="3D" FontSize="10" FontWeight="SemiBold"
+                                               Foreground="#9EFFFFFF" />
+                                </Border>
+                            </Grid>
+
+                            <!-- 柔光底座 + 3D 预览控件（底座置于同一 180x280 Viewbox 坐标系，精确锁在脚底） -->
+                            <Grid Grid.Row="1" Margin="0,4">
+                                <Viewbox Stretch="Uniform">
+                                    <Grid Width="180" Height="280">
+                                        <Ellipse Width="148" Height="168"
+                                                 HorizontalAlignment="Center"
+                                                 VerticalAlignment="Top"
+                                                 Margin="0,56,0,0"
+                                                 IsHitTestVisible="False">
+                                            <Ellipse.Fill>
+                                                <RadialGradientBrush>
+                                                    <GradientStop Color="#1CFFFFFF" Offset="0" />
+                                                    <GradientStop Color="#06FFFFFF" Offset="0.58" />
+                                                    <GradientStop Color="#00FFFFFF" Offset="1" />
+                                                </RadialGradientBrush>
+                                            </Ellipse.Fill>
+                                        </Ellipse>
+
+                                        <Ellipse Width="104" Height="20"
+                                                 HorizontalAlignment="Center"
+                                                 VerticalAlignment="Top"
+                                                 Margin="0,203,0,0"
+                                                 Stroke="#22FFFFFF"
+                                                 StrokeThickness="1"
+                                                 IsHitTestVisible="False">
+                                            <Ellipse.Fill>
+                                                <RadialGradientBrush>
+                                                    <GradientStop Color="#14FFFFFF" Offset="0" />
+                                                    <GradientStop Color="#00FFFFFF" Offset="1" />
+                                                </RadialGradientBrush>
+                                            </Ellipse.Fill>
+                                        </Ellipse>
+
+                                        <skin:SkinPreviewControl x:Name="StagePreview"
+                                                                 Width="180" Height="280"
+                                                                 StageOffsetY="48"
+                                                                 CanDragRotate="True"
+                                                                 SpineFlexible="True"
+                                                                 LimbFlexible="True"
+                                                                 HeadFollowsHostMouse="True" />
+                                    </Grid>
+                                </Viewbox>
+                            </Grid>
+
+                            <!-- 视角与姿势控制条 -->
+                            <Grid Grid.Row="2" Margin="0,6,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Button Grid.Column="0" x:Name="BtnResetRotation"
+                                        Style="{StaticResource PetChipBtnStyle}"
+                                        Margin="0,0,5,0"
+                                        Click="OnResetRotationClick"
+                                        ToolTip="恢复正面朝向">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <materialIcons:MaterialIcon Kind="Restore" Width="13" Height="13"
+                                                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                                    Margin="0,0,4,0"
+                                                                    VerticalAlignment="Center" />
+                                        <TextBlock Text="重置视角" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Grid.Column="1" x:Name="BtnPoseStand"
+                                        Style="{StaticResource PetChipBtnStyle}"
+                                        Content="站姿"
+                                        Padding="9,0"
+                                        Margin="0,0,5,0"
+                                        theme:Negi.On="True"
+                                        Click="OnPoseStandClick" />
+                                <Button Grid.Column="2" x:Name="BtnPoseSway"
+                                        Style="{StaticResource PetChipBtnStyle}"
+                                        Content="扭胯"
+                                        Padding="9,0"
+                                        Click="OnPoseSwayClick"
+                                        ToolTip="切换叉腰扭胯动作" />
+                            </Grid>
+
+                            <!-- 极简交互提示 -->
+                            <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Center">
+                                <materialIcons:MaterialIcon Kind="InformationOutline" Width="12" Height="12"
+                                                            Foreground="#6EFFFFFF"
+                                                            Margin="0,0,5,0"
+                                                            VerticalAlignment="Center" />
+                                <TextBlock Text="左键拖动可 360° 旋转"
+                                           FontSize="11"
+                                           Foreground="#73FFFFFF"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- 右栏：三张分组玻璃卡片（自然容纳于一屏，保留 ScrollViewer 兜底） -->
+                    <ScrollViewer Grid.Column="1"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Orientation="Vertical">
+
+                            <!-- 卡片 1：形象与皮肤 -->
+                            <Border Style="{StaticResource PetCardStyle}" Margin="0,0,0,8">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                        <materialIcons:MaterialIcon Kind="PaletteOutline" Width="14" Height="14"
+                                                                    Foreground="#B3FFFFFF" Margin="0,0,6,0"
+                                                                    VerticalAlignment="Center" />
+                                        <TextBlock Text="形象与皮肤" Style="{StaticResource PetCardHeaderTextStyle}" />
+                                    </StackPanel>
+
+                                    <!-- 桌宠昵称 -->
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="68" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="桌宠昵称" Style="{StaticResource PetRowTitleStyle}" />
+                                        <TextBox Grid.Column="1" x:Name="TxtPetName"
+                                                 Style="{StaticResource PetTextBoxStyle}"
+                                                 Height="30" MinHeight="30"
+                                                 theme:Negi.Placeholder="输入显示在头顶的昵称"
+                                                 TextChanged="OnPetNameChanged" />
+                                    </Grid>
+
+                                    <Border Style="{StaticResource PetDividerStyle}" Margin="0,6" />
+
+                                    <!-- 皮肤来源切换 -->
+                                    <Grid Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="68" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="皮肤来源" Style="{StaticResource PetRowTitleStyle}" />
+                                        <Border Grid.Column="2" Style="{StaticResource PetSegWrapStyle}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton x:Name="RbSkinOnline" Content="在线玩家"
+                                                             GroupName="SkinSourceGroup"
+                                                             Style="{StaticResource PetSegRadioStyle}"
+                                                             IsChecked="True"
+                                                             Margin="0,0,2,0"
+                                                             Checked="OnSkinSourceChanged" />
+                                                <RadioButton x:Name="RbSkinLocal" Content="本地 PNG"
+                                                             GroupName="SkinSourceGroup"
+                                                             Style="{StaticResource PetSegRadioStyle}"
+                                                             Checked="OnSkinSourceChanged" />
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+
+                                    <!-- 在线皮肤 -->
+                                    <Grid x:Name="PanelSkinOnline" Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="TxtOnlineUsername"
+                                                 Style="{StaticResource PetTextBoxStyle}"
+                                                 Height="30" MinHeight="30"
+                                                 theme:Negi.Placeholder="输入正版玩家 ID"
+                                                 Margin="0,0,8,0" />
+                                        <Button Grid.Column="1" x:Name="BtnFetchOnline"
+                                                Style="{StaticResource PetSecondaryBtnStyle}"
+                                                Height="30"
+                                                Content="获取并应用"
+                                                Click="OnFetchOnlineSkinClick" />
+                                    </Grid>
+
+                                    <!-- 本地文件 -->
+                                    <Grid x:Name="PanelSkinLocal" Margin="0,0,0,6" Visibility="Collapsed">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="TxtLocalSkinPath"
+                                                 Style="{StaticResource PetTextBoxStyle}"
+                                                 Height="30" MinHeight="30"
+                                                 IsReadOnly="True"
+                                                 theme:Negi.Placeholder="未选择本地皮肤文件"
+                                                 Margin="0,0,8,0" />
+                                        <Button Grid.Column="1" x:Name="BtnBrowseSkin"
+                                                Style="{StaticResource PetSecondaryBtnStyle}"
+                                                Height="30"
+                                                Click="OnBrowseLocalSkinClick">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <materialIcons:MaterialIcon Kind="FolderOpenOutline" Width="14" Height="14"
+                                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                                            Margin="0,0,6,0"
+                                                                            VerticalAlignment="Center" />
+                                                <TextBlock Text="浏览文件" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+
+                                    <!-- 快捷预设皮肤 -->
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="68" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="内置预设" FontSize="11.5" Foreground="#8CFFFFFF" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button x:Name="BtnPresetSteve" Style="{StaticResource PetChipBtnStyle}"
+                                                    Content="Steve" Height="24" Margin="0,0,6,0"
+                                                    ToolTip="经典宽臂模型"
+                                                    Click="OnPresetSteveClick" />
+                                            <Button x:Name="BtnPresetAlex" Style="{StaticResource PetChipBtnStyle}"
+                                                    Content="Alex" Height="24" Margin="0,0,6,0"
+                                                    ToolTip="纤细手臂模型"
+                                                    Click="OnPresetAlexClick" />
+                                            <Button x:Name="BtnPresetMiku" Style="{StaticResource PetChipBtnStyle}"
+                                                    Content="Miku" Height="24"
+                                                    ToolTip="初音未来预设皮肤"
+                                                    Click="OnPresetMikuClick" />
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 卡片 2：尺寸与动态 -->
+                            <Border Style="{StaticResource PetCardStyle}" Margin="0,0,0,8">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                        <materialIcons:MaterialIcon Kind="ArrowExpandAll" Width="14" Height="14"
+                                                                    Foreground="#B3FFFFFF" Margin="0,0,6,0"
+                                                                    VerticalAlignment="Center" />
+                                        <TextBlock Text="尺寸与动态" Style="{StaticResource PetCardHeaderTextStyle}" />
+                                    </StackPanel>
+
+                                    <!-- 显示比例滑块 + 百分比 + 快捷档位 -->
+                                    <Grid Margin="0,0,0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="64" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="46" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="显示比例" Style="{StaticResource PetRowTitleStyle}" />
+                                        <Slider Grid.Column="1" x:Name="SliderScale"
+                                                Style="{StaticResource PetSliderStyle}"
+                                                Minimum="0.5" Maximum="2.0" Value="1.0"
+                                                TickFrequency="0.05" IsSnapToTickEnabled="False"
+                                                Margin="6,0,8,0"
+                                                ValueChanged="OnScaleValueChanged"
+                                                VerticalAlignment="Center" />
+                                        <Border Grid.Column="2"
+                                                Background="#14FFFFFF"
+                                                BorderBrush="#18FFFFFF"
+                                                BorderThickness="1"
+                                                CornerRadius="6"
+                                                Height="24"
+                                                Margin="0,0,10,0"
+                                                VerticalAlignment="Center">
+                                            <TextBlock x:Name="TxtScaleValue" Text="100%"
+                                                       FontSize="11.5" FontWeight="SemiBold"
+                                                       Foreground="#F2FFFFFF"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center" />
+                                        </Border>
+                                        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button x:Name="BtnScale75" Style="{StaticResource PetChipBtnStyle}"
+                                                    Content="75%" Padding="7,0" Height="24" FontSize="11"
+                                                    Margin="0,0,4,0" Click="OnScaleQuick75Click" />
+                                            <Button x:Name="BtnScale100" Style="{StaticResource PetChipBtnStyle}"
+                                                    Content="100%" Padding="7,0" Height="24" FontSize="11"
+                                                    Margin="0,0,4,0" Click="OnScaleQuick100Click" />
+                                            <Button x:Name="BtnScale125" Style="{StaticResource PetChipBtnStyle}"
+                                                    Content="125%" Padding="7,0" Height="24" FontSize="11"
+                                                    Margin="0,0,4,0" Click="OnScaleQuick125Click" />
+                                            <Button x:Name="BtnScale150" Style="{StaticResource PetChipBtnStyle}"
+                                                    Content="150%" Padding="7,0" Height="24" FontSize="11"
+                                                    Click="OnScaleQuick150Click" />
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <Border Style="{StaticResource PetDividerStyle}" Margin="0,4,0,2" />
+
+                                    <CheckBox x:Name="ChkLookAtMouse" Style="{StaticResource PetToggleRowStyle}" IsChecked="True">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="视线跟随鼠标" Style="{StaticResource PetRowTitleStyle}" />
+                                            <TextBlock Text="头部随桌面光标转动" Style="{StaticResource PetRowDescStyle}" Margin="10,0,0,0" />
+                                        </StackPanel>
+                                    </CheckBox>
+
+                                    <Border Style="{StaticResource PetDividerStyle}" Margin="0,2" />
+
+                                    <CheckBox x:Name="ChkSpineFlexible" Style="{StaticResource PetToggleRowStyle}" IsChecked="True">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="柔体弯曲形变" Style="{StaticResource PetRowTitleStyle}" />
+                                            <TextBlock Text="脊椎与四肢连续平滑弯曲" Style="{StaticResource PetRowDescStyle}" Margin="10,0,0,0" />
+                                        </StackPanel>
+                                    </CheckBox>
+
+                                    <Border Style="{StaticResource PetDividerStyle}" Margin="0,2" />
+
+                                    <CheckBox x:Name="ChkSwayWithAudio" Style="{StaticResource PetToggleRowStyle}" IsChecked="False">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="音频律动扭胯" Style="{StaticResource PetRowTitleStyle}" />
+                                            <TextBlock Text="随系统音频节奏摇摆" Style="{StaticResource PetRowDescStyle}" Margin="10,0,0,0" />
+                                        </StackPanel>
+                                    </CheckBox>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 卡片 3：行为与系统 -->
+                            <Border Style="{StaticResource PetCardStyle}">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                        <materialIcons:MaterialIcon Kind="CogOutline" Width="14" Height="14"
+                                                                    Foreground="#B3FFFFFF" Margin="0,0,6,0"
+                                                                    VerticalAlignment="Center" />
+                                        <TextBlock Text="行为与系统" Style="{StaticResource PetCardHeaderTextStyle}" />
+                                    </StackPanel>
+
+                                    <!-- 默认行为模式 -->
+                                    <Grid Margin="0,0,0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="默认行为模式" Style="{StaticResource PetRowTitleStyle}" />
+                                            <TextBlock Text="启动后的交互方式" Style="{StaticResource PetRowDescStyle}" Margin="10,0,0,0" />
+                                        </StackPanel>
+                                        <Border Grid.Column="1" Style="{StaticResource PetSegWrapStyle}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton x:Name="RbModeFree" Content="自由待机"
+                                                             GroupName="ModeGroup"
+                                                             Style="{StaticResource PetSegRadioStyle}"
+                                                             IsChecked="True"
+                                                             Margin="0,0,2,0" />
+                                                <RadioButton x:Name="RbModeControl" Content="操控模式"
+                                                             GroupName="ModeGroup"
+                                                             Style="{StaticResource PetSegRadioStyle}"
+                                                             ToolTip="使用 WASD + 空格键操控桌宠移动与跳跃"
+                                                             Margin="0,0,2,0" />
+                                                <RadioButton x:Name="RbModeFollow" Content="鼠标跟随"
+                                                             GroupName="ModeGroup"
+                                                             Style="{StaticResource PetSegRadioStyle}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+
+                                    <Border Style="{StaticResource PetDividerStyle}" Margin="0,3,0,2" />
+
+                                    <CheckBox x:Name="ChkUseGpu" Style="{StaticResource PetToggleRowStyle}">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="GPU 硬件加速" Style="{StaticResource PetRowTitleStyle}" />
+                                            <TextBlock Text="显卡渲染降低高刷屏占用" Style="{StaticResource PetRowDescStyle}" Margin="10,0,0,0" />
+                                        </StackPanel>
+                                    </CheckBox>
+
+                                    <Border Style="{StaticResource PetDividerStyle}" Margin="0,2" />
+
+                                    <CheckBox x:Name="ChkTopmost" Style="{StaticResource PetToggleRowStyle}" IsChecked="True">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="始终置顶" Style="{StaticResource PetRowTitleStyle}" />
+                                            <TextBlock Text="悬浮在其他应用窗口之上" Style="{StaticResource PetRowDescStyle}" Margin="10,0,0,0" />
+                                        </StackPanel>
+                                    </CheckBox>
+                                </StackPanel>
+                            </Border>
+
+                        </StackPanel>
+                    </ScrollViewer>
                 </Grid>
-            </Border>
-        </Grid>
-    </Border>
+
+                <!-- 3. 底部操作栏 -->
+                <Border Grid.Row="2"
+                        Background="#0AFFFFFF"
+                        BorderBrush="#14FFFFFF"
+                        BorderThickness="0,1,0,0"
+                        CornerRadius="0,0,19,19">
+                    <Grid Margin="20,0,18,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock x:Name="TxtFooterHint"
+                                   Text="保存后立即生效 · pet.json"
+                                   ToolTip="配置路径：%APPDATA%\NCL\pet.json"
+                                   FontSize="11.5"
+                                   Foreground="#73FFFFFF"
+                                   VerticalAlignment="Center" />
+
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="BtnCancel"
+                                    Style="{StaticResource PetSecondaryBtnStyle}"
+                                    Content="取消"
+                                    Padding="16,0"
+                                    Margin="0,0,8,0"
+                                    Click="OnCancelClick" />
+                            <Button x:Name="BtnSave"
+                                    Style="{StaticResource PetPrimaryBtnStyle}"
+                                    Content="保存并应用"
+                                    Click="OnSaveClick" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Border>
+    </Grid>
+    </Grid>
 </Window>

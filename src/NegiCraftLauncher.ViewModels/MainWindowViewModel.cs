@@ -791,7 +791,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
         CustomBackgroundPath = Path.GetFullPath(path);
 
-        // Keep the settings page in place; the framing overlay also works here.
+        // 切回首页预览取景，再打开调节窗。
+        CurrentPage = "home";
         IsBgTuningOpen = true;
     }
 
@@ -830,6 +831,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         VideoBackgroundPath = Path.GetFullPath(path);
 
+        CurrentPage = "home";
         IsBgTuningOpen = true;
     }
 
@@ -893,6 +895,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void OpenBgTuning()
     {
+        CurrentPage = "home";
         IsBgTuningOpen = true;
     }
 
@@ -1031,15 +1034,202 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>信息卡上的登录方式；一个账户都没有时，这行改成引导去添加。</summary>
     public string AccountInfoType => CurrentAccount?.Type ?? "点击头像添加账户";
 
+    public string AccountInfoTypeShort => CurrentAccount?.TypeShort ?? "未登录";
+
+    public string AccountInfoHint => CurrentAccount is null ? "点击头像添加或登录账户" : "点击头像切换或管理账户";
+
+    public bool HasCurrentAccount => CurrentAccount is not null;
+
+    // ---- 添加离线账户弹窗（实时按玩家名预览皮肤头像） ----
+    private CancellationTokenSource? _offlinePreviewCts;
+    private int _offlinePreviewSeq;
+    private string? _lastFetchedOfflineName;
+    private bool _offlineFetchStarted;
+
+    [ObservableProperty]
+    private bool _isOfflineAccountDialogOpen;
+
+    [ObservableProperty]
+    private string _offlineAccountInput = "";
+
+    [ObservableProperty]
+    private PixelBuffer? _offlineAvatarBitmap;
+
+    public string OfflineTrimmedName => OfflineAccountInput.Trim();
+
+    public int OfflineInputLength => OfflineTrimmedName.Length;
+
+    public string OfflineInputLengthText => $"{OfflineInputLength}/16";
+
+    public bool IsOfflineInputEmpty => OfflineTrimmedName.Length == 0;
+
+    public bool IsOfflineInputValid => OfflineAccountFactory.IsValidPlayerName(OfflineTrimmedName);
+
+    public bool IsOfflineInputInvalid => !IsOfflineInputEmpty && !IsOfflineInputValid;
+
+    public bool IsOfflineDuplicateName =>
+        IsOfflineInputValid &&
+        Accounts.Any(a => !a.IsMicrosoft &&
+                          string.Equals(a.Name, OfflineTrimmedName, StringComparison.OrdinalIgnoreCase));
+
+    public string OfflineConfirmButtonText => IsOfflineDuplicateName ? "切换账户" : "添加账户";
+
+    public bool HasOfflineInlineHint => IsOfflineInputInvalid || IsOfflineDuplicateName;
+
+    public string OfflineInlineHintText =>
+        IsOfflineInputInvalid
+            ? "玩家名需为 3–16 位字母、数字或下划线"
+            : IsOfflineDuplicateName
+                ? "该离线账户已存在，确认后将直接切换到此账户"
+                : "";
+
+    partial void OnIsOfflineAccountDialogOpenChanged(bool value)
+    {
+        if (!value)
+        {
+            CancelOfflinePreview();
+        }
+    }
+
+    partial void OnOfflineAccountInputChanged(string value)
+    {
+        NotifyOfflinePreviewMetadata();
+        ScheduleOfflinePreview(delayMs: 360);
+    }
+
+    private void NotifyOfflinePreviewMetadata()
+    {
+        OnPropertyChanged(nameof(OfflineTrimmedName));
+        OnPropertyChanged(nameof(OfflineInputLength));
+        OnPropertyChanged(nameof(OfflineInputLengthText));
+        OnPropertyChanged(nameof(IsOfflineInputEmpty));
+        OnPropertyChanged(nameof(IsOfflineInputValid));
+        OnPropertyChanged(nameof(IsOfflineInputInvalid));
+        OnPropertyChanged(nameof(IsOfflineDuplicateName));
+        OnPropertyChanged(nameof(OfflineConfirmButtonText));
+        OnPropertyChanged(nameof(HasOfflineInlineHint));
+        OnPropertyChanged(nameof(OfflineInlineHintText));
+    }
+
+    private void CancelOfflinePreview()
+    {
+        _offlinePreviewSeq++;
+        _offlineFetchStarted = false;
+        _offlinePreviewCts?.Cancel();
+        _offlinePreviewCts?.Dispose();
+        _offlinePreviewCts = null;
+    }
+
+    private void ScheduleOfflinePreview(int delayMs)
+    {
+        CancelOfflinePreview();
+
+        var name = OfflineTrimmedName;
+        if (!OfflineAccountFactory.IsValidPlayerName(name))
+        {
+            _lastFetchedOfflineName = null;
+            OfflineAvatarBitmap = NoAccountAvatar;
+            return;
+        }
+
+        if (SkinRepository.TryGetCached(name) is { } cached)
+        {
+            var cachedPixels = SkinTexture.Decode(cached.Bytes)?.ToRenderPixels()
+                               ?? DefaultSkins.Pixels(cached.IsSlim);
+            OfflineAvatarBitmap = AvatarComposer.Create(cachedPixels);
+            _lastFetchedOfflineName = name;
+            return;
+        }
+
+        // 先给出该名称对应的默认头（Steve/Alex），避免输入途中空白闪烁
+        var guessSlim = SkinRepository.IsSlimForPlayerName(name);
+        OfflineAvatarBitmap = guessSlim ? NoAccountAvatar : DefaultAvatar;
+
+        var cts = new CancellationTokenSource();
+        _offlinePreviewCts = cts;
+        var seq = _offlinePreviewSeq;
+        _lastFetchedOfflineName = null;
+        _ = FetchOfflinePreviewAsync(name, seq, delayMs, cts.Token);
+    }
+
+    /// <summary>输入框失焦时立即结束防抖并拉取该名称的皮肤头像。</summary>
+    public void FetchOfflinePreviewNow()
+    {
+        if (!IsOfflineAccountDialogOpen || !IsOfflineInputValid) return;
+        if (string.Equals(_lastFetchedOfflineName, OfflineTrimmedName, StringComparison.OrdinalIgnoreCase)) return;
+        if (_offlineFetchStarted) return;
+        ScheduleOfflinePreview(delayMs: 0);
+    }
+
+    private async Task FetchOfflinePreviewAsync(
+        string name,
+        int seq,
+        int delayMs,
+        CancellationToken ct)
+    {
+        try
+        {
+            if (delayMs > 0)
+            {
+                await Task.Delay(delayMs, ct);
+            }
+
+            if (seq != _offlinePreviewSeq || ct.IsCancellationRequested) return;
+            _offlineFetchStarted = true;
+
+            var result = await SkinRepository.GetOrFetchWithSourceAsync(name, forceRefresh: false, ct);
+            if (seq != _offlinePreviewSeq || ct.IsCancellationRequested) return;
+
+            PixelBuffer avatar;
+            if (result is not null)
+            {
+                var pixels = SkinTexture.Decode(result.Data.Bytes)?.ToRenderPixels()
+                             ?? DefaultSkins.Pixels(result.Data.IsSlim);
+                avatar = AvatarComposer.Create(pixels);
+            }
+            else
+            {
+                var isSlim = SkinRepository.IsSlimForPlayerName(name);
+                avatar = isSlim ? NoAccountAvatar : DefaultAvatar;
+            }
+
+            await AppDispatcher.Current.InvokeAsync(() =>
+            {
+                if (seq != _offlinePreviewSeq || ct.IsCancellationRequested) return;
+                _lastFetchedOfflineName = name;
+                _offlineFetchStarted = false;
+                OfflineAvatarBitmap = avatar;
+            });
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // 输入继续变化或弹窗关闭，静默忽略。
+        }
+        catch
+        {
+            await AppDispatcher.Current.InvokeAsync(() =>
+            {
+                if (seq != _offlinePreviewSeq || ct.IsCancellationRequested) return;
+                var isSlim = SkinRepository.IsSlimForPlayerName(name);
+                _lastFetchedOfflineName = name;
+                _offlineFetchStarted = false;
+                OfflineAvatarBitmap = isSlim ? NoAccountAvatar : DefaultAvatar;
+            });
+        }
+    }
+
     partial void OnCurrentAccountChanged(AccountModel? value)
     {
         foreach (var a in Accounts) a.IsCurrent = ReferenceEquals(a, value);
         AvatarBitmap = value?.AvatarBitmap ?? NoAccountAvatar;
         OnPropertyChanged(nameof(HasAccount));
+        OnPropertyChanged(nameof(HasCurrentAccount));
         OnPropertyChanged(nameof(ShowHomeSkinModel));
         OnPropertyChanged(nameof(EffectivePetName));
         OnPropertyChanged(nameof(AccountInfoName));
         OnPropertyChanged(nameof(AccountInfoType));
+        OnPropertyChanged(nameof(AccountInfoTypeShort));
+        OnPropertyChanged(nameof(AccountInfoHint));
     }
 
     [RelayCommand]
@@ -1060,23 +1250,34 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task AddOfflineAccountAsync()
+    private void AddOfflineAccount()
     {
         IsAccPopOpen = false;
+        IsAccountInfoOpen = false;
+        CancelOfflinePreview();
+        _lastFetchedOfflineName = null;
+        OfflineAccountInput = "";
+        OfflineAvatarBitmap = NoAccountAvatar;
+        NotifyOfflinePreviewMetadata();
+        IsOfflineAccountDialogOpen = true;
+    }
 
-        var name = await ShowDialogAsync("添加离线账户", "离线账户只在这台电脑上有效，名字可以随时改。",
-            "玩家名", "", "添加");
-        if (name is null) return;
-
-        name = name.Trim();
-        if (!OfflineAccountFactory.IsValidPlayerName(name))
-        {
-            ShowBanner("玩家名需要是 3-16 位的字母、数字或下划线。");
-            return;
-        }
-
+    [RelayCommand]
+    private void ConfirmOfflineAccount()
+    {
+        if (!IsOfflineInputValid) return;
+        var name = OfflineTrimmedName;
+        CancelOfflinePreview();
+        IsOfflineAccountDialogOpen = false;
         _launcher.Accounts.AddOffline(name);
         RefreshAccounts();
+    }
+
+    [RelayCommand]
+    private void CancelOfflineAccount()
+    {
+        CancelOfflinePreview();
+        IsOfflineAccountDialogOpen = false;
     }
 
     [RelayCommand]
@@ -1092,7 +1293,10 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         IsAccPopOpen = false;
 
-        var ok = await ShowDialogAsync("删除账户", $"确定要删除「{account.Name}」吗？", null, null, "删除");
+        var ok = await ShowDialogAsync(
+            "删除账户",
+            $"确定要删除「{account.Name}」（{account.Type}）吗？此操作不会删除本地存档和皮肤缓存。",
+            null, null, "删除", isDanger: true);
         if (ok is null) return;
 
         _launcher.Accounts.Remove(account.Source);
@@ -1626,6 +1830,19 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private string _packTargetFolder = "";
 
+    [ObservableProperty]
+    private bool _isPackTargetMenuOpen;
+
+    public string PackTargetFolderPath =>
+        PackTargetFolder.Length > 0 ? PackTargetFolder : ActiveFolderPath;
+
+    public string PackTargetFolderName =>
+        Folders.FirstOrDefault(f => string.Equals(f.Path, PackTargetFolderPath, StringComparison.OrdinalIgnoreCase))?.Name
+        ?? ActiveFolderName;
+
+    [RelayCommand]
+    private void TogglePackTargetMenu() => IsPackTargetMenuOpen = !IsPackTargetMenuOpen;
+
     /// <summary>导入是长活（要下整份原版 + 一堆 mod），跑起来就不许再点一次。</summary>
     [ObservableProperty]
     private bool _isPackImportBusy;
@@ -1635,6 +1852,18 @@ public partial class MainWindowViewModel : ViewModelBase
 
     [ObservableProperty]
     private double _packProgressValue;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPackSpeedText))]
+    private string _packSpeedText = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPackEtaText))]
+    private string _packEtaText = "";
+
+    public bool HasPackSpeedText => !string.IsNullOrEmpty(PackSpeedText);
+
+    public bool HasPackEtaText => !string.IsNullOrEmpty(PackEtaText);
 
     /// <summary>把整合包拖进窗口时那层遮罩。视图管拖放事件，这里只管它该不该露出来。</summary>
     [ObservableProperty]
@@ -1649,7 +1878,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private string _dropOverlaySubtext = "";
 
     public string PackProgressText => IsPackImportBusy
-        ? $"{PackStageText} {PackProgressValue:0}%"
+        ? $"{PackProgressValue:0}%"
         : "";
 
     partial void OnPackStageTextChanged(string value) => OnPropertyChanged(nameof(PackProgressText));
@@ -1665,30 +1894,89 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void BeginPackImport()
     {
+        if (IsPackImportBusy)
+        {
+            IsPackImportOpen = true;
+            return;
+        }
+
         PackSourcePath = "";
         PackInstanceName = "";
         PackTargetFolder = ActiveFolderPath;
+        MarkPackTargetSelected();
+        OnPropertyChanged(nameof(PackTargetFolderPath));
+        OnPropertyChanged(nameof(PackTargetFolderName));
+        IsPackTargetMenuOpen = false;
         PackStageText = "";
         PackProgressValue = 0;
+        PackSpeedText = "";
+        PackEtaText = "";
         IsPackImportOpen = true;
     }
 
     public string PackSourceName => Path.GetFileName(PackSourcePath);
 
+    public bool HasPackSource => PackSourcePath.Length > 0;
+
+    public string PackSourceFormatLabel
+    {
+        get
+        {
+            var ext = Path.GetExtension(PackSourcePath).TrimStart('.');
+            return ext.Length > 0 ? ext.ToUpperInvariant() : "";
+        }
+    }
+
+    public string PackSourceSizeText
+    {
+        get
+        {
+            if (PackSourcePath.Length == 0) return "";
+            try
+            {
+                var info = new FileInfo(PackSourcePath);
+                return info.Exists ? FormatFileSize(info.Length) : "";
+            }
+            catch
+            {
+                return "";
+            }
+        }
+    }
+
     /// <summary>拖拽区那一行大字：没选文件时是引导，选了就把文件名念回去，免得用户不确定到底挑了哪个。</summary>
-    public string PackDropTitle => PackSourceName.Length > 0 ? PackSourceName : "把整合包拖进来，或点这里浏览";
+    public string PackDropTitle => PackSourceName.Length > 0 ? PackSourceName : "拖入或选择整合包";
 
     public bool CanStartPackImport => PackSourcePath.Length > 0 && !IsPackImportBusy;
 
     partial void OnPackSourcePathChanged(string value)
     {
         OnPropertyChanged(nameof(PackSourceName));
+        OnPropertyChanged(nameof(HasPackSource));
+        OnPropertyChanged(nameof(PackSourceFormatLabel));
+        OnPropertyChanged(nameof(PackSourceSizeText));
         OnPropertyChanged(nameof(PackDropTitle));
+        OnPropertyChanged(nameof(CanStartPackImport));
+    }
+
+    [RelayCommand]
+    private void ClearPackSource()
+    {
+        if (IsPackImportBusy) return;
+        PackSourcePath = "";
+        PackInstanceName = "";
     }
 
     /// <summary>拖进窗口或点了「浏览」之后由视图调这里：文件名先填进实例名，用户想改就改。</summary>
     public void OfferPackFile(string path)
     {
+        if (IsPackImportBusy)
+        {
+            IsPackImportOpen = true;
+            ShowBanner("当前正在导入整合包，请等待完成后再试。");
+            return;
+        }
+
         if (!File.Exists(path))
         {
             ShowBanner("这个文件已经不在了。");
@@ -1706,19 +1994,33 @@ public partial class MainWindowViewModel : ViewModelBase
         PackSourcePath = path;
         PackInstanceName = Path.GetFileNameWithoutExtension(path);
         PackTargetFolder = ActiveFolderPath;
+        MarkPackTargetSelected();
+        OnPropertyChanged(nameof(PackTargetFolderPath));
+        OnPropertyChanged(nameof(PackTargetFolderName));
+        IsPackTargetMenuOpen = false;
         IsPackImportOpen = true;
     }
 
     [RelayCommand]
-    private void ClosePackImport() => IsPackImportOpen = false;
+    private void ClosePackImport()
+    {
+        IsPackTargetMenuOpen = false;
+        IsPackImportOpen = false;
+    }
 
     [RelayCommand]
     private void SelectPackTargetFolder(string path)
     {
         if (!string.IsNullOrEmpty(path)) PackTargetFolder = path;
+        IsPackTargetMenuOpen = false;
     }
 
-    partial void OnPackTargetFolderChanged(string value) => MarkPackTargetSelected();
+    partial void OnPackTargetFolderChanged(string value)
+    {
+        MarkPackTargetSelected();
+        OnPropertyChanged(nameof(PackTargetFolderPath));
+        OnPropertyChanged(nameof(PackTargetFolderName));
+    }
 
     /// <summary>对话框那排目录 chip 的选中态：和加载器下拉同一套做法，状态挂在每一项自己身上。</summary>
     private void MarkPackTargetSelected()
@@ -1743,9 +2045,12 @@ public partial class MainWindowViewModel : ViewModelBase
         var target = PackTargetFolder.Length > 0 ? PackTargetFolder : ActiveFolderPath;
         var name = PackInstanceName.Trim();
 
+        IsPackTargetMenuOpen = false;
         IsPackImportBusy = true;
         PackStageText = "准备导入";
         PackProgressValue = 0;
+        PackSpeedText = "";
+        PackEtaText = "";
         var task = BeginTask($"导入 {Path.GetFileName(source)}");
 
         // 同一份进度喂两个地方：任务列表那条行，和对话框里让人安心等着的那行字。
@@ -1754,14 +2059,19 @@ public partial class MainWindowViewModel : ViewModelBase
             Apply(task, p);
             PackStageText = p.Stage;
             PackProgressValue = Math.Clamp(p.Fraction * 100, 0, 100);
+            PackSpeedText = FormatSpeed(p.BytesPerSecond);
+            PackEtaText = FormatEta(p.EstimatedSecondsRemaining);
         }));
 
         try
         {
             var result = await _launcher.ImportModpackAsync(
                 source, target, name.Length == 0 ? null : name, progress, task.Cts!.Token);
+            OnPropertyChanged(nameof(SourceHint));
 
             FinishTask(task, "已完成");
+            PackSpeedText = "";
+            PackEtaText = "";
             IsPackImportBusy = false;
 
             if (result.NewGameFolder is { } extracted)
@@ -1787,8 +2097,14 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             // 不给导入留「继续」：重试会再开一个实例目录（同名会带上 (2)），已下好的文件倒是都跳过。
             EndTask(task, ex);
+            PackSpeedText = "";
+            PackEtaText = "";
             IsPackImportBusy = false;
-            if (task.Status is not ("已暂停" or "已取消")) ShowBanner($"导入失败：{ex.Message}");
+            if (task.Status is not ("已暂停" or "已取消"))
+            {
+                AppendInstallLog($"导入整合包 {Path.GetFileName(source)}", ex);
+                ShowBanner($"导入失败：{ex.Message}");
+            }
         }
     }
 
@@ -2154,25 +2470,47 @@ public partial class MainWindowViewModel : ViewModelBase
     private string _editingModCountText = "0 模组";
 
     [ObservableProperty]
-    private string _editingResourcePackCountText = "0 资源包";
+    private string _editingResourcePackCountText = "0 个资源包";
 
     [ObservableProperty]
-    private string _editingWorldCountText = "0 世界";
+    private string _editingWorldCountText = "0 个世界";
 
     [ObservableProperty]
     private string _modSearch = "";
 
     partial void OnModSearchChanged(string value) => ApplyModFilter();
 
+    [ObservableProperty]
+    private string _resourcePackSearch = "";
+
+    partial void OnResourcePackSearchChanged(string value) => ApplyResourcePackFilter();
+
+    [ObservableProperty]
+    private string _worldSearch = "";
+
+    partial void OnWorldSearchChanged(string value) => ApplyWorldFilter();
+
+    [ObservableProperty]
+    private string _modStatusFilter = "全部";
+
+    partial void OnModStatusFilterChanged(string value) => ApplyModFilter();
+
+    [RelayCommand]
+    private void SetModStatusFilter(string filter) => ModStatusFilter = filter;
+
     public BatchObservableCollection<ModItemModel> EditingMods { get; } = new();
     public BatchObservableCollection<ModItemModel> FilteredEditingMods { get; } = new();
     public ObservableCollection<ResourcePackItemModel> EditingResourcePacks { get; } = new();
+    public BatchObservableCollection<ResourcePackItemModel> FilteredEditingResourcePacks { get; } = new();
     public ObservableCollection<WorldItemModel> EditingWorlds { get; } = new();
+    public BatchObservableCollection<WorldItemModel> FilteredEditingWorlds { get; } = new();
 
     public bool HasEditingMods => EditingMods.Count > 0;
     public bool HasFilteredEditingMods => FilteredEditingMods.Count > 0;
     public bool HasEditingResourcePacks => EditingResourcePacks.Count > 0;
+    public bool HasFilteredEditingResourcePacks => FilteredEditingResourcePacks.Count > 0;
     public bool HasEditingWorlds => EditingWorlds.Count > 0;
+    public bool HasFilteredEditingWorlds => FilteredEditingWorlds.Count > 0;
 
     private ModItemModel? _lastSelectedMod;
 
@@ -2375,21 +2713,90 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>预设格子里那张缩略图的边长。</summary>
     private const int IconPresetThumbSize = 128;
 
-    private void EnsureIconPresets()
-    {
-        if (IconPresets.Count > 0) return;
+    private readonly object _iconPresetsGate = new();
+    private Task<List<BlockIconModel>>? _iconPresetsWarmTask;
+    private List<BlockIconModel>? _builtIconPresets;
 
+    private List<BlockIconModel> BuildIconPresetsList()
+    {
+        var list = new List<BlockIconModel>(LoaderPresetSources.Length + BlockIconKeys.Length);
         foreach (var (name, label) in LoaderPresetSources)
         {
             if (BuiltinIcons.Load(name) is not { } logo) continue;
-            IconPresets.Add(new BlockIconModel(LoaderPresetPrefix + name, $"{label} 标志", logo));
+            list.Add(new BlockIconModel(LoaderPresetPrefix + name, $"{label} 标志", logo));
         }
 
         foreach (var key in BlockIconKeys)
         {
             if (BlockAssets.Load(key, IconPresetThumbSize) is not { } thumb) continue;
-            IconPresets.Add(new BlockIconModel(key, BlockDisplayName(key), thumb));
+            list.Add(new BlockIconModel(key, BlockDisplayName(key), thumb));
         }
+
+        return list;
+    }
+
+    /// <summary>在进入实例管理页时后台预解码 21 张图标缩略图，避免点击图标按钮时主线程卡顿。</summary>
+    private void PrewarmIconPresets()
+    {
+        if (IconPresets.Count > 0) return;
+
+        Task<List<BlockIconModel>> task;
+        lock (_iconPresetsGate)
+        {
+            if (_builtIconPresets is { Count: > 0 })
+            {
+                PopulateIconPresets(_builtIconPresets);
+                return;
+            }
+            if (_iconPresetsWarmTask is { IsCompleted: false }) return;
+            _iconPresetsWarmTask = task = Task.Run(BuildIconPresetsList);
+        }
+
+        _ = task.ContinueWith(t =>
+        {
+            if (!t.IsCompletedSuccessfully) return;
+            lock (_iconPresetsGate)
+            {
+                _builtIconPresets = t.Result;
+            }
+            AppDispatcher.Current.Post(() =>
+            {
+                PopulateIconPresets(t.Result);
+                SyncIconPresetSelection();
+            });
+        }, TaskScheduler.Default);
+    }
+
+    private void PopulateIconPresets(IReadOnlyList<BlockIconModel> items)
+    {
+        if (IconPresets.Count > 0) return;
+        foreach (var item in items) IconPresets.Add(item);
+    }
+
+    private void EnsureIconPresets()
+    {
+        if (IconPresets.Count > 0) return;
+
+        List<BlockIconModel>? ready;
+        Task<List<BlockIconModel>>? running;
+        lock (_iconPresetsGate)
+        {
+            ready = _builtIconPresets;
+            running = _iconPresetsWarmTask;
+        }
+
+        if (ready is not null)
+        {
+            PopulateIconPresets(ready);
+            return;
+        }
+
+        var built = running is not null ? running.GetAwaiter().GetResult() : BuildIconPresetsList();
+        lock (_iconPresetsGate)
+        {
+            _builtIconPresets = built;
+        }
+        PopulateIconPresets(built);
     }
 
     /// <summary>
@@ -2437,6 +2844,33 @@ public partial class MainWindowViewModel : ViewModelBase
         _iconCache.Remove(_launcher.Instances.IconPathFor(model.Source));
         model.IconBitmap = IconFor(model.Source);
         if (CurrentInstance is { } current && !ReferenceEquals(current, model)) current.IconBitmap = IconFor(current.Source);
+
+        IsIconPickerOpen = false;
+        InstanceIconHint = IconHintIdle;
+        OnPropertyChanged(nameof(HasCustomIcon));
+        SyncIconPresetSelection();
+    }
+
+    /// <summary>把用户选择的自定义图片保存为实例目录下的 <c>icon.png</c>（与 HMCL 等启动器通用）。</summary>
+    [RelayCommand]
+    private void SetInstanceCustomIconPng(byte[]? pngBytes)
+    {
+        if (EditingInstance is not { } model || pngBytes is not { Length: > 0 }) return;
+
+        var iconPath = _launcher.Instances.IconPathFor(model.Source);
+        if (!_launcher.Instances.SetCustomIconBytes(model.Source, pngBytes))
+        {
+            InstanceIconHint = "写不进实例 icon.png，检查一下磁盘权限。";
+            ShowBanner("保存自定义图标失败，请检查磁盘权限。");
+            return;
+        }
+
+        _iconCache.Remove(iconPath);
+        model.IconBitmap = IconFor(model.Source);
+        if (CurrentInstance is { } current && !ReferenceEquals(current, model))
+        {
+            current.IconBitmap = IconFor(current.Source);
+        }
 
         IsIconPickerOpen = false;
         InstanceIconHint = IconHintIdle;
@@ -2643,6 +3077,8 @@ public partial class MainWindowViewModel : ViewModelBase
     partial void OnEditingInstanceChanged(InstanceModel? value)
     {
         OnPropertyChanged(nameof(IsEditingCurrentInstance));
+        OnPropertyChanged(nameof(ConfigInstPinned));
+        OnPropertyChanged(nameof(EditingPinActionText));
         OnPropertyChanged(nameof(EditingGameDirectory));
         OnPropertyChanged(nameof(EditingSavesDirectory));
         OnPropertyChanged(nameof(EditingModsDirectory));
@@ -2662,6 +3098,41 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         RestoreInstanceNameIfCleared();
         CurrentPage = "instances";
+    }
+
+    public bool ConfigInstPinned
+    {
+        get => EditingInstance?.IsPinned == true;
+        set
+        {
+            if (EditingInstance is not { } instance || instance.IsPinned == value) return;
+            SetInstancePinned(instance, value);
+        }
+    }
+
+    public string EditingPinActionText => ConfigInstPinned ? "取消置顶" : "置顶";
+
+    [RelayCommand]
+    private void TogglePinInstance(InstanceModel instance) =>
+        SetInstancePinned(instance, !instance.IsPinned);
+
+    [RelayCommand]
+    private void TogglePinEditingInstance()
+    {
+        if (EditingInstance is not { } instance) return;
+        SetInstancePinned(instance, !instance.IsPinned);
+    }
+
+    private void SetInstancePinned(InstanceModel instance, bool pinned)
+    {
+        if (!_launcher.Instances.SetPinned(instance.Id, pinned)) return;
+        instance.Refresh();
+        ApplyInstanceFilter();
+        if (ReferenceEquals(EditingInstance, instance))
+        {
+            OnPropertyChanged(nameof(ConfigInstPinned));
+            OnPropertyChanged(nameof(EditingPinActionText));
+        }
     }
 
     /// <summary>设为当前实例。</summary>
@@ -2731,6 +3202,10 @@ public partial class MainWindowViewModel : ViewModelBase
         InstanceIconHint = IconHintIdle;
         ConfigTab = "概览";
         ModSearch = "";
+        ModStatusFilter = "全部";
+        ResourcePackSearch = "";
+        WorldSearch = "";
+        PrewarmIconPresets();
         RefreshInstanceManageData();
         _ = RefreshInstanceStatsAsync();
 
@@ -2899,6 +3374,32 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void OpenWorldFolder(WorldItemModel item) => OpenFolder(item.FolderPath);
 
+    [RelayCommand]
+    private void OpenResourcePackLocation(ResourcePackItemModel item)
+    {
+        var path = item.FilePath;
+        if (string.IsNullOrWhiteSpace(path)) return;
+        try
+        {
+            if (item.IsDirectory)
+            {
+                OpenFolder(path);
+                return;
+            }
+            if (OperatingSystem.IsWindows() && File.Exists(path))
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+                return;
+            }
+            var dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrWhiteSpace(dir)) OpenFolder(dir);
+        }
+        catch (Exception ex)
+        {
+            ShowBanner($"无法打开文件位置：{ex.Message}");
+        }
+    }
+
     [ObservableProperty]
     private bool _isModDetailOpen;
 
@@ -2969,6 +3470,15 @@ public partial class MainWindowViewModel : ViewModelBase
                 ? $"{EditingMods.Count} 模组"
                 : $"已启用 {enabledCount} / 共 {EditingMods.Count} 模组";
             OnPropertyChanged(nameof(EditingModCountText));
+            if (ModStatusFilter != "全部")
+            {
+                if (item.IsSelected)
+                {
+                    item.IsSelected = false;
+                    NotifyModSelectionChanged();
+                }
+                ApplyModFilter();
+            }
             EditingInstance?.Refresh();
         }
         catch (Exception ex)
@@ -3015,9 +3525,10 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             RecycleBin.Delete(item.FilePath);
             EditingResourcePacks.Remove(item);
-            EditingResourcePackCountText = $"{EditingResourcePacks.Count} 资源包";
+            EditingResourcePackCountText = $"{EditingResourcePacks.Count} 个资源包";
             OnPropertyChanged(nameof(EditingResourcePackCountText));
             OnPropertyChanged(nameof(HasEditingResourcePacks));
+            ApplyResourcePackFilter();
         }
         catch (Exception ex)
         {
@@ -3035,27 +3546,15 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             RecycleBin.Delete(item.FolderPath);
             EditingWorlds.Remove(item);
-            EditingWorldCountText = $"{EditingWorlds.Count} 世界";
+            EditingWorldCountText = $"{EditingWorlds.Count} 个世界";
             OnPropertyChanged(nameof(EditingWorldCountText));
             OnPropertyChanged(nameof(HasEditingWorlds));
+            ApplyWorldFilter();
         }
         catch (Exception ex)
         {
             ShowBanner($"删除世界失败：{ex.Message}");
         }
-    }
-
-    /// <summary>几十个模组逐个点是折磨：一把全开 / 全关，走的是和单个开关同一条改名路。</summary>
-    [RelayCommand]
-    private void EnableAllMods()
-    {
-        foreach (var mod in EditingMods.Where(m => !m.IsEnabled).ToList()) ToggleMod(mod);
-    }
-
-    [RelayCommand]
-    private void DisableAllMods()
-    {
-        foreach (var mod in EditingMods.Where(m => m.IsEnabled).ToList()) ToggleMod(mod);
     }
 
     private void RefreshEditingMods()
@@ -3243,9 +3742,15 @@ public partial class MainWindowViewModel : ViewModelBase
     private void ApplyModFilter()
     {
         var q = ModSearch.Trim();
-        var matches = string.IsNullOrEmpty(q)
-            ? (IEnumerable<ModItemModel>)EditingMods
-            : EditingMods.Where(m =>
+        IEnumerable<ModItemModel> matches = EditingMods;
+
+        if (ModStatusFilter == "已启用")
+            matches = matches.Where(m => m.IsEnabled);
+        else if (ModStatusFilter == "已禁用")
+            matches = matches.Where(m => !m.IsEnabled);
+
+        if (!string.IsNullOrEmpty(q))
+            matches = matches.Where(m =>
                 m.DisplayName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
                 m.FileName.Contains(q, StringComparison.OrdinalIgnoreCase));
 
@@ -3259,7 +3764,10 @@ public partial class MainWindowViewModel : ViewModelBase
         EditingResourcePacks.Clear();
         if (EditingInstance is null)
         {
+            FilteredEditingResourcePacks.Clear();
+            EditingResourcePackCountText = "0 个资源包";
             OnPropertyChanged(nameof(HasEditingResourcePacks));
+            OnPropertyChanged(nameof(HasFilteredEditingResourcePacks));
             return;
         }
 
@@ -3276,7 +3784,7 @@ public partial class MainWindowViewModel : ViewModelBase
                         FilePath = sub,
                         Name = di.Name,
                         IsDirectory = true,
-                        SizeText = "文件夹",
+                        SizeText = "",
                         ModifiedTimeText = di.LastWriteTime.ToString("yyyy-MM-dd HH:mm")
                     });
                 }
@@ -3297,10 +3805,25 @@ public partial class MainWindowViewModel : ViewModelBase
             catch { }
         }
 
-        EditingResourcePackCountText = $"{EditingResourcePacks.Count} 资源包";
+        EditingResourcePackCountText = $"{EditingResourcePacks.Count} 个资源包";
         OnPropertyChanged(nameof(EditingResourcePackCountText));
         OnPropertyChanged(nameof(HasEditingResourcePacks));
+        ApplyResourcePackFilter();
         QueueResourcePackIconsLoad(EditingResourcePacks.ToList());
+    }
+
+    private void ApplyResourcePackFilter()
+    {
+        var q = ResourcePackSearch.Trim();
+        var matches = string.IsNullOrEmpty(q)
+            ? EditingResourcePacks
+            : EditingResourcePacks.Where(p =>
+                p.DisplayName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                p.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                p.Description.Contains(q, StringComparison.OrdinalIgnoreCase));
+
+        FilteredEditingResourcePacks.ReplaceAll(matches);
+        OnPropertyChanged(nameof(HasFilteredEditingResourcePacks));
     }
 
     private void RefreshEditingWorlds()
@@ -3308,7 +3831,10 @@ public partial class MainWindowViewModel : ViewModelBase
         EditingWorlds.Clear();
         if (EditingInstance is null)
         {
+            FilteredEditingWorlds.Clear();
+            EditingWorldCountText = "0 个世界";
             OnPropertyChanged(nameof(HasEditingWorlds));
+            OnPropertyChanged(nameof(HasFilteredEditingWorlds));
             return;
         }
 
@@ -3323,19 +3849,36 @@ public partial class MainWindowViewModel : ViewModelBase
                     EditingWorlds.Add(new WorldItemModel
                     {
                         FolderPath = sub,
-                        Name = di.Name,
+                        FolderName = di.Name,
+                        Name = ModMetaReader.StripFormattingCodes(di.Name).Trim() is { Length: > 0 } clean ? clean : di.Name,
                         LastPlayedText = di.LastWriteTime.ToString("yyyy-MM-dd HH:mm"),
-                        SizeText = "世界存档"
+                        SizeText = ""
                     });
                 }
             }
             catch { }
         }
 
-        EditingWorldCountText = $"{EditingWorlds.Count} 世界";
+        EditingWorldCountText = $"{EditingWorlds.Count} 个世界";
         OnPropertyChanged(nameof(EditingWorldCountText));
         OnPropertyChanged(nameof(HasEditingWorlds));
+        ApplyWorldFilter();
         QueueWorldIconsLoad(EditingWorlds.ToList());
+    }
+
+    private void ApplyWorldFilter()
+    {
+        var q = WorldSearch.Trim();
+        var matches = string.IsNullOrEmpty(q)
+            ? EditingWorlds
+            : EditingWorlds.Where(w =>
+                w.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                w.FolderName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                w.GameModeText.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                w.VersionText.Contains(q, StringComparison.OrdinalIgnoreCase));
+
+        FilteredEditingWorlds.ReplaceAll(matches);
+        OnPropertyChanged(nameof(HasFilteredEditingWorlds));
     }
 
     private void QueueResourcePackIconsLoad(IReadOnlyList<ResourcePackItemModel> items)
@@ -3351,21 +3894,34 @@ public partial class MainWindowViewModel : ViewModelBase
 
         _ = Task.Run(() =>
         {
-            var updates = new List<(ResourcePackItemModel Item, PixelBuffer Bitmap)>();
+            var updates = new List<(ResourcePackItemModel Item, string? Description, string? DirSize, PixelBuffer? Bitmap)>();
             foreach (var item in items)
             {
                 if (ct.IsCancellationRequested) return;
-                var bmp = LoadCachedItemIcon(
-                    item.FilePath,
-                    item.IsDirectory,
-                    () => ModMetaReader.ReadResourcePackIconBytes(item.FilePath));
-                if (bmp is not null) updates.Add((item, bmp));
+                var (desc, iconBytes) = ModMetaReader.ReadResourcePackInfo(item.FilePath);
+                var bmp = DecodeOrCacheItemIcon(item.FilePath, item.IsDirectory, iconBytes);
+                var dirSize = item.IsDirectory ? FormatFileSize(ModMetaReader.GetDirectorySize(item.FilePath)) : null;
+                if (desc is not null || bmp is not null || dirSize is not null)
+                {
+                    updates.Add((item, desc, dirSize, bmp));
+                }
             }
             if (updates.Count == 0 || ct.IsCancellationRequested) return;
             AppDispatcher.Current.Post(() =>
             {
                 if (ct.IsCancellationRequested) return;
-                foreach (var (item, bmp) in updates) item.IconBitmap = bmp;
+                var textChanged = false;
+                foreach (var (item, desc, dirSize, bmp) in updates)
+                {
+                    if (desc is not null)
+                    {
+                        item.Description = desc;
+                        textChanged = true;
+                    }
+                    if (dirSize is not null) item.SizeText = dirSize;
+                    if (bmp is not null) item.IconBitmap = bmp;
+                }
+                if (textChanged && !string.IsNullOrWhiteSpace(ResourcePackSearch)) ApplyResourcePackFilter();
             });
         }, ct);
     }
@@ -3383,26 +3939,53 @@ public partial class MainWindowViewModel : ViewModelBase
 
         _ = Task.Run(() =>
         {
-            var updates = new List<(WorldItemModel Item, PixelBuffer Bitmap)>();
+            var updates = new List<(WorldItemModel Item, WorldMeta? Meta, string? SizeText, PixelBuffer? Bitmap)>();
             foreach (var item in items)
             {
                 if (ct.IsCancellationRequested) return;
-                var bmp = LoadCachedItemIcon(
-                    item.FolderPath,
-                    isDir: true,
-                    () => ModMetaReader.ReadWorldIconBytes(item.FolderPath));
-                if (bmp is not null) updates.Add((item, bmp));
+                var (meta, iconBytes) = ModMetaReader.ReadWorldInfo(item.FolderPath);
+                var bmp = DecodeOrCacheItemIcon(item.FolderPath, isDir: true, iconBytes);
+                var sizeText = FormatFileSize(ModMetaReader.GetDirectorySize(item.FolderPath));
+                updates.Add((item, meta, sizeText, bmp));
             }
             if (updates.Count == 0 || ct.IsCancellationRequested) return;
             AppDispatcher.Current.Post(() =>
             {
                 if (ct.IsCancellationRequested) return;
-                foreach (var (item, bmp) in updates) item.IconBitmap = bmp;
+                var textChanged = false;
+                foreach (var (item, meta, sizeText, bmp) in updates)
+                {
+                    if (meta is not null)
+                    {
+                        if (!string.IsNullOrWhiteSpace(meta.DisplayName))
+                        {
+                            item.Name = meta.DisplayName;
+                            textChanged = true;
+                        }
+                        if (!string.IsNullOrWhiteSpace(meta.GameModeLabel))
+                        {
+                            item.GameModeText = meta.GameModeLabel;
+                            textChanged = true;
+                        }
+                        if (!string.IsNullOrWhiteSpace(meta.VersionName))
+                        {
+                            item.VersionText = meta.VersionName;
+                            textChanged = true;
+                        }
+                        if (meta.LastPlayed is { } lp)
+                        {
+                            item.LastPlayedText = lp.ToString("yyyy-MM-dd HH:mm");
+                        }
+                    }
+                    if (!string.IsNullOrEmpty(sizeText)) item.SizeText = sizeText;
+                    if (bmp is not null) item.IconBitmap = bmp;
+                }
+                if (textChanged && !string.IsNullOrWhiteSpace(WorldSearch)) ApplyWorldFilter();
             });
         }, ct);
     }
 
-    private PixelBuffer? LoadCachedItemIcon(string path, bool isDir, Func<byte[]?> readBytes)
+    private PixelBuffer? DecodeOrCacheItemIcon(string path, bool isDir, byte[]? rawBytes)
     {
         string stamp;
         try
@@ -3425,10 +4008,9 @@ public partial class MainWindowViewModel : ViewModelBase
         PixelBuffer? bitmap = null;
         try
         {
-            var bytes = readBytes();
-            if (bytes is { Length: > 0 })
+            if (rawBytes is { Length: > 0 })
             {
-                var decoded = PngCodec.Decode(bytes).ToPixelBuffer();
+                var decoded = PngCodec.Decode(rawBytes).ToPixelBuffer();
                 bitmap = PixelBuffer.Downsample(decoded, 128);
             }
         }
@@ -3482,7 +4064,7 @@ public partial class MainWindowViewModel : ViewModelBase
         IsInstJavaChooserOpen = false;
     }
 
-    private void RefreshInstJavaOptions()
+    private void RefreshInstJavaOptions(bool refresh = false)
     {
         InstJavaOptions.Clear();
 
@@ -3493,7 +4075,7 @@ public partial class MainWindowViewModel : ViewModelBase
             IsSelected = string.IsNullOrEmpty(ConfigInstJavaPath)
         });
 
-        foreach (var runtime in JavaRuntimeLocator.FindAll())
+        foreach (var runtime in JavaRuntimeLocator.FindAll(refresh))
         {
             InstJavaOptions.Add(new JavaOptionModel
             {
@@ -3565,7 +4147,11 @@ public partial class MainWindowViewModel : ViewModelBase
         catch (Exception ex)
         {
             EndTask(task, ex);
-            if (task.Status is not ("已暂停" or "已取消")) ShowBanner($"导出失败：{ex.Message}");
+            if (task.Status is not ("已暂停" or "已取消"))
+            {
+                AppendInstallLog($"导出整合包 {instance.Name}", ex);
+                ShowBanner($"导出失败：{ex.Message}");
+            }
         }
     }
 
@@ -3683,10 +4269,10 @@ public partial class MainWindowViewModel : ViewModelBase
              m.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
              m.MetaText.Contains(query, StringComparison.OrdinalIgnoreCase)));
 
-        // 默认按最近游玩排：没启动过的当成"最久远"沉到底，而不是插在最前面。
+        // 置顶实例始终排在最前，组内按当前排序规则（默认最近游玩，没启动过的沉底）。
         var sorted = InstanceSort == "名称"
-            ? hits.OrderBy(m => m.Name, StringComparer.CurrentCulture)
-            : hits.OrderByDescending(m => m.Source.LastPlayed ?? DateTime.MinValue);
+            ? hits.OrderByDescending(m => m.IsPinned).ThenBy(m => m.Name, StringComparer.CurrentCulture)
+            : hits.OrderByDescending(m => m.IsPinned).ThenByDescending(m => m.Source.LastPlayed ?? DateTime.MinValue);
 
         VisibleInstances.Clear();
         foreach (var model in sorted) VisibleInstances.Add(model);
@@ -3908,6 +4494,9 @@ public partial class MainWindowViewModel : ViewModelBase
     private bool _isLaunching;
 
     [ObservableProperty]
+    private bool _isWaitingForWindow;
+
+    [ObservableProperty]
     private bool _isGameRunning;
 
     [ObservableProperty]
@@ -3941,7 +4530,9 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task LaunchGameAsync()
+    private Task LaunchGameAsync() => LaunchGameCoreAsync(allowAutoJavaDownload: true);
+
+    private async Task LaunchGameCoreAsync(bool allowAutoJavaDownload)
     {
         if (IsLaunching || IsGameRunning) return;
 
@@ -3960,6 +4551,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         IsLaunching = true;
+        IsWaitingForWindow = false;
         CurrentPage = "home";
         LaunchProgress = 0;
         LaunchPctText = "0%";
@@ -3968,6 +4560,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         var task = BeginTask($"启动 {instance.Name}");
         var hidden = false;
+        MissingJavaException? missingJava = null;
 
         try
         {
@@ -3975,6 +4568,39 @@ public partial class MainWindowViewModel : ViewModelBase
             _launcher.PrimaryScreen = PrimaryScreenProvider?.Invoke();
 
             var session = await _launcher.LaunchAsync(instance.Source, account.Source, TrackLaunch(task));
+
+            IsWaitingForWindow = true;
+            LaunchStepText = "等待游戏窗口出现…";
+            LaunchProgress = 100;
+            LaunchPctText = "";
+            LaunchBtnText = "等待窗口";
+            task.Status = "等待游戏窗口出现";
+            task.Progress = 100;
+            task.PercentText = "";
+
+            var windowAppeared = await session.WaitForWindowAsync(TimeSpan.FromMinutes(5));
+            IsWaitingForWindow = false;
+
+            if (!windowAppeared && session.HasExited)
+            {
+                IsLaunching = false;
+                IsGameRunning = false;
+
+                var crashedCode = await session.WaitForExitAsync();
+                var diagnosis = session.Diagnose();
+                if (crashedCode != 0)
+                {
+                    FailTask(task, new LaunchException(diagnosis ?? $"游戏异常退出（{crashedCode}）"));
+                    ShowBanner(diagnosis is null
+                        ? $"游戏异常退出（{crashedCode}）"
+                        : $"游戏异常退出（{crashedCode}）：{diagnosis}");
+                }
+                else
+                {
+                    FinishTask(task, "已退出");
+                }
+                return;
+            }
 
             FinishTask(task, "已启动");
             IsLaunching = false;
@@ -3987,10 +4613,16 @@ public partial class MainWindowViewModel : ViewModelBase
             }
 
             var exitCode = await session.WaitForExitAsync();
-            if (exitCode != 0 && session.Diagnose() is { } diagnosis)
+            if (exitCode != 0 && session.Diagnose() is { } exitDiagnosis)
             {
-                ShowBanner($"游戏异常退出（{exitCode}）：{diagnosis}");
+                ShowBanner($"游戏异常退出（{exitCode}）：{exitDiagnosis}");
             }
+        }
+        catch (MissingJavaException missing) when (allowAutoJavaDownload)
+        {
+            missingJava = missing;
+            Downloads.Remove(task);
+            RefreshHasDownloads();
         }
         catch (Exception ex)
         {
@@ -3999,11 +4631,45 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         finally
         {
+            IsWaitingForWindow = false;
             IsLaunching = false;
             IsGameRunning = _launcher.IsGameRunning;
             LaunchBtnText = IsGameRunning ? "游戏运行中" : "启动游戏";
             if (hidden) ShowWindowRequested?.Invoke();
             RefreshInstances();
+        }
+
+        if (missingJava is not null)
+        {
+            var answer = await ShowDialogAsync(
+                "缺少 Java 运行时",
+                $"启动「{instance.Name}」需要 Java {missingJava.RequiredJavaMajor} 或更新版本。\n是否自动下载官方 Java {missingJava.RequiredJavaMajor} 并继续启动？",
+                null, null, "下载并启动", "取消");
+            if (answer is null) return;
+
+            IsLaunching = true;
+            IsWaitingForWindow = false;
+            LaunchProgress = 0;
+            LaunchPctText = "0%";
+            LaunchStepText = $"下载 Java {missingJava.RequiredJavaMajor}";
+            LaunchBtnText = "下载中";
+
+            bool downloaded;
+            try
+            {
+                downloaded = await DownloadJavaCoreAsync(
+                    missingJava.RequiredJavaMajor, missingJava.Component, showBannerOnSuccess: false, mirrorToLaunch: true);
+            }
+            finally
+            {
+                IsLaunching = false;
+                LaunchBtnText = _launcher.IsGameRunning ? "游戏运行中" : "启动游戏";
+            }
+
+            if (downloaded)
+            {
+                await LaunchGameCoreAsync(allowAutoJavaDownload: false);
+            }
         }
     }
 
@@ -4055,9 +4721,13 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool IsGameTab => CurrentResCategory == "game";
 
-    public bool IsResTab => CurrentResCategory is "mod" or "pack" or "rp" or "shader";
+    public bool IsResTab => CurrentResCategory is "mod" or "pack" or "rp" or "shader" or "datapack";
 
     public bool IsModTab => CurrentResCategory == "mod";
+
+    public bool IsDatapackTab => CurrentResCategory == "datapack";
+
+    public bool IsRowResTab => CurrentResCategory is "mod" or "datapack";
 
     public bool IsPackTab => CurrentResCategory == "pack";
 
@@ -4175,10 +4845,13 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         OnPropertyChanged(nameof(HasGameVersions));
+        OnPropertyChanged(nameof(HasGameLoadError));
         OnPropertyChanged(nameof(IsGameEmpty));
         OnPropertyChanged(nameof(IsGameListVisible));
         OnPropertyChanged(nameof(IsGameEmptyVisible));
     }
+
+    public bool HasGameLoadError => !IsGameLoading && _gameLoadError is not null;
 
     /// <summary>1.21.11 &gt; 1.21.2 &gt; 1.9 — plain string ordering puts 1.9 above 1.21.</summary>
     private static int CompareVersionIds(string? left, string? right)
@@ -4236,8 +4909,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private static readonly LoaderDescriptor[] LoaderDescriptors =
     {
-        new("forge", "Forge", "Forge", new[] { "neoforge", "optifine", "fabric", "fabricapi", "quilt", "qsl" } is var _
-            ? new[] { "neoforge", "fabric", "fabricapi", "quilt", "qsl" } : Array.Empty<string>()),
+        new("forge", "Forge", "Forge", new[] { "neoforge", "fabric", "fabricapi", "quilt", "qsl" }),
         new("neoforge", "NeoForge", "NeoForge", new[] { "forge", "optifine", "fabric", "fabricapi", "quilt", "qsl" }),
         new("optifine", "OptiFine", "OptiFine", new[] { "neoforge", "fabric", "fabricapi", "quilt", "qsl" }),
         new("fabric", "Fabric", "Fabric", new[] { "forge", "neoforge", "optifine", "quilt", "qsl" }),
@@ -4276,6 +4948,10 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private string? _installIconPreset;
 
+    private byte[]? _installCustomIconPng;
+
+    public bool HasInstallCustomIcon => _installCustomIconPng is { Length: > 0 };
+
     [ObservableProperty]
     private bool _isInstallIconPickerOpen;
 
@@ -4292,7 +4968,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     /// <summary>目录都拿到了、却一个加载器都列不出来 —— 这才是「这个版本没有加载器」。目录还没到的不算。</summary>
     public bool HasNoAvailableLoaders =>
-        !IsInstallCatalogLoading && _loadingLoaderKinds.Count == 0 && InstallLoaders.Count <= 1;
+        !IsInstallCatalogLoading && _loadingLoaderKinds.Count == 0 && _failedLoaderKinds.Count == 0 && InstallLoaders.Count <= 1;
 
     /// <summary>
     /// 一个加载器都列不出来，是因为目录压根没拿到（没网、超时），不是这个版本不支持 ——
@@ -4301,14 +4977,36 @@ public partial class MainWindowViewModel : ViewModelBase
     public bool HasInstallCatalogFailure =>
         _loadingLoaderKinds.Count == 0 && _failedLoaderKinds.Count > 0 && InstallLoaders.Count <= 1;
 
+    /// <summary>部分加载器拿到、部分加载器失败时给出一行轻提示与重试按钮，不吞错。</summary>
+    public bool HasPartialCatalogFailure =>
+        _loadingLoaderKinds.Count == 0 && _failedLoaderKinds.Count > 0 && InstallLoaders.Count > 1;
+
+    public string PartialCatalogFailureText
+    {
+        get
+        {
+            if (_failedLoaderKinds.Count == 0) return "";
+            var labels = LoaderDescriptors
+                .Where(d => _failedLoaderKinds.Contains(d.Kind) && PrimaryTileKindSet.Contains(d.Kind))
+                .Select(d => d.Label)
+                .ToArray();
+            return labels.Length > 0
+                ? $"未获取到 {string.Join(" / ", labels)}"
+                : "部分伴生组件列表未获取到";
+        }
+    }
+
     public bool HasInstallVersionRows => InstallVersionRows.Count > 0;
 
-    public bool CanConfirmInstall => true;
+    /// <summary>只要没有正在加载中的「已选中」加载器，就能立刻安装（不等待无关的慢端点）。</summary>
+    public bool CanConfirmInstall => _pendingSelectKinds.Count == 0;
 
     partial void OnIsInstallCatalogLoadingChanged(bool value)
     {
         OnPropertyChanged(nameof(HasNoAvailableLoaders));
         OnPropertyChanged(nameof(HasInstallCatalogFailure));
+        OnPropertyChanged(nameof(HasPartialCatalogFailure));
+        OnPropertyChanged(nameof(PartialCatalogFailureText));
         OnPropertyChanged(nameof(CanConfirmInstall));
     }
 
@@ -4316,7 +5014,11 @@ public partial class MainWindowViewModel : ViewModelBase
     private void RefreshInstallCatalogFlags()
     {
         IsInstallCatalogLoading = _loadingLoaderKinds.Count > 0;
+        OnPropertyChanged(nameof(HasNoAvailableLoaders));
         OnPropertyChanged(nameof(HasInstallCatalogFailure));
+        OnPropertyChanged(nameof(HasPartialCatalogFailure));
+        OnPropertyChanged(nameof(PartialCatalogFailureText));
+        OnPropertyChanged(nameof(CanConfirmInstall));
     }
 
     private GameVersionModel? _installTarget;
@@ -4326,6 +5028,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly HashSet<string> _loadingLoaderKinds = new(StringComparer.Ordinal);
     private readonly HashSet<string> _failedLoaderKinds = new(StringComparer.Ordinal);
     private readonly HashSet<string> _pendingSelectKinds = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _declinedApiKinds = new(StringComparer.Ordinal);
     private readonly Dictionary<string, LoaderBuildEntry> _selectedLoaderBuilds = new(StringComparer.Ordinal);
     private bool _suppressInlineVersionChange;
     private string _installNameBeforeEdit = "";
@@ -4366,11 +5069,14 @@ public partial class MainWindowViewModel : ViewModelBase
         InstallName = version.Id;
         _installNameBeforeEdit = version.Id;
         InstallIconPreset = null;
+        _installCustomIconPng = null;
+        OnPropertyChanged(nameof(HasInstallCustomIcon));
         _selectedLoaderBuilds.Clear();
         _availableLoaderBuilds.Clear();
         _loadingLoaderKinds.Clear();
         _failedLoaderKinds.Clear();
         _pendingSelectKinds.Clear();
+        _declinedApiKinds.Clear();
         InstallVersionRows.Clear();
         IsGameSortPopOpen = false;
         IsInstallIconPickerOpen = false;
@@ -4412,6 +5118,8 @@ public partial class MainWindowViewModel : ViewModelBase
             }
 
             _loadingLoaderKinds.Add(desc.Kind);
+            // 预留该加载器的固定槽位（半透加载态），避免稍后返回时突然插入导致右侧磁贴集体右移。
+            if (PrimaryTileKindSet.Contains(desc.Kind)) InsertLoaderTile(desc.Kind, isLoading: true);
         }
 
         RefreshInstallCatalogFlags();
@@ -4432,26 +5140,94 @@ public partial class MainWindowViewModel : ViewModelBase
 
         try
         {
-            var source = await _launcher.ResolveSourceAsync(sheetToken);
+            var source = await ResolveSourceWithHintAsync(sheetToken);
             if (sheetToken.IsCancellationRequested || !IsInstallSheetOpen || InstallVersionId != version.Id)
             {
                 return;
             }
 
+            // 缓存可能已过期：丢到后台条件刷新（304 很快），不阻塞当前弹窗显示。
+            _ = LoaderCatalog.EnsureFreshAsync(source, NclHttp.Shared);
+
             var pendingKinds = _loadingLoaderKinds.ToArray();
             foreach (var kind in pendingKinds)
             {
-                _ = ResolveInstallLoaderKindAsync(kind, version.Id, source, sheetToken);
+                _ = ResolveInstallLoaderKindAsync(kind, version.Id, source, sheetToken, ignoreRetryCooldown: false);
             }
         }
         catch (OperationCanceledException)
         {
             // Sheet closed or switched to another version.
         }
+        catch (Exception)
+        {
+            if (sheetToken.IsCancellationRequested || !IsInstallSheetOpen || InstallVersionId != version.Id) return;
+            foreach (var kind in _loadingLoaderKinds)
+            {
+                _failedLoaderKinds.Add(kind);
+                RemoveLoadingPlaceholderTile(kind);
+            }
+            _loadingLoaderKinds.Clear();
+            RefreshInstallCatalogFlags();
+            RefreshInstallTilesState();
+        }
     }
 
-    /// <summary>按固定排位把磁贴插进去（见 <see cref="LoaderOrder"/>），不管它是开弹窗时就有、还是后补的。</summary>
-    private void InsertLoaderTile(string kind)
+    private void RemoveLoadingPlaceholderTile(string kind)
+    {
+        if (_availableLoaderBuilds.ContainsKey(kind)) return;
+        var tile = InstallLoaders.FirstOrDefault(t => t.Kind == kind);
+        if (tile is not null) InstallLoaders.Remove(tile);
+    }
+
+    [RelayCommand]
+    private async Task RetryInstallCatalogAsync()
+    {
+        if (!IsInstallSheetOpen || _installTarget is not { } version || _failedLoaderKinds.Count == 0) return;
+
+        var sheetToken = _loaderSheetCts?.Token ?? CancellationToken.None;
+        var retryKinds = _failedLoaderKinds.ToArray();
+        _failedLoaderKinds.Clear();
+        foreach (var kind in retryKinds)
+        {
+            _loadingLoaderKinds.Add(kind);
+            if (PrimaryTileKindSet.Contains(kind) && InstallLoaders.All(t => t.Kind != kind))
+            {
+                InsertLoaderTile(kind, isLoading: true);
+            }
+        }
+        RefreshInstallCatalogFlags();
+        RefreshInstallTilesState();
+
+        try
+        {
+            var source = await ResolveSourceWithHintAsync(sheetToken);
+            if (sheetToken.IsCancellationRequested || !IsInstallSheetOpen || InstallVersionId != version.Id) return;
+
+            foreach (var kind in retryKinds)
+            {
+                _ = ResolveInstallLoaderKindAsync(kind, version.Id, source, sheetToken, ignoreRetryCooldown: true);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception)
+        {
+            if (sheetToken.IsCancellationRequested || !IsInstallSheetOpen || InstallVersionId != version.Id) return;
+            foreach (var kind in retryKinds)
+            {
+                _loadingLoaderKinds.Remove(kind);
+                _failedLoaderKinds.Add(kind);
+                RemoveLoadingPlaceholderTile(kind);
+            }
+            RefreshInstallCatalogFlags();
+            RefreshInstallTilesState();
+        }
+    }
+
+    /// <summary>按固定排位把磁贴插进去（见 <see cref="LoaderOrder"/>），不管它是开弹窗时就有、还是预留加载位。</summary>
+    private void InsertLoaderTile(string kind, bool isLoading = false)
     {
         var desc = LoaderDescriptorMap[kind];
         var order = LoaderOrder[kind];
@@ -4470,25 +5246,29 @@ public partial class MainWindowViewModel : ViewModelBase
             Icon = IconForLoaderKind(desc.Kind),
             IsSelected = false,
             IsEnabled = true,
-            IsLoading = false,
-            SubText = "不安装",
+            IsLoading = isLoading,
+            SubText = isLoading ? "加载中…" : "不安装",
         });
     }
 
     private async Task ResolveInstallLoaderKindAsync(
-        string kind, string versionId, IDownloadSource source, CancellationToken ct)
+        string kind, string versionId, IDownloadSource source, CancellationToken ct, bool ignoreRetryCooldown)
     {
+        var completed = false;
         try
         {
-            var entries = await LoaderCatalog.ListEntriesAsync(kind, versionId, source, NclHttp.Shared, ct);
+            var entries = await LoaderCatalog.ListEntriesAsync(
+                kind, versionId, source, NclHttp.Shared, ct, ignoreRetryCooldown);
             if (ct.IsCancellationRequested || !IsInstallSheetOpen || InstallVersionId != versionId)
             {
                 return;
             }
 
+            completed = true;
             _loadingLoaderKinds.Remove(kind);
             // 没拿到（没网 / 超时）不等于这个版本没有它：记下来，界面才不会说成「没有可用的加载器」。
-            if (!LoaderCatalog.IsKindReady(kind)) _failedLoaderKinds.Add(kind);
+            if (!LoaderCatalog.IsKindReadyForVersion(kind, versionId)) _failedLoaderKinds.Add(kind);
+            else _failedLoaderKinds.Remove(kind);
 
             if (!PrimaryTileKindSet.Contains(kind))
             {
@@ -4498,7 +5278,11 @@ public partial class MainWindowViewModel : ViewModelBase
                 }
 
                 RefreshInstallCatalogFlags();
-                if ((kind == "fabricapi" && (_selectedLoaderBuilds.ContainsKey("fabric") || _pendingSelectKinds.Contains("fabric"))) ||
+                if (kind == "fabricapi" && TryAutoSelectLatestFabricApi())
+                {
+                    RefreshInstallStateAfterLoaderChange();
+                }
+                else if ((kind == "fabricapi" && (_selectedLoaderBuilds.ContainsKey("fabric") || _pendingSelectKinds.Contains("fabric"))) ||
                     (kind == "qsl" && (_selectedLoaderBuilds.ContainsKey("quilt") || _pendingSelectKinds.Contains("quilt"))))
                 {
                     RebuildInstallVersionRows();
@@ -4522,6 +5306,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 if (_pendingSelectKinds.Remove(kind))
                 {
                     _selectedLoaderBuilds[kind] = entries[0];
+                    if (kind == "fabric") TryAutoSelectLatestFabricApi();
                 }
             }
             else
@@ -4537,6 +5322,23 @@ public partial class MainWindowViewModel : ViewModelBase
         catch (OperationCanceledException)
         {
             // Sheet closed or switched to another version.
+        }
+        catch (Exception)
+        {
+            if (ct.IsCancellationRequested || !IsInstallSheetOpen || InstallVersionId != versionId) return;
+            _loadingLoaderKinds.Remove(kind);
+            _pendingSelectKinds.Remove(kind);
+            _failedLoaderKinds.Add(kind);
+            completed = true;
+            RefreshInstallCatalogFlags();
+        }
+        finally
+        {
+            if (!completed && !ct.IsCancellationRequested && IsInstallSheetOpen && InstallVersionId == versionId)
+            {
+                _loadingLoaderKinds.Remove(kind);
+                RefreshInstallCatalogFlags();
+            }
         }
     }
 
@@ -4567,6 +5369,7 @@ public partial class MainWindowViewModel : ViewModelBase
             }
 
             _availableLoaderBuilds[desc.Kind] = entries;
+            if (_failedLoaderKinds.Remove(desc.Kind)) touched = true;
             if (entries.Count > 0 && PrimaryTileKindSet.Contains(desc.Kind) &&
                 InstallLoaders.All(t => t.Kind != desc.Kind))
             {
@@ -4575,6 +5378,8 @@ public partial class MainWindowViewModel : ViewModelBase
             }
         }
 
+        if (TryAutoSelectLatestFabricApi()) touched = true;
+        RefreshInstallCatalogFlags();
         if (touched || HasAnySelectedLoader) RefreshInstallStateAfterLoaderChange();
     }
 
@@ -4588,6 +5393,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _loadingLoaderKinds.Clear();
         _failedLoaderKinds.Clear();
         _pendingSelectKinds.Clear();
+        _declinedApiKinds.Clear();
         _loaderSheetCts?.Cancel();
     }
 
@@ -4664,8 +5470,43 @@ public partial class MainWindowViewModel : ViewModelBase
         if (preset is null) return;
 
         InstallIconPreset = preset.Key;
+        _installCustomIconPng = null;
+        OnPropertyChanged(nameof(HasInstallCustomIcon));
         foreach (var item in InstallIconPresets) item.IsSelected = item.Key == preset.Key;
         IsInstallIconPickerOpen = false;
+        UpdateInstallPreview();
+    }
+
+    [RelayCommand]
+    private void SetInstallCustomIconPng(byte[]? pngBytes)
+    {
+        if (pngBytes is not { Length: > 0 }) return;
+        try
+        {
+            var decoded = PngCodec.Decode(pngBytes).ToPixelBuffer();
+            InstallIconBitmap = PixelBuffer.Downsample(decoded, IconFileMaxEdge);
+        }
+        catch (Exception ex)
+        {
+            ShowBanner($"无法解析图片：{ex.Message}");
+            return;
+        }
+
+        _installCustomIconPng = pngBytes;
+        InstallIconPreset = null;
+        foreach (var item in InstallIconPresets) item.IsSelected = false;
+        IsInstallIconPickerOpen = false;
+        OnPropertyChanged(nameof(HasInstallCustomIcon));
+    }
+
+    [RelayCommand]
+    private void ClearInstallCustomIcon()
+    {
+        _installCustomIconPng = null;
+        InstallIconPreset = null;
+        foreach (var item in InstallIconPresets) item.IsSelected = false;
+        IsInstallIconPickerOpen = false;
+        OnPropertyChanged(nameof(HasInstallCustomIcon));
         UpdateInstallPreview();
     }
 
@@ -4690,6 +5531,7 @@ public partial class MainWindowViewModel : ViewModelBase
         if (_availableLoaderBuilds.TryGetValue(loader.Kind, out var list) && list.Count > 0)
         {
             _selectedLoaderBuilds[loader.Kind] = list[0];
+            if (loader.Kind == "fabric") TryAutoSelectLatestFabricApi();
         }
         else if (_loadingLoaderKinds.Contains(loader.Kind))
         {
@@ -4721,13 +5563,33 @@ public partial class MainWindowViewModel : ViewModelBase
         if (!HasAnySelectedLoader) return;
         _selectedLoaderBuilds.Clear();
         _pendingSelectKinds.Clear();
+        _declinedApiKinds.Clear();
         RefreshInstallStateAfterLoaderChange();
     }
 
     private void ClearCompanionApiIfNeeded(string loaderKind)
     {
-        if (loaderKind == "fabric") _selectedLoaderBuilds.Remove("fabricapi");
+        if (loaderKind == "fabric")
+        {
+            _selectedLoaderBuilds.Remove("fabricapi");
+            _declinedApiKinds.Remove("fabricapi");
+        }
         else if (loaderKind == "quilt") _selectedLoaderBuilds.Remove("qsl");
+    }
+
+    private bool TryAutoSelectLatestFabricApi()
+    {
+        if (!_selectedLoaderBuilds.ContainsKey("fabric") ||
+            _declinedApiKinds.Contains("fabricapi") ||
+            _selectedLoaderBuilds.ContainsKey("fabricapi") ||
+            !_availableLoaderBuilds.TryGetValue("fabricapi", out var apiBuilds) ||
+            apiBuilds.Count == 0)
+        {
+            return false;
+        }
+
+        _selectedLoaderBuilds["fabricapi"] = apiBuilds[0];
+        return true;
     }
 
     private void RefreshInstallStateAfterLoaderChange()
@@ -4868,8 +5730,16 @@ public partial class MainWindowViewModel : ViewModelBase
 
         if (row.IsOptionalApi)
         {
-            if (option.Build is null) _selectedLoaderBuilds.Remove(row.Kind);
-            else _selectedLoaderBuilds[row.Kind] = option.Build;
+            if (option.Build is null)
+            {
+                _selectedLoaderBuilds.Remove(row.Kind);
+                _declinedApiKinds.Add(row.Kind);
+            }
+            else
+            {
+                _selectedLoaderBuilds[row.Kind] = option.Build;
+                _declinedApiKinds.Remove(row.Kind);
+            }
         }
         else if (option.Build is not null)
         {
@@ -4887,6 +5757,7 @@ public partial class MainWindowViewModel : ViewModelBase
         var anySelected = HasAnySelectedLoader;
         OnPropertyChanged(nameof(HasAnySelectedLoader));
         OnPropertyChanged(nameof(HasNoAvailableLoaders));
+        OnPropertyChanged(nameof(CanConfirmInstall));
 
         foreach (var tile in InstallLoaders)
         {
@@ -4960,7 +5831,8 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (_selectedLoaderBuilds.Count == 0) return InstallVersionId;
         var slugs = LoaderDescriptors
-            .Where(d => _selectedLoaderBuilds.ContainsKey(d.Kind))
+            .Where(d => _selectedLoaderBuilds.ContainsKey(d.Kind) &&
+                        !(d.Kind == "fabricapi" && _selectedLoaderBuilds.ContainsKey("fabric")))
             .Select(d => d.NameSlug);
         return $"{InstallVersionId}-{string.Join("-", slugs)}";
     }
@@ -4975,6 +5847,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private void UpdateInstallPreview()
     {
+        if (_installCustomIconPng is { Length: > 0 }) return;
+
         if (InstallIconPreset is { Length: > 0 } preset)
         {
             InstallIconBitmap = preset.StartsWith(LoaderPresetPrefix, StringComparison.Ordinal)
@@ -5008,26 +5882,27 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private async Task ConfirmInstallAsync()
     {
-        if (!IsInstallSheetOpen || _installTarget is not { } version || IsInstallCatalogLoading) return;
+        if (!IsInstallSheetOpen || _installTarget is not { } version || _pendingSelectKinds.Count > 0) return;
 
         var name = InstallName.Trim();
         if (name.Length == 0) name = ComputeAutoInstallName();
 
         var selections = new Dictionary<string, LoaderBuildEntry>(_selectedLoaderBuilds, StringComparer.Ordinal);
         var preset = InstallIconPreset;
+        var customIconPng = _installCustomIconPng;
 
         IsEditingInstallName = false;
         IsInstallIconPickerOpen = false;
         IsInstallSheetOpen = false;
 
         var task = BeginTask($"安装 {name}");
-        task.Retry = ct => RunSheetInstallAsync(version, name, selections, preset, task, ct);
-        await RunSheetInstallAsync(version, name, selections, preset, task, task.Cts!.Token);
+        task.Retry = ct => RunSheetInstallAsync(version, name, selections, preset, customIconPng, task, ct);
+        await RunSheetInstallAsync(version, name, selections, preset, customIconPng, task, task.Cts!.Token);
     }
 
     private async Task RunSheetInstallAsync(
         GameVersionModel version, string name, Dictionary<string, LoaderBuildEntry> selections,
-        string? iconPreset, DownloadTaskModel task, CancellationToken ct)
+        string? iconPreset, byte[]? customIconPng, DownloadTaskModel task, CancellationToken ct)
     {
         try
         {
@@ -5045,65 +5920,95 @@ public partial class MainWindowViewModel : ViewModelBase
             }
             else
             {
-                var source = await _launcher.ResolveSourceAsync(ct);
+                var source = await ResolveSourceWithHintAsync(ct);
                 var installer = new VersionInstaller(_launcher.Instances.GameRoot, NclHttp.Shared, _launcher.Settings.DownloadThreads);
 
                 // 所有加载器/独立 OptiFine 均生成 inheritsFrom 指向原版的 profile，因此先确保原版核心与资源就绪。
                 await installer.InstallAsync(version.Id, source, WindowInstallProgress(task, 0.0, 0.72), ct);
 
+                var existingIds = new HashSet<string>(
+                    _launcher.Instances.Instances.Select(i => i.Id), StringComparer.OrdinalIgnoreCase);
                 var loaderTag = BuildInstanceLoaderLabel(primaryKind, optifine, selections);
                 instance = _launcher.Instances.Create(version.Id, name, loaderTag);
                 instance.Isolated = _launcher.Settings.VersionIsolation;
                 _launcher.Instances.Save();
 
-                if (primaryKind is not null)
+                try
                 {
-                    var desc = LoaderDescriptorMap[primaryKind];
-                    var build = selections[primaryKind];
-                    task.Status = $"正在安装 {desc.Label}";
-                    task.Detail = build.Version;
-                    task.Progress = 76;
-
-                    await LoaderInstaller.InstallAsync(
-                        installer.Repository, instance.Id, version.Id,
-                        new LoaderRequirement(primaryKind, build.Version), source, NclHttp.Shared, ct);
-                    await installer.InstallAsync(instance.Id, version.Id, source, WindowInstallProgress(task, 0.78, 0.92), ct);
-                }
-
-                var gameDir = _launcher.Instances.GameDirectoryFor(instance);
-                if (optifine is not null)
-                {
-                    task.Status = "正在安装 OptiFine";
-                    task.Detail = optifine.Version;
-                    task.Progress = 93;
-
-                    if (primaryKind == "forge")
+                    if (primaryKind is not null)
                     {
-                        await LoaderInstaller.InstallCompanionModAsync(gameDir, optifine, source, NclHttp.Shared, ct);
+                        var desc = LoaderDescriptorMap[primaryKind];
+                        var build = selections[primaryKind];
+                        task.Status = $"正在安装 {desc.Label}";
+                        task.Detail = build.Version;
+                        task.Progress = Math.Max(task.Progress, 72);
+                        task.PercentText = $"{(int)task.Progress}%";
+                        task.RecordStep($"安装 {desc.Label}", build.Version, 0);
+
+                        await LoaderInstaller.InstallAsync(
+                            installer.Repository, instance.Id, version.Id,
+                            new LoaderRequirement(primaryKind, build.Version), source, NclHttp.Shared, ct,
+                            _launcher.Settings.JavaPath, WindowInstallProgress(task, 0.72, 0.84));
+                        await installer.InstallAsync(instance.Id, version.Id, source, WindowInstallProgress(task, 0.84, 0.92), ct);
                     }
-                    else
+
+                    var gameDir = _launcher.Instances.GameDirectoryFor(instance);
+                    if (optifine is not null)
                     {
-                        await LoaderInstaller.InstallOptiFineStandaloneAsync(
-                            installer.Repository, instance.Id, version.Id, optifine,
-                            _launcher.Settings.JavaPath, NclHttp.Shared, ct);
+                        task.Status = "正在安装 OptiFine";
+                        task.Detail = optifine.Version;
+                        task.Progress = Math.Max(task.Progress, 93);
+                        task.PercentText = $"{(int)task.Progress}%";
+                        task.RecordStep("安装 OptiFine", optifine.Version, 0.1);
+
+                        if (primaryKind == "forge")
+                        {
+                            await LoaderInstaller.InstallCompanionModAsync(gameDir, optifine, source, NclHttp.Shared, ct);
+                        }
+                        else
+                        {
+                            await LoaderInstaller.InstallOptiFineStandaloneAsync(
+                                installer.Repository, instance.Id, version.Id, optifine,
+                                _launcher.Settings.JavaPath, NclHttp.Shared, ct);
+                        }
+
+                        task.RecordStep("安装 OptiFine", optifine.Version, 1.0);
+                    }
+
+                    foreach (var modKind in companionKinds)
+                    {
+                        var desc = LoaderDescriptorMap[modKind];
+                        var build = selections[modKind];
+                        var stepTitle = $"下载 {desc.Label}";
+                        task.Status = $"正在下载 {desc.Label}";
+                        task.Detail = build.Version;
+                        task.Progress = Math.Max(task.Progress, 96);
+                        task.PercentText = $"{(int)task.Progress}%";
+                        task.RecordStep(stepTitle, build.Version, 0.1);
+                        await LoaderInstaller.InstallCompanionModAsync(gameDir, build, source, NclHttp.Shared, ct);
+                        task.RecordStep(stepTitle, build.Version, 1.0);
                     }
                 }
-
-                foreach (var modKind in companionKinds)
+                catch
                 {
-                    var desc = LoaderDescriptorMap[modKind];
-                    var build = selections[modKind];
-                    task.Status = $"正在下载 {desc.Label}";
-                    task.Detail = build.Version;
-                    task.Progress = 96;
-                    await LoaderInstaller.InstallCompanionModAsync(gameDir, build, source, NclHttp.Shared, ct);
+                    // 安装半途失败时回收本次新建的空壳实例，避免列表里残留点不开的项。
+                    if (!existingIds.Contains(instance.Id))
+                    {
+                        _launcher.Instances.Delete(instance.Id);
+                        RefreshInstances();
+                    }
+                    throw;
                 }
 
                 _launcher.Instances.Load();
             }
 
             var installed = _launcher.Instances.Instances.FirstOrDefault(i => i.Id == instance.Id) ?? instance;
-            if (!string.IsNullOrEmpty(iconPreset))
+            if (customIconPng is { Length: > 0 })
+            {
+                _launcher.Instances.SetCustomIconBytes(installed, customIconPng);
+            }
+            else if (!string.IsNullOrEmpty(iconPreset))
             {
                 _launcher.Instances.SetIconPreset(installed, iconPreset);
             }
@@ -5118,9 +6023,22 @@ public partial class MainWindowViewModel : ViewModelBase
             EndTask(task, ex);
             if (task.Status is not ("已暂停" or "已取消"))
             {
+                AppendInstallLog($"安装 {name} ({version.Id})", ex);
                 ShowBanner($"安装 {version.Id} 失败：{ex.Message}");
             }
         }
+    }
+
+    private static void AppendInstallLog(string context, Exception ex)
+    {
+        try
+        {
+            NclPaths.EnsureDirectory(NclPaths.LogDirectory);
+            var logPath = Path.Combine(NclPaths.LogDirectory, "install.log");
+            var line = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {context} 失败：{ex}\n\n";
+            File.AppendAllText(logPath, line);
+        }
+        catch { }
     }
 
     private static string BuildInstanceLoaderLabel(
@@ -5135,20 +6053,35 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     private static IProgress<InstallProgress> WindowInstallProgress(DownloadTaskModel task, double from, double to) =>
-        new CallbackProgress<InstallProgress>(p =>
+        new CallbackProgress<InstallProgress>(p => AppDispatcher.Current.Post(() =>
         {
-            task.Status = p.Stage;
-            task.Progress = (from + (to - from) * Math.Clamp(p.Fraction, 0, 1)) * 100.0;
+            if (task.IsFinished) return;
+            var pct = Math.Clamp((from + (to - from) * Math.Clamp(p.Fraction, 0, 1)) * 100.0, 0, 100);
+            pct = Math.Max(task.Progress, pct);
+            if (!string.Equals(p.Stage, "完成", StringComparison.Ordinal))
+            {
+                task.Status = p.Stage;
+            }
+            task.Progress = pct;
+            task.PercentText = $"{(int)pct}%";
+            task.SpeedText = FormatSpeed(p.BytesPerSecond);
+            task.EtaText = FormatEta(p.EstimatedSecondsRemaining);
             if (!string.IsNullOrWhiteSpace(p.Detail)) task.Detail = p.Detail;
-        });
+            task.RecordStep(p.Stage, p.Detail, p.StepFraction ?? p.Fraction);
+        }));
 
     // ==========================================================
     // Downloads
     // ==========================================================
 
+    public event Action<string>? CopyTextRequested;
+    public event Action? ResScrollToTopRequested;
+
     public ObservableCollection<DownloadTaskModel> Downloads { get; } = new();
 
     public bool HasDownloads => Downloads.Count > 0;
+
+    public bool HasCompletedDownloads => Downloads.Any(t => t.IsSucceeded);
 
     public string DownloadBadgeText => Downloads.Count.ToString();
 
@@ -5171,6 +6104,7 @@ public partial class MainWindowViewModel : ViewModelBase
     public void RefreshHasDownloads()
     {
         OnPropertyChanged(nameof(HasDownloads));
+        OnPropertyChanged(nameof(HasCompletedDownloads));
         OnPropertyChanged(nameof(DownloadBadgeText));
         NotifyActiveDownloadState();
     }
@@ -5181,6 +6115,7 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasActiveDownloads));
         OnPropertyChanged(nameof(ActiveDownloadBadgeText));
         OnPropertyChanged(nameof(ActiveDownloadProgress));
+        OnPropertyChanged(nameof(HasCompletedDownloads));
     }
 
     private void OnDownloadsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -5200,7 +6135,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private void OnDownloadTaskPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(DownloadTaskModel.Progress) or nameof(DownloadTaskModel.IsFinished))
+        if (e.PropertyName is nameof(DownloadTaskModel.Progress) or nameof(DownloadTaskModel.IsFinished) or nameof(DownloadTaskModel.Status))
         {
             NotifyActiveDownloadState();
         }
@@ -5221,8 +6156,49 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void ClearDownloads()
     {
-        foreach (var task in Downloads.Where(t => t.IsFinished).ToList()) Downloads.Remove(task);
+        foreach (var task in Downloads.Where(t => t.IsSucceeded).ToList())
+        {
+            task.Cts?.Dispose();
+            Downloads.Remove(task);
+        }
         RefreshHasDownloads();
+    }
+
+    [RelayCommand]
+    private void RemoveDownloadTask(DownloadTaskModel? task)
+    {
+        if (task is null || !task.IsFinished) return;
+        task.Cts?.Dispose();
+        Downloads.Remove(task);
+        RefreshHasDownloads();
+    }
+
+    [RelayCommand]
+    private void OpenInstallLog()
+    {
+        var logPath = Path.Combine(NclPaths.LogDirectory, "install.log");
+        if (File.Exists(logPath))
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(logPath) { UseShellExecute = true });
+                return;
+            }
+            catch { }
+        }
+        OpenFolder(NclPaths.LogDirectory);
+    }
+
+    [RelayCommand]
+    private void CopyDownloadError(DownloadTaskModel? task)
+    {
+        if (task is null) return;
+        var text = !string.IsNullOrWhiteSpace(task.ErrorDetail)
+            ? $"[{task.Name}]\n{task.ErrorDetail}"
+            : $"[{task.Name}]\n{task.Detail}";
+        if (string.IsNullOrWhiteSpace(text)) return;
+        CopyTextRequested?.Invoke(text);
+        ShowBanner("已复制错误信息。");
     }
 
     private DownloadTaskModel BeginTask(string name)
@@ -5235,16 +6211,24 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private static void FinishTask(DownloadTaskModel task, string status)
     {
+        task.CompleteSteps();
         task.Status = status;
         task.Progress = 100;
         task.PercentText = "100%";
+        task.SpeedText = "";
+        task.EtaText = "";
         task.Detail = "";
         task.IsFinished = true;
     }
 
     private static void FailTask(DownloadTaskModel task, Exception ex)
     {
+        task.ErrorDetail = ex.ToString();
+        task.FailCurrentStep(ex.Message);
+        task.IsExpanded = true;
         task.Status = "失败";
+        task.SpeedText = "";
+        task.EtaText = "";
         task.Detail = ex.Message;
         task.IsFinished = true;
     }
@@ -5254,7 +6238,10 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (task.Cts?.IsCancellationRequested == true)
         {
+            task.CancelCurrentStep(task.PauseRequested);
             task.Status = task.PauseRequested ? "已暂停" : "已取消";
+            task.SpeedText = "";
+            task.EtaText = "";
             task.Detail = task.PauseRequested ? "点「继续」接着下，已完成的文件会直接跳过。" : "";
             task.IsFinished = true;
             return;
@@ -5262,6 +6249,9 @@ public partial class MainWindowViewModel : ViewModelBase
 
         FailTask(task, ex);
     }
+
+    [RelayCommand]
+    private void ToggleDownloadTaskExpanded(DownloadTaskModel task) => task.IsExpanded = !task.IsExpanded;
 
     [RelayCommand]
     private void PauseDownloadTask(DownloadTaskModel task)
@@ -5286,8 +6276,12 @@ public partial class MainWindowViewModel : ViewModelBase
         task.Cts = new CancellationTokenSource();
         task.PauseRequested = false;
         task.IsFinished = false;
+        task.ClearSteps();
         task.Status = "等待中";
+        task.SpeedText = "";
+        task.EtaText = "";
         task.Detail = "";
+        task.ErrorDetail = "";
 
         try
         {
@@ -5307,6 +6301,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private IProgress<InstallProgress> TrackLaunch(DownloadTaskModel task) =>
         new CallbackProgress<InstallProgress>(p => AppDispatcher.Current.Post(() =>
         {
+            if (IsWaitingForWindow || task.IsFinished) return;
             Apply(task, p);
             LaunchStepText = p.Stage;
             LaunchProgress = Math.Clamp(p.Fraction * 100, 0, 100);
@@ -5315,10 +6310,43 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private static void Apply(DownloadTaskModel task, InstallProgress progress)
     {
-        task.Status = progress.Stage;
-        task.Progress = Math.Clamp(progress.Fraction * 100, 0, 100);
-        task.PercentText = $"{(int)task.Progress}%";
+        if (task.IsFinished) return;
+        var pct = Math.Clamp(progress.Fraction * 100, 0, 100);
+        if (!string.Equals(progress.Stage, "完成", StringComparison.Ordinal) || pct >= 100)
+        {
+            task.Status = progress.Stage;
+        }
+        task.Progress = pct;
+        task.PercentText = $"{(int)pct}%";
+        task.SpeedText = FormatSpeed(progress.BytesPerSecond);
+        task.EtaText = FormatEta(progress.EstimatedSecondsRemaining);
         task.Detail = progress.Detail ?? "";
+        task.RecordStep(progress.Stage, progress.Detail, progress.StepFraction ?? progress.Fraction);
+    }
+
+    private static string FormatSpeed(double bytesPerSecond)
+    {
+        if (double.IsNaN(bytesPerSecond) || double.IsInfinity(bytesPerSecond) || bytesPerSecond < 1024) return "";
+        if (bytesPerSecond >= 1024 * 1024) return $"{bytesPerSecond / (1024 * 1024):0.0} MB/s";
+        return $"{bytesPerSecond / 1024:0} KB/s";
+    }
+
+    private static string FormatEta(double? seconds)
+    {
+        if (seconds is not { } s || double.IsNaN(s) || double.IsInfinity(s) || s <= 0) return "";
+        var total = (int)Math.Ceiling(s);
+        if (total < 60) return $"剩余 {total}s";
+        var minutes = total / 60;
+        var rem = total % 60;
+        if (minutes < 60) return rem == 0 ? $"剩余 {minutes}m" : $"剩余 {minutes}m {rem}s";
+        return $"剩余 {minutes / 60}h {minutes % 60}m";
+    }
+
+    private async Task<IDownloadSource> ResolveSourceWithHintAsync(CancellationToken ct = default)
+    {
+        var source = await _launcher.ResolveSourceAsync(ct).ConfigureAwait(true);
+        OnPropertyChanged(nameof(SourceHint));
+        return source;
     }
 
     // ==========================================================
@@ -5330,11 +6358,13 @@ public partial class MainWindowViewModel : ViewModelBase
         public string Search = "";
         public string Source = "全部";
         public string Version = "全部";
+        public string Loader = "全部";
         public string Type = "全部";
         public string Sort = "downloads";
         public int Page = 1;
         public int TotalHits;
         public bool Loaded;
+        public bool LoadFailed;
         public string CacheKey = "";
         public readonly Dictionary<int, ModrinthSearchPage> PageCache = new();
 
@@ -5357,12 +6387,36 @@ public partial class MainWindowViewModel : ViewModelBase
         ["pack"] = new(),
         ["rp"] = new(),
         ["shader"] = new(),
+        ["datapack"] = new(),
     };
 
-    private static readonly string[] ResSourceChoices = { "全部", "Modrinth", "CurseForge" };
+    private static readonly string[] ResSourceChoices = { "全部", "Modrinth" };
 
-    private static readonly string[] ResVersionChoices =
-        { "全部", "1.21.5", "1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.2", "1.18.2", "1.16.5", "1.12.2" };
+    private static readonly Dictionary<string, (string Label, string Slug)[]> ResLoaderChoices = new()
+    {
+        ["mod"] = new[]
+        {
+            ("全部", ""),
+            ("Fabric", "fabric"),
+            ("NeoForge", "neoforge"),
+            ("Forge", "forge"),
+            ("Quilt", "quilt"),
+        },
+        ["pack"] = new[]
+        {
+            ("全部", ""),
+            ("Fabric", "fabric"),
+            ("NeoForge", "neoforge"),
+            ("Forge", "forge"),
+            ("Quilt", "quilt"),
+        },
+        ["shader"] = new[]
+        {
+            ("全部", ""),
+            ("Iris", "iris"),
+            ("OptiFine", "optifine"),
+        },
+    };
 
     private static readonly Dictionary<string, (string Label, string Slug)[]> ResTypeChoices = new()
     {
@@ -5405,6 +6459,18 @@ public partial class MainWindowViewModel : ViewModelBase
             ("奇幻", "fantasy"),
             ("半写实", "semi-realistic"),
             ("卡通", "cartoon"),
+        },
+        ["datapack"] = new[]
+        {
+            ("全部", ""),
+            ("冒险", "adventure"),
+            ("游戏机制", "game-mechanics"),
+            ("世界生成", "worldgen"),
+            ("实用", "utility"),
+            ("装备", "equipment"),
+            ("食物", "food"),
+            ("魔法", "magic"),
+            ("优化", "optimization"),
         },
     };
 
@@ -5473,6 +6539,7 @@ public partial class MainWindowViewModel : ViewModelBase
         "pack" => "搜索整合包",
         "rp" => "搜索资源包",
         "shader" => "搜索光影",
+        "datapack" => "搜索数据包",
         _ => "搜索模组",
     };
 
@@ -5480,15 +6547,19 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public string ResVersionFilter => ActiveResState.Version;
 
+    public string ResLoaderFilter => ActiveResState.Loader;
+
+    public bool HasResLoaderFilter => CurrentResCategory is "mod" or "pack" or "shader";
+
     public string ResTypeFilter => ActiveResState.Type;
 
     public string ResSort => ActiveResState.Sort;
 
     public string ResSortLabel => ActiveResState.Sort switch
     {
+        "relevance" => "相关度",
         "follows" => "收藏数",
         "modified" => "最近更新",
-        "name" => "名称",
         _ => "下载量",
     };
 
@@ -5496,10 +6567,14 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool IsResVersionActive => ActiveResState.Version != "全部";
 
+    public bool IsResLoaderActive => HasResLoaderFilter && ActiveResState.Loader != "全部";
+
     public bool IsResTypeActive => ActiveResState.Type != "全部";
 
+    public bool IsResLoadFailed => IsResTab && ActiveResState.LoadFailed;
+
     public bool HasActiveResFilter =>
-        ResourceSearch.Trim().Length > 0 || IsResSourceActive || IsResVersionActive || IsResTypeActive;
+        ResourceSearch.Trim().Length > 0 || IsResSourceActive || IsResVersionActive || IsResLoaderActive || IsResTypeActive;
 
     public int ResPage => ActiveResState.Page;
 
@@ -5554,6 +6629,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         if (IsResTab)
         {
+            ResScrollToTopRequested?.Invoke();
             if (hasCachedHit && nextState is not null)
             {
                 StartResPrefetch(value, nextState, query, cacheKey, nextState.Page);
@@ -5575,7 +6651,11 @@ public partial class MainWindowViewModel : ViewModelBase
             OnPropertyChanged(nameof(HasActiveResFilter));
         }
 
-        if (IsResTab) UpdateFilteredResources(delayMs: 320);
+        if (IsResTab)
+        {
+            ResScrollToTopRequested?.Invoke();
+            UpdateFilteredResources(delayMs: 320);
+        }
     }
 
     private void NotifyResPropertiesChanged(bool rebuildPagination = true)
@@ -5583,6 +6663,8 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsGameTab));
         OnPropertyChanged(nameof(IsResTab));
         OnPropertyChanged(nameof(IsModTab));
+        OnPropertyChanged(nameof(IsDatapackTab));
+        OnPropertyChanged(nameof(IsRowResTab));
         OnPropertyChanged(nameof(IsPackTab));
         OnPropertyChanged(nameof(IsRpTab));
         OnPropertyChanged(nameof(IsShaderTab));
@@ -5595,12 +6677,16 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(ResSearchPlaceholder));
         OnPropertyChanged(nameof(ResSourceFilter));
         OnPropertyChanged(nameof(ResVersionFilter));
+        OnPropertyChanged(nameof(ResLoaderFilter));
+        OnPropertyChanged(nameof(HasResLoaderFilter));
         OnPropertyChanged(nameof(ResTypeFilter));
         OnPropertyChanged(nameof(ResSort));
         OnPropertyChanged(nameof(ResSortLabel));
         OnPropertyChanged(nameof(IsResSourceActive));
         OnPropertyChanged(nameof(IsResVersionActive));
+        OnPropertyChanged(nameof(IsResLoaderActive));
         OnPropertyChanged(nameof(IsResTypeActive));
+        OnPropertyChanged(nameof(IsResLoadFailed));
         OnPropertyChanged(nameof(HasActiveResFilter));
         OnPropertyChanged(nameof(ResPage));
         OnPropertyChanged(nameof(ResTotalPages));
@@ -5632,6 +6718,16 @@ public partial class MainWindowViewModel : ViewModelBase
         if (!IsResTab) return;
         ActiveResState.Search = ResourceSearch;
         ActiveResState.Page = 1;
+        ResScrollToTopRequested?.Invoke();
+        UpdateFilteredResources(delayMs: 0);
+    }
+
+    [RelayCommand]
+    private void RetryResources()
+    {
+        if (!IsResTab) return;
+        ActiveResState.LoadFailed = false;
+        ActiveResState.PageCache.Clear();
         UpdateFilteredResources(delayMs: 0);
     }
 
@@ -5643,13 +6739,16 @@ public partial class MainWindowViewModel : ViewModelBase
         st.Search = "";
         st.Source = "全部";
         st.Version = "全部";
+        st.Loader = "全部";
         st.Type = "全部";
         st.Page = 1;
+        st.LoadFailed = false;
         _syncingResState = true;
         ResourceSearch = "";
         _syncingResState = false;
         IsResFilterPopOpen = false;
         NotifyResPropertiesChanged();
+        ResScrollToTopRequested?.Invoke();
         UpdateFilteredResources(delayMs: 0);
     }
 
@@ -5668,6 +6767,7 @@ public partial class MainWindowViewModel : ViewModelBase
         ActiveResState.Page = 1;
         IsResSortPopOpen = false;
         NotifyResPropertiesChanged();
+        ResScrollToTopRequested?.Invoke();
         UpdateFilteredResources(delayMs: 0);
     }
 
@@ -5691,8 +6791,23 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         else if (slot == "version")
         {
-            foreach (var opt in ResVersionChoices)
-                ResFilterPopOptions.Add(new ResFilterOptionModel(opt, opt, opt == ActiveResState.Version));
+            ResFilterPopOptions.Add(new ResFilterOptionModel("全部", "全部", ActiveResState.Version == "全部"));
+            foreach (var ver in _allGameVersions
+                         .Where(v => v.Kind == "release")
+                         .Select(v => v.Id)
+                         .Distinct(StringComparer.Ordinal)
+                         .OrderByDescending(v => v, Comparer<string>.Create(CompareVersionIds)))
+            {
+                ResFilterPopOptions.Add(new ResFilterOptionModel(ver, ver, ver == ActiveResState.Version));
+            }
+        }
+        else if (slot == "loader")
+        {
+            if (ResLoaderChoices.TryGetValue(CurrentResCategory, out var loaders))
+            {
+                foreach (var (label, _) in loaders)
+                    ResFilterPopOptions.Add(new ResFilterOptionModel(label, label, label == ActiveResState.Loader));
+            }
         }
         else if (slot == "type")
         {
@@ -5712,10 +6827,12 @@ public partial class MainWindowViewModel : ViewModelBase
         var st = ActiveResState;
         if (ActiveResFilterSlot == "source") st.Source = value;
         else if (ActiveResFilterSlot == "version") st.Version = value;
+        else if (ActiveResFilterSlot == "loader") st.Loader = value;
         else if (ActiveResFilterSlot == "type") st.Type = value;
         st.Page = 1;
         IsResFilterPopOpen = false;
         NotifyResPropertiesChanged();
+        ResScrollToTopRequested?.Invoke();
         UpdateFilteredResources(delayMs: 0);
     }
 
@@ -5727,15 +6844,1142 @@ public partial class MainWindowViewModel : ViewModelBase
         if (clamped == ActiveResState.Page) return;
         ActiveResState.Page = clamped;
         OnPropertyChanged(nameof(ResPage));
+        ResScrollToTopRequested?.Invoke();
         UpdateFilteredResources(delayMs: 0);
     }
 
     [RelayCommand]
     private void OpenResItem(ResourceModel? item)
     {
-        if (item is null) return;
-        // 用户要求：点进去安装的详情弹窗需要重新设计，此处暂不弹出旧安装流程。
-        ShowBanner($"「{item.Name}」详情与安装弹窗正在重新设计。");
+        if (item is null || string.IsNullOrWhiteSpace(item.ProjectId)) return;
+
+        _resDetailCts?.Cancel();
+        _resDetailCts?.Dispose();
+        _resDetailCts = new CancellationTokenSource();
+        var ct = _resDetailCts.Token;
+
+        _userPickedResVersion = false;
+        _allResDetailVersions.Clear();
+        ResDetailVersions.Clear();
+        ResDetailTags.Clear();
+        ResDetailLinks.Clear();
+        ResDetailGallery.Clear();
+        ResDetailGameVersionOptions.Clear();
+        ResDetailLoaderOptions.Clear();
+        ResTargetWorlds.Clear();
+
+        ResDetailProjectId = item.ProjectId;
+        ResDetailCategory = string.IsNullOrWhiteSpace(item.Category) ? CurrentResCategory : item.Category;
+        ResDetailTitle = item.Name;
+        ResDetailAuthor = item.Author;
+        ResDetailSummary = item.Desc;
+        ResDetailBodyMarkdown = "";
+        ResDetailIconUrl = item.IconUrl;
+        ResDetailInitial = item.Initial;
+        ResDetailDownloadsText = item.DownloadsShortText;
+        ResDetailFollowersText = "";
+        ResDetailUpdatedText = item.ModifiedDateText;
+        ResDetailLicenseText = "";
+        ResDetailClientBadge = "";
+        ResDetailServerBadge = "";
+        ResDetailClientSideKind = "";
+        ResDetailServerSideKind = "";
+        ResDetailError = "";
+        ResDetailTab = "detail";
+        ResDetailChannelFilter = "all";
+        ResDetailGameVersionFilter = "全部";
+        ResDetailLoaderFilter = "全部";
+        SelectedResDetailVersion = null;
+        SelectedResGalleryImage = null;
+        IsResTargetMenuOpen = false;
+        IsResWorldMenuOpen = false;
+        IsResPackTargetMenuOpen = false;
+        ResInstallAutoDeps = true;
+
+        ResPackInstanceName = item.Name;
+        ResPackTargetFolder = ActiveFolderPath;
+        MarkResPackTargetSelected();
+        BuildResTargetInstances(Array.Empty<string>());
+
+        IsResDetailLoading = true;
+        IsResDetailVersionsLoading = true;
+        IsResDetailOpen = true;
+        NotifyResDetailComputed();
+
+        _ = LoadResDetailAsync(item.ProjectId, ResDetailCategory, ct);
+    }
+
+    // ==========================================================
+    // Resource Detail & Install Modal
+    // ==========================================================
+
+    private CancellationTokenSource? _resDetailCts;
+    private readonly List<ModrinthVersion> _allResDetailVersions = new();
+    private bool _userPickedResVersion;
+    private IReadOnlyList<string> _resDetailProjectGameVersions = Array.Empty<string>();
+
+    [ObservableProperty]
+    private bool _isResDetailOpen;
+
+    [ObservableProperty]
+    private bool _isResDetailLoading;
+
+    [ObservableProperty]
+    private bool _isResDetailVersionsLoading;
+
+    [ObservableProperty]
+    private string _resDetailError = "";
+
+    [ObservableProperty]
+    private string _resDetailTab = "detail";
+
+    [ObservableProperty]
+    private string _resDetailCategory = "mod";
+
+    [ObservableProperty]
+    private string _resDetailProjectId = "";
+
+    [ObservableProperty]
+    private string _resDetailTitle = "";
+
+    [ObservableProperty]
+    private string _resDetailAuthor = "";
+
+    [ObservableProperty]
+    private string _resDetailSummary = "";
+
+    [ObservableProperty]
+    private string _resDetailBodyMarkdown = "";
+
+    [ObservableProperty]
+    private string? _resDetailIconUrl;
+
+    [ObservableProperty]
+    private string _resDetailInitial = "?";
+
+    [ObservableProperty]
+    private string _resDetailDownloadsText = "";
+
+    [ObservableProperty]
+    private string _resDetailFollowersText = "";
+
+    [ObservableProperty]
+    private string _resDetailUpdatedText = "";
+
+    [ObservableProperty]
+    private string _resDetailLicenseText = "";
+
+    [ObservableProperty]
+    private string _resDetailClientBadge = "";
+
+    [ObservableProperty]
+    private string _resDetailClientSideKind = "";
+
+    [ObservableProperty]
+    private string _resDetailServerBadge = "";
+
+    [ObservableProperty]
+    private string _resDetailServerSideKind = "";
+
+    public ObservableCollection<ResDetailTagModel> ResDetailTags { get; } = new();
+
+    public ObservableCollection<ResDetailLinkModel> ResDetailLinks { get; } = new();
+
+    public ObservableCollection<ResDetailGalleryItemModel> ResDetailGallery { get; } = new();
+
+    [ObservableProperty]
+    private ResDetailGalleryItemModel? _selectedResGalleryImage;
+
+    public BatchObservableCollection<ResDetailVersionModel> ResDetailVersions { get; } = new();
+
+    [ObservableProperty]
+    private string _resDetailChannelFilter = "all";
+
+    public ObservableCollection<string> ResDetailGameVersionOptions { get; } = new();
+
+    [ObservableProperty]
+    private string _resDetailGameVersionFilter = "全部";
+
+    public ObservableCollection<string> ResDetailLoaderOptions { get; } = new();
+
+    [ObservableProperty]
+    private string _resDetailLoaderFilter = "全部";
+
+    [ObservableProperty]
+    private ResDetailVersionModel? _selectedResDetailVersion;
+
+    public ObservableCollection<ResTargetInstanceModel> ResTargetInstances { get; } = new();
+
+    [ObservableProperty]
+    private string _resTargetInstanceId = "";
+
+    [ObservableProperty]
+    private string _resTargetInstanceName = "";
+
+    [ObservableProperty]
+    private string _resTargetInstanceSubtitle = "";
+
+    [ObservableProperty]
+    private bool _isResTargetMenuOpen;
+
+    public ObservableCollection<ResTargetWorldModel> ResTargetWorlds { get; } = new();
+
+    [ObservableProperty]
+    private string _resTargetWorldFolder = "";
+
+    [ObservableProperty]
+    private string _resTargetWorldName = "";
+
+    [ObservableProperty]
+    private string _resTargetWorldSubtitle = "";
+
+    [ObservableProperty]
+    private bool _isResWorldMenuOpen;
+
+    [ObservableProperty]
+    private bool _resInstallAutoDeps = true;
+
+    [ObservableProperty]
+    private string _resPackTargetFolder = "";
+
+    [ObservableProperty]
+    private bool _isResPackTargetMenuOpen;
+
+    [ObservableProperty]
+    private string _resPackInstanceName = "";
+
+    public bool HasResDetailError => !string.IsNullOrWhiteSpace(ResDetailError);
+
+    public bool HasResDetailBody => !string.IsNullOrWhiteSpace(ResDetailBodyMarkdown);
+
+    public bool HasResDetailLicense => !string.IsNullOrWhiteSpace(ResDetailLicenseText);
+
+    public bool HasResDetailFollowers => !string.IsNullOrWhiteSpace(ResDetailFollowersText);
+
+    public bool HasResDetailUpdated => !string.IsNullOrWhiteSpace(ResDetailUpdatedText);
+
+    public bool HasResDetailClientBadge => !string.IsNullOrWhiteSpace(ResDetailClientBadge);
+
+    public bool HasResDetailServerBadge => !string.IsNullOrWhiteSpace(ResDetailServerBadge);
+
+    public bool HasResDetailTags => ResDetailTags.Count > 0;
+
+    public bool HasResDetailLinks => ResDetailLinks.Count > 0;
+
+    public bool HasResDetailGallery => ResDetailGallery.Count > 0;
+
+    public bool IsResGalleryPreviewOpen => SelectedResGalleryImage is not null;
+
+    public bool IsResDetailMod => ResDetailCategory == "mod";
+
+    public bool IsResDetailPack => ResDetailCategory == "pack";
+
+    public bool IsResDetailDatapack => ResDetailCategory == "datapack";
+
+    public bool IsResDetailNeedsInstance => ResDetailCategory != "pack";
+
+    public bool ShowResDetailLoaderFilter => ResDetailCategory is "mod" or "pack" or "shader" && ResDetailLoaderOptions.Count > 1;
+
+    public bool ShowResDetailAutoDeps => ResDetailCategory == "mod";
+
+    public bool HasResDetailVersions => ResDetailVersions.Count > 0;
+
+    public bool IsResDetailVersionsEmpty => !IsResDetailVersionsLoading && ResDetailVersions.Count == 0;
+
+    public string ResDetailVersionsEmptyText =>
+        _allResDetailVersions.Count == 0 ? "该项目暂无可用版本。" : "当前筛选下没有匹配的版本。";
+
+    public bool HasResTargetInstances => ResTargetInstances.Count > 0;
+
+    public bool HasResTargetWorlds => ResTargetWorlds.Count > 0;
+
+    public bool HasSelectedResDetailVersion => SelectedResDetailVersion is not null;
+
+    public string SelectedResDetailVersionLabel
+    {
+        get
+        {
+            if (SelectedResDetailVersion is not { } v) return IsResDetailVersionsLoading ? "正在读取版本…" : "未选择版本";
+            var ver = string.IsNullOrWhiteSpace(v.VersionNumber) ? v.Name : v.VersionNumber;
+            return v.HasLoaders ? $"{ver} · {v.LoadersText}" : ver;
+        }
+    }
+
+    public string ResPackTargetFolderPath => ResPackTargetFolder;
+
+    public string ResPackTargetFolderName =>
+        Folders.FirstOrDefault(f => string.Equals(f.Path, ResPackTargetFolder, StringComparison.OrdinalIgnoreCase))?.Name
+        ?? Path.GetFileName(ResPackTargetFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+
+    public string ResDetailInstallButtonText => ResDetailCategory switch
+    {
+        "pack" => "安装整合包",
+        "datapack" => "安装到世界",
+        _ => "安装",
+    };
+
+    public string ResDetailHintText
+    {
+        get
+        {
+            if (IsResDetailPack)
+            {
+                return string.IsNullOrWhiteSpace(ResPackTargetFolder) ? "请先选择安装目录。" : "";
+            }
+            if (!HasResTargetInstances)
+            {
+                return "请先创建一个游戏实例。";
+            }
+            var target = SelectedResTargetInstance();
+            if (IsResDetailDatapack && !HasResTargetWorlds)
+            {
+                return "该实例暂无世界，请先进入游戏创建世界。";
+            }
+            if (SelectedResDetailVersion is null && !IsResDetailVersionsLoading)
+            {
+                return target is null
+                    ? "没有可安装的版本。"
+                    : $"未找到适配 {target.VersionId} 的版本，请在「版本」页手动选择。";
+            }
+            if (IsResDetailMod && target is not null && string.IsNullOrEmpty(target.LoaderFacet))
+            {
+                return "该实例为原版，模组不会生效。";
+            }
+            return "";
+        }
+    }
+
+    public bool HasResDetailHint => !string.IsNullOrWhiteSpace(ResDetailHintText);
+
+    public bool CanConfirmResInstall
+    {
+        get
+        {
+            if (SelectedResDetailVersion is null) return false;
+            if (IsResDetailPack) return !string.IsNullOrWhiteSpace(ResPackTargetFolder);
+            if (!HasResTargetInstances || string.IsNullOrEmpty(ResTargetInstanceId)) return false;
+            if (IsResDetailDatapack) return HasResTargetWorlds && !string.IsNullOrEmpty(ResTargetWorldFolder);
+            return true;
+        }
+    }
+
+    partial void OnResDetailErrorChanged(string value) => OnPropertyChanged(nameof(HasResDetailError));
+    partial void OnResDetailBodyMarkdownChanged(string value) => OnPropertyChanged(nameof(HasResDetailBody));
+    partial void OnResDetailLicenseTextChanged(string value) => OnPropertyChanged(nameof(HasResDetailLicense));
+    partial void OnResDetailFollowersTextChanged(string value) => OnPropertyChanged(nameof(HasResDetailFollowers));
+    partial void OnResDetailUpdatedTextChanged(string value) => OnPropertyChanged(nameof(HasResDetailUpdated));
+    partial void OnResDetailClientBadgeChanged(string value) => OnPropertyChanged(nameof(HasResDetailClientBadge));
+    partial void OnResDetailServerBadgeChanged(string value) => OnPropertyChanged(nameof(HasResDetailServerBadge));
+    partial void OnSelectedResGalleryImageChanged(ResDetailGalleryItemModel? value) => OnPropertyChanged(nameof(IsResGalleryPreviewOpen));
+    partial void OnIsResDetailVersionsLoadingChanged(bool value) => NotifyResDetailComputed();
+    partial void OnSelectedResDetailVersionChanged(ResDetailVersionModel? value) => NotifyResDetailComputed();
+    partial void OnResPackTargetFolderChanged(string value)
+    {
+        MarkResPackTargetSelected();
+        OnPropertyChanged(nameof(ResPackTargetFolderPath));
+        OnPropertyChanged(nameof(ResPackTargetFolderName));
+        NotifyResDetailComputed();
+    }
+
+    partial void OnResDetailGameVersionFilterChanged(string value)
+    {
+        if (IsResDetailOpen && _allResDetailVersions.Count > 0) ApplyResDetailVersionFilters();
+    }
+
+    partial void OnResDetailLoaderFilterChanged(string value)
+    {
+        if (IsResDetailOpen && _allResDetailVersions.Count > 0) ApplyResDetailVersionFilters();
+    }
+
+    private void NotifyResDetailComputed()
+    {
+        OnPropertyChanged(nameof(IsResDetailMod));
+        OnPropertyChanged(nameof(IsResDetailPack));
+        OnPropertyChanged(nameof(IsResDetailDatapack));
+        OnPropertyChanged(nameof(IsResDetailNeedsInstance));
+        OnPropertyChanged(nameof(ShowResDetailLoaderFilter));
+        OnPropertyChanged(nameof(ShowResDetailAutoDeps));
+        OnPropertyChanged(nameof(HasResDetailTags));
+        OnPropertyChanged(nameof(HasResDetailLinks));
+        OnPropertyChanged(nameof(HasResDetailGallery));
+        OnPropertyChanged(nameof(HasResDetailVersions));
+        OnPropertyChanged(nameof(IsResDetailVersionsEmpty));
+        OnPropertyChanged(nameof(ResDetailVersionsEmptyText));
+        OnPropertyChanged(nameof(HasResTargetInstances));
+        OnPropertyChanged(nameof(HasResTargetWorlds));
+        OnPropertyChanged(nameof(HasSelectedResDetailVersion));
+        OnPropertyChanged(nameof(SelectedResDetailVersionLabel));
+        OnPropertyChanged(nameof(ResDetailInstallButtonText));
+        OnPropertyChanged(nameof(ResDetailHintText));
+        OnPropertyChanged(nameof(HasResDetailHint));
+        OnPropertyChanged(nameof(CanConfirmResInstall));
+    }
+
+    private ResTargetInstanceModel? SelectedResTargetInstance() =>
+        ResTargetInstances.FirstOrDefault(i => i.Id == ResTargetInstanceId);
+
+    private void MarkResPackTargetSelected()
+    {
+        foreach (var folder in Folders)
+        {
+            folder.IsResPackTarget = string.Equals(folder.Path, ResPackTargetFolder, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    private void BuildResTargetInstances(IReadOnlyList<string> supportedGameVersions)
+    {
+        var supported = supportedGameVersions.Count > 0
+            ? new HashSet<string>(supportedGameVersions, StringComparer.OrdinalIgnoreCase)
+            : null;
+        var prevId = ResTargetInstanceId;
+
+        ResTargetInstances.Clear();
+        foreach (var inst in Instances)
+        {
+            var facet = LoaderFacet(inst.Source.Loader) ?? "";
+            var matched = supported is null || supported.Contains(inst.Source.VersionId);
+            var loaderLabel = string.IsNullOrWhiteSpace(inst.Source.Loader) ? "原版" : inst.Source.Loader;
+            ResTargetInstances.Add(new ResTargetInstanceModel
+            {
+                Id = inst.Id,
+                Name = inst.Name,
+                VersionId = inst.Source.VersionId,
+                Loader = inst.Source.Loader,
+                LoaderFacet = facet,
+                GameDirectory = _launcher.Instances.GameDirectoryFor(inst.Source),
+                Subtitle = $"{inst.Source.VersionId} · {loaderLabel}",
+                IsMatched = matched,
+            });
+        }
+
+        ResTargetInstanceModel? pick = null;
+        if (!string.IsNullOrEmpty(prevId))
+            pick = ResTargetInstances.FirstOrDefault(i => i.Id == prevId);
+        if (pick is null && CurrentInstance is { } cur)
+            pick = ResTargetInstances.FirstOrDefault(i => i.Id == cur.Id && i.IsMatched);
+        pick ??= ResTargetInstances.FirstOrDefault(i => i.IsMatched);
+        pick ??= CurrentInstance is { } c ? ResTargetInstances.FirstOrDefault(i => i.Id == c.Id) : null;
+        pick ??= ResTargetInstances.FirstOrDefault();
+
+        ApplySelectedResTargetInstance(pick);
+    }
+
+    private void ApplySelectedResTargetInstance(ResTargetInstanceModel? pick)
+    {
+        foreach (var item in ResTargetInstances)
+            item.IsSelected = pick is not null && item.Id == pick.Id;
+
+        ResTargetInstanceId = pick?.Id ?? "";
+        ResTargetInstanceName = pick?.Name ?? "暂无实例";
+        ResTargetInstanceSubtitle = pick?.Subtitle ?? "";
+
+        if (IsResDetailDatapack)
+        {
+            RefreshResTargetWorlds(pick?.GameDirectory);
+        }
+    }
+
+    private void RefreshResTargetWorlds(string? gameDirectory)
+    {
+        var prevFolder = ResTargetWorldFolder;
+        ResTargetWorlds.Clear();
+
+        if (!string.IsNullOrWhiteSpace(gameDirectory))
+        {
+            var savesDir = Path.Combine(gameDirectory, "saves");
+            if (Directory.Exists(savesDir))
+            {
+                try
+                {
+                    foreach (var dir in Directory.GetDirectories(savesDir).OrderByDescending(d => Directory.GetLastWriteTimeUtc(d)))
+                    {
+                        var folderName = Path.GetFileName(dir);
+                        if (string.IsNullOrWhiteSpace(folderName)) continue;
+                        var levelDat = Path.Combine(dir, "level.dat");
+                        if (!File.Exists(levelDat)) continue;
+
+                        string display = folderName;
+                        string subtitle = folderName;
+                        try
+                        {
+                            var (meta, _) = ModMetaReader.ReadWorldInfo(dir);
+                            if (meta is not null && !string.IsNullOrWhiteSpace(meta.DisplayName))
+                            {
+                                display = meta.DisplayName;
+                                var parts = new List<string>();
+                                if (!string.Equals(meta.DisplayName, folderName, StringComparison.Ordinal))
+                                    parts.Add(folderName);
+                                if (!string.IsNullOrWhiteSpace(meta.GameModeLabel)) parts.Add(meta.GameModeLabel);
+                                if (!string.IsNullOrWhiteSpace(meta.VersionName)) parts.Add(meta.VersionName);
+                                subtitle = parts.Count > 0 ? string.Join(" · ", parts) : folderName;
+                            }
+                        }
+                        catch { }
+
+                        ResTargetWorlds.Add(new ResTargetWorldModel
+                        {
+                            FolderName = folderName,
+                            DisplayName = display,
+                            FolderPath = dir,
+                            DatapacksPath = Path.Combine(dir, "datapacks"),
+                            Subtitle = subtitle,
+                        });
+                    }
+                }
+                catch { }
+            }
+        }
+
+        var pick = !string.IsNullOrEmpty(prevFolder)
+            ? ResTargetWorlds.FirstOrDefault(w => string.Equals(w.FolderPath, prevFolder, StringComparison.OrdinalIgnoreCase))
+            : null;
+        pick ??= ResTargetWorlds.FirstOrDefault();
+
+        ApplySelectedResTargetWorld(pick);
+    }
+
+    private void ApplySelectedResTargetWorld(ResTargetWorldModel? pick)
+    {
+        foreach (var w in ResTargetWorlds)
+            w.IsSelected = pick is not null && string.Equals(w.FolderPath, pick.FolderPath, StringComparison.OrdinalIgnoreCase);
+
+        ResTargetWorldFolder = pick?.FolderPath ?? "";
+        ResTargetWorldName = pick?.DisplayName ?? "暂无世界";
+        ResTargetWorldSubtitle = pick?.Subtitle ?? "";
+    }
+
+    private async Task LoadResDetailAsync(string projectId, string category, CancellationToken ct)
+    {
+        var versionLoader = category == "datapack" ? "datapack" : null;
+        var detailTask = _modrinth.GetProjectAsync(projectId, ct);
+        var versionsTask = _modrinth.ListVersionsAsync(projectId, gameVersion: null, loader: versionLoader, ct);
+
+        try
+        {
+            var detail = await detailTask.ConfigureAwait(true);
+            if (ct.IsCancellationRequested || !IsResDetailOpen || ResDetailProjectId != projectId) return;
+
+            if (detail is null)
+            {
+                ResDetailError = "未找到该项目详情。";
+            }
+            else
+            {
+                ApplyResProjectDetail(detail);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            if (ct.IsCancellationRequested) return;
+            ResDetailError = $"详情加载失败：{ex.Message}";
+        }
+        finally
+        {
+            if (!ct.IsCancellationRequested && ResDetailProjectId == projectId)
+            {
+                IsResDetailLoading = false;
+                NotifyResDetailComputed();
+            }
+        }
+
+        try
+        {
+            var versions = await versionsTask.ConfigureAwait(true);
+            if (ct.IsCancellationRequested || !IsResDetailOpen || ResDetailProjectId != projectId) return;
+
+            _allResDetailVersions.Clear();
+            _allResDetailVersions.AddRange(versions);
+
+            PopulateResDetailFilterOptions(versions);
+            ApplyResDetailVersionFilters();
+            if (!_userPickedResVersion) AutoSelectResDetailVersion();
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            if (ct.IsCancellationRequested) return;
+            if (string.IsNullOrEmpty(ResDetailError))
+                ResDetailError = $"版本列表加载失败：{ex.Message}";
+        }
+        finally
+        {
+            if (!ct.IsCancellationRequested && ResDetailProjectId == projectId)
+            {
+                IsResDetailVersionsLoading = false;
+                NotifyResDetailComputed();
+            }
+        }
+    }
+
+    private void ApplyResProjectDetail(ModrinthProjectDetail detail)
+    {
+        ResDetailTitle = detail.Title;
+        ResDetailSummary = detail.Description;
+        ResDetailBodyMarkdown = detail.Body ?? "";
+        if (!string.IsNullOrWhiteSpace(detail.IconUrl)) ResDetailIconUrl = detail.IconUrl;
+        ResDetailDownloadsText = "↓ " + FormatShortDownloads((int)Math.Min(int.MaxValue, detail.Downloads));
+        ResDetailFollowersText = $"{FormatShortDownloads((int)Math.Min(int.MaxValue, detail.Followers))} 关注";
+        ResDetailUpdatedText = detail.Updated?.ToLocalTime().ToString("yyyy-MM-dd") ?? "";
+        ResDetailLicenseText = detail.License?.Name is { Length: > 0 } licName ? licName : (detail.License?.Id ?? "");
+
+        (ResDetailClientBadge, ResDetailClientSideKind) = FormatSideBadge("客户端", detail.ClientSide);
+        (ResDetailServerBadge, ResDetailServerSideKind) = FormatSideBadge("服务端", detail.ServerSide);
+
+        ResDetailTags.Clear();
+        foreach (var l in ExtractLoaders(detail.Loaders.Count > 0 ? detail.Loaders : detail.Categories))
+            ResDetailTags.Add(new ResDetailTagModel(l, l.ToLowerInvariant()));
+        foreach (var cat in detail.Categories.Concat(detail.AdditionalCategories)
+                     .Select(TranslateCategory)
+                     .Where(t => !string.IsNullOrEmpty(t))
+                     .Distinct(StringComparer.Ordinal)
+                     .Take(5))
+        {
+            ResDetailTags.Add(new ResDetailTagModel(cat, ""));
+        }
+
+        ResDetailLinks.Clear();
+        if (!string.IsNullOrWhiteSpace(detail.SourceUrl)) ResDetailLinks.Add(new ResDetailLinkModel("源码", detail.SourceUrl, "SourceBranch"));
+        if (!string.IsNullOrWhiteSpace(detail.IssuesUrl)) ResDetailLinks.Add(new ResDetailLinkModel("问题反馈", detail.IssuesUrl, "BugOutline"));
+        if (!string.IsNullOrWhiteSpace(detail.WikiUrl)) ResDetailLinks.Add(new ResDetailLinkModel("Wiki", detail.WikiUrl, "BookOpenVariantOutline"));
+        if (!string.IsNullOrWhiteSpace(detail.DiscordUrl)) ResDetailLinks.Add(new ResDetailLinkModel("Discord", detail.DiscordUrl, "ForumOutline"));
+
+        ResDetailGallery.Clear();
+        foreach (var g in detail.Gallery.Where(x => !string.IsNullOrWhiteSpace(x.Url)).Take(12))
+        {
+            ResDetailGallery.Add(new ResDetailGalleryItemModel(
+                g.Url,
+                g.RawUrl ?? g.Url,
+                g.Title ?? "",
+                g.Description ?? "",
+                g.Featured));
+        }
+
+        _resDetailProjectGameVersions = detail.GameVersions;
+        if (IsResDetailNeedsInstance)
+        {
+            BuildResTargetInstances(detail.GameVersions);
+        }
+
+        NotifyResDetailComputed();
+    }
+
+    private static (string Label, string Kind) FormatSideBadge(string prefix, string? side) => (side ?? "").ToLowerInvariant() switch
+    {
+        "required" => ($"{prefix}必选", "required"),
+        "optional" => ($"{prefix}可选", "optional"),
+        "unsupported" => ($"{prefix}不支持", "unsupported"),
+        _ => ("", ""),
+    };
+
+    private void PopulateResDetailFilterOptions(IReadOnlyList<ModrinthVersion> versions)
+    {
+        ResDetailGameVersionOptions.Clear();
+        ResDetailGameVersionOptions.Add("全部");
+        foreach (var gv in versions
+                     .SelectMany(v => v.GameVersions ?? Array.Empty<string>())
+                     .Where(v => !string.IsNullOrWhiteSpace(v))
+                     .Distinct(StringComparer.OrdinalIgnoreCase)
+                     .OrderByDescending(v => v, Comparer<string>.Create(CompareVersionIds)))
+        {
+            ResDetailGameVersionOptions.Add(gv);
+        }
+
+        ResDetailLoaderOptions.Clear();
+        ResDetailLoaderOptions.Add("全部");
+        foreach (var l in versions
+                     .SelectMany(v => v.Loaders ?? Array.Empty<string>())
+                     .Where(l => !string.IsNullOrWhiteSpace(l))
+                     .Select(FormatLoaderLabel)
+                     .Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            ResDetailLoaderOptions.Add(l);
+        }
+
+        ResDetailGameVersionFilter = "全部";
+        ResDetailLoaderFilter = "全部";
+    }
+
+    private static string FormatLoaderLabel(string loader) => loader.Trim().ToLowerInvariant() switch
+    {
+        "fabric" => "Fabric",
+        "neoforge" => "NeoForge",
+        "forge" => "Forge",
+        "quilt" => "Quilt",
+        "iris" => "Iris",
+        "optifine" => "OptiFine",
+        "minecraft" => "Minecraft",
+        "datapack" => "数据包",
+        var other => other.Length > 0 ? char.ToUpperInvariant(other[0]) + other[1..] : "",
+    };
+
+    private void ApplyResDetailVersionFilters()
+    {
+        var channel = ResDetailChannelFilter;
+        var gvFilter = ResDetailGameVersionFilter;
+        var loaderFilter = ResDetailLoaderFilter;
+        var selectedId = SelectedResDetailVersion?.Id;
+
+        var filtered = _allResDetailVersions.Where(v =>
+        {
+            var vt = (v.VersionType ?? "release").ToLowerInvariant();
+            if (channel != "all" && vt != channel) return false;
+            if (!string.IsNullOrEmpty(gvFilter) && gvFilter != "全部")
+            {
+                if (v.GameVersions is null || !v.GameVersions.Any(g => string.Equals(g, gvFilter, StringComparison.OrdinalIgnoreCase)))
+                    return false;
+            }
+            if (!string.IsNullOrEmpty(loaderFilter) && loaderFilter != "全部")
+            {
+                if (v.Loaders is null || !v.Loaders.Any(l => string.Equals(FormatLoaderLabel(l), loaderFilter, StringComparison.OrdinalIgnoreCase)))
+                    return false;
+            }
+            return true;
+        });
+
+        var models = filtered.Select(v =>
+        {
+            var vt = (v.VersionType ?? "release").ToLowerInvariant();
+            var loaders = (v.Loaders ?? Array.Empty<string>())
+                .Select(FormatLoaderLabel)
+                .Where(l => !string.IsNullOrEmpty(l))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            var gvs = v.GameVersions ?? Array.Empty<string>();
+            var gvText = gvs.Count switch
+            {
+                0 => "",
+                <= 3 => string.Join(", ", gvs),
+                _ => $"{gvs[0]} 等 {gvs.Count} 个版本",
+            };
+            var reqDeps = v.Dependencies?.Count(d => d.IsRequired) ?? 0;
+
+            return new ResDetailVersionModel
+            {
+                Version = v,
+                Name = string.IsNullOrWhiteSpace(v.Name) ? v.VersionNumber : v.Name,
+                VersionNumber = v.VersionNumber,
+                VersionType = vt,
+                ChannelLabel = vt switch
+                {
+                    "beta" => "Beta",
+                    "alpha" => "Alpha",
+                    _ => "正式",
+                },
+                Changelog = StripMarkdownCompact(v.Changelog),
+                PublishedText = v.DatePublished?.ToLocalTime().ToString("yyyy-MM-dd") ?? "",
+                DownloadsText = "↓ " + FormatShortDownloads((int)Math.Min(int.MaxValue, v.Downloads)),
+                GameVersionsText = gvText,
+                Loaders = loaders,
+                LoadersText = string.Join(" · ", loaders),
+                RequiredDepCount = reqDeps,
+                IsSelected = selectedId is not null && v.Id == selectedId,
+            };
+        }).ToList();
+
+        ResDetailVersions.ReplaceAll(models);
+        if (selectedId is not null && models.FirstOrDefault(m => m.Id == selectedId) is { } reselect)
+        {
+            SelectedResDetailVersion = reselect;
+        }
+        NotifyResDetailComputed();
+    }
+
+    private void AutoSelectResDetailVersion()
+    {
+        if (_allResDetailVersions.Count == 0)
+        {
+            SelectedResDetailVersion = null;
+            return;
+        }
+
+        ModrinthVersion? match = null;
+        if (IsResDetailPack)
+        {
+            match = _allResDetailVersions.FirstOrDefault(v => string.Equals(v.VersionType, "release", StringComparison.OrdinalIgnoreCase))
+                    ?? _allResDetailVersions.FirstOrDefault();
+        }
+        else if (SelectedResTargetInstance() is { } target)
+        {
+            var needLoader = IsResDetailMod && !string.IsNullOrEmpty(target.LoaderFacet);
+            bool Compatible(ModrinthVersion v, bool requireRelease)
+            {
+                if (requireRelease && !string.Equals(v.VersionType, "release", StringComparison.OrdinalIgnoreCase)) return false;
+                var gvOk = v.GameVersions is null || v.GameVersions.Count == 0 ||
+                           v.GameVersions.Any(g => string.Equals(g, target.VersionId, StringComparison.OrdinalIgnoreCase));
+                if (!gvOk) return false;
+                if (needLoader && v.Loaders is not null && v.Loaders.Count > 0)
+                {
+                    if (!v.Loaders.Any(l => string.Equals(l, target.LoaderFacet, StringComparison.OrdinalIgnoreCase)))
+                        return false;
+                }
+                return true;
+            }
+
+            match = _allResDetailVersions.FirstOrDefault(v => Compatible(v, true))
+                    ?? _allResDetailVersions.FirstOrDefault(v => Compatible(v, false));
+        }
+        else
+        {
+            match = _allResDetailVersions.FirstOrDefault(v => string.Equals(v.VersionType, "release", StringComparison.OrdinalIgnoreCase))
+                    ?? _allResDetailVersions.FirstOrDefault();
+        }
+
+        if (match is null)
+        {
+            foreach (var row in ResDetailVersions) row.IsSelected = false;
+            SelectedResDetailVersion = null;
+            return;
+        }
+
+        var rowModel = ResDetailVersions.FirstOrDefault(m => m.Id == match.Id)
+                       ?? new ResDetailVersionModel
+                       {
+                           Version = match,
+                           Name = string.IsNullOrWhiteSpace(match.Name) ? match.VersionNumber : match.Name,
+                           VersionNumber = match.VersionNumber,
+                           VersionType = (match.VersionType ?? "release").ToLowerInvariant(),
+                           LoadersText = string.Join(" · ", (match.Loaders ?? Array.Empty<string>()).Select(FormatLoaderLabel)),
+                       };
+
+        foreach (var row in ResDetailVersions) row.IsSelected = row.Id == rowModel.Id;
+        SelectedResDetailVersion = rowModel;
+    }
+
+    private static string StripMarkdownCompact(string? markdown)
+    {
+        if (string.IsNullOrWhiteSpace(markdown)) return "";
+        var text = System.Net.WebUtility.HtmlDecode(markdown);
+        text = text.Replace("\r\n", "\n");
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"!\[[^\]]*\]\([^)]+\)", "");
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"\[([^\]]+)\]\([^)]+\)", "$1");
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"(?m)^\s{0,3}#{1,6}\s+", "");
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"\*\*([^*]+)\*\*", "$1");
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"__([^_]+)__", "$1");
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"`([^`]+)`", "$1");
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"<[^>]+>", "");
+        return text.Trim();
+    }
+
+    [RelayCommand]
+    private void CloseResDetail()
+    {
+        _resDetailCts?.Cancel();
+        SelectedResGalleryImage = null;
+        IsResTargetMenuOpen = false;
+        IsResWorldMenuOpen = false;
+        IsResPackTargetMenuOpen = false;
+        IsResDetailOpen = false;
+    }
+
+    [RelayCommand]
+    private void RetryResDetail()
+    {
+        if (!IsResDetailOpen || string.IsNullOrWhiteSpace(ResDetailProjectId)) return;
+        _resDetailCts?.Cancel();
+        _resDetailCts?.Dispose();
+        _resDetailCts = new CancellationTokenSource();
+        ResDetailError = "";
+        IsResDetailLoading = true;
+        IsResDetailVersionsLoading = true;
+        _ = LoadResDetailAsync(ResDetailProjectId, ResDetailCategory, _resDetailCts.Token);
+    }
+
+    [RelayCommand]
+    private void SelectResDetailTab(string tab) => ResDetailTab = tab;
+
+    [RelayCommand]
+    private void SelectResDetailChannel(string channel)
+    {
+        ResDetailChannelFilter = channel;
+        ApplyResDetailVersionFilters();
+    }
+
+    [RelayCommand]
+    private void SelectResDetailVersion(ResDetailVersionModel? version)
+    {
+        if (version is null) return;
+        _userPickedResVersion = true;
+        foreach (var row in ResDetailVersions) row.IsSelected = row.Id == version.Id;
+        SelectedResDetailVersion = version;
+    }
+
+    [RelayCommand]
+    private void ToggleResVersionChangelog(ResDetailVersionModel? version)
+    {
+        if (version is null) return;
+        version.IsChangelogExpanded = !version.IsChangelogExpanded;
+    }
+
+    [RelayCommand]
+    private void OpenResDetailLink(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) return;
+        try
+        {
+            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            ShowBanner($"无法打开链接：{ex.Message}");
+        }
+    }
+
+    [RelayCommand]
+    private void OpenResGalleryImage(ResDetailGalleryItemModel? image)
+    {
+        if (image is null) return;
+        SelectedResGalleryImage = image;
+    }
+
+    [RelayCommand]
+    private void CloseResGalleryPreview() => SelectedResGalleryImage = null;
+
+    [RelayCommand]
+    private void ToggleResTargetMenu()
+    {
+        IsResWorldMenuOpen = false;
+        IsResPackTargetMenuOpen = false;
+        IsResTargetMenuOpen = !IsResTargetMenuOpen;
+    }
+
+    [RelayCommand]
+    private void SelectResTargetInstance(string instanceId)
+    {
+        var pick = ResTargetInstances.FirstOrDefault(i => i.Id == instanceId);
+        if (pick is not null)
+        {
+            ApplySelectedResTargetInstance(pick);
+            if (!_userPickedResVersion) AutoSelectResDetailVersion();
+            NotifyResDetailComputed();
+        }
+        IsResTargetMenuOpen = false;
+    }
+
+    [RelayCommand]
+    private void ToggleResWorldMenu()
+    {
+        IsResTargetMenuOpen = false;
+        IsResPackTargetMenuOpen = false;
+        IsResWorldMenuOpen = !IsResWorldMenuOpen;
+    }
+
+    [RelayCommand]
+    private void SelectResTargetWorld(string folderPath)
+    {
+        var pick = ResTargetWorlds.FirstOrDefault(w => string.Equals(w.FolderPath, folderPath, StringComparison.OrdinalIgnoreCase));
+        if (pick is not null)
+        {
+            ApplySelectedResTargetWorld(pick);
+            NotifyResDetailComputed();
+        }
+        IsResWorldMenuOpen = false;
+    }
+
+    [RelayCommand]
+    private void ToggleResPackTargetMenu()
+    {
+        IsResTargetMenuOpen = false;
+        IsResWorldMenuOpen = false;
+        IsResPackTargetMenuOpen = !IsResPackTargetMenuOpen;
+    }
+
+    [RelayCommand]
+    private void SelectResPackTargetFolder(string path)
+    {
+        if (!string.IsNullOrEmpty(path)) ResPackTargetFolder = path;
+        IsResPackTargetMenuOpen = false;
+    }
+
+    [RelayCommand]
+    private async Task ConfirmResInstallAsync()
+    {
+        if (!CanConfirmResInstall || SelectedResDetailVersion is not { } versionModel) return;
+
+        var title = ResDetailTitle;
+        var category = ResDetailCategory;
+        var version = versionModel.Version;
+
+        if (category == "pack")
+        {
+            var targetFolder = ResPackTargetFolder;
+            var instanceName = ResPackInstanceName.Trim();
+            if (instanceName.Length == 0) instanceName = title;
+            CloseResDetail();
+
+            var task = BeginTask($"安装整合包 {title}");
+            task.Retry = ct => RunModrinthPackInstallAsync(title, version, targetFolder, instanceName, task, ct);
+            await RunModrinthPackInstallAsync(title, version, targetFolder, instanceName, task, task.Cts!.Token);
+            return;
+        }
+
+        if (SelectedResTargetInstance() is not { } target) return;
+
+        if (category == "datapack")
+        {
+            var world = ResTargetWorlds.FirstOrDefault(w =>
+                string.Equals(w.FolderPath, ResTargetWorldFolder, StringComparison.OrdinalIgnoreCase));
+            if (world is null) return;
+            CloseResDetail();
+
+            var task = BeginTask($"下载数据包 {title}");
+            task.Retry = ct => RunModrinthDatapackInstallAsync(title, version, target, world, task, ct);
+            await RunModrinthDatapackInstallAsync(title, version, target, world, task, task.Cts!.Token);
+            return;
+        }
+
+        var autoDeps = category == "mod" && ResInstallAutoDeps;
+        CloseResDetail();
+
+        var resTask = BeginTask($"下载 {title}");
+        resTask.Retry = ct => RunModrinthResourceInstallAsync(title, category, version, target, autoDeps, resTask, ct);
+        await RunModrinthResourceInstallAsync(title, category, version, target, autoDeps, resTask, resTask.Cts!.Token);
+    }
+
+    private async Task RunModrinthResourceInstallAsync(
+        string title, string category, ModrinthVersion version,
+        ResTargetInstanceModel target, bool autoDeps, DownloadTaskModel task, CancellationToken ct)
+    {
+        try
+        {
+            var source = await ResolveSourceWithHintAsync(ct);
+            var loader = category == "mod" ? (string.IsNullOrEmpty(target.LoaderFacet) ? null : target.LoaderFacet) : null;
+            var result = await _modrinthInstaller.InstallWithDependenciesAsync(
+                version, target.GameDirectory, category, source,
+                installDependencies: autoDeps,
+                gameVersion: target.VersionId,
+                loader: loader,
+                progress: Track(task),
+                ct: ct,
+                client: _modrinth);
+
+            FinishTask(task, "已完成");
+            var depCount = result.Items.Count(i => i.IsDependency);
+            var depHint = depCount > 0 ? $"（含 {depCount} 个前置依赖）" : "";
+            ShowBanner($"「{title}」已放进 {target.Name} 的{CategoryName(category)}{depHint}。");
+
+            if (result.Warnings.Count > 0)
+            {
+                AppendInstallLog($"安装 {title} 提示", new InvalidOperationException(string.Join("\n", result.Warnings)));
+                ShowBanner($"部分前置依赖未能自动安装（{result.Warnings.Count} 项），详情见 install.log。");
+            }
+            else if (category == "mod" && string.IsNullOrEmpty(target.LoaderFacet))
+            {
+                ShowBanner("这个实例没有安装 Mod 加载器，模组不会生效。");
+            }
+        }
+        catch (Exception ex)
+        {
+            EndTask(task, ex);
+            if (task.Status is not ("已暂停" or "已取消"))
+            {
+                AppendInstallLog($"安装资源 {title} ({category})", ex);
+                ShowBanner($"安装失败：{ex.Message}");
+            }
+        }
+    }
+
+    private async Task RunModrinthDatapackInstallAsync(
+        string title, ModrinthVersion version, ResTargetInstanceModel target,
+        ResTargetWorldModel world, DownloadTaskModel task, CancellationToken ct)
+    {
+        try
+        {
+            var source = await ResolveSourceWithHintAsync(ct);
+            var result = await _modrinthInstaller.InstallDatapackAsync(
+                version, target.GameDirectory, world.FolderName, source,
+                installDependencies: true,
+                gameVersion: target.VersionId,
+                progress: Track(task),
+                ct: ct,
+                client: _modrinth);
+
+            FinishTask(task, "已完成");
+            var depCount = result.Items.Count(i => i.IsDependency);
+            var depHint = depCount > 0 ? $"（含 {depCount} 个前置依赖）" : "";
+            ShowBanner($"「{title}」已放进 {target.Name} 的世界「{world.DisplayName}」{depHint}。");
+            if (result.Warnings.Count > 0)
+            {
+                AppendInstallLog($"安装数据包 {title} 提示", new InvalidOperationException(string.Join("\n", result.Warnings)));
+                ShowBanner($"部分前置依赖未能自动安装（{result.Warnings.Count} 项），详情见 install.log。");
+            }
+        }
+        catch (Exception ex)
+        {
+            EndTask(task, ex);
+            if (task.Status is not ("已暂停" or "已取消"))
+            {
+                AppendInstallLog($"安装数据包 {title}", ex);
+                ShowBanner($"安装失败：{ex.Message}");
+            }
+        }
+    }
+
+    private async Task RunModrinthPackInstallAsync(
+        string title, ModrinthVersion version, string targetFolder,
+        string instanceName, DownloadTaskModel task, CancellationToken ct)
+    {
+        try
+        {
+            var source = await ResolveSourceWithHintAsync(ct);
+            task.Status = "正在下载整合包";
+            task.RecordStep("下载整合包", version.SafeFileName, 0);
+
+            var mrpackPath = await _modrinthInstaller.DownloadModpackAsync(
+                version, source,
+                new CallbackProgress<DownloadProgress>(p => AppDispatcher.Current.Post(() =>
+                {
+                    if (task.IsFinished) return;
+                    var pct = Math.Clamp(p.Percent * 35.0, 0, 35);
+                    task.Status = "正在下载整合包";
+                    task.Progress = Math.Max(task.Progress, pct);
+                    task.PercentText = $"{(int)task.Progress}%";
+                    task.SpeedText = FormatSpeed(p.BytesPerSecond);
+                    task.EtaText = FormatEta(p.EstimatedSecondsRemaining);
+                    task.Detail = p.CurrentItem ?? version.SafeFileName;
+                    task.RecordStep("下载整合包", p.CurrentItem ?? version.SafeFileName, p.Percent);
+                })), ct);
+
+            task.RecordStep("下载整合包", version.SafeFileName, 1.0);
+            var result = await _launcher.ImportModpackAsync(
+                mrpackPath, targetFolder, instanceName, WindowInstallProgress(task, 0.35, 1.0), ct);
+            OnPropertyChanged(nameof(SourceHint));
+
+            FinishTask(task, "已完成");
+
+            if (result.NewGameFolder is { } extracted)
+            {
+                if (_launcher.TryAddFolder(extracted, result.Manifest.Name, out var added, out _))
+                {
+                    _launcher.SelectFolder(added!.Path);
+                }
+            }
+            else if (string.Equals(targetFolder, ActiveFolderPath, StringComparison.OrdinalIgnoreCase))
+            {
+                _launcher.ReloadInstances();
+            }
+
+            RefreshInstances();
+            ShowBanner(result.NewGameFolder is { } folder
+                ? $"整合包已解压为新目录：{Path.GetFileName(folder)}"
+                : $"「{result.Manifest.Name}」安装完成，可以直接启动。");
+        }
+        catch (Exception ex)
+        {
+            EndTask(task, ex);
+            if (task.Status is not ("已暂停" or "已取消"))
+            {
+                AppendInstallLog($"安装整合包 {title}", ex);
+                ShowBanner($"安装整合包失败：{ex.Message}");
+            }
+        }
     }
 
     private void RebuildResPagination()
@@ -5820,33 +8064,46 @@ public partial class MainWindowViewModel : ViewModelBase
 
         try
         {
-            var source = await _launcher.ResolveSourceAsync().ConfigureAwait(true);
+            var source = await ResolveSourceWithHintAsync();
             // 目录太旧就在后台刷新（带上次的验证头，没变只回 304）；够新就什么都不做。不等它。
             _ = LoaderCatalog.EnsureFreshAsync(source, NclHttp.Shared);
             var manifest = await _launcher.Manifests.GetAsync(source, force).ConfigureAwait(true);
 
-            var icon = _gameIcon ??= BlockAssets.Load("grass", 64)
-                                   ?? PixelArt.CreateBlockCube("grass", BlockIconSize);
+            var grassIcon = _gameIcon ??= BlockAssets.Load("grass", 64)
+                                         ?? PixelArt.CreateBlockCube("grass", BlockIconSize);
+            var dirtIcon = BlockAssets.Load("dirt", 64) ?? grassIcon;
+            var goldIcon = BlockAssets.Load("gold", 64) ?? grassIcon;
+            var cobbleIcon = BlockAssets.Load("cobble", 64) ?? grassIcon;
 
             _gameLoadError = null;
             _allGameVersions.Clear();
             foreach (var version in manifest.Versions)
             {
+                var kind = version.Type switch
+                {
+                    "release" => "release",
+                    "snapshot" when AprilFoolsIds.Contains(version.Id) => "april",
+                    "snapshot" => "snapshot",
+                    _ => "old",
+                };
+                // 列表图标按版本类型区分：正式版草方块、快照泥土、愚人节金块、远古圆石。
+                // 统一取 64px（32 DIP 在 200% 缩放下的物理尺寸，带缓存只解码一次）。
+                var icon = kind switch
+                {
+                    "snapshot" => dirtIcon,
+                    "april" => goldIcon,
+                    "old" => cobbleIcon,
+                    _ => grassIcon,
+                };
                 _allGameVersions.Add(new GameVersionModel
                 {
                     Id = version.Id,
-                    Kind = version.Type switch
-                    {
-                        "release" => "release",
-                        "snapshot" when AprilFoolsIds.Contains(version.Id) => "april",
-                        "snapshot" => "snapshot",
-                        _ => "old",
-                    },
-                    KindLabel = version.Type switch
+                    Kind = kind,
+                    KindLabel = kind switch
                     {
                         "release" => "正式版",
-                        "snapshot" when AprilFoolsIds.Contains(version.Id) => "愚人节",
                         "snapshot" => "快照",
+                        "april" => "愚人节",
                         _ => "远古",
                     },
                     ReleasedAt = version.EffectiveDate,
@@ -5856,6 +8113,18 @@ public partial class MainWindowViewModel : ViewModelBase
                     Icon = icon,
                     IsLatest = version.Id == manifest.Latest.Release,
                 });
+            }
+
+            // NeoForge 全量 XML 在无代理国内网络下常不可达，这里低并发预热各正式版的 BMCLAPI 列表，
+            // 让点开任意版本都直接秒出而不用点一次拉一次。
+            if (!LoaderCatalog.IsKindReady("neoforge"))
+            {
+                var neoTargets = _allGameVersions
+                    .Where(v => v.Kind == "release" &&
+                                LoaderCatalog.CouldSupportMinecraftVersion("neoforge", v.Id, v.ReleasedAt))
+                    .Select(v => v.Id)
+                    .ToArray();
+                _ = LoaderCatalog.PrewarmNeoForgeFromBmclapiAsync(neoTargets, NclHttp.Shared);
             }
         }
         catch (Exception ex)
@@ -5900,13 +8169,14 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     private static string BuildResCacheKey(ResTabState st) =>
-        $"{st.Search.Trim()}\0{st.Source}\0{st.Version}\0{st.Type}\0{st.Sort}";
+        $"{st.Search.Trim()}\0{st.Source}\0{st.Version}\0{st.Loader}\0{st.Type}\0{st.Sort}";
 
     private async Task LoadModrinthAsync(string category, string query, int delayMs, CancellationToken ct)
     {
         var tabState = _resTabStates[category];
         var cacheKey = BuildResCacheKey(tabState);
         tabState.EnsureCacheKey(cacheKey);
+        tabState.LoadFailed = false;
 
         if (tabState.Source == "CurseForge")
         {
@@ -5951,7 +8221,9 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
+            if (ct.IsCancellationRequested) return;
             tabState.TotalHits = 0;
+            tabState.LoadFailed = true;
             ResourceEmptyText = $"加载失败：{ex.Message}";
         }
         finally
@@ -5983,13 +8255,15 @@ public partial class MainWindowViewModel : ViewModelBase
                 "pack" => ModrinthClient.ProjectTypeModpack,
                 "rp" => ModrinthClient.ProjectTypeResourcePack,
                 "shader" => ModrinthClient.ProjectTypeShader,
+                "datapack" => ModrinthClient.ProjectTypeDatapack,
                 _ => ModrinthClient.ProjectTypeMod,
             };
 
             var gameVersion = tabState.Version == "全部" ? null : tabState.Version;
+            var loaderSlug = LookupLoaderSlug(category, tabState.Loader);
             var categorySlug = LookupCategorySlug(category, tabState.Type);
             var offset = Math.Max(0, (targetPage - 1) * DefaultResPageSize);
-            var sort = tabState.Sort == "name" ? "downloads" : tabState.Sort;
+            var sort = tabState.Sort is "relevance" or "follows" or "modified" ? tabState.Sort : "downloads";
 
             task = _modrinth.SearchAsync(
                 projectType,
@@ -5997,7 +8271,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 DefaultResPageSize,
                 offset,
                 gameVersion,
-                loader: null,
+                loader: loaderSlug,
                 category: categorySlug,
                 sort: sort,
                 ct: CancellationToken.None);
@@ -6038,10 +8312,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         tabState.TotalHits = page.TotalHits;
         tabState.Loaded = true;
-
-        IEnumerable<ModrinthProject> ordered = tabState.Sort == "name"
-            ? page.Hits.OrderBy(h => h.Title, StringComparer.OrdinalIgnoreCase)
-            : page.Hits;
+        tabState.LoadFailed = false;
 
         var categoryIcon = category switch
         {
@@ -6052,7 +8323,7 @@ public partial class MainWindowViewModel : ViewModelBase
         };
         var fallbackIcon = BlockAssets.Load(categoryIcon, 64) ?? PixelArt.CreateBlockCube(categoryIcon);
 
-        FilteredResources.ReplaceAll(ordered.Select(hit => BuildResourceModel(category, hit, fallbackIcon)));
+        FilteredResources.ReplaceAll(page.Hits.Select(hit => BuildResourceModel(category, hit, fallbackIcon)));
 
         ResourceEmptyText = query.Length == 0
             ? "当前筛选下没有匹配的资源"
@@ -6067,6 +8338,7 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasResources));
         OnPropertyChanged(nameof(IsResListVisible));
         OnPropertyChanged(nameof(IsResEmptyVisible));
+        OnPropertyChanged(nameof(IsResLoadFailed));
         OnPropertyChanged(nameof(ResTotalPages));
         OnPropertyChanged(nameof(HasResPagination));
         RebuildResPagination();
@@ -6112,6 +8384,17 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
+    private static string? LookupLoaderSlug(string category, string loaderLabel)
+    {
+        if (string.IsNullOrWhiteSpace(loaderLabel) || loaderLabel == "全部") return null;
+        if (!ResLoaderChoices.TryGetValue(category, out var list)) return null;
+        foreach (var (label, slug) in list)
+        {
+            if (label == loaderLabel) return string.IsNullOrEmpty(slug) ? null : slug;
+        }
+        return null;
+    }
+
     private static string? LookupCategorySlug(string category, string typeLabel)
     {
         if (string.IsNullOrWhiteSpace(typeLabel) || typeLabel == "全部") return null;
@@ -6140,6 +8423,12 @@ public partial class MainWindowViewModel : ViewModelBase
                 tags.Add(new ResourceTagModel(l, l.ToLowerInvariant()));
             var firstCat = dispCats.Select(TranslateCategory).FirstOrDefault(t => !string.IsNullOrEmpty(t));
             if (!string.IsNullOrEmpty(firstCat)) tags.Add(new ResourceTagModel(firstCat, ""));
+        }
+        else if (category == "datapack")
+        {
+            tags.Add(new ResourceTagModel("数据包", ""));
+            foreach (var t in dispCats.Select(TranslateCategory).Where(t => !string.IsNullOrEmpty(t)).Take(2))
+                tags.Add(new ResourceTagModel(t, ""));
         }
 
         var mcVer = hit.Versions?.LastOrDefault(v => v.StartsWith("1.", StringComparison.Ordinal) || v.StartsWith("26.", StringComparison.Ordinal))
@@ -6230,6 +8519,9 @@ public partial class MainWindowViewModel : ViewModelBase
         "fantasy" => "奇幻",
         "semi-realistic" => "半写实",
         "cartoon" => "卡通",
+        "game-mechanics" => "游戏机制",
+        "worldgen" => "世界生成",
+        "equipment" => "装备",
         _ => "",
     };
 
@@ -6241,14 +8533,16 @@ public partial class MainWindowViewModel : ViewModelBase
     };
 
     /// <summary>Only mods care which loader the instance uses; packs and shaders do not.</summary>
-    private static string? LoaderFacet(string loader) => loader switch
+    private static string? LoaderFacet(string? loader)
     {
-        "Fabric" => "fabric",
-        "Quilt" => "quilt",
-        "Forge" => "forge",
-        "NeoForge" => "neoforge",
-        _ => null,
-    };
+        if (string.IsNullOrWhiteSpace(loader)) return null;
+        var lower = loader.ToLowerInvariant();
+        if (lower.Contains("neoforge", StringComparison.Ordinal)) return "neoforge";
+        if (lower.Contains("fabric", StringComparison.Ordinal)) return "fabric";
+        if (lower.Contains("quilt", StringComparison.Ordinal)) return "quilt";
+        if (lower.Contains("forge", StringComparison.Ordinal)) return "forge";
+        return null;
+    }
 
     private static string FormatCount(int downloads) => downloads switch
     {
@@ -6336,7 +8630,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         try
         {
-            var source = await _launcher.ResolveSourceAsync(ct);
+            var source = await ResolveSourceWithHintAsync(ct);
             var loader = resource.Category == "mod" ? LoaderFacet(instance.Source.Loader) : null;
             var version = await _modrinth.FindVersionAsync(projectId, instance.Source.VersionId, loader, ct);
 
@@ -6349,10 +8643,14 @@ public partial class MainWindowViewModel : ViewModelBase
             await _modrinthInstaller.InstallAsync(version, gameDirectory, resource.Category, source,
                 new CallbackProgress<DownloadProgress>(p => AppDispatcher.Current.Post(() =>
                 {
+                    if (task.IsFinished) return;
                     task.Status = "下载中";
                     task.Progress = Math.Clamp(p.Percent * 100, 0, 100);
                     task.PercentText = $"{(int)task.Progress}%";
+                    task.SpeedText = FormatSpeed(p.BytesPerSecond);
+                    task.EtaText = FormatEta(p.EstimatedSecondsRemaining);
                     task.Detail = p.CurrentItem ?? "";
+                    task.RecordStep("下载中", p.CurrentItem, p.Percent);
                 })), ct);
 
             FinishTask(task, "已完成");
@@ -6369,7 +8667,11 @@ public partial class MainWindowViewModel : ViewModelBase
             EndTask(task, ex);
             resource.ActionText = "重试";
             resource.IsActionEnabled = true;
-            if (task.Status is not ("已暂停" or "已取消")) ShowBanner($"下载失败：{ex.Message}");
+            if (task.Status is not ("已暂停" or "已取消"))
+            {
+                AppendInstallLog($"下载资源 {resource.Name}", ex);
+                ShowBanner($"下载失败：{ex.Message}");
+            }
         }
     }
 
@@ -6379,6 +8681,7 @@ public partial class MainWindowViewModel : ViewModelBase
         "pack" => "整合包",
         "rp" => "资源包",
         "shader" => "光影",
+        "datapack" => "数据包",
         _ => "资源",
     };
 
@@ -6387,6 +8690,7 @@ public partial class MainWindowViewModel : ViewModelBase
         "mod" => "mods 文件夹",
         "rp" => "资源包文件夹",
         "shader" => "光影文件夹",
+        "datapack" => "世界数据包文件夹",
         _ => "游戏目录",
     };
 
@@ -6441,12 +8745,64 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>设置页那行"游戏目录"：报的是实例页正在看的这一个，跟着那颗胶囊走。</summary>
     public string GameRoot => _launcher.ActiveFolder.Path;
 
-    public string SourceHint => DownloadSource switch
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ProbeDownloadSourceButtonText))]
+    private bool _isProbingDownloadSource;
+
+    public string ProbeDownloadSourceButtonText => IsProbingDownloadSource ? "测速中…" : "测速";
+
+    public string SourceHint
     {
-        "官方" => "直连 Mojang，国内速度较慢。",
-        "BMCLAPI" => "国内镜像，通常最快。",
-        _ => "启动时各测一次，用更快的那个。",
-    };
+        get
+        {
+            var summary = BuildProbeSummary();
+            return DownloadSource switch
+            {
+                "官方" => summary is null
+                    ? "直连 Mojang，国内速度可能较慢。"
+                    : $"直连 Mojang，国内速度可能较慢（上次测速：{summary}）。",
+                "BMCLAPI" => summary is null
+                    ? "国内镜像，下载失败时自动回退官方。"
+                    : $"国内镜像，失败自动回退官方（上次测速：{summary}）。",
+                _ when _launcher.CachedSource is { } resolved => summary is null
+                    ? $"自动测速：当前使用 {resolved.DisplayName}（失败自动回退）。"
+                    : $"自动测速：当前使用 {resolved.DisplayName}（{summary}），失败自动回退。",
+                _ => "首次下载时并发测速，自动选择更快的源并支持失败回退。",
+            };
+        }
+    }
+
+    private static string? BuildProbeSummary()
+    {
+        var results = AutoDownloadSource.Current.LastProbeResults;
+        if (results.Count == 0) return null;
+        return string.Join(" · ", results.Select(r =>
+            r.LatencyMs is { } ms ? $"{r.Name} {ms} ms" : $"{r.Name} 不可达"));
+    }
+
+    [RelayCommand]
+    private async Task TestDownloadSourceAsync()
+    {
+        if (IsProbingDownloadSource) return;
+        IsProbingDownloadSource = true;
+        try
+        {
+            var best = await _launcher.ReprobeSourceAsync().ConfigureAwait(true);
+            OnPropertyChanged(nameof(SourceHint));
+            var summary = BuildProbeSummary() ?? best.DisplayName;
+            ShowBanner(DownloadSource == "自动"
+                ? $"测速完成：{summary}，当前使用 {best.DisplayName}。"
+                : $"测速完成：{summary}（推荐 {best.DisplayName}）。");
+        }
+        catch (Exception ex)
+        {
+            ShowBanner($"测速失败：{ex.Message}");
+        }
+        finally
+        {
+            IsProbingDownloadSource = false;
+        }
+    }
 
     [RelayCommand]
     private void SelectSettingsTab(string tab) => CurrentSettingsTab = tab;
@@ -6462,7 +8818,7 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        if (value == "Java") RefreshJavaOptions();
+        if (value == "Java") RefreshJavaOptions(refresh: true);
     }
 
     partial void OnMaxMemoryGbChanged(int value)
@@ -6649,14 +9005,69 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void ToggleJavaChooser() => IsJavaChooserOpen = !IsJavaChooserOpen;
 
-    private void RefreshJavaOptions()
+    private readonly HashSet<int> _downloadingJavaMajors = new();
+
+    private async Task<bool> DownloadJavaCoreAsync(
+        int major, string? preferredComponent, bool showBannerOnSuccess, bool mirrorToLaunch)
+    {
+        if (!_downloadingJavaMajors.Add(major))
+        {
+            ShowBanner($"Java {major} 正在下载中。");
+            return false;
+        }
+
+        var task = BeginTask($"下载 Java {major}");
+        task.Retry = ct => RunJavaDownloadAsync(task, major, preferredComponent, showBannerOnSuccess: true, mirrorToLaunch: false, ct);
+
+        try
+        {
+            return await RunJavaDownloadAsync(task, major, preferredComponent, showBannerOnSuccess, mirrorToLaunch, task.Cts!.Token);
+        }
+        finally
+        {
+            _downloadingJavaMajors.Remove(major);
+        }
+    }
+
+    private async Task<bool> RunJavaDownloadAsync(
+        DownloadTaskModel task, int major, string? preferredComponent, bool showBannerOnSuccess, bool mirrorToLaunch, CancellationToken ct)
+    {
+        try
+        {
+            var source = await ResolveSourceWithHintAsync(ct);
+            var installer = new JavaRuntimeInstaller(NclHttp.Shared, _launcher.Settings.DownloadThreads);
+            var progress = mirrorToLaunch ? TrackLaunch(task) : Track(task);
+            var runtime = await installer.InstallForMajorAsync(major, preferredComponent, source, progress, ct);
+
+            FinishTask(task, "已完成");
+            RefreshJavaOptions(refresh: true);
+            RefreshInstJavaOptions(refresh: true);
+            if (showBannerOnSuccess)
+            {
+                ShowBanner($"官方 Java {runtime.MajorVersion} 已下载完成。");
+            }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            EndTask(task, ex);
+            if (task.Status is not ("已暂停" or "已取消"))
+            {
+                AppendInstallLog($"下载 Java {major}", ex);
+                ShowBanner($"下载 Java {major} 失败：{ex.Message}");
+            }
+            return false;
+        }
+    }
+
+    private void RefreshJavaOptions(bool refresh = false)
     {
         var selected = _launcher.Settings.JavaPath;
 
         JavaOptions.Clear();
         JavaOptions.Add(new JavaOptionModel { Label = "自动（按版本挑选）", Path = null, IsSelected = selected is null });
 
-        foreach (var runtime in JavaRuntimeLocator.FindAll())
+        foreach (var runtime in JavaRuntimeLocator.FindAll(refresh))
         {
             JavaOptions.Add(new JavaOptionModel
             {
@@ -6721,6 +9132,7 @@ public partial class MainWindowViewModel : ViewModelBase
             CloseWindowBehavior = settings.CloseWindowBehavior;
             InstanceViewMode = settings.InstanceViewMode;
             DownloadThreads = settings.DownloadThreads;
+            _modrinthInstaller = new ModrinthInstaller(concurrency: settings.DownloadThreads);
             DownloadSource = settings.DownloadSource switch
             {
                 SourceKind.Official => "官方",
@@ -6869,6 +9281,9 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private bool _dialogHasInput;
 
+    [ObservableProperty]
+    private bool _isDialogDanger;
+
     public bool HasDialogMessage => DialogMessage.Length > 0;
 
     partial void OnDialogMessageChanged(string value) => OnPropertyChanged(nameof(HasDialogMessage));
@@ -6878,7 +9293,7 @@ public partial class MainWindowViewModel : ViewModelBase
     /// null when the user cancelled.
     /// </summary>
     private Task<string?> ShowDialogAsync(string title, string message, string? placeholder,
-        string? initial, string confirmText, string cancelText = "取消")
+        string? initial, string confirmText, string cancelText = "取消", bool isDanger = false)
     {
         _dialogTcs?.TrySetResult(null);
 
@@ -6892,6 +9307,7 @@ public partial class MainWindowViewModel : ViewModelBase
         DialogInput = initial ?? "";
         DialogConfirmText = confirmText;
         DialogCancelText = cancelText;
+        IsDialogDanger = isDanger;
         IsDialogOpen = true;
 
         return tcs.Task;

@@ -148,6 +148,7 @@ public static partial class ArgumentBuilder
             ["launcher_version"] = context.LauncherVersion,
             ["classpath"] = string.Join(Path.PathSeparator, context.Classpath),
             ["classpath_sep"] = Path.PathSeparator.ToString(),
+            ["classpath_separator"] = Path.PathSeparator.ToString(),
             ["library_directory"] = NormaliseDirectory(context.LibrariesRoot),
             ["minecraft_library_directory"] = NormaliseDirectory(context.LibrariesRoot),
             ["primary_jar"] = version.ClientJarPath,

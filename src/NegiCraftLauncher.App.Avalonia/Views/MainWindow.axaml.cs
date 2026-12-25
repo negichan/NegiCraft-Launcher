@@ -231,6 +231,8 @@ public partial class MainWindow : Window
             _vm.RequestAddModFile -= OnRequestAddModFile;
             _vm.RequestAddResourcePackFile -= OnRequestAddResourcePackFile;
             _vm.RequestExportInstance -= OnRequestExportInstance;
+            _vm.CopyTextRequested -= OnCopyTextRequested;
+            _vm.ResScrollToTopRequested -= OnResScrollToTopRequested;
             _vm.PropertyChanged -= OnViewModelPropertyChanged;
             _vm.BackgroundFramingChanged -= ApplyBackgroundFraming;
         }
@@ -246,6 +248,8 @@ public partial class MainWindow : Window
             _vm.RequestAddModFile += OnRequestAddModFile;
             _vm.RequestAddResourcePackFile += OnRequestAddResourcePackFile;
             _vm.RequestExportInstance += OnRequestExportInstance;
+            _vm.CopyTextRequested += OnCopyTextRequested;
+            _vm.ResScrollToTopRequested += OnResScrollToTopRequested;
             _vm.PropertyChanged += OnViewModelPropertyChanged;
 
             // 取景只改变换、不碰像素，所以单独一条事件：拖动平移时一次调色都不该发生。
@@ -253,6 +257,8 @@ public partial class MainWindow : Window
             ApplyCustomBackgroundImage();
             LayoutHomeSkinPreview();
             ApplyWallpaperSurfaceTokens(_vm.WallpaperDominantRgb);
+            UpdateDlTaskProgressRing(_vm.ActiveDownloadProgress);
+            UpdateResDetailMarkdown(_vm.ResDetailBodyMarkdown);
         }
 
         OnDebugSectionAttach(_vm);
@@ -286,6 +292,18 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (e.PropertyName == nameof(MainWindowViewModel.ActiveDownloadProgress) && _vm is not null)
+        {
+            UpdateDlTaskProgressRing(_vm.ActiveDownloadProgress);
+            return;
+        }
+
+        if (e.PropertyName == nameof(MainWindowViewModel.ResDetailBodyMarkdown) && _vm is not null)
+        {
+            UpdateResDetailMarkdown(_vm.ResDetailBodyMarkdown);
+            return;
+        }
+
         // 背景调节窗口只认这一个标志（见 SyncBackgroundTuningWindow）。
         if (e.PropertyName == nameof(MainWindowViewModel.IsBgTuningOpen))
         {
@@ -301,6 +319,17 @@ public partial class MainWindow : Window
                          or nameof(MainWindowViewModel.ShowHomeSkinModel))
         {
             LayoutHomeSkinPreview();
+            return;
+        }
+
+        if (e.PropertyName == nameof(MainWindowViewModel.IsOfflineAccountDialogOpen) && _vm!.IsOfflineAccountDialogOpen)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!_vm.IsOfflineAccountDialogOpen) return;
+                OfflineNameBox.Focus();
+                OfflineNameBox.SelectAll();
+            }, DispatcherPriority.Input);
             return;
         }
 
@@ -338,6 +367,7 @@ public partial class MainWindow : Window
         Resources["InstCardNewBrush"] = new SolidColorBrush(Color.FromArgb(0x73, tintR, tintG, tintB));
         Resources["SidebarBgBrush"] = new SolidColorBrush(Color.FromArgb(0xB3, tintR, tintG, tintB));
         Resources["InstPopGlassBrush"] = new SolidColorBrush(Color.FromArgb(0xDB, tintR, tintG, tintB));
+        Resources["InstMenuGlassBrush"] = new SolidColorBrush(Color.FromArgb(0xF5, tintR, tintG, tintB));
     }
 
     private void OnDialogInputKeyDown(object? sender, KeyEventArgs e)
@@ -353,6 +383,26 @@ public partial class MainWindow : Window
             e.Handled = true;
         }
     }
+
+    private void OnOfflineNameKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            if (_vm?.IsOfflineInputValid == true)
+            {
+                _vm.ConfirmOfflineAccountCommand.Execute(null);
+            }
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            _vm?.CancelOfflineAccountCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void OnOfflineNameLostFocus(object? sender, RoutedEventArgs e) =>
+        _vm?.FetchOfflinePreviewNow();
 
     // ==========================================================
     // 实例页：列数与「⋯」—— 与 App/MainWindow.xaml.cs 逐段对照
@@ -403,6 +453,183 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnModRowPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_vm is null || sender is not Control { DataContext: ModItemModel item }) return;
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        for (var cur = e.Source as Visual; cur is not null && !ReferenceEquals(cur, sender); cur = cur.GetVisualParent())
+        {
+            if (cur is Button) return;
+        }
+        _vm.ToggleModSelection(item, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+        e.Handled = true;
+    }
+
+    private void OnModDetailBackdropPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_vm is not null) _vm.IsModDetailOpen = false;
+    }
+
+    private async void OnCopyModPathClick(object? sender, RoutedEventArgs e)
+    {
+        var path = _vm?.SelectedModDetail?.FilePath;
+        if (string.IsNullOrEmpty(path) || Clipboard is not { } clipboard) return;
+        try { await clipboard.SetTextAsync(path); } catch { }
+    }
+
+    private void OnInstRenamePropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == IsVisibleProperty && e.NewValue is true && sender is TextBox tb)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                tb.Focus();
+                tb.SelectAll();
+            }, DispatcherPriority.Input);
+        }
+    }
+
+    private void OnInstRenameLostFocus(object? sender, RoutedEventArgs e) =>
+        _vm?.CommitRenameInstanceCommand.Execute(null);
+
+    private void OnInstRenameKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            _vm?.CommitRenameInstanceCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            _vm?.CancelRenameInstanceCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    // ==========================================================
+    // 下载页：搜索 / 筛选 / 分页 / 进度环 / 安装弹窗 / 资源详情
+    // ==========================================================
+
+    private void OnDlResSearchKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        _vm?.SearchResourcesCommand.Execute(null);
+    }
+
+    private void OnDlResFilterBtnClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Control btn || btn.Tag is not string slot) return;
+        Pop.SetTrigger(DlResFilterPop, btn);
+        _vm?.ToggleResFilterPopCommand.Execute(slot);
+    }
+
+    private void OnDlResPageBtnClick(object? sender, RoutedEventArgs e) =>
+        DlResScrollViewer?.ScrollToHome();
+
+    private void OnResScrollToTopRequested() =>
+        DlResScrollViewer?.ScrollToHome();
+
+    private async void OnCopyTextRequested(string text)
+    {
+        if (string.IsNullOrEmpty(text) || Clipboard is not { } clipboard) return;
+        try { await clipboard.SetTextAsync(text); } catch { }
+    }
+
+    private void OnSquareBorderSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        if (sender is Border border && e.NewSize.Width > 0 && Math.Abs(border.Height - e.NewSize.Width) > 0.5)
+        {
+            border.Height = e.NewSize.Width;
+        }
+    }
+
+    private void UpdateDlTaskProgressRing(double percent)
+    {
+        if (DlTaskRingArc is null) return;
+
+        var clamped = Math.Clamp(percent, 0, 100);
+        if (clamped <= 0.1)
+        {
+            DlTaskRingArc.Data = null;
+            return;
+        }
+
+        const double cx = 25.0;
+        const double cy = 25.0;
+        const double r = 23.5;
+
+        if (clamped >= 99.9)
+        {
+            DlTaskRingArc.Data = new EllipseGeometry(new Rect(cx - r, cy - r, r * 2, r * 2));
+            return;
+        }
+
+        var angle = clamped / 100.0 * Math.PI * 2.0;
+        var start = new Point(cx, cy - r);
+        var end = new Point(cx + r * Math.Sin(angle), cy - r * Math.Cos(angle));
+        var figure = new PathFigure { StartPoint = start, IsClosed = false, IsFilled = false };
+        figure.Segments!.Add(new ArcSegment
+        {
+            Point = end,
+            Size = new Size(r, r),
+            IsLargeArc = clamped > 50.0,
+            SweepDirection = SweepDirection.Clockwise,
+        });
+        var geometry = new PathGeometry();
+        geometry.Figures!.Add(figure);
+        DlTaskRingArc.Data = geometry;
+    }
+
+    private void UpdateResDetailMarkdown(string? markdown)
+    {
+        if (ResDetailMarkdownHost is null) return;
+        ResDetailMarkdownHost.Child = MarkdownView.Build(
+            markdown,
+            url => _vm?.OpenResDetailLinkCommand.Execute(url));
+    }
+
+    private void OnInstallBackdropPointerPressed(object? sender, PointerPressedEventArgs e) =>
+        _vm?.CloseInstallSheetCommand.Execute(null);
+
+    private void OnInstallIconBackdropPointerPressed(object? sender, PointerPressedEventArgs e) =>
+        _vm?.CloseInstallIconPickerCommand.Execute(null);
+
+    private void OnInstallNamePropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == IsVisibleProperty && e.NewValue is true && sender is TextBox tb)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                tb.Focus();
+                tb.SelectAll();
+            }, DispatcherPriority.Input);
+        }
+    }
+
+    private void OnInstallNameLostFocus(object? sender, RoutedEventArgs e) =>
+        _vm?.CommitEditInstallNameCommand.Execute(null);
+
+    private void OnInstallNameKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            _vm?.CommitEditInstallNameCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            _vm?.CancelEditInstallNameCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void OnResDetailBackdropPointerPressed(object? sender, PointerPressedEventArgs e) =>
+        _vm?.CloseResDetailCommand.Execute(null);
+
+    private void OnResGalleryBackdropPointerPressed(object? sender, PointerPressedEventArgs e) =>
+        _vm?.CloseResGalleryPreviewCommand.Execute(null);
+
     private void OnInstConfigBackdropPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         _vm?.CloseInstanceConfigCommand.Execute(null);
@@ -433,10 +660,52 @@ public partial class MainWindow : Window
         // 对话框开着时不动 —— 它有自己的 Esc（取消），这里抢了反而把确认流程打断。
         if (e.Key == Key.Escape && _vm is { IsDialogOpen: false } vm)
         {
-            if (vm.IsIconPickerOpen || vm.IsInstJavaChooserOpen)
+            if (vm.IsResGalleryPreviewOpen)
+            {
+                vm.CloseResGalleryPreviewCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsResTargetMenuOpen || vm.IsResWorldMenuOpen || vm.IsResPackTargetMenuOpen)
+            {
+                vm.IsResTargetMenuOpen = false;
+                vm.IsResWorldMenuOpen = false;
+                vm.IsResPackTargetMenuOpen = false;
+                e.Handled = true;
+            }
+            else if (vm.IsInstallIconPickerOpen)
+            {
+                vm.IsInstallIconPickerOpen = false;
+                e.Handled = true;
+            }
+            else if (vm.IsInstallSheetOpen)
+            {
+                vm.CloseInstallSheetCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsResDetailOpen)
+            {
+                vm.CloseResDetailCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsIconPickerOpen || vm.IsInstJavaChooserOpen)
             {
                 vm.IsIconPickerOpen = false;
                 vm.IsInstJavaChooserOpen = false;
+                e.Handled = true;
+            }
+            else if (vm.IsModDetailOpen)
+            {
+                vm.IsModDetailOpen = false;
+                e.Handled = true;
+            }
+            else if (vm.IsPackTargetMenuOpen)
+            {
+                vm.IsPackTargetMenuOpen = false;
+                e.Handled = true;
+            }
+            else if (vm.HasSelectedMods && vm.CurrentPage == "instance_manage" && vm.ConfigTab == "模组")
+            {
+                vm.ClearModSelectionCommand.Execute(null);
                 e.Handled = true;
             }
             else if (vm.HasOpenPopover)

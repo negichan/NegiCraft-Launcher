@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:skin="clr-namespace:NegiCraftLauncher.Skin.Controls;assembly=NegiCraftLauncher.Skin"
         xmlns:materialIcons="clr-namespace:NegiCraftLauncher.Icons;assembly=NegiCraftLauncher.Icons"
+        xmlns:theme="clr-namespace:NegiCraftLauncher.Theme;assembly=NegiCraftLauncher.Theme"
         Title="NegiPet"
         Width="160" Height="320"
         MinWidth="60" MinHeight="90"
@@ -17,26 +18,250 @@
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         FontFamily="Segoe UI, Microsoft YaHei UI"
-        FontSize="14"
-        TextElement.Foreground="#fafafa"
+        FontSize="13"
+        TextElement.Foreground="#F2FFFFFF"
+        FocusVisualStyle="{x:Null}"
         KeyDown="OnWindowKeyDown"
         KeyUp="OnWindowKeyUp">
 
-    <!-- 这是 src/NegiCraftLauncher.Pet.Avalonia/PetWindow.axaml（97 行）的 WPF 版。映射规则：
-           WindowDecorations="None" + TransparencyLevelHint="Transparent"
-                                → WindowStyle="None" + AllowsTransparency="True"
-           ShowActivated / Topmost / CanResize → ShowActivated / Topmost / ResizeMode
-           Panel                → Grid（单格，子元素默认重叠）
-           IsVisible="False"    → Visibility="Collapsed"
-           materialIcons:MaterialIcon Kind="X" → 同名，但可见性走 Visibility
-           PointerPressed / Moved / Released / CaptureLost / ContextRequested
-                                → MouseLeftButtonDown / MouseMove / MouseLeftButtonUp /
-                                  LostMouseCapture / ContextMenuOpening
+    <Window.Resources>
+        <!-- 全局禁用系统虚线焦点框 -->
+        <Style x:Key="{x:Static SystemParameters.FocusVisualStyleKey}" TargetType="{x:Type Control}">
+            <Setter Property="Template" Value="{x:Null}" />
+        </Style>
 
-         右键菜单这里**不**手动开：WPF 的 ContextMenu 挂在元素上就会自动右键弹出，
-         只要在 ContextMenuOpening 里判断"刚才是在拖动旋转"就 e.Handled 掉，行为与 Avalonia 一致。
-         注意菜单必须**内联**声明（不能放 ResourceDictionary）—— 否则里面的 x:Name
-         不会生成到代码隐藏字段，MenuTopmost / MenuSneakIcon 这些就全是 null。 -->
+        <!-- 深色磨砂玻璃 ToolTip -->
+        <Style TargetType="{x:Type ToolTip}">
+            <Setter Property="Background" Value="{DynamicResource InstMenuGlassBrush}" />
+            <Setter Property="BorderBrush" Value="#26FFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="#F2FFFFFF" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Padding" Value="9,5" />
+            <Setter Property="MaxWidth" Value="260" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ToolTip}">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter TextBlock.Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 桌宠右键与托盘共用圆角玻璃菜单（不挂 DropShadowEffect：Popup 与菜单同大，投影会被硬切成黑边/矩形） -->
+        <Style x:Key="PetContextMenuStyle" TargetType="{x:Type ContextMenu}" BasedOn="{StaticResource {x:Type ContextMenu}}">
+            <Setter Property="Background" Value="{DynamicResource InstMenuGlassBrush}" />
+            <Setter Property="BorderBrush" Value="#26FFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="6" />
+            <Setter Property="MinWidth" Value="178" />
+            <Setter Property="MaxWidth" Value="280" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="theme:Negi.CornerRadius" Value="12" />
+        </Style>
+
+        <!-- 菜单分割线：Height=1 放在模板内部 Border 上，避免被 Separator 自身 Height=1 + Margin 裁成 0 -->
+        <Style x:Key="PetMenuSeparatorStyle" TargetType="{x:Type Separator}">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Margin" Value="10,5" />
+            <Setter Property="Background" Value="#24FFFFFF" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Separator}">
+                        <Border Height="1"
+                                SnapsToDevicePixels="True"
+                                Background="{TemplateBinding Background}" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 菜单项：固定 18px 图标列保证有/无图标项文字严格对齐，圆角细描边箭头，保留 PART_Popup 供调试截图检索 -->
+        <Style x:Key="PetMenuItemStyle" TargetType="{x:Type MenuItem}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#E8FFFFFF" />
+            <Setter Property="Padding" Value="10,7,12,7" />
+            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type MenuItem}">
+                        <Grid>
+                            <Border x:Name="PART_LayoutRoot"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    Padding="{TemplateBinding Padding}"
+                                    CornerRadius="8">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="18" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ContentPresenter x:Name="PART_IconPresenter"
+                                                      Grid.Column="0"
+                                                      ContentSource="Icon"
+                                                      Width="16" Height="16"
+                                                      HorizontalAlignment="Center"
+                                                      VerticalAlignment="Center"
+                                                      TextElement.Foreground="{TemplateBinding Foreground}" />
+                                    <ContentPresenter x:Name="PART_HeaderPresenter"
+                                                      Grid.Column="1"
+                                                      ContentSource="Header"
+                                                      Margin="10,0,0,0"
+                                                      RecognizesAccessKey="True"
+                                                      VerticalAlignment="Center"
+                                                      UseLayoutRounding="False"
+                                                      TextElement.Foreground="{TemplateBinding Foreground}"
+                                                      TextElement.FontSize="{TemplateBinding FontSize}" />
+                                    <Path x:Name="PART_ChevronPath"
+                                          Grid.Column="2"
+                                          Stroke="#8CFFFFFF"
+                                          StrokeThickness="1.4"
+                                          StrokeStartLineCap="Round"
+                                          StrokeEndLineCap="Round"
+                                          StrokeLineJoin="Round"
+                                          Data="M 1,1 L 4.5,4.5 L 1,8"
+                                          Width="6" Height="9"
+                                          Stretch="Uniform"
+                                          VerticalAlignment="Center"
+                                          Margin="14,0,2,0"
+                                          Visibility="Collapsed" />
+                                </Grid>
+                            </Border>
+                            <Popup x:Name="PART_Popup"
+                                   AllowsTransparency="True"
+                                   Focusable="False"
+                                   Placement="Right"
+                                   HorizontalOffset="6"
+                                   VerticalOffset="-6"
+                                   PlacementTarget="{Binding ElementName=PART_LayoutRoot}"
+                                   IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}"
+                                   PopupAnimation="Fade">
+                                <Border Background="{DynamicResource InstMenuGlassBrush}"
+                                        BorderBrush="#26FFFFFF"
+                                        BorderThickness="1"
+                                        CornerRadius="12"
+                                        Padding="6"
+                                        MinWidth="168">
+                                    <ScrollViewer Focusable="False"
+                                                  HorizontalScrollBarVisibility="Disabled"
+                                                  VerticalScrollBarVisibility="Auto">
+                                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Role" Value="SubmenuHeader">
+                                <Setter TargetName="PART_ChevronPath" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="Role" Value="TopLevelHeader">
+                                <Setter TargetName="PART_ChevronPath" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="PART_LayoutRoot" Property="Background" Value="#1CFFFFFF" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
+                                <Setter TargetName="PART_ChevronPath" Property="Stroke" Value="#E6FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="PART_LayoutRoot" Property="Background" Value="#1CFFFFFF" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
+                                <Setter TargetName="PART_ChevronPath" Property="Stroke" Value="#E6FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.38" />
+                                <Setter Property="Cursor" Value="Arrow" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 危险操作菜单项（对齐主启动器 InstDangerMenuItemStyle，圆角玫瑰悬停底色） -->
+        <Style x:Key="PetDangerMenuItemStyle" TargetType="{x:Type MenuItem}" BasedOn="{StaticResource PetMenuItemStyle}">
+            <Setter Property="Foreground" Value="#FDA4AF" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type MenuItem}">
+                        <Border x:Name="PART_LayoutRoot"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                Padding="{TemplateBinding Padding}"
+                                CornerRadius="8">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="18" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <ContentPresenter Grid.Column="0"
+                                                  ContentSource="Icon"
+                                                  Width="16" Height="16"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"
+                                                  TextElement.Foreground="{TemplateBinding Foreground}" />
+                                <ContentPresenter Grid.Column="1"
+                                                  ContentSource="Header"
+                                                  Margin="10,0,0,0"
+                                                  RecognizesAccessKey="True"
+                                                  VerticalAlignment="Center"
+                                                  UseLayoutRounding="False"
+                                                  TextElement.Foreground="{TemplateBinding Foreground}"
+                                                  TextElement.FontSize="{TemplateBinding FontSize}" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="PART_LayoutRoot" Property="Background" Value="#33E11D48" />
+                                <Setter Property="Foreground" Value="#FFF1F2" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="PART_LayoutRoot" Property="Background" Value="#33E11D48" />
+                                <Setter Property="Foreground" Value="#FFF1F2" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.38" />
+                                <Setter Property="Cursor" Value="Arrow" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 勾选状态图标（柔和翡翠绿，与主启动器标签 token 对齐） -->
+        <Style x:Key="PetCheckIconStyle" TargetType="{x:Type materialIcons:MaterialIcon}">
+            <Setter Property="Kind" Value="Check" />
+            <Setter Property="Width" Value="15" />
+            <Setter Property="Height" Value="15" />
+            <Setter Property="Foreground" Value="#8FD9A0" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!-- 常规菜单图标（不覆盖 Foreground，直接继承 PART_IconPresenter 的 TextElement.Foreground） -->
+        <Style x:Key="PetMenuIconStyle" TargetType="{x:Type materialIcons:MaterialIcon}">
+            <Setter Property="Width" Value="15" />
+            <Setter Property="Height" Value="15" />
+            <Setter Property="Opacity" Value="0.9" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </Window.Resources>
+
+    <!-- 右键菜单与托盘菜单必须内联声明（不能放 ResourceDictionary），确保逻辑父级与 x:Name 字段生成。 -->
     <Grid x:Name="RootPanel"
           Background="Transparent"
           Cursor="Hand"
@@ -48,180 +273,193 @@
           MouseRightButtonUp="OnRootMouseRightButtonUp"
           ContextMenuOpening="OnRootContextMenuOpening">
         <Grid.ContextMenu>
-            <ContextMenu x:Name="PetContextMenu">
+            <ContextMenu x:Name="PetContextMenu" Style="{StaticResource PetContextMenuStyle}">
                 <!-- 1. 动作与舞蹈 -->
-                <MenuItem Header="动作与舞蹈">
+                <MenuItem Header="动作与舞蹈" Style="{StaticResource PetMenuItemStyle}">
                     <MenuItem.Icon>
-                        <materialIcons:MaterialIcon Kind="HumanHandsup" Width="16" Height="16" />
+                        <materialIcons:MaterialIcon Kind="HumanHandsup" Style="{StaticResource PetMenuIconStyle}" />
                     </MenuItem.Icon>
-                    <MenuItem Header="叉腰扭胯" x:Name="MenuSway" Click="OnToggleSwayClick">
+                    <MenuItem Header="叉腰扭胯" x:Name="MenuSway" Style="{StaticResource PetMenuItemStyle}" Click="OnToggleSwayClick">
                         <MenuItem.Icon>
-                            <materialIcons:MaterialIcon x:Name="MenuSwayIcon" Kind="Check" Width="16" Height="16"
+                            <materialIcons:MaterialIcon x:Name="MenuSwayIcon" Style="{StaticResource PetCheckIconStyle}"
                                                         Visibility="Collapsed" />
                         </MenuItem.Icon>
                     </MenuItem>
-                    <MenuItem Header="跟随音频律动" x:Name="MenuSwayAudio" Click="OnToggleSwayAudioClick">
+                    <MenuItem Header="跟随音频律动" x:Name="MenuSwayAudio" Style="{StaticResource PetMenuItemStyle}" Click="OnToggleSwayAudioClick">
                         <MenuItem.Icon>
-                            <materialIcons:MaterialIcon x:Name="MenuSwayAudioIcon" Kind="Check" Width="16" Height="16"
+                            <materialIcons:MaterialIcon x:Name="MenuSwayAudioIcon" Style="{StaticResource PetCheckIconStyle}"
                                                         Visibility="Collapsed" />
                         </MenuItem.Icon>
                     </MenuItem>
-                    <MenuItem Header="潜行动作" x:Name="MenuSneak" Click="OnToggleSneakClick">
+                    <MenuItem Header="潜行动作" x:Name="MenuSneak" Style="{StaticResource PetMenuItemStyle}" Click="OnToggleSneakClick">
                         <MenuItem.Icon>
-                            <materialIcons:MaterialIcon x:Name="MenuSneakIcon" Kind="Check" Width="16" Height="16"
+                            <materialIcons:MaterialIcon x:Name="MenuSneakIcon" Style="{StaticResource PetCheckIconStyle}"
                                                         Visibility="Collapsed" />
                         </MenuItem.Icon>
                     </MenuItem>
-                    <MenuItem Header="触发挥击" Click="OnTriggerAttackClick">
+                    <Separator Style="{StaticResource PetMenuSeparatorStyle}" />
+                    <MenuItem Header="触发挥击" Style="{StaticResource PetMenuItemStyle}" Click="OnTriggerAttackClick">
                         <MenuItem.Icon>
-                            <materialIcons:MaterialIcon Kind="HandBackRight" Width="16" Height="16" />
+                            <materialIcons:MaterialIcon Kind="HandBackRight" Style="{StaticResource PetMenuIconStyle}" />
                         </MenuItem.Icon>
                     </MenuItem>
                 </MenuItem>
 
                 <!-- 2. 行为与操控 -->
-                <MenuItem Header="行为与操控">
+                <MenuItem Header="行为与操控" Style="{StaticResource PetMenuItemStyle}">
                     <MenuItem.Icon>
-                        <materialIcons:MaterialIcon Kind="ControllerClassicOutline" Width="16" Height="16" />
+                        <materialIcons:MaterialIcon Kind="ControllerClassicOutline" Style="{StaticResource PetMenuIconStyle}" />
                     </MenuItem.Icon>
-                    <MenuItem Header="视线跟随鼠标" x:Name="MenuLookAtMouse" Click="OnToggleLookAtMouseClick">
+                    <MenuItem Header="视线跟随鼠标" x:Name="MenuLookAtMouse" Style="{StaticResource PetMenuItemStyle}" Click="OnToggleLookAtMouseClick">
                         <MenuItem.Icon>
-                            <materialIcons:MaterialIcon x:Name="MenuLookAtMouseIcon" Kind="Check" Width="16" Height="16" />
+                            <materialIcons:MaterialIcon x:Name="MenuLookAtMouseIcon" Style="{StaticResource PetCheckIconStyle}" />
                         </MenuItem.Icon>
                     </MenuItem>
-                    <Separator />
-                    <MenuItem Header="自由待机模式" x:Name="MenuFreeMode" Click="OnSelectFreeModeClick">
+                    <Separator Style="{StaticResource PetMenuSeparatorStyle}" />
+                    <MenuItem Header="自由待机" x:Name="MenuFreeMode" Style="{StaticResource PetMenuItemStyle}" Click="OnSelectFreeModeClick">
                         <MenuItem.Icon>
-                            <materialIcons:MaterialIcon x:Name="MenuFreeModeIcon" Kind="Check" Width="16" Height="16" />
+                            <materialIcons:MaterialIcon x:Name="MenuFreeModeIcon" Style="{StaticResource PetCheckIconStyle}" />
                         </MenuItem.Icon>
                     </MenuItem>
-                    <MenuItem Header="操控模式 (WASD+空格)" x:Name="MenuControlMode" Click="OnToggleControlModeClick">
+                    <MenuItem Header="操控模式 (WASD)" x:Name="MenuControlMode" Style="{StaticResource PetMenuItemStyle}"
+                              ToolTip="使用 WASD 与空格键操控移动和跳跃" Click="OnToggleControlModeClick">
                         <MenuItem.Icon>
-                            <materialIcons:MaterialIcon x:Name="MenuControlModeIcon" Kind="Check" Width="16" Height="16"
+                            <materialIcons:MaterialIcon x:Name="MenuControlModeIcon" Style="{StaticResource PetCheckIconStyle}"
                                                         Visibility="Collapsed" />
                         </MenuItem.Icon>
                     </MenuItem>
-                    <MenuItem Header="鼠标跟随模式" x:Name="MenuFollowMouse" Click="OnToggleFollowMouseClick">
+                    <MenuItem Header="鼠标跟随" x:Name="MenuFollowMouse" Style="{StaticResource PetMenuItemStyle}" Click="OnToggleFollowMouseClick">
                         <MenuItem.Icon>
-                            <materialIcons:MaterialIcon x:Name="MenuFollowMouseIcon" Kind="Check" Width="16" Height="16"
+                            <materialIcons:MaterialIcon x:Name="MenuFollowMouseIcon" Style="{StaticResource PetCheckIconStyle}"
                                                         Visibility="Collapsed" />
                         </MenuItem.Icon>
                     </MenuItem>
-                    <MenuItem Header="前往指定坐标…" x:Name="MenuCoordMode" Click="OnPickCoordClick">
+                    <MenuItem Header="前往指定坐标…" x:Name="MenuCoordMode" Style="{StaticResource PetMenuItemStyle}" Click="OnPickCoordClick">
                         <MenuItem.Icon>
-                            <materialIcons:MaterialIcon Kind="CrosshairsGps" Width="16" Height="16" />
+                            <materialIcons:MaterialIcon Kind="CrosshairsGps" Style="{StaticResource PetMenuIconStyle}" />
                         </MenuItem.Icon>
                     </MenuItem>
-                    <Separator />
-                    <MenuItem Header="交互模式" x:Name="MenuInteractMode" Click="OnToggleInteractModeClick">
+                    <Separator Style="{StaticResource PetMenuSeparatorStyle}" />
+                    <MenuItem Header="交互模式" x:Name="MenuInteractMode" Style="{StaticResource PetMenuItemStyle}" Click="OnToggleInteractModeClick">
                         <MenuItem.Icon>
-                            <materialIcons:MaterialIcon x:Name="MenuInteractModeIcon" Kind="Check" Width="16" Height="16"
+                            <materialIcons:MaterialIcon x:Name="MenuInteractModeIcon" Style="{StaticResource PetCheckIconStyle}"
                                                         Visibility="Collapsed" />
                         </MenuItem.Icon>
                     </MenuItem>
-                    <MenuItem Header="拦截模式（左Alt+CapsLock切换）" x:Name="MenuInteractSwallow"
+                    <MenuItem Header="拦截点击 (Alt+Caps)" x:Name="MenuInteractSwallow" Style="{StaticResource PetMenuItemStyle}"
+                              ToolTip="按左 Alt + CapsLock 切换拦截状态"
                               Click="OnToggleInteractSwallowClick" IsEnabled="False">
                         <MenuItem.Icon>
-                            <materialIcons:MaterialIcon x:Name="MenuInteractSwallowIcon" Kind="Check" Width="16" Height="16" />
+                            <materialIcons:MaterialIcon x:Name="MenuInteractSwallowIcon" Style="{StaticResource PetCheckIconStyle}" />
                         </MenuItem.Icon>
                     </MenuItem>
                 </MenuItem>
 
                 <!-- 3. 外观与个性化 -->
-                <MenuItem Header="外观与个性化">
+                <MenuItem Header="外观与个性" Style="{StaticResource PetMenuItemStyle}">
                     <MenuItem.Icon>
-                        <materialIcons:MaterialIcon Kind="Palette" Width="16" Height="16" />
+                        <materialIcons:MaterialIcon Kind="PaletteOutline" Style="{StaticResource PetMenuIconStyle}" />
                     </MenuItem.Icon>
-                    <MenuItem Header="更换皮肤" x:Name="MenuAccountsParent">
+                    <MenuItem Header="更换皮肤" x:Name="MenuAccountsParent" Style="{StaticResource PetMenuItemStyle}">
                         <MenuItem.Icon>
-                            <materialIcons:MaterialIcon Kind="AccountOutline" Width="16" Height="16" />
+                            <materialIcons:MaterialIcon Kind="AccountOutline" Style="{StaticResource PetMenuIconStyle}" />
                         </MenuItem.Icon>
-                        <MenuItem Header="从本地文件加载…" Click="OnPickSkinFileClick">
+                        <MenuItem Header="选择本地文件…" Style="{StaticResource PetMenuItemStyle}" Click="OnPickSkinFileClick">
                             <MenuItem.Icon>
-                                <materialIcons:MaterialIcon Kind="FolderOpenOutline" Width="16" Height="16" />
+                                <materialIcons:MaterialIcon Kind="FolderOpenOutline" Style="{StaticResource PetMenuIconStyle}" />
                             </MenuItem.Icon>
                         </MenuItem>
-                        <Separator />
+                        <Separator Style="{StaticResource PetMenuSeparatorStyle}" />
                     </MenuItem>
-                    <MenuItem Header="大小比例">
+                    <MenuItem Header="显示比例" Style="{StaticResource PetMenuItemStyle}">
                         <MenuItem.Icon>
-                            <materialIcons:MaterialIcon Kind="ArrowExpandAll" Width="16" Height="16" />
+                            <materialIcons:MaterialIcon Kind="ArrowExpandAll" Style="{StaticResource PetMenuIconStyle}" />
                         </MenuItem.Icon>
-                        <MenuItem Header="小 (75%)" Click="OnScale75Click" />
-                        <MenuItem Header="标准 (100%)" Click="OnScale100Click" />
-                        <MenuItem Header="大 (125%)" Click="OnScale125Click" />
-                        <MenuItem Header="特大 (150%)" Click="OnScale150Click" />
+                        <MenuItem Header="小 (75%)" Style="{StaticResource PetMenuItemStyle}" Click="OnScale75Click" />
+                        <MenuItem Header="标准 (100%)" Style="{StaticResource PetMenuItemStyle}" Click="OnScale100Click" />
+                        <MenuItem Header="大 (125%)" Style="{StaticResource PetMenuItemStyle}" Click="OnScale125Click" />
+                        <MenuItem Header="特大 (150%)" Style="{StaticResource PetMenuItemStyle}" Click="OnScale150Click" />
                     </MenuItem>
-                    <MenuItem Header="重置朝向" Click="OnResetRotationClick">
+                    <MenuItem Header="重置朝向" Style="{StaticResource PetMenuItemStyle}" Click="OnResetRotationClick">
                         <MenuItem.Icon>
-                            <materialIcons:MaterialIcon Kind="Restore" Width="16" Height="16" />
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <Separator />
-                    <MenuItem Header="修改桌宠名字…" Click="OnChangeNameClick">
-                        <MenuItem.Icon>
-                            <materialIcons:MaterialIcon Kind="RenameBox" Width="16" Height="16" />
+                            <materialIcons:MaterialIcon Kind="Restore" Style="{StaticResource PetMenuIconStyle}" />
                         </MenuItem.Icon>
                     </MenuItem>
-                    <MenuItem Header="恢复继承首页名字" x:Name="MenuResetName" Click="OnResetNameToInheritedClick" />
+                    <Separator Style="{StaticResource PetMenuSeparatorStyle}" />
+                    <MenuItem Header="修改名字…" Style="{StaticResource PetMenuItemStyle}" Click="OnChangeNameClick">
+                        <MenuItem.Icon>
+                            <materialIcons:MaterialIcon Kind="RenameBox" Style="{StaticResource PetMenuIconStyle}" />
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem Header="恢复继承首页名字" x:Name="MenuResetName" Style="{StaticResource PetMenuItemStyle}" Click="OnResetNameToInheritedClick">
+                        <MenuItem.Icon>
+                            <materialIcons:MaterialIcon Kind="Refresh" Style="{StaticResource PetMenuIconStyle}" />
+                        </MenuItem.Icon>
+                    </MenuItem>
                 </MenuItem>
 
                 <!-- 4. 系统设置 -->
-                <MenuItem Header="系统设置">
+                <MenuItem Header="系统设置" Style="{StaticResource PetMenuItemStyle}">
                     <MenuItem.Icon>
-                        <materialIcons:MaterialIcon Kind="CogOutline" Width="16" Height="16" />
+                        <materialIcons:MaterialIcon Kind="CogOutline" Style="{StaticResource PetMenuIconStyle}" />
                     </MenuItem.Icon>
-                    <MenuItem Header="桌宠详细设置…" x:Name="MenuOpenSettings" Click="OnOpenSettingsClick">
+                    <MenuItem Header="桌宠设置…" x:Name="MenuOpenSettings" Style="{StaticResource PetMenuItemStyle}" Click="OnOpenSettingsClick">
                         <MenuItem.Icon>
-                            <materialIcons:MaterialIcon Kind="Tune" Width="16" Height="16" />
+                            <materialIcons:MaterialIcon Kind="Tune" Style="{StaticResource PetMenuIconStyle}" />
                         </MenuItem.Icon>
                     </MenuItem>
-                    <Separator />
-                    <MenuItem Header="置顶显示" x:Name="MenuTopmost" Click="OnToggleTopmostClick">
+                    <Separator Style="{StaticResource PetMenuSeparatorStyle}" />
+                    <MenuItem Header="置顶显示" x:Name="MenuTopmost" Style="{StaticResource PetMenuItemStyle}" Click="OnToggleTopmostClick">
                         <MenuItem.Icon>
-                            <materialIcons:MaterialIcon Kind="Check" Width="16" Height="16" />
+                            <materialIcons:MaterialIcon Kind="Check" Style="{StaticResource PetCheckIconStyle}" />
                         </MenuItem.Icon>
                     </MenuItem>
-                    <MenuItem Header="GPU 渲染（硬件加速）" x:Name="MenuGpuRender" Click="OnToggleGpuRenderClick">
+                    <MenuItem Header="GPU 硬件加速" x:Name="MenuGpuRender" Style="{StaticResource PetMenuItemStyle}" Click="OnToggleGpuRenderClick">
                         <MenuItem.Icon>
-                            <materialIcons:MaterialIcon x:Name="MenuGpuRenderIcon" Kind="Check" Width="16" Height="16"
+                            <materialIcons:MaterialIcon x:Name="MenuGpuRenderIcon" Style="{StaticResource PetCheckIconStyle}"
                                                         Visibility="Collapsed" />
                         </MenuItem.Icon>
                     </MenuItem>
                 </MenuItem>
 
-                <Separator />
+                <Separator Style="{StaticResource PetMenuSeparatorStyle}" />
 
                 <!-- 5. 底部快捷项 -->
-                <MenuItem Header="打开启动器" x:Name="MenuOpenLauncher" Click="OnOpenLauncherClick">
+                <MenuItem Header="打开启动器" x:Name="MenuOpenLauncher" Style="{StaticResource PetMenuItemStyle}" Click="OnOpenLauncherClick">
                     <MenuItem.Icon>
-                        <materialIcons:MaterialIcon Kind="RocketLaunchOutline" Width="16" Height="16" />
+                        <materialIcons:MaterialIcon Kind="RocketLaunchOutline" Style="{StaticResource PetMenuIconStyle}" />
                     </MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="关闭桌宠" Click="OnClosePetClick">
+                <MenuItem Header="关闭桌宠" Style="{StaticResource PetDangerMenuItemStyle}" Click="OnClosePetClick">
                     <MenuItem.Icon>
-                        <materialIcons:MaterialIcon Kind="Close" Width="16" Height="16" />
+                        <materialIcons:MaterialIcon Kind="Close" Style="{StaticResource PetMenuIconStyle}" />
                     </MenuItem.Icon>
                 </MenuItem>
             </ContextMenu>
         </Grid.ContextMenu>
 
-        <!-- 独立桌宠（NegiPet.exe）的托盘菜单宿主。
-             为什么挂在这儿而不是 App.xaml 的资源里：这份 XAML 上面已经踩过一次并写了注释 ——
-             ContextMenu 必须**内联**声明才有逻辑树父级。放进 ResourceDictionary 的菜单没有继承上下文，
-             实测两个症状：弹出来是透明的（什么都不画），而且一开就被自己关掉。
-             这里给它一个专属的 0 尺寸宿主元素，是为了不跟桌宠自己的右键菜单抢同一个 ContextMenu 槽位；
-             启动器内嵌的那份桌宠不会去碰它。菜单项的 Click 由 StandalonePetTray 按 Tag 在代码里接，
-             所以共用的 PetWindow.xaml.cs 里没有任何只有独立版才该做的事。 -->
+        <!-- 独立桌宠（NegiPet.exe）的托盘菜单宿主（保留 0 尺寸内联结构确保逻辑父级存在）。 -->
         <FrameworkElement x:Name="TrayMenuHost"
                           Width="0" Height="0"
                           HorizontalAlignment="Left" VerticalAlignment="Top">
             <FrameworkElement.ContextMenu>
-                <ContextMenu x:Name="TrayMenu">
-                    <MenuItem Header="显示桌宠" Tag="toggle" />
-                    <MenuItem Header="桌宠设置…" Tag="settings" />
-                    <Separator />
-                    <MenuItem Header="退出桌宠" Tag="exit" />
+                <ContextMenu x:Name="TrayMenu" Style="{StaticResource PetContextMenuStyle}" MinWidth="156">
+                    <MenuItem Header="显示桌宠" Tag="toggle" Style="{StaticResource PetMenuItemStyle}">
+                        <MenuItem.Icon>
+                            <materialIcons:MaterialIcon Kind="HumanHandsup" Style="{StaticResource PetMenuIconStyle}" />
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem Header="桌宠设置…" Tag="settings" Style="{StaticResource PetMenuItemStyle}">
+                        <MenuItem.Icon>
+                            <materialIcons:MaterialIcon Kind="Tune" Style="{StaticResource PetMenuIconStyle}" />
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <Separator Style="{StaticResource PetMenuSeparatorStyle}" />
+                    <MenuItem Header="退出桌宠" Tag="exit" Style="{StaticResource PetDangerMenuItemStyle}">
+                        <MenuItem.Icon>
+                            <materialIcons:MaterialIcon Kind="Close" Style="{StaticResource PetMenuIconStyle}" />
+                        </MenuItem.Icon>
+                    </MenuItem>
                 </ContextMenu>
             </FrameworkElement.ContextMenu>
         </FrameworkElement>
