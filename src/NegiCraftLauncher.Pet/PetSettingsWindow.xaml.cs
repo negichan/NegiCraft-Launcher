@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using Microsoft.Win32;
 using NegiCraftLauncher.Raster;
+using NegiCraftLauncher.Theme;
 
 namespace NegiCraftLauncher.Pet;
 
@@ -46,9 +47,9 @@ public partial class PetSettingsWindow : Window
     {
         if (_isFirstRunSetup)
         {
-            TxtTitle.Text = "桌宠初始化向导";
-            TxtSubtitle.Text = "欢迎使用桌面宠物！请先起个昵称或挑选一款心仪的皮肤";
-            BtnSave.Content = "完成设置，进入桌面";
+            TxtTitle.Text = "桌宠初始化";
+            TxtSubtitle.Text = "设置昵称与皮肤即可开始";
+            BtnSave.Content = "完成并进入桌面";
             BtnCancel.Content = "退出";
         }
 
@@ -94,11 +95,15 @@ public partial class PetSettingsWindow : Window
             LoadFallbackSkin();
         }
 
+        UpdateSkinPresetChips();
+        UpdatePoseChips();
+
         // 3. 尺寸与视角
         var scale = _petWindow?.CurrentScale ?? _settings.Scale;
         if (scale < 0.5 || scale > 2.0) scale = 1.0;
         SliderScale.Value = scale;
-        TxtScaleValue.Text = $"{(int)(scale * 100)}%";
+        TxtScaleValue.Text = $"{(int)Math.Round(scale * 100)}%";
+        UpdateScaleChips(scale);
 
         ChkLookAtMouse.IsChecked = _petWindow?.LookAtMouse ?? _settings.LookAtMouse;
         ChkSpineFlexible.IsChecked = _petWindow?.SpineFlexible ?? _settings.SpineFlexible;
@@ -124,12 +129,39 @@ public partial class PetSettingsWindow : Window
         }
     }
 
+    private void UpdateSkinPresetChips()
+    {
+        if (BtnPresetSteve == null || BtnPresetAlex == null || BtnPresetMiku == null) return;
+        var active = string.IsNullOrWhiteSpace(_selectedSkinPath) ? _selectedSkinPlayerName : null;
+        Negi.SetOn(BtnPresetSteve, string.Equals(active, "steve", StringComparison.OrdinalIgnoreCase));
+        Negi.SetOn(BtnPresetAlex, string.Equals(active, "alex", StringComparison.OrdinalIgnoreCase));
+        Negi.SetOn(BtnPresetMiku, string.Equals(active, "miku_mew", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private void UpdatePoseChips()
+    {
+        if (BtnPoseStand == null || BtnPoseSway == null || StagePreview == null) return;
+        bool swaying = StagePreview.Swaying;
+        Negi.SetOn(BtnPoseStand, !swaying);
+        Negi.SetOn(BtnPoseSway, swaying);
+    }
+
+    private void UpdateScaleChips(double scale)
+    {
+        if (BtnScale75 == null || BtnScale100 == null || BtnScale125 == null || BtnScale150 == null) return;
+        Negi.SetOn(BtnScale75, Math.Abs(scale - 0.75) < 0.02);
+        Negi.SetOn(BtnScale100, Math.Abs(scale - 1.0) < 0.02);
+        Negi.SetOn(BtnScale125, Math.Abs(scale - 1.25) < 0.02);
+        Negi.SetOn(BtnScale150, Math.Abs(scale - 1.5) < 0.02);
+    }
+
     private void LoadFallbackSkin()
     {
         _selectedSkinBytes = DefaultSkins.Bytes(slim: false);
         _selectedSkinPlayerName = "steve";
         _selectedSkinPath = null;
         StagePreview.ApplySkin(_selectedSkinBytes);
+        UpdateSkinPresetChips();
     }
 
     private async void LoadOnlineOrPresetSkin(string username)
@@ -141,6 +173,7 @@ public partial class PetSettingsWindow : Window
             _selectedSkinPlayerName = username;
             _selectedSkinPath = null;
             StagePreview.ApplySkin(preset);
+            UpdateSkinPresetChips();
             return;
         }
 
@@ -153,6 +186,7 @@ public partial class PetSettingsWindow : Window
                 _selectedSkinPlayerName = username;
                 _selectedSkinPath = null;
                 StagePreview.ApplySkin(data.Bytes);
+                UpdateSkinPresetChips();
             }
             else
             {
@@ -182,11 +216,27 @@ public partial class PetSettingsWindow : Window
         Close();
     }
 
+    private void OnWindowKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            CloseWithResult(false);
+        }
+    }
+
     private void OnHeaderMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.LeftButton == MouseButtonState.Pressed)
+        if (e.ChangedButton == MouseButton.Left && e.ButtonState == MouseButtonState.Pressed)
         {
-            DragMove();
+            try
+            {
+                DragMove();
+            }
+            catch
+            {
+                // Ignore drag race when button releases before DragMove starts.
+            }
         }
     }
 
@@ -232,6 +282,7 @@ public partial class PetSettingsWindow : Window
                 _selectedSkinPlayerName = username;
                 _selectedSkinPath = null;
                 StagePreview.ApplySkin(data.Bytes);
+                UpdateSkinPresetChips();
 
                 if (string.IsNullOrWhiteSpace(TxtPetName.Text))
                 {
@@ -275,6 +326,7 @@ public partial class PetSettingsWindow : Window
             _selectedSkinPlayerName = null;
             TxtLocalSkinPath.Text = dialog.FileName;
             StagePreview.ApplySkin(bytes);
+            UpdateSkinPresetChips();
 
             if (string.IsNullOrWhiteSpace(TxtPetName.Text))
             {
@@ -294,6 +346,7 @@ public partial class PetSettingsWindow : Window
         _selectedSkinPlayerName = "steve";
         _selectedSkinPath = null;
         StagePreview.ApplySkin(_selectedSkinBytes);
+        UpdateSkinPresetChips();
     }
 
     private void OnPresetAlexClick(object sender, RoutedEventArgs e)
@@ -302,6 +355,7 @@ public partial class PetSettingsWindow : Window
         _selectedSkinPlayerName = "alex";
         _selectedSkinPath = null;
         StagePreview.ApplySkin(_selectedSkinBytes);
+        UpdateSkinPresetChips();
     }
 
     private void OnPresetMikuClick(object sender, RoutedEventArgs e)
@@ -313,6 +367,7 @@ public partial class PetSettingsWindow : Window
             _selectedSkinPlayerName = "miku_mew";
             _selectedSkinPath = null;
             StagePreview.ApplySkin(bytes);
+            UpdateSkinPresetChips();
         }
     }
 
@@ -324,17 +379,20 @@ public partial class PetSettingsWindow : Window
     private void OnPoseStandClick(object sender, RoutedEventArgs e)
     {
         StagePreview.Swaying = false;
+        UpdatePoseChips();
     }
 
     private void OnPoseSwayClick(object sender, RoutedEventArgs e)
     {
         StagePreview.Swaying = !StagePreview.Swaying;
+        UpdatePoseChips();
     }
 
     private void OnScaleValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (TxtScaleValue == null) return;
-        TxtScaleValue.Text = $"{(int)(e.NewValue * 100)}%";
+        TxtScaleValue.Text = $"{(int)Math.Round(e.NewValue * 100)}%";
+        UpdateScaleChips(e.NewValue);
     }
 
     private void OnScaleQuick75Click(object sender, RoutedEventArgs e) => SliderScale.Value = 0.75;

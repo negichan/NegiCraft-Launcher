@@ -275,7 +275,7 @@ public partial class PetWindow : Window
         MenuInteractSwallowIcon.Visibility = Vis(_interactSwallowClicks);
         MenuInteractSwallow.IsEnabled = _isInteractMode;
         MenuInteractMode.Header = "交互模式";
-        MenuInteractSwallow.Header = "拦截模式（左Alt+CapsLock切换）";
+        MenuInteractSwallow.Header = "拦截点击 (Alt+Caps)";
     }
 
     private static Visibility Vis(bool on) => on ? Visibility.Visible : Visibility.Collapsed;
@@ -559,10 +559,22 @@ public partial class PetWindow : Window
     {
         if (_host == null || _host.AccountNames.Count == 0) return;
 
+        var itemStyle = TryFindResource("PetMenuItemStyle") as Style;
+        var iconStyle = TryFindResource("PetMenuIconStyle") as Style;
+
         foreach (var accName in _host.AccountNames)
         {
             var name = accName;
-            var item = new System.Windows.Controls.MenuItem { Header = name };
+            var icon = new MaterialIcon { Kind = MaterialIconKind.AccountOutline };
+            if (iconStyle != null) icon.Style = iconStyle;
+
+            var item = new System.Windows.Controls.MenuItem
+            {
+                Header = name,
+                Icon = icon,
+            };
+            if (itemStyle != null) item.Style = itemStyle;
+
             item.Click += (_, _) =>
             {
                 // 手动选择账户皮肤并修改桌宠名字
@@ -1353,6 +1365,10 @@ public partial class PetWindow : Window
         if (MenuTopmost != null)
         {
             MenuTopmost.IsChecked = settings.Topmost;
+            if (MenuTopmost.Icon is MaterialIcon icon)
+            {
+                icon.Visibility = Vis(settings.Topmost);
+            }
         }
 
         PetPreview.UseGpu = settings.UseGpu;
