@@ -284,6 +284,14 @@ public partial class AccountModel : ObservableObject
 
     public string Type => Source.TypeName;
 
+    public string TypeShort => Source.Type == GameAccountType.Microsoft ? "微软" : "离线";
+
+    public string Uuid => Source.Uuid;
+
+    public string ShortUuid => Source.Uuid.Length >= 8 ? Source.Uuid[..8] : Source.Uuid;
+
+    public string AccountTooltip => $"{Name} · {Type}\nUUID: {Uuid}";
+
     public bool IsMicrosoft => Source.Type == GameAccountType.Microsoft;
 
     [ObservableProperty]

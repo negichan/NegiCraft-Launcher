@@ -897,6 +897,125 @@
         </Style.Triggers>
     </Style>
 
+    <!-- 侧栏底部账户头像按钮：默认安静边框，悬停或展开账户弹层时亮起外框 -->
+    <Style x:Key="AccountAvatarBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Width" Value="42" />
+        <Setter Property="Height" Value="42" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="#24FFFFFF" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="neg:Negi.CornerRadius" Value="12" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="#14FFFFFF" />
+                <Setter Property="BorderBrush" Value="#52FFFFFF" />
+            </Trigger>
+            <Trigger Property="neg:Negi.On" Value="True">
+                <Setter Property="Background" Value="#1CFFFFFF" />
+                <Setter Property="BorderBrush" Value="#73FFFFFF" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 账户弹层账户行：50 高、12 圆角、当前账户高亮底色 + 细描边 -->
+    <Style x:Key="AccPopRowStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Height" Value="52" />
+        <Setter Property="Padding" Value="8,0" />
+        <Setter Property="neg:Negi.CornerRadius" Value="12" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                <Setter Property="Background" Value="{DynamicResource InstPopRowSelectedBrush}" />
+                <Setter Property="BorderBrush" Value="#24FFFFFF" />
+            </DataTrigger>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource InstPopRowHoverBrush}" />
+            </Trigger>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding IsCurrent}" Value="True" />
+                    <Condition Binding="{Binding RelativeSource={RelativeSource Self}, Path=IsMouseOver}" Value="True" />
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Background" Value="{DynamicResource InstPopRowSelectedHoverBrush}" />
+                <Setter Property="BorderBrush" Value="#36FFFFFF" />
+            </MultiDataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 账户弹层底部操作行 -->
+    <Style x:Key="AccPopActionRowStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Height" Value="42" />
+        <Setter Property="Padding" Value="8,0" />
+        <Setter Property="neg:Negi.CornerRadius" Value="12" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource InstPopRowHoverBrush}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 账户行内删除按钮：平时克制暗灰，悬停亮起玫瑰玻璃底与图标 -->
+    <Style x:Key="AccRowDeleteBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource IconBtnStyle}">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="neg:Negi.CornerRadius" Value="8" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="#6BFFFFFF" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="#38F43F5E" />
+                <Setter Property="BorderBrush" Value="#61F43F5E" />
+                <Setter Property="Foreground" Value="#FDA4AF" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 添加离线账户输入框：深色玻璃底，错误态切换玫瑰描边 -->
+    <Style x:Key="OfflineInputBoxStyle" TargetType="{x:Type TextBox}" BasedOn="{StaticResource {x:Type TextBox}}">
+        <Setter Property="Height" Value="42" />
+        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Background" Value="{DynamicResource ControlBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
+        <Setter Property="CaretBrush" Value="#F5FFFFFF" />
+        <Setter Property="neg:Negi.CornerRadius" Value="11" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderHoverBrush}" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                <Setter Property="BorderBrush" Value="#66FFFFFF" />
+            </Trigger>
+            <Trigger Property="neg:Negi.On" Value="True">
+                <Setter Property="BorderBrush" Value="#99F43F5E" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- 「实例图标」那排预设方块：每块一个 50x50 的槽，槽外再留 2（相邻槽共 4 的间距），
          34 的图标居中 —— 选中时那圈描边离图标有 8 的留白，不会贴着方块。
          面板不写死宽度：UniformGrid 定 7 列，宽高由这一套尺寸自己撑开（见 MainWindow 注释）。 -->
