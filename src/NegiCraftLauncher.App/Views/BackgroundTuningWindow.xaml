@@ -18,8 +18,8 @@
         ShowActivated="True"
         WindowStartupLocation="Manual"
         UseLayoutRounding="True"
-        FontFamily="Segoe UI, Microsoft YaHei UI"
-        TextOptions.TextFormattingMode="Display">
+        FontFamily="Microsoft YaHei UI, Segoe UI"
+        TextOptions.TextFormattingMode="Ideal">
 
     <Window.Resources>
         <!-- 一行的两块：左边"图标 + 名字"，右边只读数值。

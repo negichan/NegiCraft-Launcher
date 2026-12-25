@@ -161,7 +161,7 @@
         <Setter Property="Height" Value="32" />
         <Setter Property="neg:Negi.CornerRadius" Value="9" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="#a1a1aa" />
+        <Setter Property="Foreground" Value="#E6FFFFFF" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -169,16 +169,24 @@
         <Setter Property="Cursor" Value="Hand" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#1FFFFFFF" />
-                <Setter Property="Foreground" Value="#fafafa" />
+                <Setter Property="Background" Value="#24FFFFFF" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Background" Value="#38FFFFFF" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
             </Trigger>
         </Style.Triggers>
     </Style>
     <Style x:Key="WinCtrlCloseStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource WinCtrlStyle}">
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#e81123" />
-                <Setter Property="Foreground" Value="#ffffff" />
+                <Setter Property="Background" Value="#E81123" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Background" Value="#C40D1D" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -190,20 +198,28 @@
          ⚠️ BasedOn 不继承基类的 Style.Triggers，所以悬停那两条必须在这里重写一遍。
            悬停态自带对比度（深色胶囊 + 白字），所以两种底色下完全一样，不用跟着变。 -->
     <Style x:Key="WinCtrlLightStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource WinCtrlStyle}">
-        <Setter Property="Foreground" Value="#18181b" />
+        <Setter Property="Foreground" Value="#18181B" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="Background" Value="#CC18181B" />
-                <Setter Property="Foreground" Value="#fafafa" />
+                <Setter Property="Foreground" Value="#FAFAFA" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Background" Value="#E618181B" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
             </Trigger>
         </Style.Triggers>
     </Style>
     <Style x:Key="WinCtrlCloseLightStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource WinCtrlCloseStyle}">
-        <Setter Property="Foreground" Value="#18181b" />
+        <Setter Property="Foreground" Value="#18181B" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#e81123" />
-                <Setter Property="Foreground" Value="#ffffff" />
+                <Setter Property="Background" Value="#E81123" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Background" Value="#C40D1D" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -543,7 +559,7 @@
     <!-- 实例管理页：顶部「返回」按钮（与卡片同源毛玻璃） -->
     <Style x:Key="InstManageBackBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Height" Value="34" />
-        <Setter Property="Padding" Value="12,0,14,0" />
+        <Setter Property="Padding" Value="8,0,14,0" />
         <Setter Property="neg:Negi.CornerRadius" Value="10" />
         <Setter Property="Background" Value="{DynamicResource InstCardBaseBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource InstSurfaceBorderBrush}" />
@@ -566,7 +582,7 @@
     <!-- 实例管理页：左侧玻璃导航卡片内的 Tab 按钮 -->
     <Style x:Key="InstManageNavBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Height" Value="40" />
-        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="Padding" Value="10,0,12,0" />
         <Setter Property="neg:Negi.CornerRadius" Value="11" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />
@@ -612,6 +628,32 @@
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="Background" Value="#21FFFFFF" />
                 <Setter Property="BorderBrush" Value="#36FFFFFF" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 实例管理页：概览页快捷目录磁贴按钮（无外框嵌套、与卡片同源，点击即打开） -->
+    <Style x:Key="InstManageFolderTileBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Height" Value="54" />
+        <Setter Property="Padding" Value="12,0,14,0" />
+        <Setter Property="neg:Negi.CornerRadius" Value="14" />
+        <Setter Property="Background" Value="{DynamicResource InstCardBaseBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource InstSurfaceBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="#E6FFFFFF" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="neg:ButtonMotion.PressScale" Value="False" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource InstCardHoverTintBrush}" />
+                <Setter Property="BorderBrush" Value="#2EFFFFFF" />
                 <Setter Property="Foreground" Value="#FFFFFF" />
             </Trigger>
         </Style.Triggers>
@@ -685,16 +727,21 @@
         </Setter>
     </Style>
 
-    <!-- 实例管理页：柔和暗红玻璃危险按钮（删除） -->
+    <!-- 实例管理页：深色玫瑰玻璃危险按钮（删除，高不透明度保证亮壁纸下可读） -->
     <Style x:Key="InstManageDangerBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource InstManageActionBtnStyle}">
-        <Setter Property="Background" Value="#2EE11D48" />
-        <Setter Property="BorderBrush" Value="#4DF43F5E" />
-        <Setter Property="Foreground" Value="#FDA4AF" />
+        <Setter Property="Background" Value="#D63A1420" />
+        <Setter Property="BorderBrush" Value="#66F43F5E" />
+        <Setter Property="Foreground" Value="#FECDD3" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#42E11D48" />
-                <Setter Property="BorderBrush" Value="#70F43F5E" />
-                <Setter Property="Foreground" Value="#FFE4E6" />
+                <Setter Property="Background" Value="#E04D1A2B" />
+                <Setter Property="BorderBrush" Value="#88F43F5E" />
+                <Setter Property="Foreground" Value="#FFF1F2" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Background" Value="#EB591F32" />
+                <Setter Property="BorderBrush" Value="#99F43F5E" />
+                <Setter Property="Foreground" Value="#FFF1F2" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -715,6 +762,21 @@
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="Background" Value="#14FFFFFF" />
                 <Setter Property="BorderBrush" Value="#24FFFFFF" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 右键菜单危险项（删除 / 移除等） -->
+    <Style x:Key="InstDangerMenuItemStyle" TargetType="{x:Type MenuItem}" BasedOn="{StaticResource {x:Type MenuItem}}">
+        <Setter Property="Foreground" Value="#FDA4AF" />
+        <Style.Triggers>
+            <Trigger Property="IsHighlighted" Value="True">
+                <Setter Property="Background" Value="#33E11D48" />
+                <Setter Property="Foreground" Value="#FFF1F2" />
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="#33E11D48" />
+                <Setter Property="Foreground" Value="#FFF1F2" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -838,18 +900,32 @@
     <!-- 「实例图标」那排预设方块：每块一个 50x50 的槽，槽外再留 2（相邻槽共 4 的间距），
          34 的图标居中 —— 选中时那圈描边离图标有 8 的留白，不会贴着方块。
          面板不写死宽度：UniformGrid 定 7 列，宽高由这一套尺寸自己撑开（见 MainWindow 注释）。 -->
+    <!-- 覆盖主题默认亮白 ToolTip，统一为深色磨砂玻璃圆角样式（不改 Theme/Controls.xaml 避免生成漂移）。 -->
+    <Style TargetType="{x:Type ToolTip}" BasedOn="{StaticResource {x:Type ToolTip}}">
+        <Setter Property="Background" Value="{DynamicResource InstMenuGlassBrush}" />
+        <Setter Property="Foreground" Value="#F2FFFFFF" />
+        <Setter Property="BorderBrush" Value="#24FFFFFF" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Padding" Value="10,6" />
+        <Setter Property="neg:Negi.CornerRadius" Value="8" />
+        <Setter Property="HasDropShadow" Value="False" />
+    </Style>
+
     <Style x:Key="IconTileStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Width" Value="50" />
-        <Setter Property="Height" Value="50" />
+        <Setter Property="Width" Value="44" />
+        <Setter Property="Height" Value="44" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="Margin" Value="2" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="neg:Negi.CornerRadius" Value="12" />
+        <Setter Property="neg:Negi.CornerRadius" Value="10" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Focusable" Value="False" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Style.Triggers>
@@ -962,7 +1038,7 @@
         <Setter Property="Background" Value="{DynamicResource ControlBgBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
-        <Setter Property="Padding" Value="30,0,28,0" />
+        <Setter Property="Padding" Value="32,0,28,0" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type TextBox}">
@@ -986,10 +1062,13 @@
                                        HorizontalAlignment="Left"
                                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                        Margin="{TemplateBinding Padding}"
+                                       Padding="2,0,0,0"
+                                       UseLayoutRounding="False"
                                        IsHitTestVisible="False"
                                        Visibility="Collapsed" />
                             <ScrollViewer x:Name="PART_ContentHost"
                                           Focusable="False"
+                                          UseLayoutRounding="False"
                                           Padding="{TemplateBinding Padding}"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                           HorizontalScrollBarVisibility="Hidden"
@@ -2238,36 +2317,251 @@
          `XamlParseException: 无法找到名为"BtnSmOutlineStyle"的资源`，未处理异常直接杀进程。
          因为空列表不实例化模板，像素回归只截空态，一直没暴露 —— 是 `demo` 动词先踩到的。 -->
     <DataTemplate x:Key="DownloadRowTemplate">
-        <Border BorderBrush="{DynamicResource GlassRowDividerBrush}" BorderThickness="0,0,0,1" Padding="12,10">
+        <Border CornerRadius="12" Background="#0FFFFFFF" BorderBrush="#16FFFFFF" BorderThickness="1"
+                Padding="12,11" Margin="0,3">
             <neg:NegiStackPanel Spacing="8">
+                <!-- 任务头部（点击左侧标题区也可展开/收起步骤） -->
                 <neg:NegiGrid Columns="* Auto">
-                    <neg:NegiStackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13"
-                                   Foreground="{DynamicResource GlassTextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
-                        <neg:NegiStackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBlock Text="{Binding Status}" FontSize="12" Foreground="{DynamicResource GlassTextSecondaryBrush}" />
-                            <TextBlock Text="{Binding PercentText}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}" />
+                    <Button Grid.Column="0" Background="Transparent" BorderThickness="0" Padding="0"
+                            Margin="0,0,10,0" HorizontalContentAlignment="Stretch" Cursor="Hand"
+                            FocusVisualStyle="{x:Null}" Focusable="False"
+                            Command="{Binding DataContext.ToggleDownloadTaskExpandedCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                            CommandParameter="{Binding .}">
+                        <neg:NegiStackPanel Spacing="3" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13"
+                                       Foreground="#F5FFFFFF" TextTrimming="CharacterEllipsis" />
+                            <neg:NegiStackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="{Binding Status}" FontSize="11.5">
+                                    <TextBlock.Style>
+                                        <Style TargetType="{x:Type TextBlock}">
+                                            <Setter Property="Foreground" Value="#B3FFFFFF" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding TaskState}" Value="done">
+                                                    <Setter Property="Foreground" Value="#4ADE80" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding TaskState}" Value="failed">
+                                                    <Setter Property="Foreground" Value="#FDA4AF" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding TaskState}" Value="paused">
+                                                    <Setter Property="Foreground" Value="#99FFFFFF" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Text="{Binding SpeedText}" FontSize="11.5" Foreground="#D4FFFFFF"
+                                           Visibility="{Binding HasSpeedText, Converter={StaticResource BoolToVis}}" />
+                                <TextBlock Text="{Binding EtaText}" FontSize="11.5" Foreground="#8CFFFFFF"
+                                           Visibility="{Binding HasEtaText, Converter={StaticResource BoolToVis}}" />
+                            </neg:NegiStackPanel>
                         </neg:NegiStackPanel>
-                    </neg:NegiStackPanel>
-                    <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <Button Style="{StaticResource BtnSmOutlineStyle}" Content="暂停" Height="26" FontSize="12" Padding="10,0"
-                                Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}"
+                    </Button>
+                    <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <Button Style="{StaticResource InstManageRowIconBtnStyle}" Width="26" Height="26"
+                                neg:Negi.CornerRadius="7" ToolTip="暂停"
+                                Visibility="{Binding CanPause, Converter={StaticResource BoolToVis}}"
                                 Command="{Binding DataContext.PauseDownloadTaskCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                CommandParameter="{Binding .}" />
-                        <Button Style="{StaticResource BtnSmOutlineStyle}" Content="取消" Height="26" FontSize="12" Padding="10,0"
+                                CommandParameter="{Binding .}">
+                            <Path Data="M 2,1.5 L 2,10.5 M 7,1.5 L 7,10.5" Width="9" Height="10" Stretch="Uniform"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Button>
+                        <Button Style="{StaticResource InstManageRowDangerIconBtnStyle}" Width="26" Height="26"
+                                neg:Negi.CornerRadius="7" ToolTip="取消"
                                 Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}"
                                 Command="{Binding DataContext.CancelDownloadTaskCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                CommandParameter="{Binding .}" />
-                        <Button Style="{StaticResource BtnSmOutlineStyle}" Content="继续" Height="26" FontSize="12" Padding="10,0"
+                                CommandParameter="{Binding .}">
+                            <Path Data="M 1.5,1.5 L 9.5,9.5 M 9.5,1.5 L 1.5,9.5" Width="9" Height="9" Stretch="Uniform"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Button>
+                        <Button Style="{StaticResource InstManageRowIconBtnStyle}" Width="26" Height="26"
+                                neg:Negi.CornerRadius="7" ToolTip="继续"
                                 Visibility="{Binding CanResume, Converter={StaticResource BoolToVis}}"
                                 Command="{Binding DataContext.ResumeDownloadTaskCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                CommandParameter="{Binding .}" />
+                                CommandParameter="{Binding .}">
+                            <Path Data="M 2,1 L 10,6 L 2,11 Z" Width="9" Height="10" Stretch="Uniform"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" Margin="1,0,0,0" />
+                        </Button>
+                        <Button Style="{StaticResource InstManageRowIconBtnStyle}" Width="26" Height="26"
+                                neg:Negi.CornerRadius="7" ToolTip="复制错误"
+                                Visibility="{Binding IsFailed, Converter={StaticResource BoolToVis}}"
+                                Command="{Binding DataContext.CopyDownloadErrorCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                CommandParameter="{Binding .}">
+                            <materialIcons:MaterialIcon Kind="ContentCopy" Width="13" Height="13"
+                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Button>
+                        <Button Style="{StaticResource InstManageRowIconBtnStyle}" Width="26" Height="26"
+                                neg:Negi.CornerRadius="7" ToolTip="移除"
+                                Visibility="{Binding IsFinished, Converter={StaticResource BoolToVis}}"
+                                Command="{Binding DataContext.RemoveDownloadTaskCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                CommandParameter="{Binding .}">
+                            <materialIcons:MaterialIcon Kind="DeleteOutline" Width="14" Height="14"
+                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Button>
+                        <Button Style="{StaticResource InstManageRowIconBtnStyle}" Width="26" Height="26"
+                                neg:Negi.CornerRadius="7" ToolTip="展开/收起步骤"
+                                Visibility="{Binding HasSteps, Converter={StaticResource BoolToVis}}"
+                                Command="{Binding DataContext.ToggleDownloadTaskExpandedCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                CommandParameter="{Binding .}">
+                            <Path Width="10" Height="6" Stretch="Uniform"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Path.Style>
+                                    <Style TargetType="{x:Type Path}">
+                                        <Setter Property="Data" Value="M 1,1 L 5,5 L 9,1" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                                                <Setter Property="Data" Value="M 1,5 L 5,1 L 9,5" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Path.Style>
+                            </Path>
+                        </Button>
                     </neg:NegiStackPanel>
                 </neg:NegiGrid>
-                <ProgressBar Value="{Binding Progress}" Maximum="100" Height="4"
-                             neg:Negi.CornerRadius="2" Foreground="{DynamicResource PrimaryBrush}" Background="{DynamicResource GlassSegActiveBrush}" />
-                <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{DynamicResource SubtleForegroundBrush}"
-                           TextTrimming="CharacterEllipsis" />
+
+                <!-- 总体进度条（继承主题无边框圆角模板） -->
+                <neg:NegiGrid Columns="* Auto">
+                    <ProgressBar Grid.Column="0" Value="{Binding Progress}" Maximum="100" Height="6" MinHeight="0"
+                                 VerticalAlignment="Center"
+                                 neg:Negi.CornerRadius="3" Background="#1FFFFFFF">
+                        <ProgressBar.Style>
+                            <Style TargetType="{x:Type ProgressBar}" BasedOn="{StaticResource {x:Type ProgressBar}}">
+                                <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding TaskState}" Value="done">
+                                        <Setter Property="Foreground" Value="#4ADE80" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding TaskState}" Value="failed">
+                                        <Setter Property="Foreground" Value="#F43F5E" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding TaskState}" Value="paused">
+                                        <Setter Property="Foreground" Value="#8CFFFFFF" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ProgressBar.Style>
+                    </ProgressBar>
+                    <TextBlock Grid.Column="1" Text="{Binding PercentText}" FontSize="11.5" FontWeight="Medium"
+                               Foreground="#CCFFFFFF" Margin="10,0,0,0" MinWidth="34" TextAlignment="Right"
+                               VerticalAlignment="Center" />
+                </neg:NegiGrid>
+
+                <!-- 折叠态下的单行明细 -->
+                <TextBlock Text="{Binding Detail}" FontSize="11.5" Foreground="#80FFFFFF"
+                           TextTrimming="CharacterEllipsis">
+                    <TextBlock.Style>
+                        <Style TargetType="{x:Type TextBlock}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding HasDetail}" Value="True" />
+                                        <Condition Binding="{Binding IsExpanded}" Value="False" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+
+                <!-- 展开步骤列表：纯文字标题 + 百分比 + 独立圆角细进度条 -->
+                <Border BorderBrush="#14FFFFFF" BorderThickness="0,1,0,0"
+                        Margin="0,2,0,0" Padding="0,6,0,0"
+                        Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVis}}">
+                    <ItemsControl ItemsSource="{Binding Steps}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <neg:NegiStackPanel Spacing="4" Margin="0,4">
+                                    <neg:NegiGrid Columns="* Auto">
+                                        <TextBlock Grid.Column="0" Text="{Binding Title}" FontSize="12"
+                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="{x:Type TextBlock}">
+                                                    <Setter Property="Foreground" Value="#D4FFFFFF" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding State}" Value="running">
+                                                            <Setter Property="Foreground" Value="#F5FFFFFF" />
+                                                            <Setter Property="FontWeight" Value="Medium" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding State}" Value="failed">
+                                                            <Setter Property="Foreground" Value="#FECDD3" />
+                                                            <Setter Property="FontWeight" Value="Medium" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding State}" Value="cancelled">
+                                                            <Setter Property="Foreground" Value="#99FFFFFF" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <TextBlock Grid.Column="1" Text="{Binding PercentText}" FontSize="11"
+                                                   Margin="8,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="{x:Type TextBlock}">
+                                                    <Setter Property="Foreground" Value="#9EFFFFFF" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding State}" Value="done">
+                                                            <Setter Property="Foreground" Value="#4ADE80" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding State}" Value="failed">
+                                                            <Setter Property="Foreground" Value="#FDA4AF" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding State}" Value="running">
+                                                            <Setter Property="Foreground" Value="#E6FFFFFF" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </neg:NegiGrid>
+                                    <ProgressBar Value="{Binding Progress}" Maximum="100" Height="4" MinHeight="0"
+                                                 neg:Negi.CornerRadius="2" Background="#1AFFFFFF">
+                                        <ProgressBar.Style>
+                                            <Style TargetType="{x:Type ProgressBar}" BasedOn="{StaticResource {x:Type ProgressBar}}">
+                                                <Setter Property="Foreground" Value="#E6FFFFFF" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding State}" Value="done">
+                                                        <Setter Property="Foreground" Value="#4ADE80" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding State}" Value="failed">
+                                                        <Setter Property="Foreground" Value="#F43F5E" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding State}" Value="cancelled">
+                                                        <Setter Property="Foreground" Value="#66FFFFFF" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ProgressBar.Style>
+                                    </ProgressBar>
+                                    <TextBlock Text="{Binding Detail}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                               ToolTip="{Binding Detail}"
+                                               Visibility="{Binding ShowDetail, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="{x:Type TextBlock}">
+                                                <Setter Property="Foreground" Value="#80FFFFFF" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding State}" Value="failed">
+                                                        <Setter Property="Foreground" Value="#CCFECDD3" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </neg:NegiStackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
             </neg:NegiStackPanel>
         </Border>
     </DataTemplate>
@@ -2567,7 +2861,7 @@
                             <neg:NegiStackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                 <materialIcons:MaterialIcon Kind="InformationOutline" Width="15" Height="15"
                                                             Foreground="{DynamicResource GlassTextSecondaryBrush}" VerticalAlignment="Center" />
-                                <TextBlock Text="缺少合适的 Java 时，启动会失败并提示需要的版本。"
+                                <TextBlock Text="缺少合适的 Java 时，启动会询问是否自动下载。"
                                            Style="{StaticResource SetDescStyle}" VerticalAlignment="Center" />
                             </neg:NegiStackPanel>
                         </Border>
@@ -2588,19 +2882,24 @@
                                     <!-- BMCLAPI 的条款要求凡提供镜像处都要署名赞助方，所以这行常驻。 -->
                                     <TextBlock Text="BMCLAPI 由 bangbang93 赞助提供。" Style="{StaticResource SetDescStyle}" Opacity="0.78" />
                                 </neg:NegiStackPanel>
-                                <Border Grid.Column="1" Style="{StaticResource SetSegWrapStyle}">
-                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="2">
-                                        <Button Style="{StaticResource DlSegBtnStyle}" Content="官方"
-                                                neg:Negi.On="{Binding DownloadSource, Converter={StaticResource Equals}, ConverterParameter=官方}"
-                                                Command="{Binding SetDownloadSourceCommand}" CommandParameter="官方" />
-                                        <Button Style="{StaticResource DlSegBtnStyle}" Content="BMCLAPI"
-                                                neg:Negi.On="{Binding DownloadSource, Converter={StaticResource Equals}, ConverterParameter=BMCLAPI}"
-                                                Command="{Binding SetDownloadSourceCommand}" CommandParameter="BMCLAPI" />
-                                        <Button Style="{StaticResource DlSegBtnStyle}" Content="自动"
-                                                neg:Negi.On="{Binding DownloadSource, Converter={StaticResource Equals}, ConverterParameter=自动}"
-                                                Command="{Binding SetDownloadSourceCommand}" CommandParameter="自动" />
-                                    </neg:NegiStackPanel>
-                                </Border>
+                                <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource SetActionBtnStyle}" Content="{Binding ProbeDownloadSourceButtonText}"
+                                            Height="32" Padding="12,0" FontSize="12"
+                                            Command="{Binding TestDownloadSourceCommand}" />
+                                    <Border Style="{StaticResource SetSegWrapStyle}">
+                                        <neg:NegiStackPanel Orientation="Horizontal" Spacing="2">
+                                            <Button Style="{StaticResource DlSegBtnStyle}" Content="官方"
+                                                    neg:Negi.On="{Binding DownloadSource, Converter={StaticResource Equals}, ConverterParameter=官方}"
+                                                    Command="{Binding SetDownloadSourceCommand}" CommandParameter="官方" />
+                                            <Button Style="{StaticResource DlSegBtnStyle}" Content="BMCLAPI"
+                                                    neg:Negi.On="{Binding DownloadSource, Converter={StaticResource Equals}, ConverterParameter=BMCLAPI}"
+                                                    Command="{Binding SetDownloadSourceCommand}" CommandParameter="BMCLAPI" />
+                                            <Button Style="{StaticResource DlSegBtnStyle}" Content="自动"
+                                                    neg:Negi.On="{Binding DownloadSource, Converter={StaticResource Equals}, ConverterParameter=自动}"
+                                                    Command="{Binding SetDownloadSourceCommand}" CommandParameter="自动" />
+                                        </neg:NegiStackPanel>
+                                    </Border>
+                                </neg:NegiStackPanel>
                             </neg:NegiGrid>
                         </Border>
 
@@ -2626,8 +2925,13 @@
                                 <TextBlock Text="下载中心" Style="{StaticResource SetTitleStyle}" />
                                 <TextBlock Text="查看当前及历史下载任务。" Style="{StaticResource SetDescStyle}" />
                             </neg:NegiStackPanel>
-                            <Button Grid.Column="1" Style="{StaticResource SetActionBtnStyle}" Content="清除已完成"
-                                    Command="{Binding ClearDownloadsCommand}" />
+                            <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <Button Style="{StaticResource SetActionBtnStyle}" Content="打开日志"
+                                        Command="{Binding OpenInstallLogCommand}" />
+                                <Button Style="{StaticResource SetActionBtnStyle}" Content="清除已完成"
+                                        IsEnabled="{Binding HasCompletedDownloads}"
+                                        Command="{Binding ClearDownloadsCommand}" />
+                            </neg:NegiStackPanel>
                         </neg:NegiGrid>
                         <Border Background="{DynamicResource GlassIconTileBrush}"
                                 BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
