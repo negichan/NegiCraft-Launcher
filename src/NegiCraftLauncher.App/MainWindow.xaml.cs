@@ -115,6 +115,7 @@ public partial class MainWindow : Window
         {
             _bgToneDirty = true;
             SyncToneSampling();
+            _vm?.NotifyMicrosoftLoginWindowActivated();
         };
 
         // 悬停浮层的开合时序不在这里：见 Controls/HoverReveal.cs。
@@ -843,6 +844,9 @@ public partial class MainWindow : Window
     private void OnOfflineBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
         _vm?.CancelOfflineAccountCommand.Execute(null);
 
+    private void OnMicrosoftBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
+        _vm?.CancelMicrosoftLoginCommand.Execute(null);
+
     private void OnInstallBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
         _vm?.CloseInstallSheetCommand.Execute(null);
 
@@ -1405,7 +1409,17 @@ public partial class MainWindow : Window
         // 对话框开着时不动 —— 它有自己的 Esc（取消），这里抢了反而把确认流程打断。
         if (e.Key == Key.Escape && _vm is { IsDialogOpen: false } vm)
         {
-            if (vm.IsInstallIconPickerOpen)
+            if (vm.IsMicrosoftLoginDialogOpen)
+            {
+                vm.CancelMicrosoftLoginCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsOfflineAccountDialogOpen)
+            {
+                vm.CancelOfflineAccountCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsInstallIconPickerOpen)
             {
                 vm.IsInstallIconPickerOpen = false;
                 e.Handled = true;

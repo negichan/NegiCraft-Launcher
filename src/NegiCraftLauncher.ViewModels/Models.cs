@@ -282,11 +282,15 @@ public partial class AccountModel : ObservableObject
 
     public string Name => Source.Name;
 
-    public string Type => Source.TypeName;
+    public string Type => Source.Type == GameAccountType.Microsoft && Source.IsExpired
+        ? "微软账户 · 已过期"
+        : Source.TypeName;
 
     public string TypeShort => Source.Type == GameAccountType.Microsoft ? "微软" : "离线";
 
     public bool IsMicrosoft => Source.Type == GameAccountType.Microsoft;
+
+    public bool IsExpired => Source.IsExpired;
 
     [ObservableProperty]
     private PixelBuffer? _avatarBitmap;

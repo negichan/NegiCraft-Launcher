@@ -86,6 +86,7 @@ public partial class MainWindow : Window
         // 变换链），障碍会量歪 —— 而一旦把锚点当成"压到侧栏"推开，之后就再没人把它摆回来。
         // 排版落定之后再摆一次，落点以这一趟为准。
         Opened += (_, _) => Dispatcher.UIThread.Post(LayoutHomeSkinPreview, DispatcherPriority.Loaded);
+        Activated += (_, _) => _vm?.NotifyMicrosoftLoginWindowActivated();
     }
 
     // ==========================================================
@@ -404,6 +405,9 @@ public partial class MainWindow : Window
     private void OnOfflineNameLostFocus(object? sender, RoutedEventArgs e) =>
         _vm?.FetchOfflinePreviewNow();
 
+    private void OnMicrosoftBackdropPointerPressed(object? sender, PointerPressedEventArgs e) =>
+        _vm?.CancelMicrosoftLoginCommand.Execute(null);
+
     // ==========================================================
     // 实例页：列数与「⋯」—— 与 App/MainWindow.xaml.cs 逐段对照
     // ==========================================================
@@ -660,7 +664,17 @@ public partial class MainWindow : Window
         // 对话框开着时不动 —— 它有自己的 Esc（取消），这里抢了反而把确认流程打断。
         if (e.Key == Key.Escape && _vm is { IsDialogOpen: false } vm)
         {
-            if (vm.IsResGalleryPreviewOpen)
+            if (vm.IsMicrosoftLoginDialogOpen)
+            {
+                vm.CancelMicrosoftLoginCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsOfflineAccountDialogOpen)
+            {
+                vm.CancelOfflineAccountCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsResGalleryPreviewOpen)
             {
                 vm.CloseResGalleryPreviewCommand.Execute(null);
                 e.Handled = true;

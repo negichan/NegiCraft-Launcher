@@ -3454,13 +3454,12 @@
                         </neg:NegiStackPanel>
                     </Button>
 
-                    <!-- 等有 Azure 应用 id 之后再开放；命令里会说明原因 -->
                     <Button Style="{StaticResource AccPopActionStyle}" Command="{Binding AddMicrosoftAccountCommand}">
                         <neg:NegiStackPanel Orientation="Horizontal" Spacing="8">
                             <materialIcons:MaterialIcon Kind="Microsoft" Width="16" Height="16"
-                                                        Foreground="#7AFFFFFF" Margin="6,0" />
+                                                        Foreground="{DynamicResource MutedForegroundBrush}" Margin="6,0" />
                             <TextBlock Text="添加微软账户" FontSize="12.5"
-                                       Foreground="#8CFFFFFF" VerticalAlignment="Center" />
+                                       Foreground="#D6FFFFFF" VerticalAlignment="Center" />
                         </neg:NegiStackPanel>
                     </Button>
                 </neg:NegiStackPanel>
@@ -4233,6 +4232,120 @@
                                         neg:Negi.CornerRadius="10" Content="{Binding OfflineConfirmButtonText}"
                                         IsEnabled="{Binding IsOfflineInputValid}"
                                         Command="{Binding ConfirmOfflineAccountCommand}" />
+                            </neg:NegiStackPanel>
+                        </neg:NegiStackPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <!-- ========================================== -->
+            <!-- 10.2 添加微软账户（标准 OAuth 2.0 设备码）    -->
+            <!-- ========================================== -->
+            <Grid Panel.ZIndex="71">
+                <Border Background="{DynamicResource ModalScrimBrush}"
+                        Visibility="{Binding IsMicrosoftLoginDialogOpen, Converter={StaticResource BoolToVis}}"
+                        MouseLeftButtonDown="OnMicrosoftBackdropMouseDown" />
+
+                <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Width="380"
+                        Style="{StaticResource PopoverStyle}"
+                        pop:Pop.Anchor="Center"
+                        pop:Pop.IsOpen="{Binding IsMicrosoftLoginDialogOpen}">
+                    <Border Background="{DynamicResource InstPopGlassBrush}" BorderBrush="#26FFFFFF" BorderThickness="1"
+                            CornerRadius="18" Padding="22,20">
+                        <neg:NegiStackPanel Spacing="14">
+                            <!-- 标题 + 关闭 -->
+                            <neg:NegiGrid Columns="Auto * Auto">
+                                <materialIcons:MaterialIcon Grid.Column="0" Kind="Microsoft" Width="18" Height="18"
+                                                            Foreground="#E6FFFFFF" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="微软账户登录" FontSize="15" FontWeight="SemiBold"
+                                           Foreground="#F5FFFFFF" VerticalAlignment="Center" />
+                                <Button Grid.Column="2" Style="{StaticResource WinCtrlStyle}" Width="28" Height="28"
+                                        neg:Negi.CornerRadius="8" VerticalAlignment="Center"
+                                        Command="{Binding CancelMicrosoftLoginCommand}" ToolTip="关闭">
+                                    <Path Data="M 0,0 L 10,10 M 10,0 L 0,10" Width="10" Height="10"
+                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                          StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Button>
+                            </neg:NegiGrid>
+
+                            <!-- 设备码卡片 -->
+                            <Border CornerRadius="14" Background="#12FFFFFF" BorderBrush="#1FFFFFFF" BorderThickness="1"
+                                    Padding="14,12"
+                                    Visibility="{Binding HasMsDeviceCode, Converter={StaticResource BoolToVis}}">
+                                <neg:NegiStackPanel Spacing="10">
+                                    <neg:NegiGrid Columns="* Auto">
+                                        <TextBlock Grid.Column="0" Text="验证码" FontSize="11.5" Foreground="#A6FFFFFF" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{Binding MsCountdownText}" FontSize="11.5"
+                                                   FontFamily="Consolas, Microsoft YaHei UI" Foreground="#99FFFFFF"
+                                                   Visibility="{Binding HasMsCountdownText, Converter={StaticResource BoolToVis}}" />
+                                    </neg:NegiGrid>
+
+                                    <Border CornerRadius="10" Background="#1E000000" BorderBrush="#1FFFFFFF" BorderThickness="1"
+                                            Padding="12,10">
+                                        <TextBlock Text="{Binding MsUserCode}" FontSize="22" FontWeight="Bold"
+                                                   FontFamily="Consolas, Microsoft YaHei UI" Foreground="#FFFFFF"
+                                                   HorizontalAlignment="Center" />
+                                    </Border>
+
+                                    <TextBlock Text="{Binding MsVerificationUri}" FontSize="11.5"
+                                               Foreground="#99FFFFFF" TextTrimming="CharacterEllipsis"
+                                               HorizontalAlignment="Center" />
+
+                                    <neg:NegiGrid Columns="* *">
+                                        <Button Grid.Column="0" Style="{StaticResource BtnSmOutlineStyle}" Height="32"
+                                                Margin="0,0,4,0"
+                                                neg:Negi.CornerRadius="9"
+                                                Command="{Binding CopyMicrosoftCodeCommand}">
+                                            <neg:NegiStackPanel Orientation="Horizontal" Spacing="6">
+                                                <materialIcons:MaterialIcon Kind="ContentCopy" Width="13" Height="13"
+                                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                                <TextBlock Text="复制验证码" FontSize="12" VerticalAlignment="Center" />
+                                            </neg:NegiStackPanel>
+                                        </Button>
+                                        <Button Grid.Column="1" Style="{StaticResource BtnSmOutlineStyle}" Height="32"
+                                                Margin="4,0,0,0"
+                                                neg:Negi.CornerRadius="9"
+                                                Command="{Binding OpenMicrosoftVerificationUrlCommand}">
+                                            <neg:NegiStackPanel Orientation="Horizontal" Spacing="6">
+                                                <TextBlock Text="打开验证页" FontSize="12" VerticalAlignment="Center" />
+                                                <Path Data="M 2,8 L 8,2 M 3.5,2 L 8,2 L 8,6.5" Width="9" Height="9" Stretch="Uniform"
+                                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                      StrokeThickness="1.35" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                                      VerticalAlignment="Center" />
+                                            </neg:NegiStackPanel>
+                                        </Button>
+                                    </neg:NegiGrid>
+                                </neg:NegiStackPanel>
+                            </Border>
+
+                            <!-- 状态进度 -->
+                            <neg:NegiStackPanel Spacing="6"
+                                                Visibility="{Binding HasMsStatusText, Converter={StaticResource BoolToVis}}">
+                                <ProgressBar IsIndeterminate="True" Height="3" BorderThickness="0"
+                                             Foreground="#F2FFFFFF" Background="#1FFFFFFF"
+                                             Visibility="{Binding IsMsLoginBusy, Converter={StaticResource BoolToVis}}" />
+                                <TextBlock Text="{Binding MsStatusText}" FontSize="11.5" Foreground="#B8FFFFFF"
+                                           TextWrapping="Wrap" />
+                            </neg:NegiStackPanel>
+
+                            <!-- 错误提示 -->
+                            <Border CornerRadius="10" Background="#1EF43F5E" BorderBrush="#38F43F5E" BorderThickness="1"
+                                    Padding="10,8"
+                                    Visibility="{Binding HasMsErrorText, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding MsErrorText}" FontSize="11.5" LineHeight="16.5"
+                                           Foreground="#FECDD3" TextWrapping="Wrap" />
+                            </Border>
+
+                            <!-- 底栏按钮 -->
+                            <neg:NegiStackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,2,0,0">
+                                <Button Style="{StaticResource BtnSmOutlineStyle}" Height="36" Padding="16,0"
+                                        neg:Negi.CornerRadius="10" Content="取消"
+                                        Command="{Binding CancelMicrosoftLoginCommand}" />
+                                <Button Style="{StaticResource BtnSmPrimaryStyle}" Height="36" MinWidth="88" Padding="18,0"
+                                        neg:Negi.CornerRadius="10" Content="重试"
+                                        Visibility="{Binding CanRetryMsLogin, Converter={StaticResource BoolToVis}}"
+                                        Command="{Binding StartMicrosoftLoginCommand}" />
                             </neg:NegiStackPanel>
                         </neg:NegiStackPanel>
                     </Border>

@@ -266,6 +266,11 @@ public sealed class Launcher
             throw new LaunchException("游戏已经在运行中。");
         }
 
+        if (account.ShouldRefresh(TimeSpan.FromMinutes(5)))
+        {
+            account = await RefreshMicrosoftAccountForLaunchAsync(account, progress, ct).ConfigureAwait(false);
+        }
+
         var source = await ResolveSourceAsync(ct).ConfigureAwait(false);
         var launcher = new GameLauncher(Settings, Instances, source, Version) { PrimaryScreen = PrimaryScreen };
 
@@ -274,6 +279,44 @@ public sealed class Launcher
         RunningSession = session;
         session.Exited += _ => RunningSession = null;
         return session;
+    }
+
+    private async Task<GameAccount> RefreshMicrosoftAccountForLaunchAsync(
+        GameAccount account,
+        IProgress<InstallProgress>? progress,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(account.RefreshToken))
+        {
+            if (account.IsExpired)
+            {
+                throw new LaunchException("微软账户登录已过期且缺少刷新令牌，请重新登录微软账户。");
+            }
+
+            return account;
+        }
+
+        progress?.Report(new InstallProgress("刷新微软登录令牌", 0));
+        try
+        {
+            var status = progress is null
+                ? null
+                : new CallbackProgress<string>(msg => progress.Report(new InstallProgress(msg, 0)));
+            var refreshed = await new MicrosoftAuthClient()
+                .RefreshAccountAsync(account, status, ct)
+                .ConfigureAwait(false);
+            Accounts.Update(refreshed);
+            return refreshed;
+        }
+        catch (MicrosoftAuthException ex)
+        {
+            if (!account.IsExpired)
+            {
+                return account;
+            }
+
+            throw new LaunchException($"微软账户令牌已过期，自动刷新失败：{ex.Message}", ex);
+        }
     }
 
     public void SaveSettings() => Settings.Save();

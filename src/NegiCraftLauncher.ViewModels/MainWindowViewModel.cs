@@ -1280,12 +1280,270 @@ public partial class MainWindowViewModel : ViewModelBase
         IsOfflineAccountDialogOpen = false;
     }
 
+    // ---- 添加微软账户弹窗（标准 OAuth 2.0 设备码流程，Client ID 由用户自行配置） ----
+    private CancellationTokenSource? _msLoginCts;
+    private SemaphoreSlim? _msPollSignal;
+    private int _msLoginSeq;
+
+    [ObservableProperty]
+    private bool _isMicrosoftLoginDialogOpen;
+
+    [ObservableProperty]
+    private bool _isMsLoginBusy;
+
+    [ObservableProperty]
+    private bool _hasMsDeviceCode;
+
+    [ObservableProperty]
+    private string _msUserCode = "";
+
+    [ObservableProperty]
+    private string _msVerificationUri = "";
+
+    [ObservableProperty]
+    private string _msStatusText = "";
+
+    [ObservableProperty]
+    private string _msErrorText = "";
+
+    [ObservableProperty]
+    private string _msCountdownText = "";
+
+    public bool HasMsStatusText => !string.IsNullOrWhiteSpace(MsStatusText);
+    public bool HasMsErrorText => !string.IsNullOrWhiteSpace(MsErrorText);
+    public bool HasMsCountdownText => !string.IsNullOrWhiteSpace(MsCountdownText);
+    public bool CanRetryMsLogin => !IsMsLoginBusy && HasMsErrorText;
+
+    partial void OnIsMicrosoftLoginDialogOpenChanged(bool value)
+    {
+        if (!value)
+        {
+            CancelMicrosoftLoginFlow();
+        }
+    }
+
+    partial void OnIsMsLoginBusyChanged(bool value) =>
+        OnPropertyChanged(nameof(CanRetryMsLogin));
+
+    partial void OnMsStatusTextChanged(string value) =>
+        OnPropertyChanged(nameof(HasMsStatusText));
+
+    partial void OnMsErrorTextChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasMsErrorText));
+        OnPropertyChanged(nameof(CanRetryMsLogin));
+    }
+
+    partial void OnMsCountdownTextChanged(string value) =>
+        OnPropertyChanged(nameof(HasMsCountdownText));
+
+    private void CancelMicrosoftLoginFlow()
+    {
+        _msLoginSeq++;
+        _msLoginCts?.Cancel();
+        _msLoginCts?.Dispose();
+        _msLoginCts = null;
+        // 不在此处 Dispose：PollDeviceCodeTokenAsync 可能仍在 WaitAsync，交给 StartMicrosoftLoginAsync 的 finally 释放。
+        _msPollSignal = null;
+        IsMsLoginBusy = false;
+    }
+
+    /// <summary>用户切回启动器窗口时立即唤醒一次设备码轮询，避免多等一个轮询周期。</summary>
+    public void NotifyMicrosoftLoginWindowActivated()
+    {
+        if (!IsMicrosoftLoginDialogOpen || !IsMsLoginBusy || !HasMsDeviceCode) return;
+        if (_msPollSignal is { CurrentCount: 0 } signal)
+        {
+            try { signal.Release(); } catch (ObjectDisposedException) { }
+        }
+    }
+
+    private void ResetMicrosoftLoginState()
+    {
+        HasMsDeviceCode = false;
+        MsUserCode = "";
+        MsVerificationUri = "";
+        MsStatusText = "";
+        MsErrorText = "";
+        MsCountdownText = "";
+    }
+
     [RelayCommand]
-    private void AddMicrosoftAccount()
+    private async Task AddMicrosoftAccountAsync()
     {
         IsAccPopOpen = false;
-        // Reserved: the OAuth flow needs an Azure application (client) id before it can be wired up.
-        ShowBanner("微软账户登录尚未开放：需要在 Azure 注册应用并填入 Client ID 后才能启用。");
+        IsAccountInfoOpen = false;
+        CancelMicrosoftLoginFlow();
+        ResetMicrosoftLoginState();
+        IsMicrosoftLoginDialogOpen = true;
+        await StartMicrosoftLoginAsync();
+    }
+
+    [RelayCommand]
+    private void CancelMicrosoftLogin()
+    {
+        CancelMicrosoftLoginFlow();
+        IsMicrosoftLoginDialogOpen = false;
+    }
+
+    [RelayCommand]
+    private void CopyMicrosoftCode()
+    {
+        if (string.IsNullOrWhiteSpace(MsUserCode)) return;
+        CopyTextRequested?.Invoke(MsUserCode);
+        ShowBanner("已复制验证码到剪贴板。");
+    }
+
+    [RelayCommand]
+    private void OpenMicrosoftVerificationUrl()
+    {
+        if (!string.IsNullOrWhiteSpace(MsUserCode))
+        {
+            CopyTextRequested?.Invoke(MsUserCode);
+            MsStatusText = "已复制验证码，请在浏览器中粘贴";
+        }
+        OpenResDetailLink(MsVerificationUri);
+    }
+
+    [RelayCommand]
+    private async Task StartMicrosoftLoginAsync()
+    {
+        if (IsMsLoginBusy) return;
+
+        var clientId = MicrosoftAuthConfig.ResolveClientId();
+        if (string.IsNullOrEmpty(clientId))
+        {
+            MsErrorText = $"未配置 Client ID，请在编译时设置环境变量 {MicrosoftAuthConfig.EnvVarName}。";
+            return;
+        }
+
+        if (!MicrosoftAuthConfig.IsLikelyValidClientId(clientId))
+        {
+            MsErrorText = "Client ID 格式无效";
+            return;
+        }
+
+        CancelMicrosoftLoginFlow();
+        ResetMicrosoftLoginState();
+
+        var cts = new CancellationTokenSource();
+        using var pollSignal = new SemaphoreSlim(0, 1);
+        _msLoginCts = cts;
+        _msPollSignal = pollSignal;
+        var seq = _msLoginSeq;
+        IsMsLoginBusy = true;
+        MsStatusText = "正在获取验证码…";
+
+        CancellationTokenSource? countdownCts = null;
+        try
+        {
+            var client = new MicrosoftAuthClient();
+            var deviceCode = await client.RequestDeviceCodeAsync(clientId, cts.Token);
+            if (seq != _msLoginSeq || cts.IsCancellationRequested) return;
+
+            MsUserCode = deviceCode.UserCode;
+            MsVerificationUri = deviceCode.VerificationUri;
+            HasMsDeviceCode = true;
+            MsStatusText = "打开验证页并输入上方验证码";
+
+            countdownCts = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
+            var deadline = DateTimeOffset.UtcNow.AddSeconds(Math.Max(30, deviceCode.ExpiresInSeconds));
+            _ = UpdateMicrosoftCountdownAsync(deadline, seq, countdownCts.Token);
+
+            var statusProgress = new Progress<string>(msg =>
+            {
+                if (seq == _msLoginSeq && !cts.IsCancellationRequested)
+                {
+                    MsStatusText = msg;
+                }
+            });
+
+            var oauth = await client.PollDeviceCodeTokenAsync(clientId, deviceCode, statusProgress, cts.Token, pollSignal);
+            countdownCts.Cancel();
+            MsCountdownText = "";
+
+            if (seq != _msLoginSeq || cts.IsCancellationRequested) return;
+
+            HasMsDeviceCode = false;
+            MsStatusText = "正在完成登录…";
+
+            var account = await client.CompleteLoginFromOAuthAsync(clientId, oauth, statusProgress, cts.Token);
+            if (seq != _msLoginSeq || cts.IsCancellationRequested) return;
+
+            _launcher.Accounts.Add(account);
+            IsMicrosoftLoginDialogOpen = false;
+            RefreshAccounts();
+            ShowBanner($"已登录微软账户：{account.Name}");
+        }
+        catch (MicrosoftAuthException ex) when (ex.Kind == MicrosoftAuthErrorKind.Cancelled)
+        {
+            // 用户主动取消或关闭弹窗，静默结束。
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+            // 用户主动取消或关闭弹窗，静默结束。
+        }
+        catch (MicrosoftAuthException ex)
+        {
+            if (seq != _msLoginSeq) return;
+            HasMsDeviceCode = false;
+            MsStatusText = "";
+            MsCountdownText = "";
+            MsErrorText = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            if (seq != _msLoginSeq) return;
+            HasMsDeviceCode = false;
+            MsStatusText = "";
+            MsCountdownText = "";
+            MsErrorText = $"登录失败：{ex.Message}";
+        }
+        finally
+        {
+            countdownCts?.Cancel();
+            countdownCts?.Dispose();
+            if (seq == _msLoginSeq)
+            {
+                IsMsLoginBusy = false;
+                _msLoginCts?.Dispose();
+                _msLoginCts = null;
+                _msPollSignal = null;
+            }
+        }
+    }
+
+    private async Task UpdateMicrosoftCountdownAsync(
+        DateTimeOffset deadline,
+        int seq,
+        CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested && seq == _msLoginSeq)
+            {
+                var remaining = deadline - DateTimeOffset.UtcNow;
+                if (remaining <= TimeSpan.Zero)
+                {
+                    await AppDispatcher.Current.InvokeAsync(() =>
+                    {
+                        if (seq == _msLoginSeq) MsCountdownText = "即将过期";
+                    });
+                    return;
+                }
+
+                var text = $"剩余 {(int)remaining.TotalMinutes:D2}:{remaining.Seconds:D2}";
+                await AppDispatcher.Current.InvokeAsync(() =>
+                {
+                    if (seq == _msLoginSeq) MsCountdownText = text;
+                });
+                await Task.Delay(1000, ct);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // 授权完成或取消。
+        }
     }
 
     [RelayCommand]
@@ -4568,6 +4826,11 @@ public partial class MainWindowViewModel : ViewModelBase
             _launcher.PrimaryScreen = PrimaryScreenProvider?.Invoke();
 
             var session = await _launcher.LaunchAsync(instance.Source, account.Source, TrackLaunch(task));
+            if (_launcher.Accounts.Current is { } refreshedAccount &&
+                !ReferenceEquals(refreshedAccount, account.Source))
+            {
+                RefreshAccounts();
+            }
 
             IsWaitingForWindow = true;
             LaunchStepText = "等待游戏窗口出现…";

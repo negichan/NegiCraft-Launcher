@@ -6,4 +6,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup Condition="'$(NCL_MS_CLIENT_ID)' != ''">
+    <AssemblyMetadata Include="MicrosoftClientId" Value="$(NCL_MS_CLIENT_ID)" />
+  </ItemGroup>
+
 </Project>
