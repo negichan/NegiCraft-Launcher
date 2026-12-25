@@ -735,9 +735,11 @@
                         <Grid Grid.Row="2">
                             <!-- 卡片模式 -->
                             <Grid Visibility="{Binding IsGridView, Converter={StaticResource BoolToVis}}" Style="{StaticResource PageAnimStyle}">
-                            <ScrollViewer Focusable="False" Margin="-4,-4,-4,0"
+                            <!-- 卡片模式：右侧外扩 18 进 MainContent 右留白（28），让 6px 滚动条居中落在卡片右缘与窗口右缘之间（11 | 6 | 11），避免压在卡片边框上 -->
+                            <ScrollViewer Focusable="False" Margin="-4,-4,-18,0"
+                                          HorizontalScrollBarVisibility="Disabled"
                                           Visibility="{Binding HasInstances, Converter={StaticResource BoolToVis}}">
-                                <StackPanel Margin="4,4,4,32"
+                                <StackPanel Margin="4,4,18,32"
                                             Visibility="{Binding HasNoInstanceMatches, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
                                 <ItemsControl Focusable="False" VerticalAlignment="Top"
                                               ItemsSource="{Binding VisibleInstances}">
@@ -965,9 +967,11 @@
 
                             <!-- 列表模式 -->
                             <Grid Visibility="{Binding IsListView, Converter={StaticResource BoolToVis}}" Style="{StaticResource PageAnimStyle}">
-                                <ScrollViewer Focusable="False" Margin="-4,-4,-4,0"
+                                <!-- 列表模式：同卡片模式，右侧外扩 18 让滚动条居中落在 28px 右留白内 -->
+                                <ScrollViewer Focusable="False" Margin="-4,-4,-18,0"
+                                              HorizontalScrollBarVisibility="Disabled"
                                               Visibility="{Binding HasInstances, Converter={StaticResource BoolToVis}}">
-                                    <StackPanel Margin="4,4,4,32"
+                                    <StackPanel Margin="4,4,18,32"
                                                 Visibility="{Binding HasNoInstanceMatches, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
                                     <ItemsControl Focusable="False" VerticalAlignment="Top"
                                                   ItemsSource="{Binding VisibleInstances}">
