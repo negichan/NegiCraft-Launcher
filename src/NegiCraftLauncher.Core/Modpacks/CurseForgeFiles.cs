@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -23,7 +24,7 @@ namespace NegiCraftLauncher.Core.Modpacks;
 public sealed class CurseForgeFiles
 {
     private readonly HttpClient _http;
-    private readonly Dictionary<string, Dictionary<string, CursedFile>> _byProject =
+    private readonly ConcurrentDictionary<string, Dictionary<string, CursedFile>> _byProject =
         new(StringComparer.Ordinal);
 
     public CurseForgeFiles(HttpClient? http = null) => _http = http ?? Net.NclHttp.Shared;
@@ -34,11 +35,14 @@ public sealed class CurseForgeFiles
     {
         if (_byProject.ContainsKey(projectId)) return true;
 
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeoutCts.CancelAfter(TimeSpan.FromSeconds(12));
         using var response = await _http
-            .GetAsync($"https://api.cfwidget.com/minecraft/mods/projects/{projectId}", ct).ConfigureAwait(false);
+            .GetAsync($"https://api.cfwidget.com/minecraft/mods/projects/{projectId}", timeoutCts.Token)
+            .ConfigureAwait(false);
         if (!response.IsSuccessStatusCode) return false;
 
-        var json = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        var json = await response.Content.ReadAsStringAsync(timeoutCts.Token).ConfigureAwait(false);
         using var document = JsonDocument.Parse(json);
 
         var files = FindFilesArray(document.RootElement);

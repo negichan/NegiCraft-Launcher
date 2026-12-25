@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using NegiCraftLauncher.Core.Java;
+using NegiCraftLauncher.Core.Launch;
 using NegiCraftLauncher.Core.Net;
 using NegiCraftLauncher.Core.Versions;
 
@@ -32,7 +33,9 @@ public static class LoaderInstaller
         LoaderRequirement loader,
         IDownloadSource source,
         HttpClient http,
-        CancellationToken ct)
+        CancellationToken ct,
+        string? preferredJavaPath = null,
+        IProgress<InstallProgress>? progress = null)
     {
         switch (loader.Kind)
         {
@@ -43,7 +46,8 @@ public static class LoaderInstaller
                 break;
             case "forge":
             case "neoforge":
-                await InstallForgeLike(repository, instanceId, minecraftVersion, loader, source, http, ct)
+                await InstallForgeLike(repository, instanceId, minecraftVersion, loader, source, http,
+                        preferredJavaPath, progress, ct)
                     .ConfigureAwait(false);
                 break;
             default:
@@ -106,7 +110,8 @@ public static class LoaderInstaller
 
     private static async Task InstallForgeLike(
         VersionRepository repository, string instanceId, string minecraftVersion,
-        LoaderRequirement loader, IDownloadSource source, HttpClient http, CancellationToken ct)
+        LoaderRequirement loader, IDownloadSource source, HttpClient http,
+        string? preferredJavaPath, IProgress<InstallProgress>? progress, CancellationToken ct)
     {
         var version = (loader.Version ?? "").Trim();
         if (version.Length == 0)
@@ -115,87 +120,231 @@ public static class LoaderInstaller
                 $"{minecraftVersion} 的这份包没写 {loader.Kind} 版本（CurseForge 的 recommended）。请换一份带明确版本的包。");
         }
 
-        var temp = Path.Combine(NclPaths.CacheDirectory, "modpack-loader", $"{Guid.NewGuid():N}.jar");
-        NclPaths.EnsureDirectory(Path.GetDirectoryName(temp)!);
+        var workId = Guid.NewGuid().ToString("N");
+        var safeVersion = string.Concat(version.Select(ch => Path.GetInvalidFileNameChars().Contains(ch) ? '_' : ch));
+        var cachedInstaller = Path.Combine(NclPaths.CacheDirectory, "modpack-loader", $"{loader.Kind}-{safeVersion}-installer.jar");
+        var workDir = Path.Combine(NclPaths.CacheDirectory, "modpack-loader", $"{workId}-work");
+        NclPaths.EnsureDirectory(Path.GetDirectoryName(cachedInstaller)!);
 
         try
         {
-            await FetchInstallerAsync(temp, minecraftVersion, version, loader.Kind, source, http, ct).ConfigureAwait(false);
+            if (!IsValidInstallerZip(cachedInstaller))
+            {
+                TryDelete(cachedInstaller);
+                progress?.Report(new InstallProgress($"下载 {loader.Kind} 安装包", 0.02, version));
+                await FetchInstallerAsync(cachedInstaller, minecraftVersion, version, loader.Kind, source, http, progress, ct)
+                    .ConfigureAwait(false);
+            }
 
-            using var archive = ZipFile.OpenRead(temp);
-            var profile = BuildProfile(archive, instanceId, minecraftVersion, loader.Kind);
+            using var archive = ZipFile.OpenRead(cachedInstaller);
+            var (profile, installerLibraries, dataEntries, processors) =
+                ParseInstallerArchive(archive, instanceId, minecraftVersion, loader.Kind);
+
             repository.Save(instanceId, profile);
-            CopyEmbeddedJars(archive, profile.Libraries, repository.GameRoot);
+
+            // 先解出安装包内置的 jar（如 universal / maven/ 下的本地制品），再补全缺失的处理器依赖库。
+            var allLibraries = new List<LibraryEntry>(profile.Libraries.Count + installerLibraries.Count);
+            allLibraries.AddRange(profile.Libraries);
+            allLibraries.AddRange(installerLibraries);
+            CopyEmbeddedJars(archive, allLibraries, repository.GameRoot);
+
+            if (installerLibraries.Count > 0)
+            {
+                await DownloadInstallerLibrariesAsync(installerLibraries, repository.GameRoot, source, http, progress, ct)
+                    .ConfigureAwait(false);
+            }
+
+            var clientProcessors = processors.Where(ShouldRunOnClient).ToList();
+            if (clientProcessors.Count > 0)
+            {
+                NclPaths.EnsureDirectory(workDir);
+                await RunClientProcessorsAsync(
+                    archive, cachedInstaller, workDir, repository, minecraftVersion, loader.Kind,
+                    dataEntries, clientProcessors, preferredJavaPath, progress, ct).ConfigureAwait(false);
+            }
         }
         finally
         {
-            TryDelete(temp);
+            if (!IsValidInstallerZip(cachedInstaller)) TryDelete(cachedInstaller);
+            TryDelete(cachedInstaller + ".nclpart");
+            TryDeleteDirectory(workDir);
         }
     }
 
-    /// <summary>依次试可能的下载地址 —— Forge 家族的 artifact id 在不同年代换过名字与位置。</summary>
+    private static bool IsValidInstallerZip(string path)
+    {
+        try
+        {
+            var info = new FileInfo(path);
+            if (!info.Exists || info.Length == 0) return false;
+            using var zip = ZipFile.OpenRead(path);
+            return zip.GetEntry("install_profile.json") is not null || zip.GetEntry("version.json") is not null;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private sealed record ProcessorSpec(
+        string Jar,
+        IReadOnlyList<string> Classpath,
+        IReadOnlyList<string> Args,
+        IReadOnlyList<string>? Sides);
+
+    /// <summary>依次试可能的下载地址 —— 优先 BMCLAPI 专用端点与 Maven 镜像（参考 PCL2/HMCL），保留官方源与旧路径回退。</summary>
     private static async Task FetchInstallerAsync(
         string target, string minecraftVersion, string version, string kind,
-        IDownloadSource source, HttpClient http, CancellationToken ct)
+        IDownloadSource source, HttpClient http, IProgress<InstallProgress>? progress, CancellationToken ct)
     {
-        var urls = kind == "neoforge"
-            ? new[]
+        var primaryUrls = new List<string>();
+        var legacyUrls = new List<string>();
+
+        if (kind == "neoforge")
+        {
+            var officialPrimary = $"https://maven.neoforged.net/releases/net/neoforged/neoforge/{version}/neoforge-{version}-installer.jar";
+            if (source is not OfficialDownloadSource)
             {
-                $"https://maven.neoforged.net/releases/net/neoforged/neoforge/{version}/neoforge-{version}-installer.jar",
-                $"https://maven.neoforged.net/releases/net/neoforged/forge/{version}/forge-{version}-installer.jar",
-                $"https://maven.neoforged.net/releases/net/neoforged/forge/{minecraftVersion}-{version}/forge-{minecraftVersion}-{version}-installer.jar",
+                primaryUrls.Add($"https://{BmclapiDownloadSource.Host}/neoforge/version/{Uri.EscapeDataString(version)}/download/installer.jar");
             }
-            : new[]
-            {
-                $"https://maven.minecraftforge.net/net/minecraftforge/forge/{minecraftVersion}-{version}/forge-{minecraftVersion}-{version}-installer.jar",
-                $"https://maven.minecraftforge.net/net/minecraftforge/forge/{version}/forge-{version}-installer.jar",
-            };
+            primaryUrls.AddRange(source.Candidates(officialPrimary));
+            // 仅在主地址确定不存在（如早期 1.20.1 NeoForge）时再尝试旧 forge 坐标。
+            legacyUrls.AddRange(source.Candidates($"https://maven.neoforged.net/releases/net/neoforged/forge/{version}/forge-{version}-installer.jar"));
+            legacyUrls.AddRange(source.Candidates($"https://maven.neoforged.net/releases/net/neoforged/forge/{minecraftVersion}-{version}/forge-{minecraftVersion}-{version}-installer.jar"));
+        }
+        else
+        {
+            primaryUrls.AddRange(source.Candidates($"https://maven.minecraftforge.net/net/minecraftforge/forge/{minecraftVersion}-{version}/forge-{minecraftVersion}-{version}-installer.jar"));
+            legacyUrls.AddRange(source.Candidates($"https://maven.minecraftforge.net/net/minecraftforge/forge/{version}/forge-{version}-installer.jar"));
+        }
 
         var failures = new List<string>();
-        foreach (var candidate in urls.SelectMany(source.Candidates))
-        {
-            try
-            {
-                using var response = await http.GetAsync(candidate, HttpCompletionOption.ResponseHeadersRead, ct)
-                    .ConfigureAwait(false);
-                if (!response.IsSuccessStatusCode)
-                {
-                    failures.Add($"{Path.GetFileName(candidate)} {(int)response.StatusCode}");
-                    continue;
-                }
+        var stage = $"下载 {kind} 安装包";
+        var downloader = new Downloader(http, maxConcurrency: 1, maxAttemptsPerUrl: 2);
 
-                await using var file = File.Create(target);
-                await response.Content.CopyToAsync(file, ct).ConfigureAwait(false);
-                return;
-            }
-            catch (Exception ex)
+        foreach (var group in new[] { primaryUrls, legacyUrls })
+        {
+            var distinct = group.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (distinct.Count == 0) continue;
+
+            var report = await downloader.RunAsync(
+                stage,
+                new[] { new DownloadItem(distinct, target, Label: version) },
+                progress is null
+                    ? null
+                    : new CallbackProgress<DownloadProgress>(d =>
+                        progress.Report(new InstallProgress(stage, 0.02 + 0.13 * d.Percent,
+                            d.CurrentItem ?? version, d.BytesPerSecond, d.EstimatedSecondsRemaining, d.Percent))),
+                ct).ConfigureAwait(false);
+
+            if (report.Success && IsValidInstallerZip(target)) return;
+
+            foreach (var f in report.Failures)
             {
-                failures.Add($"{Path.GetFileName(candidate)} {ex.Message}");
+                failures.Add($"{Path.GetFileName(f.Url)}: {f.Reason}");
+            }
+
+            // 主地址失败且原因不是 404 时（例如限流/超时），继续试备用但保留真实失败原因。
+            if (report.Success)
+            {
+                failures.Add("安装包损坏或为空");
+                TryDelete(target);
             }
         }
 
-        throw new IOException($"下载 {kind} {version} 的安装包失败了（试过：{string.Join("、", failures)}）。");
+        throw new IOException($"下载 {kind} {version} 的安装包失败：{string.Join("；", failures)}");
     }
 
-    private static VersionProfile BuildProfile(ZipArchive archive, string instanceId, string minecraftVersion, string kind)
+    private static (
+        VersionProfile Profile,
+        List<LibraryEntry> InstallerLibraries,
+        Dictionary<string, string> ClientData,
+        List<ProcessorSpec> Processors) ParseInstallerArchive(
+        ZipArchive archive, string instanceId, string minecraftVersion, string kind)
     {
-        var text = ReadEntry(archive, "install_profile.json") ?? ReadEntry(archive, "version.json");
-        if (text is null)
+        var installProfileText = ReadEntry(archive, "install_profile.json");
+        var versionJsonText = ReadEntry(archive, "version.json");
+
+        if (installProfileText is null && versionJsonText is null)
         {
             throw new NotSupportedException("这个安装包里没有 install_profile.json / version.json，认不出来。");
         }
 
-        using var document = JsonDocument.Parse(text);
-        var root = document.RootElement;
+        VersionProfile profile;
+        var installerLibraries = new List<LibraryEntry>();
+        var clientData = new Dictionary<string, string>(StringComparer.Ordinal);
+        var processors = new List<ProcessorSpec>();
 
-        var profile = root.TryGetProperty("versionInfo", out var info) && info.ValueKind == JsonValueKind.Object
-            ? info.Deserialize<VersionProfile>(NclJson.Options)!
-            : root.Deserialize<VersionProfile>(NclJson.Options)!;
+        if (installProfileText is not null)
+        {
+            using var document = JsonDocument.Parse(installProfileText);
+            var root = document.RootElement;
 
-        var mavenLibraries = root.TryGetProperty("libraries", out var libraries) &&
-                             libraries.ValueKind == JsonValueKind.Array
-            ? libraries.Deserialize<List<LibraryEntry>>(NclJson.Options) ?? new List<LibraryEntry>()
-            : new List<LibraryEntry>();
+            if (root.TryGetProperty("libraries", out var libraries) && libraries.ValueKind == JsonValueKind.Array)
+            {
+                installerLibraries = libraries.Deserialize<List<LibraryEntry>>(NclJson.Options) ?? new List<LibraryEntry>();
+            }
+
+            if (root.TryGetProperty("versionInfo", out var legacyInfo) && legacyInfo.ValueKind == JsonValueKind.Object)
+            {
+                // 旧版 Forge（1.12.2 及以前）：versionInfo 直接嵌在 install_profile.json 内。
+                profile = legacyInfo.Deserialize<VersionProfile>(NclJson.Options)!;
+                var seen = new HashSet<string>(StringComparer.Ordinal);
+                var merged = new List<LibraryEntry>(installerLibraries.Count + profile.Libraries.Count);
+                foreach (var library in installerLibraries.Concat(profile.Libraries))
+                {
+                    if (seen.Add(library.Name)) merged.Add(library);
+                }
+                profile.Libraries = merged;
+                installerLibraries = new List<LibraryEntry>();
+            }
+            else
+            {
+                // 现代 Forge（1.13+）与全部 NeoForge（spec: 1）：profile 在 version.json，install_profile.json 只放处理器。
+                var jsonPath = root.TryGetProperty("json", out var jsonEl) && jsonEl.ValueKind == JsonValueKind.String
+                    ? jsonEl.GetString()?.TrimStart('/')
+                    : null;
+                var targetVersionText = (!string.IsNullOrWhiteSpace(jsonPath) ? ReadEntry(archive, jsonPath!) : null)
+                                        ?? versionJsonText
+                                        ?? throw new NotSupportedException($"{kind} 安装包缺少 version.json。");
+
+                profile = VersionProfile.Parse(targetVersionText);
+
+                if (root.TryGetProperty("data", out var dataObj) && dataObj.ValueKind == JsonValueKind.Object)
+                {
+                    foreach (var prop in dataObj.EnumerateObject())
+                    {
+                        if (prop.Value.ValueKind == JsonValueKind.Object &&
+                            prop.Value.TryGetProperty("client", out var clientEl) &&
+                            clientEl.ValueKind == JsonValueKind.String)
+                        {
+                            clientData[prop.Name] = clientEl.GetString() ?? "";
+                        }
+                    }
+                }
+
+                if (root.TryGetProperty("processors", out var procArr) && procArr.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var procEl in procArr.EnumerateArray())
+                    {
+                        if (procEl.ValueKind != JsonValueKind.Object) continue;
+                        var jar = procEl.TryGetProperty("jar", out var jarEl) ? jarEl.GetString() ?? "" : "";
+                        if (jar.Length == 0) continue;
+
+                        var cp = ReadStringArray(procEl, "classpath");
+                        var args = ReadStringArray(procEl, "args");
+                        var sides = procEl.TryGetProperty("sides", out var sidesEl) && sidesEl.ValueKind == JsonValueKind.Array
+                            ? ReadStringArray(procEl, "sides")
+                            : null;
+                        processors.Add(new ProcessorSpec(jar, cp, args, sides));
+                    }
+                }
+            }
+        }
+        else
+        {
+            profile = VersionProfile.Parse(versionJsonText!);
+        }
 
         profile.Id = instanceId;
         if (string.IsNullOrWhiteSpace(profile.InheritsFrom)) profile.InheritsFrom = minecraftVersion;
@@ -204,17 +353,248 @@ public static class LoaderInstaller
             throw new NotSupportedException($"{kind} 的元数据没写 mainClass，装完也起不来。");
         }
 
-        // 带 downloads 的那一份排在前面：LibraryResolver 按坐标去重时留下先出现的那个，
-        // 而 versionInfo 里的同名条目常常只给坐标不给地址，让它赢就会缺一整个 jar。
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        var merged = new List<LibraryEntry>(mavenLibraries.Count + profile.Libraries.Count);
-        foreach (var library in mavenLibraries.Concat(profile.Libraries))
+        return (profile, installerLibraries, clientData, processors);
+    }
+
+    private static List<string> ReadStringArray(JsonElement obj, string property)
+    {
+        var result = new List<string>();
+        if (!obj.TryGetProperty(property, out var arr) || arr.ValueKind != JsonValueKind.Array) return result;
+        foreach (var item in arr.EnumerateArray())
         {
-            if (seen.Add(library.Name)) merged.Add(library);
+            if (item.ValueKind == JsonValueKind.String && item.GetString() is { } s) result.Add(s);
+        }
+        return result;
+    }
+
+    private static bool ShouldRunOnClient(ProcessorSpec proc) =>
+        proc.Sides is null || proc.Sides.Count == 0 ||
+        proc.Sides.Any(s => string.Equals(s, "client", StringComparison.OrdinalIgnoreCase));
+
+    private static async Task DownloadInstallerLibrariesAsync(
+        List<LibraryEntry> libraries,
+        string gameRoot,
+        IDownloadSource source,
+        HttpClient http,
+        IProgress<InstallProgress>? progress,
+        CancellationToken ct)
+    {
+        var librariesRoot = NclPaths.LibrariesDirectory(gameRoot);
+        var resolution = LibraryResolver.Resolve(libraries, librariesRoot, source);
+        var items = resolution.All
+            .Where(l => l.NeedsDownload && (!File.Exists(l.LocalPath) || (l.Size > 0 && new FileInfo(l.LocalPath).Length != l.Size)))
+            .Select(l => new DownloadItem(l.Urls, l.LocalPath, l.Size > 0 ? l.Size : null, l.Sha1,
+                Path.GetFileName(l.RelativePath))
+            {
+                CheckExistingHash = true,
+            })
+            .ToList();
+
+        if (items.Count == 0) return;
+
+        var downloader = new Downloader(http, maxConcurrency: 4);
+        var report = await downloader.RunAsync("下载处理器依赖", items,
+            progress is null
+                ? null
+                : new CallbackProgress<DownloadProgress>(d =>
+                    progress.Report(new InstallProgress("下载处理器依赖", 0.15 + 0.35 * d.Percent,
+                        d.CurrentItem, d.BytesPerSecond, d.EstimatedSecondsRemaining, d.Percent))),
+            ct).ConfigureAwait(false);
+        report.ThrowIfFailed("下载处理器依赖");
+    }
+
+    private static async Task RunClientProcessorsAsync(
+        ZipArchive archive,
+        string installerJarPath,
+        string workDir,
+        VersionRepository repository,
+        string minecraftVersion,
+        string kind,
+        Dictionary<string, string> rawData,
+        List<ProcessorSpec> processors,
+        string? preferredJavaPath,
+        IProgress<InstallProgress>? progress,
+        CancellationToken ct)
+    {
+        var librariesRoot = NclPaths.LibrariesDirectory(repository.GameRoot);
+        var minecraftJar = Path.Combine(repository.DirectoryOf(minecraftVersion), minecraftVersion + ".jar");
+        if (!File.Exists(minecraftJar))
+        {
+            throw new FileNotFoundException($"找不到 Minecraft {minecraftVersion} 核心 jar，无法执行 {kind} 安装步骤。", minecraftJar);
         }
 
-        profile.Libraries = merged;
-        return profile;
+        var requiredMajor = repository.ProfileExists(minecraftVersion)
+            ? repository.Load(minecraftVersion).RequiredJavaMajor
+            : 17;
+        var java = JavaRuntimeLocator.FindSuitable(requiredMajor, preferredJavaPath, refresh: true)
+                   ?? JavaRuntimeLocator.FindSuitable(requiredMajor, preferredJavaPath)
+                   ?? JavaRuntimeLocator.FindAll(refresh: true).OrderByDescending(j => j.MajorVersion).FirstOrDefault();
+        if (java is null)
+        {
+            throw new MissingJavaException(requiredMajor, null,
+                $"安装 {kind} 需要 Java {requiredMajor} 或更新的运行时，请先安装或下载 Java 后重试。");
+        }
+
+        var javaExe = ResolveConsoleJavaExecutable(java.ExecutablePath);
+        var placeholders = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["SIDE"] = "client",
+            ["ROOT"] = repository.GameRoot,
+            ["INSTALLER"] = installerJarPath,
+            ["MINECRAFT_JAR"] = minecraftJar,
+            ["LIBRARY_DIR"] = librariesRoot,
+            ["MINECRAFT_VERSION"] = minecraftVersion,
+        };
+
+        foreach (var (key, rawValue) in rawData)
+        {
+            placeholders[key] = ResolveDataValue(rawValue, archive, workDir, librariesRoot);
+        }
+
+        for (var i = 0; i < processors.Count; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var proc = processors[i];
+            progress?.Report(new InstallProgress($"执行 {kind} 安装步骤",
+                0.55 + 0.40 * i / processors.Count, $"{i + 1}/{processors.Count}"));
+
+            var jarPath = Path.Combine(librariesRoot, LibraryResolver.BuildRelativePath(proc.Jar).Replace('/', Path.DirectorySeparatorChar));
+            if (!File.Exists(jarPath))
+            {
+                throw new FileNotFoundException($"缺少 {kind} 处理器 jar：{proc.Jar}", jarPath);
+            }
+
+            var mainClass = ReadJarMainClass(jarPath)
+                ?? throw new InvalidDataException($"{kind} 处理器 {proc.Jar} 缺少 Main-Class。");
+
+            var cpPaths = new List<string> { jarPath };
+            foreach (var coord in proc.Classpath)
+            {
+                var cpJar = Path.Combine(librariesRoot, LibraryResolver.BuildRelativePath(coord).Replace('/', Path.DirectorySeparatorChar));
+                if (!File.Exists(cpJar))
+                {
+                    throw new FileNotFoundException($"缺少 {kind} 处理器依赖：{coord}", cpJar);
+                }
+                if (!cpPaths.Contains(cpJar, StringComparer.OrdinalIgnoreCase)) cpPaths.Add(cpJar);
+            }
+
+            var psi = new ProcessStartInfo
+            {
+                FileName = javaExe,
+                WorkingDirectory = repository.GameRoot,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            psi.ArgumentList.Add("-cp");
+            psi.ArgumentList.Add(string.Join(Path.PathSeparator, cpPaths));
+            psi.ArgumentList.Add(mainClass);
+
+            foreach (var rawArg in proc.Args)
+            {
+                psi.ArgumentList.Add(ResolveProcessorArg(rawArg, placeholders, librariesRoot));
+            }
+
+            using var process = Process.Start(psi)
+                ?? throw new InvalidOperationException($"无法启动 {kind} 安装处理器。");
+            var stdoutTask = process.StandardOutput.ReadToEndAsync(ct);
+            var stderrTask = process.StandardError.ReadToEndAsync(ct);
+            await process.WaitForExitAsync(ct).ConfigureAwait(false);
+            var stdout = await stdoutTask.ConfigureAwait(false);
+            var stderr = await stderrTask.ConfigureAwait(false);
+
+            if (process.ExitCode != 0)
+            {
+                var detail = string.IsNullOrWhiteSpace(stderr) ? stdout : stderr;
+                var trimmed = detail.Trim();
+                if (trimmed.Length > 400) trimmed = trimmed[^400..];
+                throw new IOException($"{kind} 安装步骤失败（退出码 {process.ExitCode}）：{trimmed}");
+            }
+        }
+    }
+
+    private static string ResolveDataValue(string rawValue, ZipArchive archive, string workDir, string librariesRoot)
+    {
+        if (rawValue.Length >= 2 && rawValue[0] == '\'' && rawValue[^1] == '\'')
+        {
+            return rawValue[1..^1];
+        }
+
+        if (rawValue.Length >= 2 && rawValue[0] == '[' && rawValue[^1] == ']')
+        {
+            var coord = rawValue[1..^1];
+            return Path.Combine(librariesRoot, LibraryResolver.BuildRelativePath(coord).Replace('/', Path.DirectorySeparatorChar));
+        }
+
+        if (rawValue.StartsWith('/'))
+        {
+            var entryPath = rawValue.TrimStart('/');
+            var entry = archive.GetEntry(entryPath)
+                        ?? archive.Entries.FirstOrDefault(e =>
+                            string.Equals(e.FullName.Replace('\\', '/'), entryPath, StringComparison.OrdinalIgnoreCase));
+            if (entry is not null)
+            {
+                var dest = Path.Combine(workDir, entryPath.Replace('/', Path.DirectorySeparatorChar));
+                NclPaths.EnsureDirectory(Path.GetDirectoryName(dest)!);
+                entry.ExtractToFile(dest, overwrite: true);
+                return dest;
+            }
+        }
+
+        return rawValue;
+    }
+
+    private static string ResolveProcessorArg(
+        string rawArg, IReadOnlyDictionary<string, string> placeholders, string librariesRoot)
+    {
+        if (rawArg.Length >= 2 && rawArg[0] == '[' && rawArg[^1] == ']')
+        {
+            var coord = rawArg[1..^1];
+            return Path.Combine(librariesRoot, LibraryResolver.BuildRelativePath(coord).Replace('/', Path.DirectorySeparatorChar));
+        }
+
+        var result = rawArg;
+        foreach (var (key, value) in placeholders)
+        {
+            result = result.Replace("{" + key + "}", value, StringComparison.Ordinal);
+        }
+        return result;
+    }
+
+    private static string? ReadJarMainClass(string jarPath)
+    {
+        using var zip = ZipFile.OpenRead(jarPath);
+        var manifest = ReadEntry(zip, "META-INF/MANIFEST.MF");
+        if (manifest is null) return null;
+
+        foreach (var rawLine in manifest.Split('\n'))
+        {
+            var line = rawLine.Trim();
+            if (line.StartsWith("Main-Class:", StringComparison.OrdinalIgnoreCase))
+            {
+                return line["Main-Class:".Length..].Trim();
+            }
+        }
+        return null;
+    }
+
+    private static string ResolveConsoleJavaExecutable(string javawPath)
+    {
+        if (!OperatingSystem.IsWindows()) return javawPath;
+        var dir = Path.GetDirectoryName(javawPath);
+        if (string.IsNullOrEmpty(dir)) return javawPath;
+        var console = Path.Combine(dir, "java.exe");
+        return File.Exists(console) ? console : javawPath;
+    }
+
+    private static void TryDeleteDirectory(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+        }
+        catch { }
     }
 
     /// <summary>

@@ -106,7 +106,8 @@ public sealed class ModpackInstaller
         {
             progress?.Report(new InstallProgress($"安装 {LoaderLabel(loader)}", LoaderStart));
             await LoaderInstaller.InstallAsync(installer.Repository, instance.Id, manifest.MinecraftVersion,
-                loader, source, _http, ct).ConfigureAwait(false);
+                loader, source, _http, ct, _settings.JavaPath,
+                Window(progress, $"安装 {LoaderLabel(loader)}", LoaderStart, FilesStart)).ConfigureAwait(false);
         }
 
         progress?.Report(new InstallProgress("补全实例文件", FilesStart));
@@ -170,14 +171,45 @@ public sealed class ModpackInstaller
         var items = new List<DownloadItem>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        for (var index = 0; index < manifest.Files.Count; index++)
+        var curseProjects = manifest.Files
+            .Where(f => f.ProjectId is not null && f.FileId is not null)
+            .Select(f => f.ProjectId!)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        if (curse is not null && curseProjects.Count > 0)
+        {
+            var prepared = 0;
+            await Parallel.ForEachAsync(
+                curseProjects,
+                new ParallelOptions { MaxDegreeOfParallelism = 8, CancellationToken = ct },
+                async (projectId, token) =>
+                {
+                    try
+                    {
+                        await curse.PrepareAsync(projectId, token).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (token.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch (Exception)
+                    {
+                        // 单个项目查询失败不立刻中断整包导入；后续解析时必需文件会报错、可选文件跳过。
+                    }
+
+                    var done = Interlocked.Increment(ref prepared);
+                    progress?.Report(new InstallProgress("准备下载组件",
+                        ModFilesStart + 0.01 * done / curseProjects.Count, $"{done}/{curseProjects.Count}"));
+                }).ConfigureAwait(false);
+        }
+
+        foreach (var file in manifest.Files)
         {
             ct.ThrowIfCancellationRequested();
-            var file = manifest.Files[index];
 
             if (file.ProjectId is not null && file.FileId is not null && curse is not null)
             {
-                await curse.PrepareAsync(file.ProjectId, ct).ConfigureAwait(false);
                 if (!curse.TryResolve(file.ProjectId, file.FileId, out var url, out var name, out var size))
                 {
                     if (file.Required)
@@ -192,7 +224,7 @@ public sealed class ModpackInstaller
                 // 只取末段，别让一个带 ../ 的文件名把文件写到实例目录外面。
                 AddItem(items, seen, gameDirectory,
                     file.RelativePath.Length == 0 ? "mods/" + Path.GetFileName(name) : file.RelativePath,
-                    url, size, file.Sha1);
+                    new[] { url }, size, file.Sha1);
             }
             else
             {
@@ -208,12 +240,8 @@ public sealed class ModpackInstaller
                     continue;
                 }
 
-                AddItem(items, seen, gameDirectory, file.RelativePath, file.Urls[0], file.Size, file.Sha1);
+                AddItem(items, seen, gameDirectory, file.RelativePath, file.Urls, file.Size, file.Sha1);
             }
-
-            // 查地址这一段可能要在网上转几圈（CurseForge 按项目逐个查），留一点进度好看它在动。
-            progress?.Report(new InstallProgress("准备下载组件",
-                ModFilesStart + 0.01 * (index + 1) / manifest.Files.Count, file.RelativePath));
         }
 
         if (items.Count == 0)
@@ -231,13 +259,13 @@ public sealed class ModpackInstaller
 
     private static void AddItem(
         List<DownloadItem> items, HashSet<string> seen, string gameDirectory,
-        string relativePath, string url, long size, string? sha1)
+        string relativePath, IReadOnlyList<string> urls, long size, string? sha1)
     {
         if (!ModpackArchive.IsSafeRelativePath(relativePath)) return;
         if (!seen.Add(relativePath)) return;
 
         var target = Path.Combine(gameDirectory, relativePath.Replace('/', Path.DirectorySeparatorChar));
-        items.Add(new DownloadItem(new[] { url }, target, size > 0 ? size : null, sha1, Path.GetFileName(relativePath))
+        items.Add(new DownloadItem(urls, target, size > 0 ? size : null, sha1, Path.GetFileName(relativePath))
         {
             CheckExistingHash = sha1 is not null,
         });
@@ -267,7 +295,8 @@ public sealed class ModpackInstaller
         if (progress is null) return null;
         var span = Math.Max(0, to - from);
         return new CallbackProgress<InstallProgress>(p =>
-            progress.Report(new InstallProgress(stage, from + span * p.Fraction, p.Detail)));
+            progress.Report(new InstallProgress(stage, from + span * p.Fraction, p.Detail,
+                p.BytesPerSecond, p.EstimatedSecondsRemaining, p.StepFraction ?? p.Fraction)));
     }
 
     /// <summary>下载器的进度是"字节数"口径，换算成同一根进度条。</summary>
@@ -277,6 +306,7 @@ public sealed class ModpackInstaller
         if (progress is null) return null;
         var span = Math.Max(0, to - from);
         return new CallbackProgress<DownloadProgress>(d =>
-            progress.Report(new InstallProgress(stage, from + span * d.Percent, d.CurrentItem)));
+            progress.Report(new InstallProgress(stage, from + span * d.Percent, d.CurrentItem,
+                d.BytesPerSecond, d.EstimatedSecondsRemaining, d.Percent)));
     }
 }

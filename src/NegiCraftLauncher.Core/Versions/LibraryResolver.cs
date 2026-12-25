@@ -105,7 +105,20 @@ public static class LibraryResolver
             ? artifact.Url
             : DefaultLibraryHost + relativePath;
 
-        return source.Candidates(rawUrl);
+        var candidates = source.Candidates(rawUrl);
+        // NeoForge 安装包里的 net.fabricmc:*（如 sponge-mixin）官方地址挂在 maven.neoforged.net，
+        // 若国内镜像与 neoforged 同时波动，补上官方 maven.fabricmc.net 作为可靠回退。
+        if (library.Name.StartsWith("net.fabricmc:", StringComparison.OrdinalIgnoreCase) &&
+            rawUrl.Contains("maven.neoforged.net", StringComparison.OrdinalIgnoreCase))
+        {
+            var fabricUrl = "https://maven.fabricmc.net/" + relativePath;
+            if (!candidates.Contains(fabricUrl, StringComparer.OrdinalIgnoreCase))
+            {
+                return candidates.Concat(new[] { fabricUrl }).ToList();
+            }
+        }
+
+        return candidates;
     }
 
     private static string? ResolveNativeClassifier(LibraryEntry library, LaunchEnvironment env)
@@ -117,11 +130,20 @@ public static class LibraryResolver
         return template.Replace("${arch}", env.Is64Bit ? "64" : "32");
     }
 
-    /// <summary>group:artifact:version[:classifier] → group/artifact/version/artifact-version[-classifier].jar</summary>
+    /// <summary>group:artifact:version[:classifier][@ext] → group/artifact/version/artifact-version[-classifier].ext</summary>
     public static string BuildRelativePath(string mavenName, string? classifier = null)
     {
+        var ext = "jar";
+        var at = mavenName.IndexOf('@');
+        if (at >= 0)
+        {
+            var parsedExt = mavenName[(at + 1)..].Trim();
+            if (parsedExt.Length > 0) ext = parsedExt;
+            mavenName = mavenName[..at];
+        }
+
         var parts = mavenName.Split(':');
-        if (parts.Length < 3) return mavenName + ".jar";
+        if (parts.Length < 3) return mavenName + "." + ext;
 
         var group = parts[0].Replace('.', '/');
         var artifact = parts[1];
@@ -129,8 +151,8 @@ public static class LibraryResolver
         var suffix = classifier ?? (parts.Length > 3 ? parts[3] : null);
 
         var fileName = string.IsNullOrEmpty(suffix)
-            ? $"{artifact}-{version}.jar"
-            : $"{artifact}-{version}-{suffix}.jar";
+            ? $"{artifact}-{version}.{ext}"
+            : $"{artifact}-{version}-{suffix}.{ext}";
 
         return $"{group}/{artifact}/{version}/{fileName}";
     }

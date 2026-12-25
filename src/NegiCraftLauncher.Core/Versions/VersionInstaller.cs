@@ -11,7 +11,13 @@ using NegiCraftLauncher.Core.Net;
 
 namespace NegiCraftLauncher.Core.Versions;
 
-public sealed record InstallProgress(string Stage, double Fraction, string? Detail = null);
+public sealed record InstallProgress(
+    string Stage,
+    double Fraction,
+    string? Detail = null,
+    double BytesPerSecond = 0,
+    double? EstimatedSecondsRemaining = null,
+    double? StepFraction = null);
 
 /// <summary>
 /// Invokes its callback on whatever thread reports it; callers that touch UI must marshal themselves.
@@ -267,6 +273,7 @@ public sealed class VersionInstaller
         if (progress is null) return null;
         var span = Math.Max(0, to - from);
         return new CallbackProgress<DownloadProgress>(d =>
-            progress.Report(new InstallProgress(stage, from + span * d.Percent, d.CurrentItem)));
+            progress.Report(new InstallProgress(stage, from + span * d.Percent, d.CurrentItem,
+                d.BytesPerSecond, d.EstimatedSecondsRemaining, d.Percent)));
     }
 }
