@@ -230,6 +230,7 @@
                             ClipToBounds="True"
                             TextElement.Foreground="{TemplateBinding Foreground}">
                         <ContentPresenter x:Name="PART_ContentPresenter"
+                                          UseLayoutRounding="False"
                                           Content="{TemplateBinding Content}"
                                           ContentTemplate="{TemplateBinding ContentTemplate}"
                                           HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
@@ -294,6 +295,7 @@
                                            Foreground="{DynamicResource MutedForegroundBrush}"
                                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                           Padding="2,0,0,0"
                                            IsHitTestVisible="False"
                                            Visibility="Collapsed" />
                                 <!-- WPF 的 TextBox 模板**必须**有一个叫 PART_ContentHost 的
@@ -715,8 +717,8 @@
     <Style TargetType="{x:Type Separator}">
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Height" Value="1" />
-        <Setter Property="Margin" Value="4,4" />
-        <Setter Property="Background" Value="{DynamicResource SeparatorBrush}" />
+        <Setter Property="Margin" Value="8,4" />
+        <Setter Property="Background" Value="#24FFFFFF" />
         <Setter Property="Template" Value="{StaticResource NegiSeparatorTemplate}" />
     </Style>
 
@@ -724,8 +726,8 @@
     <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="{x:Type Separator}">
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Height" Value="1" />
-        <Setter Property="Margin" Value="4,4" />
-        <Setter Property="Background" Value="{DynamicResource SeparatorBrush}" />
+        <Setter Property="Margin" Value="8,4" />
+        <Setter Property="Background" Value="#24FFFFFF" />
         <Setter Property="Template" Value="{StaticResource NegiSeparatorTemplate}" />
     </Style>
 
@@ -739,20 +741,20 @@
             整个菜单看着就是个矩形。Avalonia 同样被切，但因为它本来就收在圆角内，所以看不见。
          ⇒ 不加反而与 Avalonia 逐点吻合（圆角外就是桌面色，无跳变）。 -->
     <Style x:Key="NegiMenuPopupBorderStyle" TargetType="{x:Type Border}">
-        <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource BorderLineBrush}" />
+        <Setter Property="Background" Value="{DynamicResource InstMenuGlassBrush}" />
+        <Setter Property="BorderBrush" Value="#24FFFFFF" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="12" />
-        <Setter Property="Padding" Value="4" />
+        <Setter Property="Padding" Value="5" />
     </Style>
 
     <!-- ============ ContextMenu ============ -->
     <Style TargetType="{x:Type ContextMenu}">
-        <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource BorderLineBrush}" />
+        <Setter Property="Background" Value="{DynamicResource InstMenuGlassBrush}" />
+        <Setter Property="BorderBrush" Value="#24FFFFFF" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Padding" Value="4" />
-        <Setter Property="MinWidth" Value="140" />
+        <Setter Property="Padding" Value="5" />
+        <Setter Property="MinWidth" Value="160" />
         <Setter Property="MaxWidth" Value="280" />
         <Setter Property="neg:Negi.CornerRadius" Value="12" />
         <Setter Property="Template">
@@ -779,11 +781,11 @@
     <!-- ============ MenuItem ============ -->
     <Style TargetType="{x:Type MenuItem}">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
-        <Setter Property="Padding" Value="12,7" />
+        <Setter Property="Foreground" Value="#E6FFFFFF" />
+        <Setter Property="Padding" Value="10,6,14,6" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="neg:Negi.CornerRadius" Value="8" />
+        <Setter Property="neg:Negi.CornerRadius" Value="7" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type MenuItem}">
@@ -793,7 +795,6 @@
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 Padding="{TemplateBinding Padding}"
-                                Margin="0,1"
                                 CornerRadius="{Binding Path=(neg:Negi.CornerRadius), RelativeSource={RelativeSource TemplatedParent}}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -804,13 +805,15 @@
                                 <ContentPresenter x:Name="PART_IconPresenter"
                                                   Grid.Column="0"
                                                   ContentSource="Icon"
-                                                  Margin="0,0,8,0"
-                                                  VerticalAlignment="Center" />
+                                                  Margin="0,0,9,0"
+                                                  VerticalAlignment="Center"
+                                                  TextElement.Foreground="{TemplateBinding Foreground}" />
                                 <ContentPresenter x:Name="PART_HeaderPresenter"
                                                   Grid.Column="1"
                                                   ContentSource="Header"
                                                   RecognizesAccessKey="True"
                                                   VerticalAlignment="Center"
+                                                  UseLayoutRounding="False"
                                                   TextElement.Foreground="{TemplateBinding Foreground}"
                                                   TextElement.FontSize="{TemplateBinding FontSize}" />
                                 <Path x:Name="PART_ChevronPath"
@@ -840,6 +843,9 @@
                         </Popup>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="Icon" Value="{x:Null}">
+                            <Setter TargetName="PART_IconPresenter" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
                         <Trigger Property="Role" Value="SubmenuHeader">
                             <Setter TargetName="PART_ChevronPath" Property="Visibility" Value="Visible" />
                         </Trigger>
@@ -847,12 +853,14 @@
                             <Setter TargetName="PART_ChevronPath" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger Property="IsHighlighted" Value="True">
-                            <Setter TargetName="PART_LayoutRoot" Property="Background" Value="{DynamicResource AccentBrush}" />
+                            <Setter TargetName="PART_LayoutRoot" Property="Background" Value="#1CFFFFFF" />
+                            <Setter Property="Foreground" Value="#FFFFFF" />
                         </Trigger>
                         <!-- IsHighlighted 是父级 Menu 在鼠标经过时置的；脱离 Menu 单独放
                              （比如主题画廊里）时它不会动，所以再补一条 IsMouseOver。 -->
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="PART_LayoutRoot" Property="Background" Value="{DynamicResource AccentBrush}" />
+                            <Setter TargetName="PART_LayoutRoot" Property="Background" Value="#1CFFFFFF" />
+                            <Setter Property="Foreground" Value="#FFFFFF" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.4" />
