@@ -207,6 +207,16 @@ public sealed class InstanceManager
         return true;
     }
 
+    public bool SetPinned(string id, bool pinned)
+    {
+        var instance = Find(id);
+        if (instance is null || instance.Pinned == pinned) return false;
+
+        instance.Pinned = pinned;
+        Save();
+        return true;
+    }
+
     public bool Delete(string id)
     {
         var instance = Find(id);
@@ -291,6 +301,34 @@ public sealed class InstanceManager
 
         instance.IconPath = null;
         instance.IconPreset = trimmed;
+        Save();
+        return true;
+    }
+
+    /// <summary>
+    /// 把用户自选的图片以标准 <c>icon.png</c> 写入实例目录（<c>versions/&lt;id&gt;/icon.png</c>），
+    /// 与 HMCL 等启动器通用。写盘采用临时文件原子替换，并清掉预设与屏蔽指纹。
+    /// </summary>
+    public bool SetCustomIconBytes(Instance instance, byte[] pngBytes)
+    {
+        if (pngBytes.Length == 0) return false;
+        var target = IconPathFor(instance);
+        var temp = target + ".tmp";
+        try
+        {
+            NclPaths.EnsureDirectory(Path.GetDirectoryName(target)!);
+            File.WriteAllBytes(temp, pngBytes);
+            File.Move(temp, target, overwrite: true);
+        }
+        catch (Exception)
+        {
+            try { if (File.Exists(temp)) File.Delete(temp); } catch { }
+            return false;
+        }
+
+        instance.IconPreset = null;
+        instance.DismissedIcon = null;
+        AttachIconPath(instance);
         Save();
         return true;
     }
