@@ -61,7 +61,6 @@ public partial class MainWindow
     /// 按树收而不是逐个点名：以后加一层背景不用回来改这里。</summary>
     private readonly List<BlurEffect> _sidebarBlurs = [];
 
-    private BlurEffect? _dbgDockBlur;
     private BlurEffect? _dbgLaunchBlur;
 
     partial void OnDebugSectionAttach(MainWindowViewModel? vm)
@@ -99,9 +98,8 @@ public partial class MainWindow
         // 侧栏磨砂：背板里每一层各一份 BlurEffect，换成可写副本收上来。
         CollectSidebarBlurs(SidebarBackdrop);
 
-        // 浮卡投影：两张卡共用 FloatShadowStyle，setter 里的 Freezable 会被冻结，
-        // 所以各自 Clone 一份可写的挂回去。
-        _dbgDockBlur = WritableBlur(DockShadow);
+        // 启动进度卡投影：FloatShadowStyle 的 setter 里的 Freezable 会被冻结，
+        // 所以 Clone 一份可写的挂回去。
         _dbgLaunchBlur = WritableBlur(LaunchProgressShadow);
 
         _dbgNavButton = new Button
@@ -184,8 +182,6 @@ public partial class MainWindow
         if (_dbgCardBlur is null || _dbgCardBlurText is null) return;
 
         _dbgCardBlurText.Text = $"{_dbgCardBlur.Value:0} px";
-        // 停靠条与启动进度卡共用一个值（两张卡本来就共用 FloatShadowStyle）。
-        if (_dbgDockBlur is not null) _dbgDockBlur.Radius = _dbgCardBlur.Value;
         if (_dbgLaunchBlur is not null) _dbgLaunchBlur.Radius = _dbgCardBlur.Value;
     }
 

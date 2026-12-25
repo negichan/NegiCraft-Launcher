@@ -490,11 +490,10 @@
                     </Canvas>
 
                     <!-- .dock：right 20 / bottom 20 / 宽 380 / 内边距 6 / 圆角 18。
-                         投影是背后单独一个 FloatShadowStyle 块（见 Window.Resources），
-                         卡片本体不挂 Effect。 -->
+                         不挂投影：原 DockShadow 是实心黑板垫在玻璃卡正后方，
+                         透过半透玻璃底会显出一块中间发黑的暗影，已去掉，与实例弹层一致靠边框分层。 -->
                     <Grid HorizontalAlignment="Right" VerticalAlignment="Bottom"
                           Margin="0,0,20,20" Width="380">
-                        <Border x:Name="DockShadow" Style="{StaticResource FloatShadowStyle}" />
                     <Border x:Name="DockCard"
                             Background="#8C0E0E12"
                             BorderBrush="#17FFFFFF"
