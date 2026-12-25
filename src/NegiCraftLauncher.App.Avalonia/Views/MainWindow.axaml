@@ -713,8 +713,11 @@
                                  VerticalAlignment=Top：不顶住的话这一格会拿到整屏高，UniformGrid 再把
                                  它平摊给一两张卡 —— 卡片会被撑成半屏高。 -->
                             <Panel Classes="PageAnim" IsVisible="{Binding IsGridView}">
-                                <ScrollViewer Focusable="False" IsVisible="{Binding HasInstances}">
-                                    <StackPanel Margin="0,0,0,32" IsVisible="{Binding !HasNoInstanceMatches}">
+                                <!-- 右侧外扩 18 进内容区右留白（28），让 6px 滚动条居中落在卡片右缘与窗口右缘之间（11 | 6 | 11），避免压在卡片内 -->
+                                <ScrollViewer Focusable="False" Margin="0,0,-18,0"
+                                              HorizontalScrollBarVisibility="Disabled"
+                                              IsVisible="{Binding HasInstances}">
+                                    <StackPanel Margin="0,0,18,32" IsVisible="{Binding !HasNoInstanceMatches}">
                                     <ItemsControl Focusable="False" VerticalAlignment="Top" ItemsSource="{Binding VisibleInstances}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
@@ -928,8 +931,11 @@
 
                             <!-- 列表模式 -->
                             <Panel Classes="PageAnim" IsVisible="{Binding IsListView}">
-                                <ScrollViewer Focusable="False" IsVisible="{Binding HasInstances}">
-                                    <StackPanel Margin="0,0,0,32" IsVisible="{Binding !HasNoInstanceMatches}">
+                                <!-- 右侧外扩 18 进内容区右留白（28），让 6px 滚动条居中落在列表行右缘与窗口右缘之间（11 | 6 | 11） -->
+                                <ScrollViewer Focusable="False" Margin="0,0,-18,0"
+                                              HorizontalScrollBarVisibility="Disabled"
+                                              IsVisible="{Binding HasInstances}">
+                                    <StackPanel Margin="0,0,18,32" IsVisible="{Binding !HasNoInstanceMatches}">
                                     <ItemsControl Focusable="False" VerticalAlignment="Top" ItemsSource="{Binding VisibleInstances}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="models:InstanceModel">
