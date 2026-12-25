@@ -12,6 +12,8 @@ public partial class App : Application
         base.OnStartup(e);
 
         DispatcherUnhandledException += OnUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
+        TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
         Controls.DragScroll.Register();
         Controls.ScrollBarEffects.Register();
         Controls.ProgressBarEffects.Register();
@@ -99,13 +101,42 @@ public partial class App : Application
     /// </summary>
     private static void OnUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
+        WriteCrashLog("DispatcherUnhandledException", e.Exception);
+    }
+
+    private static void OnDomainUnhandledException(object sender, UnhandledExceptionEventArgs e)
+    {
+        if (e.ExceptionObject is Exception ex)
+        {
+            WriteCrashLog("AppDomain.UnhandledException", ex);
+        }
+    }
+
+    private static void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
+    {
+        WriteCrashLog("TaskScheduler.UnobservedTaskException", e.Exception);
+        e.SetObserved();
+    }
+
+    private static void WriteCrashLog(string source, Exception ex)
+    {
+        var entry = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [{source}]\r\n{ex}\r\n\r\n";
         try
         {
-            File.WriteAllText("crash.log", e.Exception.ToString());
+            var appDataLog = Path.Combine(Core.NclPaths.AppDataRoot, "crash.log");
+            Directory.CreateDirectory(Core.NclPaths.AppDataRoot);
+            File.AppendAllText(appDataLog, entry);
         }
         catch
         {
-            // 写日志失败就算了，别在异常处理里再抛一次。
+        }
+
+        try
+        {
+            File.WriteAllText("crash.log", entry);
+        }
+        catch
+        {
         }
     }
 }

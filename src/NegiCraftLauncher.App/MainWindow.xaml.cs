@@ -676,6 +676,12 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (e.PropertyName == nameof(MainWindowViewModel.IsExternalAuthDialogOpen) && _vm is not null && _vm.IsExternalAuthDialogOpen)
+        {
+            ExternalAuthPasswordBox.Clear();
+            return;
+        }
+
         if (e.PropertyName == nameof(MainWindowViewModel.IsOfflineAccountDialogOpen) && _vm is not null && _vm.IsOfflineAccountDialogOpen)
         {
             Dispatcher.BeginInvoke(
@@ -846,6 +852,17 @@ public partial class MainWindow : Window
 
     private void OnMicrosoftBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
         _vm?.CancelMicrosoftLoginCommand.Execute(null);
+
+    private void OnExternalAuthBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
+        _vm?.CancelExternalAuthCommand.Execute(null);
+
+    private void OnExternalAuthPasswordChanged(object sender, RoutedEventArgs e)
+    {
+        if (_vm is not null && sender is PasswordBox box)
+        {
+            _vm.ExternalAuthPasswordInput = box.Password;
+        }
+    }
 
     private void OnInstallBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
         _vm?.CloseInstallSheetCommand.Execute(null);
@@ -1409,7 +1426,12 @@ public partial class MainWindow : Window
         // 对话框开着时不动 —— 它有自己的 Esc（取消），这里抢了反而把确认流程打断。
         if (e.Key == Key.Escape && _vm is { IsDialogOpen: false } vm)
         {
-            if (vm.IsMicrosoftLoginDialogOpen)
+            if (vm.IsExternalAuthDialogOpen)
+            {
+                vm.CancelExternalAuthCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsMicrosoftLoginDialogOpen)
             {
                 vm.CancelMicrosoftLoginCommand.Execute(null);
                 e.Handled = true;

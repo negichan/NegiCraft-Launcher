@@ -515,13 +515,13 @@
                                VerticalAlignment="Center">
                             <Track.DecreaseRepeatButton>
                                 <RepeatButton x:Name="PART_DecreaseButton"
-                                              Background="{DynamicResource MutedBrush}"
+                                              Background="{DynamicResource PrimaryBrush}"
                                               Focusable="False"
                                               Style="{StaticResource SliderTrackButtonStyle}" />
                             </Track.DecreaseRepeatButton>
                             <Track.IncreaseRepeatButton>
                                 <RepeatButton x:Name="PART_IncreaseButton"
-                                              Background="{DynamicResource MutedBrush}"
+                                              Background="{DynamicResource ControlBorderHoverBrush}"
                                               Focusable="False"
                                               Style="{StaticResource SliderTrackButtonStyle}" />
                             </Track.IncreaseRepeatButton>

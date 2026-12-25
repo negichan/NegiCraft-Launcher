@@ -190,7 +190,10 @@ public sealed class InstanceManager
     }
 
     public bool Update(string id, string displayName, bool isolated, string? javaPath, int? maxMemoryMb,
-        string? extraJvmArguments, bool preallocateMemory, int? windowWidth = null, int? windowHeight = null)
+        string? extraJvmArguments, bool preallocateMemory, int? windowWidth = null, int? windowHeight = null,
+        bool verifyIntegrity = true, string? javaMode = null, string? windowMode = null,
+        string? extraGameArguments = null, string? gcStrategy = null,
+        string? preLaunchCommand = null, string? postExitCommand = null)
     {
         var instance = Find(id);
         if (instance is null || string.IsNullOrWhiteSpace(displayName)) return false;
@@ -198,9 +201,16 @@ public sealed class InstanceManager
         instance.DisplayName = displayName.Trim();
         instance.Isolated = isolated;
         instance.JavaPath = string.IsNullOrWhiteSpace(javaPath) ? null : javaPath.Trim();
+        instance.JavaMode = string.IsNullOrWhiteSpace(javaMode) || javaMode == "global" ? null : javaMode.Trim();
         instance.MaxMemoryMb = maxMemoryMb;
         instance.ExtraJvmArguments = string.IsNullOrWhiteSpace(extraJvmArguments) ? null : extraJvmArguments.Trim();
+        instance.ExtraGameArguments = string.IsNullOrWhiteSpace(extraGameArguments) ? null : extraGameArguments.Trim();
+        instance.GcStrategy = string.IsNullOrWhiteSpace(gcStrategy) || gcStrategy == "global" ? null : gcStrategy.Trim();
+        instance.PreLaunchCommand = string.IsNullOrWhiteSpace(preLaunchCommand) ? null : preLaunchCommand.Trim();
+        instance.PostExitCommand = string.IsNullOrWhiteSpace(postExitCommand) ? null : postExitCommand.Trim();
         instance.PreallocateMemory = preallocateMemory;
+        instance.VerifyIntegrity = verifyIntegrity;
+        instance.WindowMode = string.IsNullOrWhiteSpace(windowMode) || windowMode == "default" ? null : windowMode.Trim();
         instance.WindowWidth = GameWindowSize.Sanitise(windowWidth);
         instance.WindowHeight = GameWindowSize.Sanitise(windowHeight);
         Save();

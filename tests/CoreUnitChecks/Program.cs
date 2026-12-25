@@ -232,6 +232,15 @@ finally
     if (File.Exists(tempMod)) File.Delete(tempMod);
 }
 
+// 11. SystemMemory & GC strategy arguments
+var memSnap = SystemMemory.Read();
+Assert(memSnap.TotalMb > 0 && memSnap.AvailableMb >= 0 && memSnap.UsedMb <= memSnap.TotalMb, "SystemMemory reads valid stats");
+var recMb = SystemMemory.ComputeRecommendedMb(memSnap);
+Assert(recMb >= 2048 && recMb <= 8192, $"SystemMemory recommends sensible heap ({recMb} MB)");
+Assert(GameLauncher.BuildGcArguments("g1gc", 21).Contains("-XX:+UseG1GC"), "BuildGcArguments emits G1GC");
+Assert(GameLauncher.BuildGcArguments("zgc", 21).Contains("-XX:+ZGenerational"), "BuildGcArguments emits generational ZGC on Java 21");
+Assert(GameLauncher.BuildGcArguments("zgc", 11).Count == 0, "BuildGcArguments skips ZGC on Java 11");
+
 Console.WriteLine(failures == 0 ? "\nALL CORE UNIT CHECKS PASSED" : $"\n{failures} CHECK(S) FAILED");
 return failures == 0 ? 0 : 1;
 

@@ -710,10 +710,22 @@ public partial class JavaOptionModel : ObservableObject
 {
     public string Label { get; init; } = "";
 
+    public string Badge { get; init; } = "";
+
     public string? Path { get; init; }
+
+    public string DisplayPath => string.IsNullOrEmpty(Path) ? "根据实例 Minecraft 版本自动匹配" : Path;
+
+    public string ComboDisplayText => string.IsNullOrEmpty(Path)
+        ? Label
+        : $"{Badge} · {Label}";
+
+    public bool IsCustom { get; init; }
 
     [ObservableProperty]
     private bool _isSelected;
+
+    public override string ToString() => ComboDisplayText;
 }
 
 /// <summary>实例管理页「模组」标签里的一行。</summary>

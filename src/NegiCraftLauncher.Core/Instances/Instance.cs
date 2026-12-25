@@ -52,6 +52,10 @@ public sealed class Instance
     /// </summary>
     public string? IconPreset { get; set; }
     public string? JavaPath { get; set; }
+
+    /// <summary>Java 选择模式：<c>null</c>/<c>"global"</c> 跟随全局、<c>"auto"</c> 自动选择、<c>"specific"</c> 使用指定 Java。</summary>
+    public string? JavaMode { get; set; }
+
     public int? MaxMemoryMb { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.Now;
@@ -59,9 +63,18 @@ public sealed class Instance
     public bool Pinned { get; set; }
 
     /// <summary>
-    ///     实例自己的一套 JVM 附加参数；空则只用全局的。卡片上的「⚙ → Java」编辑它。
+    ///     实例自己的一套 JVM 附加参数；空则跟随全局设置。
     /// </summary>
     public string? ExtraJvmArguments { get; set; }
+
+    /// <summary>实例自己的一套游戏参数；空则跟随全局设置。</summary>
+    public string? ExtraGameArguments { get; set; }
+
+    /// <summary>实例 GC 策略：<c>null</c> 跟随全局、<c>"default"</c>/<c>"g1gc"</c>/<c>"zgc"</c>。</summary>
+    public string? GcStrategy { get; set; }
+
+    /// <summary>窗口大小模式：<c>null</c>/<c>"default"</c> 默认、<c>"fullscreen"</c> 全屏、<c>"maximized"</c> 最大化、<c>"custom"</c> 自定义尺寸。</summary>
+    public string? WindowMode { get; set; }
 
     /// <summary>启动前执行的命令（非空时在启动 JVM 前运行，非零退出码会中止启动）。</summary>
     public string? PreLaunchCommand { get; set; }
@@ -77,6 +90,9 @@ public sealed class Instance
     ///     碎片，代价是启动就占住那么多物理内存，这该由用户决定而不是顺手替他开。
     /// </summary>
     public bool PreallocateMemory { get; set; }
+
+    /// <summary>启动前是否校验游戏核心与库/资源完整性。关闭后仅在缺失主元数据或主 jar 时补全。</summary>
+    public bool VerifyIntegrity { get; set; } = true;
 
     /// <summary>
     ///     实例自己定的游戏窗口大小，启动时变成 <c>--width</c> / <c>--height</c>。

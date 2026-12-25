@@ -60,16 +60,33 @@ public sealed class GameLauncher
             : new CallbackProgress<InstallProgress>(p =>
                 progress.Report(new InstallProgress(p.Stage, p.Fraction * InstallShare, p.Detail)));
 
-        var resolved = await _installer.InstallAsync(
-            instance.Id, instance.VersionId, _source, scaled, ct).ConfigureAwait(false);
+        ResolvedVersion resolved;
+        var existingJson = NclPaths.InstanceVersionJson(_instances.GameRoot, instance.Id);
+        var existingJar = NclPaths.InstanceClientJar(_instances.GameRoot, instance.Id);
+        if (!instance.VerifyIntegrity && File.Exists(existingJson) && File.Exists(existingJar))
+        {
+            progress?.Report(new InstallProgress("读取版本信息", InstallShare * 0.6));
+            resolved = new VersionRepository(_instances.GameRoot).Load(instance.Id);
+        }
+        else
+        {
+            resolved = await _installer.InstallAsync(
+                instance.Id, instance.VersionId, _source, scaled, ct).ConfigureAwait(false);
+        }
 
         progress?.Report(new InstallProgress("检查 Java", InstallShare));
+        var preferredJava = instance.JavaMode switch
+        {
+            "auto" => null,
+            "specific" => instance.JavaPath,
+            _ => instance.JavaPath ?? _settings.JavaPath,
+        };
         var java = JavaRuntimeLocator.FindSuitable(
                        resolved.RequiredJavaMajor,
-                       instance.JavaPath ?? _settings.JavaPath)
+                       preferredJava)
                    ?? JavaRuntimeLocator.FindSuitable(
                        resolved.RequiredJavaMajor,
-                       instance.JavaPath ?? _settings.JavaPath,
+                       preferredJava,
                        refresh: true);
 
         if (java is null)
@@ -89,10 +106,47 @@ public sealed class GameLauncher
         NativeLibraryExtractor.Extract(resolution.Natives, nativesDirectory);
 
         var classpath = BuildClasspath(resolved, resolution);
-        var window = GameWindowSize.Resolve(instance.WindowWidth, instance.WindowHeight, PrimaryScreen, java.MajorVersion);
+        var windowMode = instance.WindowMode ?? (instance.WindowWidth.HasValue || instance.WindowHeight.HasValue ? "custom" : "default");
+        var window = windowMode switch
+        {
+            "maximized" when PrimaryScreen is { Width: > 0, Height: > 0 } scr => (scr.Width, scr.Height),
+            "custom" => GameWindowSize.Resolve(instance.WindowWidth, instance.WindowHeight, PrimaryScreen, java.MajorVersion),
+            _ => GameWindowSize.Resolve(null, null, PrimaryScreen, java.MajorVersion),
+        };
         SeedLanguage(instance, gameDirectory, resolved);
 
         var loggingConfig = ResolveLoggingConfig(resolved);
+        var memSnap = SystemMemory.Read();
+        var rawMemoryMb = instance.MaxMemoryMb
+            ?? (_settings.AutoMemory
+                ? SystemMemory.ComputeRecommendedMb(memSnap)
+                : _settings.MaxMemoryMb);
+        var maxMemoryMb = Math.Min(rawMemoryMb, (int)Math.Max(512, memSnap.AvailableMb));
+
+        var effectiveGc = !string.IsNullOrWhiteSpace(instance.GcStrategy) && instance.GcStrategy != "global"
+            ? instance.GcStrategy
+            : _settings.GcStrategy;
+        var jvmRaw = !string.IsNullOrWhiteSpace(instance.ExtraJvmArguments)
+            ? instance.ExtraJvmArguments
+            : _settings.GlobalJvmArguments;
+        var jvmArgs = new List<string>();
+        jvmArgs.AddRange(BuildGcArguments(effectiveGc, java.MajorVersion));
+        jvmArgs.AddRange(SplitArguments(jvmRaw));
+
+        var gameRaw = !string.IsNullOrWhiteSpace(instance.ExtraGameArguments)
+            ? instance.ExtraGameArguments
+            : _settings.GlobalGameArguments;
+        var gameArgs = new List<string>();
+        gameArgs.AddRange(SplitArguments(gameRaw));
+        if (windowMode == "fullscreen")
+        {
+            gameArgs.Add("--fullscreen");
+        }
+        else
+        {
+            gameArgs.AddRange(WindowArguments(window));
+        }
+
         var plan = ArgumentBuilder.Build(new LaunchContext
         {
             Version = resolved,
@@ -102,24 +156,27 @@ public sealed class GameLauncher
             NativesDirectory = nativesDirectory,
             LibrariesRoot = resolved.LibrariesRoot,
             Classpath = classpath,
-            MaxMemoryMb = instance.MaxMemoryMb ?? _settings.MaxMemoryMb,
+            MaxMemoryMb = maxMemoryMb,
             LoggingConfigPath = loggingConfig?.Path,
             LoggingArgument = loggingConfig?.Argument,
             LauncherVersion = _launcherVersion,
             PreallocateMemory = instance.PreallocateMemory,
-            ExtraJvmArguments = SplitArguments(instance.ExtraJvmArguments),
-            ExtraGameArguments = WindowArguments(window),
+            ExtraJvmArguments = jvmArgs,
+            ExtraGameArguments = gameArgs,
         });
 
-        if (!string.IsNullOrWhiteSpace(instance.PreLaunchCommand))
+        var preCmd = !string.IsNullOrWhiteSpace(instance.PreLaunchCommand)
+            ? instance.PreLaunchCommand
+            : _settings.GlobalPreLaunchCommand;
+        if (!string.IsNullOrWhiteSpace(preCmd))
         {
             progress?.Report(new InstallProgress("执行启动前命令", InstallShare + 0.04));
-            await RunHookCommandAsync(instance.PreLaunchCommand, gameDirectory, failOnNonZero: true, ct)
+            await RunHookCommandAsync(preCmd, gameDirectory, failOnNonZero: true, ct)
                 .ConfigureAwait(false);
         }
 
         progress?.Report(new InstallProgress("启动进程", 1));
-        var session = Start(plan, instance);
+        var session = Start(plan, instance, _settings.ProcessPriority);
         if (!string.IsNullOrWhiteSpace(instance.PostExitCommand))
         {
             var postCmd = instance.PostExitCommand;
@@ -297,7 +354,24 @@ public sealed class GameLauncher
         }
     }
 
-    private static GameSession Start(LaunchPlan plan, Instance instance)
+    public static IReadOnlyList<string> BuildGcArguments(string? strategy, int javaMajor) => strategy switch
+    {
+        "g1gc" =>
+        [
+            "-XX:+UseG1GC",
+            "-XX:+UnlockExperimentalVMOptions",
+            "-XX:G1NewSizePercent=20",
+            "-XX:G1ReservePercent=20",
+            "-XX:MaxGCPauseMillis=50",
+            "-XX:G1HeapRegionSize=32M",
+        ],
+        "zgc" when javaMajor >= 15 => javaMajor >= 21
+            ? ["-XX:+UseZGC", "-XX:+ZGenerational"]
+            : ["-XX:+UseZGC"],
+        _ => Array.Empty<string>(),
+    };
+
+    private static GameSession Start(LaunchPlan plan, Instance instance, string processPriority)
     {
         var startInfo = new ProcessStartInfo
         {
@@ -330,6 +404,22 @@ public sealed class GameLauncher
             if (!process.Start())
             {
                 throw new LaunchException("无法启动 Java 进程。");
+            }
+
+            try
+            {
+                process.PriorityClass = processPriority switch
+                {
+                    "high" => ProcessPriorityClass.High,
+                    "aboveNormal" => ProcessPriorityClass.AboveNormal,
+                    "belowNormal" => ProcessPriorityClass.BelowNormal,
+                    "low" => ProcessPriorityClass.Idle,
+                    _ => ProcessPriorityClass.Normal,
+                };
+            }
+            catch
+            {
+                // Setting priority may fail under restricted permissions; ignore gracefully.
             }
         }
         catch (LaunchException)

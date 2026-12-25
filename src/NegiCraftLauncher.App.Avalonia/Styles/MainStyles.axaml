@@ -471,6 +471,17 @@
             <Setter Property="BorderBrush" Value="#5CFFFFFF"/>
         </Style>
 
+        <!-- Display-only Java runtime row: highlight selected item without hover/click feedback -->
+        <Style Selector="Border.JavaInfoRow">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style Selector="Border.JavaInfoRow.Current">
+            <Setter Property="Background" Value="#24FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#47FFFFFF"/>
+        </Style>
+
         <!-- Row select button: fully transparent so the card highlight shows through -->
         <Style Selector="Button.AccSelectBtn">
             <Setter Property="MinHeight" Value="52"/>
