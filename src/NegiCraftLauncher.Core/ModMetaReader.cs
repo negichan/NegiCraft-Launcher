@@ -1,11 +1,16 @@
 using System.IO;
 using System.IO.Compression;
+using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace NegiCraftLauncher.Core;
 
 /// <summary>从 mod jar 里解析出的显示信息：真实的模组名、版本与包内图标路径（没有就退回文件名/占位图标）。</summary>
 public sealed record ModMeta(string Name, string? Version, string? IconEntry = null);
+
+/// <summary>从世界存档 <c>level.dat</c> 读取的基础信息。</summary>
+public sealed record WorldMeta(string? DisplayName, string? GameModeLabel, string? VersionName, DateTime? LastPlayed);
 
 /// <summary>
 /// 模组 jar、资源包与世界存档的本地元数据 / 图标读取器。
@@ -18,6 +23,18 @@ public sealed record ModMeta(string Name, string? Version, string? IconEntry = n
 public static class ModMetaReader
 {
     private const int MaxIconBytes = 4 * 1024 * 1024;
+    private const int MaxMetaBytes = 256 * 1024;
+    private static readonly Regex FormattingCodeRegex = new(
+        @"§(?:[xX](?:§[0-9a-fA-F]){6}|[0-9a-fA-Fk-oK-OrR])",
+        RegexOptions.Compiled);
+    private static readonly Regex MultiSpaceRegex = new(@"\s+", RegexOptions.Compiled);
+
+    /// <summary>去掉 Minecraft 传统颜色与样式控制符（如 <c>§8</c>、<c>§l</c>、<c>§x§r§r...</c>）。</summary>
+    public static string StripFormattingCodes(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return "";
+        return FormattingCodeRegex.Replace(text, "");
+    }
 
     public static ModMeta? Read(string jarPath)
     {
@@ -82,6 +99,377 @@ public static class ModMetaReader
         catch
         {
             return null;
+        }
+    }
+
+    /// <summary>单次读取资源包（目录或 .zip）的 <c>pack.mcmeta</c> 简介与 <c>pack.png</c> 图标。</summary>
+    public static (string? Description, byte[]? IconBytes) ReadResourcePackInfo(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path))
+            {
+                var desc = ParsePackMcmetaDescription(ReadFileBytesBounded(Path.Combine(path, "pack.mcmeta"), MaxMetaBytes));
+                var icon = ReadFileBytesBounded(Path.Combine(path, "pack.png"), MaxIconBytes);
+                return (desc, icon);
+            }
+
+            if (File.Exists(path) && Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase))
+            {
+                using var zip = ZipFile.OpenRead(path);
+                var mcmeta = ResolveZipEntry(zip, "pack.mcmeta");
+                var desc = mcmeta is null ? null : ParsePackMcmetaDescription(ReadEntryBytes(mcmeta, MaxMetaBytes));
+                var iconEntry = ResolveZipEntry(zip, "pack.png");
+                var icon = iconEntry is null ? null : ReadEntryBytes(iconEntry, MaxIconBytes);
+                return (desc, icon);
+            }
+        }
+        catch { }
+
+        return (null, null);
+    }
+
+    /// <summary>读取世界存档目录下的 <c>level.dat</c> 基础信息与 <c>icon.png</c> 图标。</summary>
+    public static (WorldMeta? Meta, byte[]? IconBytes) ReadWorldInfo(string folderPath)
+    {
+        try
+        {
+            if (!Directory.Exists(folderPath)) return (null, null);
+            var meta = ReadWorldMeta(Path.Combine(folderPath, "level.dat"));
+            var icon = ReadFileBytesBounded(Path.Combine(folderPath, "icon.png"), MaxIconBytes);
+            return (meta, icon);
+        }
+        catch
+        {
+            return (null, null);
+        }
+    }
+
+    /// <summary>安全累加目录总字节数，遇到单个无权限或消失的文件直接跳过。</summary>
+    public static long GetDirectorySize(string folderPath)
+    {
+        if (!Directory.Exists(folderPath)) return 0;
+        long total = 0;
+        var pending = new Stack<string>();
+        pending.Push(folderPath);
+        while (pending.Count > 0)
+        {
+            var current = pending.Pop();
+            try
+            {
+                foreach (var file in Directory.EnumerateFiles(current))
+                {
+                    try { total += new FileInfo(file).Length; } catch { }
+                }
+                foreach (var sub in Directory.EnumerateDirectories(current))
+                {
+                    pending.Push(sub);
+                }
+            }
+            catch { }
+        }
+        return total;
+    }
+
+    private static string? ParsePackMcmetaDescription(byte[]? bytes)
+    {
+        if (bytes is null || bytes.Length == 0) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(bytes);
+            if (!doc.RootElement.TryGetProperty("pack", out var pack) ||
+                pack.ValueKind != JsonValueKind.Object ||
+                !pack.TryGetProperty("description", out var desc))
+            {
+                return null;
+            }
+
+            var sb = new StringBuilder();
+            AppendTextComponent(desc, sb);
+            var cleaned = StripPrivateUse(StripFormattingCodes(sb.ToString()));
+            cleaned = MultiSpaceRegex.Replace(cleaned, " ").Trim();
+            return cleaned.Length > 0 ? cleaned : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static string StripPrivateUse(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return "";
+        StringBuilder? sb = null;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            var v = rune.Value;
+            var isPua = (v >= 0xE000 && v <= 0xF8FF) || (v >= 0xF0000 && v <= 0xFFFFD) || (v >= 0x100000 && v <= 0x10FFFD);
+            if (isPua)
+            {
+                sb ??= new StringBuilder(text.Length);
+                if (sb.Length == 0 && text.Length > 0)
+                {
+                    // Copy everything before first PUA rune
+                    foreach (var prev in text.EnumerateRunes())
+                    {
+                        if (prev == rune) break;
+                        sb.Append(prev.ToString());
+                    }
+                }
+                continue;
+            }
+
+            if (sb is not null) sb.Append(rune.ToString());
+        }
+
+        return sb is null ? text : sb.ToString();
+    }
+
+    private static void AppendTextComponent(JsonElement element, StringBuilder sb)
+    {
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.String:
+                sb.Append(element.GetString());
+                break;
+            case JsonValueKind.Array:
+                foreach (var item in element.EnumerateArray())
+                {
+                    AppendTextComponent(item, sb);
+                }
+                break;
+            case JsonValueKind.Object:
+                if (element.TryGetProperty("text", out var text))
+                {
+                    AppendTextComponent(text, sb);
+                }
+                else if (element.TryGetProperty("fallback", out var fallback))
+                {
+                    AppendTextComponent(fallback, sb);
+                }
+                if (element.TryGetProperty("extra", out var extra))
+                {
+                    AppendTextComponent(extra, sb);
+                }
+                break;
+        }
+    }
+
+    private static WorldMeta? ReadWorldMeta(string levelDatPath)
+    {
+        if (!File.Exists(levelDatPath)) return null;
+        try
+        {
+            using var fs = File.OpenRead(levelDatPath);
+            using var gz = new GZipStream(fs, CompressionMode.Decompress);
+            using var ms = new MemoryStream();
+            var buf = new byte[8192];
+            int read;
+            while ((read = gz.Read(buf, 0, buf.Length)) > 0)
+            {
+                if (ms.Length + read > MaxIconBytes) return null;
+                ms.Write(buf, 0, read);
+            }
+
+            var data = ms.ToArray();
+            var pos = 0;
+            if (ReadByte(data, ref pos) != 10) return null; // Root must be TAG_Compound
+            SkipString(data, ref pos); // Root name
+
+            string? levelName = null;
+            int? gameType = null;
+            byte? hardcore = null;
+            string? versionName = null;
+            long? lastPlayedMs = null;
+
+            while (pos < data.Length)
+            {
+                var tagType = ReadByte(data, ref pos);
+                if (tagType == 0) break;
+                var name = ReadString(data, ref pos);
+                if (tagType == 10 && name == "Data")
+                {
+                    while (pos < data.Length)
+                    {
+                        var childType = ReadByte(data, ref pos);
+                        if (childType == 0) break;
+                        var childName = ReadString(data, ref pos);
+                        if (childType == 8 && childName == "LevelName")
+                        {
+                            levelName = ReadString(data, ref pos);
+                        }
+                        else if (childType == 3 && childName == "GameType")
+                        {
+                            gameType = ReadInt32(data, ref pos);
+                        }
+                        else if (childType == 1 && childName == "hardcore")
+                        {
+                            hardcore = ReadByte(data, ref pos);
+                        }
+                        else if (childType == 10 && childName == "difficulty_settings")
+                        {
+                            while (pos < data.Length)
+                            {
+                                var dt = ReadByte(data, ref pos);
+                                if (dt == 0) break;
+                                var dn = ReadString(data, ref pos);
+                                if (dt == 1 && dn == "hardcore")
+                                {
+                                    hardcore = ReadByte(data, ref pos);
+                                }
+                                else
+                                {
+                                    SkipPayload(data, ref pos, dt);
+                                }
+                            }
+                        }
+                        else if (childType == 4 && childName == "LastPlayed")
+                        {
+                            lastPlayedMs = ReadInt64(data, ref pos);
+                        }
+                        else if (childType == 10 && childName == "Version")
+                        {
+                            while (pos < data.Length)
+                            {
+                                var vt = ReadByte(data, ref pos);
+                                if (vt == 0) break;
+                                var vn = ReadString(data, ref pos);
+                                if (vt == 8 && vn == "Name")
+                                {
+                                    versionName = ReadString(data, ref pos);
+                                }
+                                else
+                                {
+                                    SkipPayload(data, ref pos, vt);
+                                }
+                            }
+                        }
+                        else
+                        {
+                            SkipPayload(data, ref pos, childType);
+                        }
+                    }
+                    break;
+                }
+
+                SkipPayload(data, ref pos, tagType);
+            }
+
+            var modeLabel = hardcore == 1
+                ? "极限"
+                : gameType switch
+                {
+                    0 => "生存",
+                    1 => "创造",
+                    2 => "冒险",
+                    3 => "旁观",
+                    _ => null,
+                };
+
+            DateTime? lastPlayed = lastPlayedMs is > 0 and < 4102444800000L
+                ? DateTimeOffset.FromUnixTimeMilliseconds(lastPlayedMs.Value).LocalDateTime
+                : null;
+
+            var cleanedName = string.IsNullOrWhiteSpace(levelName)
+                ? null
+                : StripFormattingCodes(levelName).Trim();
+            var cleanedVer = string.IsNullOrWhiteSpace(versionName)
+                ? null
+                : versionName!.Trim();
+
+            return new WorldMeta(cleanedName, modeLabel, cleanedVer, lastPlayed);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static byte ReadByte(byte[] data, ref int pos) => data[pos++];
+
+    private static int ReadInt16BE(byte[] data, ref int pos)
+    {
+        var value = (data[pos] << 8) | data[pos + 1];
+        pos += 2;
+        return value;
+    }
+
+    private static int ReadInt32(byte[] data, ref int pos)
+    {
+        var value = (data[pos] << 24) | (data[pos + 1] << 16) | (data[pos + 2] << 8) | data[pos + 3];
+        pos += 4;
+        return value;
+    }
+
+    private static long ReadInt64(byte[] data, ref int pos)
+    {
+        long value = 0;
+        for (var i = 0; i < 8; i++)
+        {
+            value = (value << 8) | data[pos + i];
+        }
+        pos += 8;
+        return value;
+    }
+
+    private static string ReadString(byte[] data, ref int pos)
+    {
+        var len = ReadInt16BE(data, ref pos);
+        var text = Encoding.UTF8.GetString(data, pos, len);
+        pos += len;
+        return text;
+    }
+
+    private static void SkipString(byte[] data, ref int pos)
+    {
+        var len = ReadInt16BE(data, ref pos);
+        pos += len;
+    }
+
+    private static void SkipPayload(byte[] data, ref int pos, byte tagType)
+    {
+        switch (tagType)
+        {
+            case 1: pos += 1; break; // Byte
+            case 2: pos += 2; break; // Short
+            case 3: pos += 4; break; // Int
+            case 4: pos += 8; break; // Long
+            case 5: pos += 4; break; // Float
+            case 6: pos += 8; break; // Double
+            case 7:
+            {
+                var len = ReadInt32(data, ref pos);
+                pos += len;
+                break; // Byte_Array
+            }
+            case 8: SkipString(data, ref pos); break; // String
+            case 9: // List
+                var elemType = ReadByte(data, ref pos);
+                var count = ReadInt32(data, ref pos);
+                for (var i = 0; i < count; i++) SkipPayload(data, ref pos, elemType);
+                break;
+            case 10: // Compound
+                while (true)
+                {
+                    var childType = ReadByte(data, ref pos);
+                    if (childType == 0) break;
+                    SkipString(data, ref pos);
+                    SkipPayload(data, ref pos, childType);
+                }
+                break;
+            case 11:
+            {
+                var len = ReadInt32(data, ref pos);
+                pos += len * 4;
+                break; // Int_Array
+            }
+            case 12:
+            {
+                var len = ReadInt32(data, ref pos);
+                pos += len * 8;
+                break; // Long_Array
+            }
+            default: throw new InvalidDataException($"Unknown NBT tag {tagType}");
         }
     }
 
@@ -391,26 +779,26 @@ public static class ModMetaReader
         return null;
     }
 
-    private static byte[]? ReadEntryBytes(ZipArchiveEntry entry)
+    private static byte[]? ReadEntryBytes(ZipArchiveEntry entry, int maxBytes = MaxIconBytes)
     {
-        if (entry.Length <= 0 || entry.Length > MaxIconBytes) return null;
+        if (entry.Length <= 0 || entry.Length > maxBytes) return null;
         using var stream = entry.Open();
-        using var ms = new MemoryStream((int)Math.Min(entry.Length, MaxIconBytes));
+        using var ms = new MemoryStream((int)Math.Min(entry.Length, maxBytes));
         var buffer = new byte[8192];
         int read;
         while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
         {
-            if (ms.Length + read > MaxIconBytes) return null;
+            if (ms.Length + read > maxBytes) return null;
             ms.Write(buffer, 0, read);
         }
         return ms.ToArray();
     }
 
-    private static byte[]? ReadFileBytesBounded(string path)
+    private static byte[]? ReadFileBytesBounded(string path, int maxBytes = MaxIconBytes)
     {
         if (!File.Exists(path)) return null;
         var fi = new FileInfo(path);
-        if (fi.Length <= 0 || fi.Length > MaxIconBytes) return null;
+        if (fi.Length <= 0 || fi.Length > maxBytes) return null;
         return File.ReadAllBytes(path);
     }
 
