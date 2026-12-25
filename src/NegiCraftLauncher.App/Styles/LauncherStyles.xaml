@@ -3019,7 +3019,7 @@
                             </neg:NegiGrid>
                         </Border>
 
-                        <Border Style="{StaticResource SetRowLastStyle}">
+                        <Border Style="{StaticResource SetRowStyle}">
                             <neg:NegiGrid Columns="* Auto">
                                 <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
                                     <TextBlock Text="下载线程" Style="{StaticResource SetTitleStyle}" />
@@ -3029,6 +3029,37 @@
                                     <Slider Value="{Binding DownloadThreads}" Minimum="1" Maximum="64" Width="184" />
                                     <TextBlock Text="{Binding DownloadThreads, StringFormat='{}{0}'}" Style="{StaticResource SetValueTextStyle}" />
                                 </neg:NegiStackPanel>
+                            </neg:NegiGrid>
+                        </Border>
+
+                        <Border Style="{StaticResource SetRowStyle}">
+                            <neg:NegiStackPanel Spacing="8">
+                                <neg:NegiGrid Columns="* Auto">
+                                    <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
+                                        <TextBlock Text="网络代理" Style="{StaticResource SetTitleStyle}" />
+                                        <TextBlock Text="支持 http://、https://、socks5://，回环地址自动绕过。" Style="{StaticResource SetDescStyle}" />
+                                    </neg:NegiStackPanel>
+                                    <CheckBox Grid.Column="1" IsChecked="{Binding ProxyEnabled}" VerticalAlignment="Center" />
+                                </neg:NegiGrid>
+                                <TextBox Style="{StaticResource OfflineInputBoxStyle}"
+                                         Text="{Binding ProxyUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         neg:Negi.Placeholder="http://127.0.0.1:7890"
+                                         Visibility="{Binding ProxyEnabled, Converter={StaticResource BoolToVis}}" />
+                                <TextBlock Text="{Binding ProxyErrorText}" FontSize="11.5" Foreground="#FDA4AF"
+                                           Visibility="{Binding HasProxyError, Converter={StaticResource BoolToVis}}" />
+                            </neg:NegiStackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SetRowLastStyle}">
+                            <neg:NegiGrid Columns="* Auto">
+                                <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
+                                    <TextBlock Text="启动器更新" Style="{StaticResource SetTitleStyle}" />
+                                    <TextBlock Text="{Binding UpdateStatusText}" Style="{StaticResource SetDescStyle}" />
+                                </neg:NegiStackPanel>
+                                <Button Grid.Column="1" Style="{StaticResource SetActionBtnStyle}"
+                                        Content="{Binding CheckUpdateButtonText}"
+                                        IsEnabled="{Binding CanCheckUpdate}"
+                                        Command="{Binding CheckLauncherUpdateCommand}" />
                             </neg:NegiGrid>
                         </Border>
                     </neg:NegiStackPanel>

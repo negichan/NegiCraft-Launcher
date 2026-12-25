@@ -3445,20 +3445,20 @@
                     <Rectangle Height="1" Fill="{DynamicResource GlassRowDividerBrush}" Margin="0,5"
                                Visibility="{Binding HasAccounts, Converter={StaticResource BoolToVis}}" />
 
-                    <Button Style="{StaticResource AccPopActionStyle}" Command="{Binding AddOfflineAccountCommand}">
-                        <neg:NegiStackPanel Orientation="Horizontal" Spacing="8">
-                            <materialIcons:MaterialIcon Kind="AccountPlusOutline" Width="16" Height="16"
-                                                        Foreground="{DynamicResource MutedForegroundBrush}" Margin="6,0" />
-                            <TextBlock Text="添加离线账户" FontSize="12.5"
-                                       Foreground="#D6FFFFFF" VerticalAlignment="Center" />
-                        </neg:NegiStackPanel>
-                    </Button>
-
                     <Button Style="{StaticResource AccPopActionStyle}" Command="{Binding AddMicrosoftAccountCommand}">
                         <neg:NegiStackPanel Orientation="Horizontal" Spacing="8">
                             <materialIcons:MaterialIcon Kind="Microsoft" Width="16" Height="16"
                                                         Foreground="{DynamicResource MutedForegroundBrush}" Margin="6,0" />
                             <TextBlock Text="添加微软账户" FontSize="12.5"
+                                       Foreground="#D6FFFFFF" VerticalAlignment="Center" />
+                        </neg:NegiStackPanel>
+                    </Button>
+
+                    <Button Style="{StaticResource AccPopActionStyle}" Command="{Binding AddOfflineAccountCommand}">
+                        <neg:NegiStackPanel Orientation="Horizontal" Spacing="8">
+                            <materialIcons:MaterialIcon Kind="AccountPlusOutline" Width="16" Height="16"
+                                                        Foreground="{DynamicResource MutedForegroundBrush}" Margin="6,0" />
+                            <TextBlock Text="添加离线账户" FontSize="12.5"
                                        Foreground="#D6FFFFFF" VerticalAlignment="Center" />
                         </neg:NegiStackPanel>
                     </Button>
@@ -4222,6 +4222,18 @@
                                            FontSize="11.5" Foreground="#73FFFFFF"
                                            Visibility="{Binding HasOfflineInlineHint, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
                             </neg:NegiStackPanel>
+
+                            <!-- 正版购买提示 -->
+                            <Border CornerRadius="10" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1"
+                                    Padding="11,8">
+                                <TextBlock FontSize="11.5" LineHeight="17" Foreground="#99FFFFFF" TextWrapping="Wrap">
+                                    <Run Text="建议购买正版以支持开发者并畅享完整联机体验：" />
+                                    <Hyperlink Command="{Binding OpenOfficialBuyPageCommand}"
+                                               Foreground="#7DD3FC"
+                                               TextDecorations="Underline"
+                                               ToolTip="https://www.minecraft.net/get-minecraft">前往官网购买</Hyperlink>
+                                </TextBlock>
+                            </Border>
 
                             <!-- 底栏按钮 -->
                             <neg:NegiStackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,2,0,0">

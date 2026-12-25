@@ -88,6 +88,10 @@ public sealed class LauncherSettings
     /// </summary>
     public int DownloadThreads { get; set; } = 16;
 
+    /// <summary>可选代理开关与地址（支持 http://、https://、socks5://）。</summary>
+    public bool ProxyEnabled { get; set; }
+    public string ProxyUrl { get; set; } = "";
+
     /// <summary>实例页的排法："grid" 卡片墙，"list" 紧凑列表。只是看法，不影响任何东西。</summary>
     public string InstanceViewMode { get; set; } = "grid";
 
@@ -468,6 +472,7 @@ public sealed class LauncherSettings
         InstanceViewMode = InstanceViewMode == "list" ? "list" : "grid";
         MaxMemoryMb = Math.Clamp(MaxMemoryMb, 512, 65536);
         DownloadThreads = Math.Clamp(DownloadThreads, 1, 64);
+        ProxyUrl = ProxyUrl?.Trim() ?? "";
         BackgroundBlur = Finite(BackgroundBlur, 0, 40, 0);
         BackgroundBrightness = Finite(BackgroundBrightness, -100, 100, 0);
         BackgroundPanX = Finite(BackgroundPanX, -100, 100, 0);

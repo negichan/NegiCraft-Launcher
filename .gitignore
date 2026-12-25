@@ -26,3 +26,8 @@ AGENTS.md
 # 根目录的本地打包产物（Windows 单文件发布）
 /NegiCraftLauncher.exe
 /NegiCraftLauncher-*.zip
+
+# 本地环境变量文件（如 CURSEFORGE_API_KEY / NCL_MS_CLIENT_ID）
+.env
+.env.*
+!.env.example

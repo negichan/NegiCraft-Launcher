@@ -123,6 +123,11 @@ public sealed class GameSession : IDisposable
         var text = string.Join('\n', Tail);
         if (text.Length == 0) return null;
 
+        if (CrashAnalyzer.Analyze(text) is { } diagnosis)
+        {
+            return $"{diagnosis.Category}：{diagnosis.Summary} {diagnosis.Suggestion}";
+        }
+
         if (text.Contains("Could not find or load main class"))
             return "游戏核心不完整：找不到主类，请删除该实例的版本文件夹后重新下载。";
         if (text.Contains("UnsupportedClassVersionError"))

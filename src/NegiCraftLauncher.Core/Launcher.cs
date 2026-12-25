@@ -53,6 +53,8 @@ public sealed class Launcher
 
     public void Initialize()
     {
+        NclHttp.ConfigureProxy(Settings.ProxyEnabled, Settings.ProxyUrl);
+
         // 官方目录的接管要排在最前：它可能换掉默认与当前目录，后面挂旧元数据、
         // 建实例管理器都得跟着新默认走。
         AdoptOfficialLauncherFolders();
@@ -319,5 +321,9 @@ public sealed class Launcher
         }
     }
 
-    public void SaveSettings() => Settings.Save();
+    public void SaveSettings()
+    {
+        NclHttp.ConfigureProxy(Settings.ProxyEnabled, Settings.ProxyUrl);
+        Settings.Save();
+    }
 }

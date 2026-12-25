@@ -3116,6 +3116,37 @@
                                             </Grid>
                                         </Border>
 
+                                        <Border Padding="0,14" BorderBrush="{DynamicResource GlassRowDividerBrush}" BorderThickness="0,0,0,1">
+                                            <StackPanel Spacing="8">
+                                                <Grid ColumnDefinitions="* Auto">
+                                                    <StackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
+                                                        <TextBlock Text="网络代理" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
+                                                        <TextBlock Text="支持 http://、https://、socks5://，回环地址自动绕过。" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}"/>
+                                                    </StackPanel>
+                                                    <ToggleSwitch Grid.Column="1" IsChecked="{Binding ProxyEnabled}" OnContent="" OffContent=""/>
+                                                </Grid>
+                                                <TextBox Classes="OfflineInputBox"
+                                                         Text="{Binding ProxyUrl, Mode=TwoWay}"
+                                                         PlaceholderText="http://127.0.0.1:7890"
+                                                         IsVisible="{Binding ProxyEnabled}"/>
+                                                <TextBlock Text="{Binding ProxyErrorText}" FontSize="11.5" Foreground="#FDA4AF"
+                                                           IsVisible="{Binding HasProxyError}"/>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <Border Padding="0,14" BorderBrush="{DynamicResource GlassRowDividerBrush}" BorderThickness="0,0,0,1">
+                                            <Grid ColumnDefinitions="* Auto">
+                                                <StackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
+                                                    <TextBlock Text="启动器更新" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}"/>
+                                                    <TextBlock Text="{Binding UpdateStatusText}" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}"/>
+                                                </StackPanel>
+                                                <Button Grid.Column="1" Classes="BtnSm BtnOutline"
+                                                        Content="{Binding CheckUpdateButtonText}"
+                                                        IsEnabled="{Binding !IsCheckingUpdate}"
+                                                        Command="{Binding CheckLauncherUpdateCommand}"/>
+                                            </Grid>
+                                        </Border>
+
                                         <Border Padding="0,16,0,18">
                                             <StackPanel Spacing="10">
                                                 <Grid ColumnDefinitions="* Auto">
@@ -3349,20 +3380,20 @@
                     <!-- Separator -->
                     <Rectangle Height="1" Fill="{DynamicResource GlassRowDividerBrush}" Margin="0,5" IsVisible="{Binding HasAccounts}"/>
 
-                    <Button Classes="AccPopAction" Command="{Binding AddOfflineAccountCommand}">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <materialIcons:MaterialIcon Kind="AccountPlusOutline" Width="16" Height="16"
-                                                        Foreground="{DynamicResource MutedForegroundBrush}" Margin="6,0"/>
-                            <TextBlock Text="添加离线账户" FontSize="12.5"
-                                       Foreground="#D6FFFFFF" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-
                     <Button Classes="AccPopAction" Command="{Binding AddMicrosoftAccountCommand}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <materialIcons:MaterialIcon Kind="Microsoft" Width="16" Height="16"
                                                         Foreground="{DynamicResource MutedForegroundBrush}" Margin="6,0"/>
                             <TextBlock Text="添加微软账户" FontSize="12.5"
+                                       Foreground="#D6FFFFFF" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Button Classes="AccPopAction" Command="{Binding AddOfflineAccountCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <materialIcons:MaterialIcon Kind="AccountPlusOutline" Width="16" Height="16"
+                                                        Foreground="{DynamicResource MutedForegroundBrush}" Margin="6,0"/>
+                            <TextBlock Text="添加离线账户" FontSize="12.5"
                                        Foreground="#D6FFFFFF" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
@@ -3983,6 +4014,23 @@
                                        FontSize="11.5" Foreground="#73FFFFFF"
                                        IsVisible="{Binding !HasOfflineInlineHint}"/>
                         </StackPanel>
+
+                        <!-- 正版购买提示 -->
+                        <Border CornerRadius="10" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1"
+                                Padding="11,8">
+                            <WrapPanel Orientation="Horizontal">
+                                <TextBlock Text="建议购买正版以支持开发者并畅享完整联机体验："
+                                           FontSize="11.5" LineHeight="17" Foreground="#99FFFFFF"
+                                           TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                <Button Padding="0" Background="Transparent" BorderThickness="0"
+                                        Cursor="Hand" VerticalAlignment="Center"
+                                        ToolTip.Tip="https://www.minecraft.net/get-minecraft"
+                                        Command="{Binding OpenOfficialBuyPageCommand}">
+                                    <TextBlock Text="前往官网购买" FontSize="11.5" Foreground="#7DD3FC"
+                                               TextDecorations="Underline"/>
+                                </Button>
+                            </WrapPanel>
+                        </Border>
 
                         <!-- 底栏按钮 -->
                         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,2,0,0">

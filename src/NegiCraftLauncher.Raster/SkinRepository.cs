@@ -28,11 +28,26 @@ public sealed record SkinFetchResult(SkinData Data, SkinSource Source);
 /// </summary>
 public static class SkinRepository
 {
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(5) };
+    private static readonly HttpClient Http = CreateHttpClient();
     private static readonly ConcurrentDictionary<string, SkinData> MemoryCache = new(StringComparer.OrdinalIgnoreCase);
+    private static long _mojangCooldownUntilTick;
 
     /// <summary>Minotar 在查不到玩家时会返回一个 2425 字节的默认 Steve，必须当成失败。</summary>
     private const int MinotarDummyLength = 2425;
+
+    private static HttpClient CreateHttpClient()
+    {
+        var handler = new SocketsHttpHandler
+        {
+            AutomaticDecompression = System.Net.DecompressionMethods.All,
+            ConnectTimeout = TimeSpan.FromSeconds(2.5),
+            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+            PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
+            MaxConnectionsPerServer = 16,
+        };
+
+        return new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(3.5) };
+    }
 
     public static string CacheDirectory { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NCL", "cache", "skins");
@@ -42,6 +57,121 @@ public static class SkinRepository
         !string.IsNullOrWhiteSpace(username) && MemoryCache.TryGetValue(username, out var cached)
             ? cached
             : null;
+
+    /// <summary>为本地/离线账户导入自定义 PNG 皮肤并立即刷新内存与磁盘缓存。</summary>
+    public static async Task<SkinData> ImportLocalSkinAsync(
+        string username,
+        string pngPath,
+        bool? isSlimOverride = null,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(username))
+            throw new ArgumentException("玩家名不能为空。", nameof(username));
+        if (string.IsNullOrWhiteSpace(pngPath) || !File.Exists(pngPath))
+            throw new FileNotFoundException("找不到皮肤文件。", pngPath);
+
+        var bytes = await File.ReadAllBytesAsync(pngPath, ct);
+        if (bytes.Length == 0 || SkinTexture.Decode(bytes) is null)
+            throw new InvalidDataException("选择的不是有效的 PNG 皮肤图片。");
+
+        var isSlim = isSlimOverride ?? InferIsSlim(bytes, username);
+        var data = new SkinData(bytes, isSlim);
+        MemoryCache[username] = data;
+        await WriteCacheAsync(
+            Path.Combine(CacheDirectory, $"{username}.png"),
+            Path.Combine(CacheDirectory, $"{username}.model"),
+            bytes,
+            isSlim);
+        return data;
+    }
+
+    /// <summary>
+    /// 仅查询本地来源（内存缓存 → 磁盘缓存 → 内置资源），绝不发起网络请求。
+    /// 命中磁盘缓存或内置资源时会自动回填内存缓存。
+    /// </summary>
+    public static async Task<SkinFetchResult?> TryGetLocalAsync(
+        string username,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(username)) return null;
+        ct.ThrowIfCancellationRequested();
+
+        if (MemoryCache.TryGetValue(username, out var cached))
+        {
+            return new SkinFetchResult(cached, SkinSource.MemoryCache);
+        }
+
+        var diskPath = Path.Combine(CacheDirectory, $"{username}.png");
+        var modelPath = Path.Combine(CacheDirectory, $"{username}.model");
+
+        // 1. 磁盘缓存
+        try
+        {
+            if (File.Exists(diskPath))
+            {
+                var bytes = await File.ReadAllBytesAsync(diskPath, ct);
+                if (bytes.Length > 0 && bytes.Length != MinotarDummyLength)
+                {
+                    bool isSlim;
+                    if (File.Exists(modelPath))
+                    {
+                        var modelText = (await File.ReadAllTextAsync(modelPath, ct)).Trim();
+                        isSlim = string.Equals(modelText, "slim", StringComparison.OrdinalIgnoreCase);
+                    }
+                    else
+                    {
+                        isSlim = InferIsSlim(bytes, username);
+                        try
+                        {
+                            await File.WriteAllTextAsync(modelPath, isSlim ? "slim" : "classic", ct);
+                        }
+                        catch
+                        {
+                            // 缓存写不进去不影响这次使用。
+                        }
+                    }
+
+                    var skinData = new SkinData(bytes, isSlim);
+                    MemoryCache[username] = skinData;
+                    return new SkinFetchResult(skinData, SkinSource.DiskCache);
+                }
+
+                if (bytes.Length == MinotarDummyLength)
+                {
+                    File.Delete(diskPath);
+                    if (File.Exists(modelPath)) File.Delete(modelPath);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            // 缓存目录不可读就当作没有。
+        }
+
+        // 2. 内置资源（skin_miku_mew.png 之类）
+        try
+        {
+            var bundled = DefaultSkins.TryRead(username.ToLowerInvariant());
+            if (bundled is not null && bundled.Length > 0)
+            {
+                var isSlim = InferIsSlim(bundled, username);
+                var skinData = new SkinData(bundled, isSlim);
+                MemoryCache[username] = skinData;
+                await WriteCacheAsync(diskPath, modelPath, bundled, isSlim);
+                return new SkinFetchResult(skinData, SkinSource.Bundled);
+            }
+        }
+        catch
+        {
+            // 内置资源缺失不是错误。
+        }
+
+        return null;
+    }
 
     public static async Task<SkinData?> GetOrFetchAsync(string username, CancellationToken ct = default) =>
         (await GetOrFetchWithSourceAsync(username, forceRefresh: false, ct))?.Data;
@@ -54,90 +184,16 @@ public static class SkinRepository
         if (string.IsNullOrWhiteSpace(username)) return null;
         ct.ThrowIfCancellationRequested();
 
-        if (!forceRefresh && MemoryCache.TryGetValue(username, out var cached))
+        if (!forceRefresh && await TryGetLocalAsync(username, ct) is { } local)
         {
-            return new SkinFetchResult(cached, SkinSource.MemoryCache);
+            return local;
         }
 
         var diskPath = Path.Combine(CacheDirectory, $"{username}.png");
         var modelPath = Path.Combine(CacheDirectory, $"{username}.model");
 
-        // 1. 磁盘缓存
-        if (!forceRefresh)
-        {
-            try
-            {
-                if (File.Exists(diskPath))
-                {
-                    var bytes = await File.ReadAllBytesAsync(diskPath, ct);
-                    if (bytes.Length > 0 && bytes.Length != MinotarDummyLength)
-                    {
-                        bool isSlim;
-                        if (File.Exists(modelPath))
-                        {
-                            var modelText = (await File.ReadAllTextAsync(modelPath, ct)).Trim();
-                            isSlim = string.Equals(modelText, "slim", StringComparison.OrdinalIgnoreCase);
-                        }
-                        else
-                        {
-                            isSlim = InferIsSlim(bytes, username);
-                            try
-                            {
-                                await File.WriteAllTextAsync(modelPath, isSlim ? "slim" : "classic", ct);
-                            }
-                            catch
-                            {
-                                // 缓存写不进去不影响这次使用。
-                            }
-                        }
-
-                        var skinData = new SkinData(bytes, isSlim);
-                        MemoryCache[username] = skinData;
-                        return new SkinFetchResult(skinData, SkinSource.DiskCache);
-                    }
-
-                    if (bytes.Length == MinotarDummyLength)
-                    {
-                        File.Delete(diskPath);
-                        if (File.Exists(modelPath)) File.Delete(modelPath);
-                    }
-                }
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch
-            {
-                // 缓存目录不可读就当作没有。
-            }
-        }
-
-        // 2. 内置资源（skin_miku_mew.png 之类）；强制刷新时优先在线拉取
-        if (!forceRefresh)
-        {
-            try
-            {
-                var bundled = DefaultSkins.TryRead(username.ToLowerInvariant());
-                if (bundled is not null && bundled.Length > 0)
-                {
-                    var isSlim = InferIsSlim(bundled, username);
-                    var skinData = new SkinData(bundled, isSlim);
-                    MemoryCache[username] = skinData;
-                    await WriteCacheAsync(diskPath, modelPath, bundled, isSlim);
-                    return new SkinFetchResult(skinData, SkinSource.Bundled);
-                }
-            }
-            catch
-            {
-                // 内置资源缺失不是错误。
-            }
-        }
-
-        // 3. 在线：官方 → mineskin → minotar
-        var online = await FetchFromMojangAsync(username, ct)
-                  ?? await FetchFromMineskinAsync(username, ct)
-                  ?? await FetchFromMinotarAsync(username, ct);
+        // 3. 在线：官方 + mineskin + minotar 并发竞速，最快返回有效皮肤的那一路胜出并取消其他。
+        var online = await FetchOnlineConcurrentlyAsync(username, ct);
 
         if (online is not null && online.Bytes.Length > 0 && online.Bytes.Length != MinotarDummyLength)
         {
@@ -198,13 +254,31 @@ public static class SkinRepository
         var encoded = Uri.EscapeDataString(username);
         try
         {
-            var profileJson = await Http.GetStringAsync($"https://api.mojang.com/users/profiles/minecraft/{encoded}", ct);
+            using var profileResp = await Http.GetAsync(
+                $"https://api.mojang.com/users/profiles/minecraft/{encoded}", ct);
+            if (profileResp.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
+            {
+                Interlocked.Exchange(ref _mojangCooldownUntilTick, Environment.TickCount64 + 60_000);
+                return null;
+            }
+            if (!profileResp.IsSuccessStatusCode) return null;
+
+            var profileJson = await profileResp.Content.ReadAsStringAsync(ct);
             using var profileDoc = JsonDocument.Parse(profileJson);
             if (!profileDoc.RootElement.TryGetProperty("id", out var idElem)) return null;
             var uuid = idElem.GetString() ?? "";
             if (string.IsNullOrEmpty(uuid)) return null;
 
-            var sessionJson = await Http.GetStringAsync($"https://sessionserver.mojang.com/session/minecraft/profile/{uuid}", ct);
+            using var sessionResp = await Http.GetAsync(
+                $"https://sessionserver.mojang.com/session/minecraft/profile/{uuid}", ct);
+            if (sessionResp.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
+            {
+                Interlocked.Exchange(ref _mojangCooldownUntilTick, Environment.TickCount64 + 60_000);
+                return null;
+            }
+            if (!sessionResp.IsSuccessStatusCode) return null;
+
+            var sessionJson = await sessionResp.Content.ReadAsStringAsync(ct);
             using var sessionDoc = JsonDocument.Parse(sessionJson);
             if (!sessionDoc.RootElement.TryGetProperty("properties", out var props)) return null;
 
@@ -248,6 +322,46 @@ public static class SkinRepository
         catch
         {
             // 网络失败就交给下一个来源。
+        }
+
+        return null;
+    }
+
+    private static async Task<SkinData?> FetchOnlineConcurrentlyAsync(string username, CancellationToken ct)
+    {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var tasks = new List<Task<SkinData?>>
+        {
+            FetchFromMineskinAsync(username, linked.Token),
+            FetchFromMinotarAsync(username, linked.Token),
+        };
+
+        var mojangCooldown = Interlocked.Read(ref _mojangCooldownUntilTick);
+        if (Environment.TickCount64 >= mojangCooldown)
+        {
+            tasks.Add(FetchFromMojangAsync(username, linked.Token));
+        }
+
+        while (tasks.Count > 0)
+        {
+            var finished = await Task.WhenAny(tasks);
+            tasks.Remove(finished);
+            try
+            {
+                if (await finished is { } data)
+                {
+                    linked.Cancel();
+                    return data;
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch
+            {
+                // 单个源失败就继续等其他源。
+            }
         }
 
         return null;
