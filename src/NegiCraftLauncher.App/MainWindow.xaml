@@ -3486,16 +3486,17 @@
                 <Border Background="{DynamicResource InstPopSurfaceBrush}" BorderBrush="{DynamicResource InstPopBorderBrush}" BorderThickness="1"
                         CornerRadius="18" Padding="6">
                 <neg:NegiStackPanel Spacing="2">
-                    <!-- ⚠️ 同 #accPop：不写 Auto 的话右边会一直空出滚动条那一列，
-                         每一行的右圆角都被那条坑切掉，看着像"圆角不见了 + 侧面空一块"。 -->
-                    <ScrollViewer MaxHeight="238" VerticalScrollBarVisibility="Auto">
+                    <!-- ⚠️ 本项目 ScrollViewer 模板把滚动条叠在内容上（ColumnSpan=2），
+                         必须用 Padding 右侧留出 14px 走廊（滚动条 8px 落在最右，行右缘留 6px 空隙），否则滚动条压在行上。 -->
+                    <ScrollViewer MaxHeight="238" Padding="0,0,14,0"
+                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <ItemsControl ItemsSource="{Binding Instances}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Button Style="{StaticResource InstPopRowStyle}"
                                             Command="{Binding DataContext.SelectInstanceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                             CommandParameter="{Binding .}">
-                                        <neg:NegiGrid Columns="Auto * Auto">
+                                        <neg:NegiGrid Columns="Auto *">
                                             <!-- 32x32 方块图标，圆角 7 -->
                                             <Border Grid.Column="0" Width="32" Height="32" CornerRadius="7" ClipToBounds="True" Margin="0,0,10,0">
                                                 <Image Source="{Binding IconBitmap, Converter={StaticResource PixelsToBitmap}}" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality" />
@@ -3504,10 +3505,6 @@
                                                 <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource ForegroundBrush}" TextTrimming="CharacterEllipsis" />
                                                 <TextBlock Text="{Binding MetaText}" ToolTip="{Binding MetaText}" FontSize="12" Foreground="{DynamicResource InstPopSubtitleBrush}" TextTrimming="CharacterEllipsis" />
                                             </neg:NegiStackPanel>
-                                            <!-- 当前实例打勾 -->
-                                            <materialIcons:MaterialIcon Grid.Column="2" Kind="Check" Width="16" Height="16" Foreground="{DynamicResource ForegroundBrush}"
-                                                                        Margin="8,0,0,0"
-                                                                        Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVis}}" />
                                         </neg:NegiGrid>
                                     </Button>
                                 </DataTemplate>

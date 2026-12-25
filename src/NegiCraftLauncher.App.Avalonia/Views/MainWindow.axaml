@@ -3386,7 +3386,9 @@
                     Classes.Open="{Binding IsInstPopOpen}"
                     ZIndex="50">
                 <StackPanel Spacing="2">
-                    <ScrollViewer MaxHeight="238">
+                    <!-- 右侧 Padding 让出滚动条走廊，避免滚动条压在行高亮上 -->
+                    <ScrollViewer MaxHeight="238" Padding="0,0,14,0"
+                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <ItemsControl ItemsSource="{Binding Instances}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="models:InstanceModel">
@@ -3394,7 +3396,7 @@
                                             Classes.Current="{Binding IsCurrent}"
                                             Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectInstanceCommand}"
                                             CommandParameter="{Binding .}">
-                                        <Grid ColumnDefinitions="Auto * Auto">
+                                        <Grid ColumnDefinitions="Auto *">
                                             <!-- 32x32 Block icon with 7px radius -->
                                             <Border Grid.Column="0" Width="32" Height="32" CornerRadius="7" ClipToBounds="True" Margin="0,0,10,0">
                                                 <Image Source="{Binding IconBitmap, Converter={StaticResource PixelsToBitmap}}" Width="32" Height="32" RenderOptions.BitmapInterpolationMode="HighQuality"/>
@@ -3403,10 +3405,6 @@
                                                 <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Name}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource ForegroundBrush}" TextTrimming="CharacterEllipsis"/>
                                                 <TextBlock Text="{Binding MetaText}" ToolTip.Tip="{Binding MetaText}" FontSize="12" Foreground="{DynamicResource InstPopSubtitleBrush}" TextTrimming="CharacterEllipsis"/>
                                             </StackPanel>
-                                            <!-- Checkmark if active -->
-                                            <materialIcons:MaterialIcon Grid.Column="2" Kind="Check" Width="16" Height="16" Foreground="{DynamicResource ForegroundBrush}"
-                                                                       Margin="8,0,0,0"
-                                                                       IsVisible="{Binding IsCurrent}"/>
                                         </Grid>
                                     </Button>
                                 </DataTemplate>
