@@ -448,121 +448,83 @@
             <Setter Property="Background" Value="{DynamicResource DangerSurfaceBrush}"/>
         </Style>
 
-        <!-- Account Avatar Button (sidebar bottom) -->
-        <Style Selector="Button.AccountAvatarBtn">
-            <Setter Property="Width" Value="42"/>
-            <Setter Property="Height" Value="42"/>
-            <Setter Property="Padding" Value="0"/>
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderBrush" Value="#24FFFFFF"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="12"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Focusable" Value="False"/>
-            <Setter Property="FocusAdorner" Value="{x:Null}"/>
-            <Setter Property="HorizontalAlignment" Value="Center"/>
-            <Setter Property="HorizontalContentAlignment" Value="Center"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-        </Style>
-        <Style Selector="Button.AccountAvatarBtn:pointerover">
-            <Setter Property="Background" Value="#14FFFFFF"/>
-            <Setter Property="BorderBrush" Value="#52FFFFFF"/>
-        </Style>
-        <Style Selector="Button.AccountAvatarBtn.On">
-            <Setter Property="Background" Value="#1CFFFFFF"/>
-            <Setter Property="BorderBrush" Value="#73FFFFFF"/>
-        </Style>
-
-        <!-- Account Popover Rows & Actions -->
-        <Style Selector="Button.AccPopRow">
-            <Setter Property="Height" Value="52"/>
-            <Setter Property="Padding" Value="8,0"/>
-            <Setter Property="CornerRadius" Value="12"/>
+        <!-- Account Popover Row Card: selected highlight covers the whole row (incl. delete slot) -->
+        <Style Selector="Border.AccRowCard">
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Margin" Value="0,1"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="HorizontalAlignment" Value="Stretch"/>
-            <Setter Property="Cursor" Value="Hand"/>
         </Style>
-        <Style Selector="Button.AccPopRow.Current">
-            <Setter Property="Background" Value="{DynamicResource InstPopRowSelectedBrush}"/>
-            <Setter Property="BorderBrush" Value="#24FFFFFF"/>
-        </Style>
-        <Style Selector="Button.AccPopRow:pointerover">
+        <Style Selector="Border.AccRowCard:pointerover">
             <Setter Property="Background" Value="{DynamicResource InstPopRowHoverBrush}"/>
         </Style>
-        <Style Selector="Button.AccPopRow.Current:pointerover">
+        <Style Selector="Border.AccRowCard.Current">
+            <Setter Property="Background" Value="{DynamicResource InstPopRowSelectedBrush}"/>
+            <Setter Property="BorderBrush" Value="#42FFFFFF"/>
+        </Style>
+        <Style Selector="Border.AccRowCard.Current:pointerover">
             <Setter Property="Background" Value="{DynamicResource InstPopRowSelectedHoverBrush}"/>
-            <Setter Property="BorderBrush" Value="#36FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#5CFFFFFF"/>
         </Style>
 
-        <Style Selector="Button.AccPopActionRow">
-            <Setter Property="Height" Value="42"/>
-            <Setter Property="Padding" Value="8,0"/>
-            <Setter Property="CornerRadius" Value="12"/>
+        <!-- Row select button: fully transparent so the card highlight shows through -->
+        <Style Selector="Button.AccSelectBtn">
+            <Setter Property="MinHeight" Value="52"/>
+            <Setter Property="Padding" Value="10,0"/>
             <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="FocusAdorner" Value="{x:Null}"/>
+        </Style>
+        <Style Selector="Button.AccSelectBtn:pointerover">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+
+        <!-- Row delete button: plain icon without background, turns rose on hover -->
+        <Style Selector="Button.AccDeleteBtn">
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="#A6FFFFFF"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="FocusAdorner" Value="{x:Null}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.AccDeleteBtn:pointerover">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#FDA4AF"/>
+        </Style>
+
+        <!-- Footer add-account action row: shorter and smaller than account rows -->
+        <Style Selector="Button.AccPopAction">
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="Cursor" Value="Hand"/>
-        </Style>
-        <Style Selector="Button.AccPopActionRow:pointerover">
-            <Setter Property="Background" Value="{DynamicResource InstPopRowHoverBrush}"/>
-        </Style>
-
-        <Style Selector="Button.AccRowDeleteBtn">
-            <Setter Property="Width" Value="28"/>
-            <Setter Property="Height" Value="28"/>
-            <Setter Property="Padding" Value="0"/>
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderBrush" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Foreground" Value="#6BFFFFFF"/>
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="FocusAdorner" Value="{x:Null}"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="HorizontalContentAlignment" Value="Center"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
-        <Style Selector="Button.AccRowDeleteBtn:pointerover">
-            <Setter Property="Background" Value="#38F43F5E"/>
-            <Setter Property="BorderBrush" Value="#61F43F5E"/>
-            <Setter Property="Foreground" Value="#FDA4AF"/>
-        </Style>
-
-        <!-- Account Avatar Frame inside Popover & Preview -->
-        <Style Selector="Border.AccAvatarFrame">
-            <Setter Property="BorderBrush" Value="#24FFFFFF"/>
-        </Style>
-        <Style Selector="Border.AccAvatarFrame.Current">
-            <Setter Property="BorderBrush" Value="#5CFFFFFF"/>
-        </Style>
-
-        <Style Selector="Border.OfflineAvatarFrame">
-            <Setter Property="BorderBrush" Value="#2AFFFFFF"/>
-        </Style>
-        <Style Selector="Border.OfflineAvatarFrame.Matched">
-            <Setter Property="BorderBrush" Value="#6634D399"/>
-        </Style>
-        <Style Selector="Border.OfflineAvatarFrame.Invalid">
-            <Setter Property="BorderBrush" Value="#73F43F5E"/>
-        </Style>
-        <Style Selector="Border.OfflineAvatarFrame.Loading">
-            <Setter Property="BorderBrush" Value="#6638BDF8"/>
-        </Style>
-
-        <Style Selector="Image.OfflineAvatarImg">
-            <Setter Property="Opacity" Value="1"/>
-        </Style>
-        <Style Selector="Image.OfflineAvatarImg.Empty">
-            <Setter Property="Opacity" Value="0.58"/>
-        </Style>
-        <Style Selector="Image.OfflineAvatarImg.Invalid">
-            <Setter Property="Opacity" Value="0.48"/>
+        <Style Selector="Button.AccPopAction:pointerover">
+            <Setter Property="Background" Value="{DynamicResource InstPopRowHoverBrush}"/>
         </Style>
 
         <Style Selector="TextBox.OfflineInputBox">
@@ -603,53 +565,11 @@
             <Setter Property="BorderBrush" Value="#99F43F5E"/>
         </Style>
 
-        <Style Selector="Ellipse.OfflineStatusDot">
-            <Setter Property="Fill" Value="#7AFFFFFF"/>
-        </Style>
-        <Style Selector="Ellipse.OfflineStatusDot.Loading">
-            <Setter Property="Fill" Value="#38BDF8"/>
-        </Style>
-        <Style Selector="Ellipse.OfflineStatusDot.Matched">
-            <Setter Property="Fill" Value="#34D399"/>
-        </Style>
-        <Style Selector="Ellipse.OfflineStatusDot.Invalid">
-            <Setter Property="Fill" Value="#FB7185"/>
-        </Style>
-
-        <Style Selector="TextBlock.OfflineStatusText">
-            <Setter Property="Foreground" Value="#A6FFFFFF"/>
-        </Style>
-        <Style Selector="TextBlock.OfflineStatusText.Loading">
-            <Setter Property="Foreground" Value="#BAE6FD"/>
-        </Style>
-        <Style Selector="TextBlock.OfflineStatusText.Matched">
-            <Setter Property="Foreground" Value="#A7F3D0"/>
-        </Style>
-        <Style Selector="TextBlock.OfflineStatusText.Invalid">
-            <Setter Property="Foreground" Value="#FDA4AF"/>
-        </Style>
-
         <Style Selector="TextBlock.OfflineHintText">
             <Setter Property="Foreground" Value="#FCD34D"/>
         </Style>
         <Style Selector="TextBlock.OfflineHintText.Invalid">
             <Setter Property="Foreground" Value="#FDA4AF"/>
-        </Style>
-
-        <Style Selector="materialIcons|MaterialIcon.SpinLoading">
-            <Setter Property="RenderTransform" Value="rotate(0deg)"/>
-        </Style>
-        <Style Selector="materialIcons|MaterialIcon.SpinLoading.Active">
-            <Style.Animations>
-                <Animation Duration="0:0:0.9" IterationCount="Infinite">
-                    <KeyFrame Cue="0%">
-                        <Setter Property="RotateTransform.Angle" Value="0"/>
-                    </KeyFrame>
-                    <KeyFrame Cue="100%">
-                        <Setter Property="RotateTransform.Angle" Value="360"/>
-                    </KeyFrame>
-                </Animation>
-            </Style.Animations>
         </Style>
 
         <!-- 「实例图标」那排预设方块：每块一个 38x38 的槽（+4 间距 = 步进 42）。
