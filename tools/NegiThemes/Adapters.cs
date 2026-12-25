@@ -5,6 +5,7 @@ namespace NegiThemes;
 internal sealed class GenericOptions
 {
     public bool DropButtonMotion { get; init; }
+    public bool DropUseLayoutRounding { get; init; }
     public bool SkipMarkupKeyStyles { get; init; }
     public Func<string, string>? MapProperty { get; init; }
     public Func<string, string>? MapBinding { get; init; }
@@ -53,8 +54,12 @@ internal sealed class GenericAdapter(string wpfType, string avaloniaType, Generi
         protected override string MapBinding(string expression) =>
             options.MapBinding?.Invoke(expression) ?? base.MapBinding(expression);
 
-        protected override (string Name, string Value)? MapPlainAttribute(XAttribute attribute) =>
-            options.MapPlainAttribute?.Invoke(attribute) ?? base.MapPlainAttribute(attribute);
+        protected override (string Name, string Value)? MapPlainAttribute(XAttribute attribute)
+        {
+            if (options.DropUseLayoutRounding && attribute.Name.LocalName == "UseLayoutRounding")
+                return null;
+            return options.MapPlainAttribute?.Invoke(attribute) ?? base.MapPlainAttribute(attribute);
+        }
 
         protected override XAttribute? MapNamespacedAttribute(XAttribute attribute)
         {
