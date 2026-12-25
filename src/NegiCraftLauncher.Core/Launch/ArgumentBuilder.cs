@@ -136,8 +136,8 @@ public static partial class ArgumentBuilder
             // Offline identities are still reported as msa: modern clients branch on this only to
             // choose a services backend, which offline play never reaches.
             ["user_type"] = "msa",
-            ["clientid"] = "",
-            ["auth_xuid"] = "",
+            ["clientid"] = account.ClientId,
+            ["auth_xuid"] = account.Xuid,
             ["version_name"] = version.InstanceId,
             ["version_type"] = version.InstanceId,
             ["game_directory"] = NormaliseDirectory(context.GameDirectory),

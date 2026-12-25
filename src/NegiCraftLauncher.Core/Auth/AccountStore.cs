@@ -95,6 +95,23 @@ public sealed class AccountStore
         Save();
     }
 
+    public void Update(GameAccount account)
+    {
+        var index = _accounts.FindIndex(a => a.Id == account.Id);
+        if (index < 0)
+        {
+            _accounts.Add(account);
+        }
+        else
+        {
+            var wasCurrent = ReferenceEquals(Current, _accounts[index]) || Current?.Id == account.Id;
+            _accounts[index] = account;
+            if (wasCurrent) Current = account;
+        }
+
+        Save();
+    }
+
     public void Remove(GameAccount account)
     {
         if (_accounts.Remove(account))
