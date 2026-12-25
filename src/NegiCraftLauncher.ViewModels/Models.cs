@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using NegiCraftLauncher.Core.Auth;
 using NegiCraftLauncher.Core.Instances;
@@ -60,6 +61,10 @@ public partial class InstanceModel : ObservableObject
 
     public bool Isolated => Source.Isolated;
 
+    public bool IsPinned => Source.Pinned;
+
+    public string PinActionText => IsPinned ? "取消置顶" : "置顶";
+
     /// <summary>导出时保存框默认的文件名；名字里 Windows 不认的字符会被剔掉。</summary>
     public string ExportFileName
     {
@@ -89,20 +94,25 @@ public partial class InstanceModel : ObservableObject
     ///
     /// <para>从没启动过时只说「未启动过」，不加"最近游玩"前缀 ——「最近游玩 未启动过」读着像坏了。</para>
     /// </summary>
-    public string LastPlayedShortText => Source.LastPlayed is { } played ? RelativeTime(played) : "未启动过";
+    public string LastPlayedShortText => Source.LastPlayed is { } played ? RelativeTime(played) : "从未游玩";
 
-    public string LastPlayedText => Source.LastPlayed is { } played ? "最近游玩 " + RelativeTime(played) : "未启动过";
+    public string LastPlayedText => Source.LastPlayed is { } played ? "最近游玩 " + RelativeTime(played) : "从未游玩";
 
-    /// <summary>刚刚 / N 分钟前 / N 小时前 / 昨天 / N 天前 / N 周前。跨天用"昨天"而不是"1 天前"，是人的说法。</summary>
+    public string LastPlayedTooltip => Source.LastPlayed is { } played ? $"上次游玩：{played:yyyy-MM-dd HH:mm}" : "尚未启动过";
+
+    /// <summary>按自然日对齐的相对时间：刚刚 / N 分钟前 / N 小时前 / 昨天 / 前天 / N 天前 / N 个月前 / N 年前。</summary>
     private static string RelativeTime(DateTime when)
     {
         var span = DateTime.Now - when;
         if (span.TotalMinutes < 1) return "刚刚";
         if (span.TotalHours < 1) return $"{(int)span.TotalMinutes} 分钟前";
-        if (span.TotalHours < 24) return $"{(int)span.TotalHours} 小时前";
-        if (span.TotalHours < 48) return "昨天";
-        if (span.TotalDays < 168) return $"{(int)span.TotalDays} 天前";
-        return $"{(int)(span.TotalDays / 7)} 周前";
+        var days = (DateTime.Today - when.Date).Days;
+        if (days <= 0) return $"{Math.Max(1, (int)span.TotalHours)} 小时前";
+        if (days == 1) return "昨天";
+        if (days == 2) return "前天";
+        if (days < 30) return $"{days} 天前";
+        if (days < 365) return $"{days / 30} 个月前";
+        return $"{days / 365} 年前";
     }
 
     /// <summary>平台中立像素；由视图层转成自己的 Bitmap。</summary>
@@ -132,7 +142,10 @@ public partial class InstanceModel : ObservableObject
         OnPropertyChanged(nameof(ModCountText));
         OnPropertyChanged(nameof(LastPlayedShortText));
         OnPropertyChanged(nameof(LastPlayedText));
+        OnPropertyChanged(nameof(LastPlayedTooltip));
         OnPropertyChanged(nameof(Isolated));
+        OnPropertyChanged(nameof(IsPinned));
+        OnPropertyChanged(nameof(PinActionText));
         OnPropertyChanged(nameof(ExportFileName));
         OnPropertyChanged(nameof(JavaPath));
         OnPropertyChanged(nameof(MaxMemoryMb));
@@ -169,6 +182,10 @@ public partial class GameFolderModel : ObservableObject
     /// <summary>导入对话框里"装到哪个目录"选中的那一个。XAML 比不了"这一行 == 当前选择"，只能把状态挂在行上。</summary>
     [ObservableProperty]
     private bool _isPackTarget;
+
+    /// <summary>资源详情弹窗里安装整合包时选中的目标目录。</summary>
+    [ObservableProperty]
+    private bool _isResPackTarget;
 
     public void Refresh()
     {
@@ -364,13 +381,144 @@ public sealed record ResPageButtonModel(int Page, string Label, bool IsCurrent, 
     public bool IsNumber => !IsEllipsis && !IsPrev && !IsNext;
 }
 
+public sealed record ResDetailLinkModel(string Label, string Url, string IconKind);
+
+public sealed record ResDetailGalleryItemModel(string Url, string RawUrl, string Title, string Description, bool Featured)
+{
+    public bool HasTitle => !string.IsNullOrWhiteSpace(Title);
+    public bool HasDescription => !string.IsNullOrWhiteSpace(Description);
+    public string DisplayUrl => !string.IsNullOrWhiteSpace(RawUrl) ? RawUrl : Url;
+}
+
+public sealed record ResDetailTagModel(string Text, string Kind);
+
+public partial class ResDetailVersionModel : ObservableObject
+{
+    public NegiCraftLauncher.Core.Modrinth.ModrinthVersion Version { get; init; } = null!;
+
+    public string Id => Version.Id;
+
+    public string Name { get; init; } = "";
+
+    public string VersionNumber { get; init; } = "";
+
+    /// <summary>"release" | "beta" | "alpha"</summary>
+    public string VersionType { get; init; } = "release";
+
+    public string ChannelLabel { get; init; } = "正式";
+
+    public string Changelog { get; init; } = "";
+
+    public bool HasChangelog => !string.IsNullOrWhiteSpace(Changelog);
+
+    public string PublishedText { get; init; } = "";
+
+    public string DownloadsText { get; init; } = "";
+
+    public string GameVersionsText { get; init; } = "";
+
+    public IReadOnlyList<string> Loaders { get; init; } = Array.Empty<string>();
+
+    public string LoadersText { get; init; } = "";
+
+    public bool HasLoaders => LoadersText.Length > 0;
+
+    public int RequiredDepCount { get; init; }
+
+    public string DepBadgeText => RequiredDepCount > 0 ? $"含 {RequiredDepCount} 依赖" : "";
+
+    public bool HasRequiredDeps => RequiredDepCount > 0;
+
+    [ObservableProperty]
+    private bool _isSelected;
+
+    [ObservableProperty]
+    private bool _isChangelogExpanded;
+}
+
+public partial class ResTargetInstanceModel : ObservableObject
+{
+    public string Id { get; init; } = "";
+
+    public string Name { get; init; } = "";
+
+    public string VersionId { get; init; } = "";
+
+    public string Loader { get; init; } = "";
+
+    public string LoaderFacet { get; init; } = "";
+
+    public string GameDirectory { get; init; } = "";
+
+    public string Subtitle { get; init; } = "";
+
+    public bool IsMatched { get; init; }
+
+    [ObservableProperty]
+    private bool _isSelected;
+}
+
+public partial class ResTargetWorldModel : ObservableObject
+{
+    public string FolderName { get; init; } = "";
+
+    public string DisplayName { get; init; } = "";
+
+    public string FolderPath { get; init; } = "";
+
+    public string DatapacksPath { get; init; } = "";
+
+    public string Subtitle { get; init; } = "";
+
+    [ObservableProperty]
+    private bool _isSelected;
+}
+
+/// <summary>下载任务里的单个步骤记录，仿 PCL 风格展示独立进度条与状态徽章。</summary>
+public partial class DownloadStepModel : ObservableObject
+{
+    public string Title { get; init; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDetail))]
+    [NotifyPropertyChangedFor(nameof(ShowDetail))]
+    private string _detail = "";
+
+    [ObservableProperty]
+    private double _progress;
+
+    [ObservableProperty]
+    private string _percentText = "";
+
+    /// <summary>"running" | "done" | "failed" | "cancelled"</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowDetail))]
+    private string _state = "running";
+
+    public bool HasDetail => !string.IsNullOrWhiteSpace(Detail);
+
+    /// <summary>只在「进行中」或「失败」时展示明细，已完成步骤保持清爽易扫读。</summary>
+    public bool ShowDetail => HasDetail && State is "running" or "failed";
+}
+
 /// <summary>A row on the download page. Install and launch work both report into it.</summary>
 public partial class DownloadTaskModel : ObservableObject
 {
     public string Name { get; init; } = "";
 
+    public ObservableCollection<DownloadStepModel> Steps { get; } = new();
+
     [ObservableProperty]
+    private bool _isExpanded;
+
+    public bool HasSteps => Steps.Count > 0;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanPause))]
     [NotifyPropertyChangedFor(nameof(CanResume))]
+    [NotifyPropertyChangedFor(nameof(IsSucceeded))]
+    [NotifyPropertyChangedFor(nameof(IsFailed))]
+    [NotifyPropertyChangedFor(nameof(TaskState))]
     private string _status = "等待中";
 
     [ObservableProperty]
@@ -380,24 +528,175 @@ public partial class DownloadTaskModel : ObservableObject
     private string _percentText = "0%";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSpeedText))]
+    private string _speedText = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasEtaText))]
+    private string _etaText = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDetail))]
     private string _detail = "";
+
+    public bool HasDetail => !string.IsNullOrWhiteSpace(Detail);
+
+    public bool HasSpeedText => !string.IsNullOrEmpty(SpeedText);
+
+    public bool HasEtaText => !string.IsNullOrEmpty(EtaText);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRunning))]
+    [NotifyPropertyChangedFor(nameof(CanPause))]
     [NotifyPropertyChangedFor(nameof(CanResume))]
+    [NotifyPropertyChangedFor(nameof(IsSucceeded))]
+    [NotifyPropertyChangedFor(nameof(IsFailed))]
+    [NotifyPropertyChangedFor(nameof(TaskState))]
     private bool _isFinished;
+
+    /// <summary>"running" | "done" | "failed" | "paused"</summary>
+    public string TaskState
+    {
+        get
+        {
+            if (!IsFinished) return "running";
+            if (Status is "已完成" or "已启动" or "已退出") return "done";
+            if (Status == "失败") return "failed";
+            return "paused";
+        }
+    }
 
     /// <summary>Aborts the run in flight; a resume creates a fresh one.</summary>
     public CancellationTokenSource? Cts { get; set; }
 
+    private Func<CancellationToken, Task>? _retry;
+
     /// <summary>Re-runs the whole operation; finished files are skipped, so it resumes in effect.</summary>
-    public Func<CancellationToken, Task>? Retry { get; set; }
+    public Func<CancellationToken, Task>? Retry
+    {
+        get => _retry;
+        set
+        {
+            if (ReferenceEquals(_retry, value)) return;
+            _retry = value;
+            OnPropertyChanged(nameof(CanPause));
+            OnPropertyChanged(nameof(CanResume));
+        }
+    }
+
+    public string ErrorDetail { get; set; } = "";
 
     public bool PauseRequested { get; set; }
 
     public bool IsRunning => !IsFinished;
 
-    public bool CanResume => IsFinished && Status != "已完成";
+    public bool CanPause => IsRunning && Retry is not null;
+
+    public bool CanResume => IsFinished && Retry is not null && Status is not ("已完成" or "已启动" or "已退出");
+
+    public bool IsSucceeded => IsFinished && Status is "已完成" or "已启动" or "已退出";
+
+    public bool IsFailed => IsFinished && Status == "失败";
+
+    public void RecordStep(string stage, string? detail = null, double? stepFraction = null)
+    {
+        if (string.IsNullOrWhiteSpace(stage)) return;
+
+        if (string.Equals(stage, "完成", StringComparison.Ordinal))
+        {
+            CompleteSteps();
+            return;
+        }
+
+        var pct = stepFraction is { } f ? Math.Clamp(f * 100.0, 0, 100) : (double?)null;
+
+        if (Steps.Count > 0 && string.Equals(Steps[^1].Title, stage, StringComparison.Ordinal))
+        {
+            var cur = Steps[^1];
+            if (!string.IsNullOrWhiteSpace(detail)) cur.Detail = detail!;
+            if (pct is { } p)
+            {
+                cur.Progress = Math.Max(cur.Progress, p);
+                cur.PercentText = $"{(int)cur.Progress}%";
+            }
+            cur.State = "running";
+            return;
+        }
+
+        foreach (var step in Steps)
+        {
+            if (step.State == "running")
+            {
+                step.State = "done";
+                step.Progress = 100;
+                step.PercentText = "已完成";
+            }
+        }
+
+        var initPct = pct ?? 0;
+        Steps.Add(new DownloadStepModel
+        {
+            Title = stage,
+            Detail = detail ?? "",
+            Progress = initPct,
+            PercentText = pct is not null ? $"{(int)initPct}%" : "进行中",
+            State = "running",
+        });
+        OnPropertyChanged(nameof(HasSteps));
+    }
+
+    public void CompleteSteps()
+    {
+        foreach (var step in Steps)
+        {
+            if (step.State == "running")
+            {
+                step.State = "done";
+                step.Progress = 100;
+                step.PercentText = "已完成";
+            }
+        }
+    }
+
+    public void FailCurrentStep(string? reason)
+    {
+        if (Steps.Count == 0)
+        {
+            Steps.Add(new DownloadStepModel
+            {
+                Title = string.IsNullOrWhiteSpace(Status) ? "执行任务" : Status,
+                Detail = reason ?? "",
+                Progress = Math.Clamp(Progress, 0, 100),
+                PercentText = "失败",
+                State = "failed",
+            });
+            OnPropertyChanged(nameof(HasSteps));
+            return;
+        }
+
+        var last = Steps[^1];
+        last.State = "failed";
+        last.PercentText = "失败";
+        if (!string.IsNullOrWhiteSpace(reason)) last.Detail = reason!;
+    }
+
+    public void CancelCurrentStep(bool paused)
+    {
+        if (Steps.Count == 0) return;
+        var last = Steps[^1];
+        if (last.State == "running")
+        {
+            last.State = "cancelled";
+            last.PercentText = paused ? "已暂停" : "已取消";
+            last.Detail = paused ? "已暂停" : "已取消";
+        }
+    }
+
+    public void ClearSteps()
+    {
+        Steps.Clear();
+        OnPropertyChanged(nameof(HasSteps));
+    }
 }
 
 /// <summary>A row in the Java runtime chooser. A null path means "pick automatically".</summary>
@@ -485,15 +784,24 @@ public partial class ResourcePackItemModel : ObservableObject
     public string FilePath { get; set; } = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayName))]
     private string _name = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MetaSummary))]
     private string _sizeText = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MetaSummary))]
     private string _modifiedTimeText = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDescription))]
+    private string _description = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayName))]
+    [NotifyPropertyChangedFor(nameof(KindLabel))]
     private bool _isDirectory;
 
     [ObservableProperty]
@@ -501,6 +809,31 @@ public partial class ResourcePackItemModel : ObservableObject
     private PixelBuffer? _iconBitmap;
 
     public bool HasIcon => IconBitmap is not null;
+
+    public bool HasDescription => !string.IsNullOrWhiteSpace(Description);
+
+    public string DisplayName
+    {
+        get
+        {
+            var raw = !IsDirectory && Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+                ? Name[..^4]
+                : Name;
+            var cleaned = NegiCraftLauncher.Core.ModMetaReader.StripFormattingCodes(raw).Trim();
+            return cleaned.Length > 0 ? cleaned : raw;
+        }
+    }
+
+    public string KindLabel => IsDirectory ? "文件夹" : "ZIP";
+
+    public string MetaSummary
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(SizeText) || SizeText == "文件夹") return ModifiedTimeText;
+            return string.IsNullOrEmpty(ModifiedTimeText) ? SizeText : $"{SizeText} · {ModifiedTimeText}";
+        }
+    }
 }
 
 /// <summary>实例管理页「世界」标签里的一行。</summary>
@@ -508,13 +841,26 @@ public partial class WorldItemModel : ObservableObject
 {
     public string FolderPath { get; set; } = "";
 
+    public string FolderName { get; set; } = "";
+
     [ObservableProperty]
     private string _name = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasGameMode))]
+    private string _gameModeText = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MetaSummary))]
+    [NotifyPropertyChangedFor(nameof(HasMetaSummary))]
+    private string _versionText = "";
 
     [ObservableProperty]
     private string _lastPlayedText = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MetaSummary))]
+    [NotifyPropertyChangedFor(nameof(HasMetaSummary))]
     private string _sizeText = "";
 
     [ObservableProperty]
@@ -522,6 +868,20 @@ public partial class WorldItemModel : ObservableObject
     private PixelBuffer? _iconBitmap;
 
     public bool HasIcon => IconBitmap is not null;
+
+    public bool HasGameMode => !string.IsNullOrEmpty(GameModeText);
+
+    public string MetaSummary
+    {
+        get
+        {
+            var size = SizeText == "世界存档" ? "" : SizeText;
+            if (!string.IsNullOrEmpty(VersionText) && !string.IsNullOrEmpty(size)) return $"{VersionText} · {size}";
+            return !string.IsNullOrEmpty(VersionText) ? VersionText : size;
+        }
+    }
+
+    public bool HasMetaSummary => !string.IsNullOrEmpty(MetaSummary);
 }
 
 /// <summary>下载页「游戏版本」列表里的一行，数据直接来自 Mojang 版本清单。</summary>
