@@ -58,7 +58,7 @@ public partial class MainWindow
         vm.IsPreparingBackgroundVideo = path is not null;
         vm.BackgroundVideoProgress = 0;
         vm.HasBackgroundVideoError = false;
-        vm.BackgroundVideoStatus = path is null ? "" : "正在准备视频…";
+        vm.BackgroundVideoStatus = path is null ? "" : NegiCraftLauncher.Core.Localization.Loc.Current.Get("video.preparing");
         SyncToneSampling();
         try
         {
@@ -68,7 +68,7 @@ public partial class MainWindow
             {
                 if (request.IsCancellationRequested || !ReferenceEquals(request, _backgroundVideoPreparation)) return;
                 vm.BackgroundVideoProgress = value;
-                vm.BackgroundVideoStatus = $"正在优化视频 · {value:0}%";
+                vm.BackgroundVideoStatus = string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("video.optimizing"), $"{value:0}");
             });
             var prepared = await _backgroundVideoCache.PrepareAsync(path, quality, progress, request.Token);
             if (request.IsCancellationRequested || !ReferenceEquals(vm, _vm)) return;
@@ -78,12 +78,12 @@ public partial class MainWindow
             if (!_videoBackground.HasVideo) return;
             BgVideo.Fill = _videoBackground.HasVideo ? _videoBackground.Brush : null;
             SidebarVideo.Fill = _videoBackground.HasVideo ? _videoBackground.SidebarBrush : null;
-            vm.BackgroundVideoStatus = quality switch
+            vm.BackgroundVideoStatus = NegiCraftLauncher.Core.Localization.Loc.Current.Get(quality switch
             {
-                "original" => "原画播放",
-                "clear" => "清晰播放 · 最高 1080p / 30 帧",
-                _ => "省资源播放 · 最高 720p / 30 帧",
-            };
+                "original" => "video.playing.original",
+                "clear" => "video.playing.clear",
+                _ => "video.playing.efficient",
+            });
             ApplyBackgroundFraming();
             UpdateVideoPlayback();
         }
@@ -92,7 +92,7 @@ public partial class MainWindow
         {
             if (!ReferenceEquals(request, _backgroundVideoPreparation)) return;
             vm.HasBackgroundVideoError = true;
-            vm.BackgroundVideoStatus = $"视频准备失败：{ex.Message}";
+            vm.BackgroundVideoStatus = string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("video.prepareFailed"), ex.Message);
         }
         finally
         {
@@ -121,6 +121,14 @@ public partial class MainWindow
     /// 自选壁纸的画刷。几何全在<b>绝对</b> Viewbox 上，主层与侧栏共用这一个实例。
     /// </summary>
     private readonly ImageBrush _customBackground = new()
+    {
+        Stretch = Stretch.Fill,
+        ViewboxUnits = BrushMappingMode.Absolute,
+        ViewportUnits = BrushMappingMode.Absolute,
+    };
+
+    /// <summary>Sidebar-cropped brush sharing the exact same frozen ImageSource (zero extra decode).</summary>
+    private readonly ImageBrush _sidebarCustomBackground = new()
     {
         Stretch = Stretch.Fill,
         ViewboxUnits = BrushMappingMode.Absolute,
@@ -165,6 +173,19 @@ public partial class MainWindow
 
             _customBackground.Viewport = new Rect(0, 0, shellW, shellH);
             _customBackground.Viewbox = new Rect(box.X, box.Y, box.Width, box.Height);
+
+            var sideW = SidebarBackdrop.ActualWidth;
+            var sideH = SidebarBackdrop.ActualHeight;
+            var cropW = sideW > 0 ? Math.Min(shellW, sideW + 24) : shellW;
+            var cropH = sideH > 0 ? Math.Min(shellH, sideH + 24) : shellH;
+            SidebarCustomImage.Width = cropW;
+            SidebarCustomImage.Height = cropH;
+            _sidebarCustomBackground.Viewport = new Rect(0, 0, cropW, cropH);
+            _sidebarCustomBackground.Viewbox = new Rect(
+                box.X,
+                box.Y,
+                cropW / shellW * box.Width,
+                cropH / shellH * box.Height);
         }
 
         _videoBackground.SetFrame(shellW, shellH, vm.BgPanX, vm.BgPanY, vm.BgZoom);
@@ -249,9 +270,11 @@ public partial class MainWindow
     /// </summary>
     private void ApplyCustomBackgroundImage()
     {
-        _customBackground.ImageSource = _vm?.BgCustomArt is { } art
+        var source = _vm?.BgCustomArt is { } art
             ? (ImageSource?)ToBitmap.Convert(art, typeof(ImageSource), null, CultureInfo.CurrentCulture)
             : null;
+        _customBackground.ImageSource = source;
+        _sidebarCustomBackground.ImageSource = source;
     }
 
     /// <summary>调试桥用：视频播放器此刻真实的音频状态。</summary>

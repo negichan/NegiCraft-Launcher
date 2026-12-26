@@ -224,9 +224,20 @@ public sealed class CurseForgeClient
         if (item.TryGetProperty("latestFilesIndexes", out var idxArr) && idxArr.ValueKind == JsonValueKind.Array)
         {
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seenLoaders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var idx in idxArr.EnumerateArray())
             {
                 if (GetString(idx, "gameVersion") is { } gv && seen.Add(gv)) versions.Add(gv);
+                var loaderSlug = GetInt(idx, "modLoader") switch
+                {
+                    1 => "forge",
+                    4 => "fabric",
+                    5 => "quilt",
+                    6 => "neoforge",
+                    _ => null,
+                };
+                if (loaderSlug is not null && seenLoaders.Add(loaderSlug))
+                    categories.Add(loaderSlug);
             }
         }
 

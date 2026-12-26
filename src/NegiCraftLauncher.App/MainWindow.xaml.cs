@@ -62,7 +62,6 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         ApplyPerformanceModeIfNeeded();
-        InitializeSettingsViews();
         SetupTrayIcon();
         DataContextChanged += OnDataContextChangedHandler;
 
@@ -76,7 +75,7 @@ public partial class MainWindow : Window
 
         // 自选壁纸与视频同构：一个 brush 挂两处元素，取景只改 brush（见 ApplyBackgroundFraming）。
         BgCustomImage.Fill = _customBackground;
-        SidebarCustomImage.Fill = _customBackground;
+        SidebarCustomImage.Fill = _sidebarCustomBackground;
 
         _videoBackground.Failed += OnVideoBackgroundFailed;
         // 视频的原生尺寸要等 MediaOpened 才可信，那一刻重算一次画中画（之前是 16:9 占位）。
@@ -128,6 +127,68 @@ public partial class MainWindow : Window
         ContentRendered += (_, _) => LayoutHomeSkinPreview();
     }
 
+    /// <summary>
+    /// 等首次背景解码、布局、磨砂裁切和亮度采样全部落定后再显示窗口，避免首帧黑闪或壁纸/色板跳变。
+    /// 分层透明窗用 <c>Opacity=0</c> 在后台完成首帧渲染再显现；不透明性能模式则先等背景就绪再 <c>Show()</c>。
+    /// </summary>
+    internal async Task RevealWhenReadyAsync(MainWindowViewModel vm, Action? afterShow = null)
+    {
+        var timeout = TimeSpan.FromMilliseconds(2000);
+        await vm.WaitForInitialBackgroundAsync(timeout);
+
+        ApplyCustomBackgroundImage();
+        ApplyWallpaperSurfaceTokens(vm.WallpaperDominantRgb);
+
+        if (_performanceMode)
+        {
+            Show();
+            afterShow?.Invoke();
+            ApplyBackgroundFraming();
+            UpdateWindowButtonTone();
+            LayoutHomeSkinPreview();
+            return;
+        }
+
+        var rendered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnRendered(object? sender, EventArgs args) => rendered.TrySetResult(true);
+
+        Opacity = 0;
+        ContentRendered += OnRendered;
+        try
+        {
+            Show();
+            afterShow?.Invoke();
+
+            // 等首帧完成渲染 + 空闲布局轮次落定（侧栏 84x720 裁切、小人位置、标题栏图标明暗）。
+            await Task.WhenAny(rendered.Task, Task.Delay(timeout));
+            await Dispatcher.InvokeAsync(() =>
+            {
+                ApplyBackgroundFraming();
+                UpdateWindowButtonTone();
+                LayoutHomeSkinPreview();
+            }, DispatcherPriority.Loaded);
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
+        }
+        finally
+        {
+            ContentRendered -= OnRendered;
+            if (MotionEngine.Enabled)
+            {
+                var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(120))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                    FillBehavior = FillBehavior.Stop,
+                };
+                Opacity = 1;
+                BeginAnimation(OpacityProperty, fade);
+            }
+            else
+            {
+                Opacity = 1;
+            }
+        }
+    }
+
     /// <summary>调试桥通过它拿桌宠窗口（可以关着，所以可空）。</summary>
     public PetWindow? PetWindowInstance => _petWindow;
 
@@ -140,10 +201,30 @@ public partial class MainWindow : Window
     /// </summary>
     private void OnShellSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        Shell.Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 22, 22);
+        ApplyShellClip(e.NewSize.Width, e.NewSize.Height);
 
         // 取景的余量是按壳尺寸算的，尺寸一变就要重算（视频的 Viewport 也绑在这个尺寸上）。
         ApplyBackgroundFraming();
+    }
+
+    private void ApplyShellClip(double width, double height)
+    {
+        var r = WindowState == WindowState.Maximized ? 0 : _shellCornerRadius;
+        if (r <= 0 || width <= 0 || height <= 0)
+        {
+            if (Shell.Clip is not null) Shell.Clip = null;
+            return;
+        }
+
+        if (Shell.Clip is not RectangleGeometry existing ||
+            Math.Abs(existing.Rect.Width - width) >= 0.1 ||
+            Math.Abs(existing.Rect.Height - height) >= 0.1 ||
+            Math.Abs(existing.RadiusX - r) >= 0.1)
+        {
+            var clip = new RectangleGeometry(new Rect(0, 0, width, height), r, r);
+            clip.Freeze();
+            Shell.Clip = clip;
+        }
     }
 
     /// <summary>
@@ -153,7 +234,14 @@ public partial class MainWindow : Window
     /// </summary>
     private void OnSidebarBackdropSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        SidebarBackdrop.Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 18, 18);
+        if (SidebarBackdrop.Clip is not RectangleGeometry existing ||
+            Math.Abs(existing.Rect.Width - e.NewSize.Width) >= 0.1 ||
+            Math.Abs(existing.Rect.Height - e.NewSize.Height) >= 0.1)
+        {
+            var clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 18, 18);
+            clip.Freeze();
+            SidebarBackdrop.Clip = clip;
+        }
         ApplyBackgroundFraming();
     }
 
@@ -182,10 +270,15 @@ public partial class MainWindow : Window
     // ==========================================================
 
     private ScrollViewer? _dlListViewer;
+    private ScrollViewer? _dlResListViewer;
+    private ScrollViewer? _dlResGridViewer;
     private bool _dlScrollSyncing;
     private DispatcherTimer? _dlScrollIdleTimer;
     private bool _dlResScrollSyncing;
     private DispatcherTimer? _dlResScrollIdleTimer;
+
+    private ScrollViewer? ActiveResScrollViewer() =>
+        _vm?.IsResGridView == true ? _dlResGridViewer : _dlResListViewer;
 
     /// <summary>
     /// ListBox 自己的滚动条藏在卡片里，这里在卡片内右侧盖一根无箭头的 6px 细滑块。
@@ -200,7 +293,13 @@ public partial class MainWindow : Window
 
     private void OnDlResScrollChanged(object sender, ScrollChangedEventArgs e)
     {
-        if (!ReferenceEquals(e.OriginalSource, DlResScrollViewer) || DlResScrollBar is null) return;
+        if (e.OriginalSource is ScrollViewer viewer)
+        {
+            if (ReferenceEquals(sender, DlResGridView)) _dlResGridViewer = viewer;
+            else if (ReferenceEquals(sender, DlResListView)) _dlResListViewer = viewer;
+        }
+        if (DlResScrollBar is null) return;
+        if (!ReferenceEquals(e.OriginalSource, ActiveResScrollViewer())) return;
         SyncOverlayScrollBar(DlResScrollBar, ref _dlResScrollSyncing, ref _dlResScrollIdleTimer, e);
     }
 
@@ -249,7 +348,7 @@ public partial class MainWindow : Window
     private void OnDlResScrollBarValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (_dlResScrollSyncing) return;
-        DlResScrollViewer?.ScrollToVerticalOffset(e.NewValue);
+        ActiveResScrollViewer()?.ScrollToVerticalOffset(e.NewValue);
     }
 
     private void OnDlResSearchKeyDown(object sender, KeyEventArgs e)
@@ -268,10 +367,11 @@ public partial class MainWindow : Window
 
     private void OnDlResPageBtnClick(object sender, RoutedEventArgs e)
     {
-        DlResScrollViewer?.ScrollToTop();
+        ActiveResScrollViewer()?.ScrollToTop();
     }
 
     private static readonly RectangleGeometry DlModIconClip = CreateFrozenClip(44, 44, 10);
+    private static readonly Dictionary<(int W, int H), RectangleGeometry> DlCardClipCache = new();
 
     private static RectangleGeometry CreateFrozenClip(double width, double height, double radius)
     {
@@ -300,13 +400,14 @@ public partial class MainWindow : Window
     private void OnDlResCardContentSizeChanged(object sender, SizeChangedEventArgs e)
     {
         if (sender is not FrameworkElement el || e.NewSize.Width <= 0 || e.NewSize.Height <= 0) return;
-        if (el.Clip is RectangleGeometry existing &&
-            Math.Abs(existing.Rect.Width - e.NewSize.Width) < 0.1 &&
-            Math.Abs(existing.Rect.Height - e.NewSize.Height) < 0.1)
+        var key = ((int)Math.Round(e.NewSize.Width * 2), (int)Math.Round(e.NewSize.Height * 2));
+        if (!DlCardClipCache.TryGetValue(key, out var clip))
         {
-            return;
+            if (DlCardClipCache.Count > 32) DlCardClipCache.Clear();
+            clip = CreateFrozenClip(e.NewSize.Width, e.NewSize.Height, 14);
+            DlCardClipCache[key] = clip;
         }
-        el.Clip = CreateFrozenClip(e.NewSize.Width, e.NewSize.Height, 14);
+        if (!ReferenceEquals(el.Clip, clip)) el.Clip = clip;
     }
 
     /// <summary>绘制右下角下载圆钮外圈 3px 白色进度弧（50×50，中心 25,25，半径 23.5）。</summary>
@@ -524,6 +625,9 @@ public partial class MainWindow : Window
         _vm = DataContext as MainWindowViewModel;
         if (_vm is not null)
         {
+            Converters.RemoteImage.MaxDiskCacheMb = _vm.ImageCacheMaxMb;
+            _vm.OnImageCacheLimitChanged = maxMb => Converters.RemoteImage.MaxDiskCacheMb = maxMb;
+            _vm.OnImageCacheCleared = Converters.RemoteImage.ClearMemoryCache;
             _vm.HideWindowRequested += Hide;
             _vm.ShowWindowRequested += Restore;
             _vm.ExitApplicationRequested += ExitApplication;
@@ -560,7 +664,10 @@ public partial class MainWindow : Window
             UpdateResDetailMarkdown(_vm.ResDetailBodyMarkdown);
         }
 
-        OnDebugSectionAttach(_vm);
+        if (_settingsViewsInitialized || _vm?.CurrentPage == "settings")
+        {
+            EnsureSettingsViews();
+        }
     }
 
     /// <summary>
@@ -589,6 +696,10 @@ public partial class MainWindow : Window
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(MainWindowViewModel.BgBlur)) ApplyBackgroundBlur();
+        if (e.PropertyName == nameof(MainWindowViewModel.CurrentPage) && _vm?.CurrentPage == "settings")
+        {
+            EnsureSettingsViews();
+        }
         if (e.PropertyName == nameof(MainWindowViewModel.CurrentSettingsTab))
         {
             PageSettingsScroll.ScrollToTop();
@@ -626,6 +737,12 @@ public partial class MainWindow : Window
         if (e.PropertyName == nameof(MainWindowViewModel.ResDetailBodyMarkdown) && _vm is not null)
         {
             UpdateResDetailMarkdown(_vm.ResDetailBodyMarkdown);
+            return;
+        }
+
+        if (e.PropertyName == nameof(MainWindowViewModel.SelectedResDetailVersion) && _vm is not null)
+        {
+            ScrollResVersionIntoView(_vm.SelectedResDetailVersion);
             return;
         }
 
@@ -880,6 +997,52 @@ public partial class MainWindow : Window
     {
         if (ResDetailMarkdownViewer is null) return;
         ResDetailMarkdownViewer.Document = BuildMarkdownDocument(markdown);
+    }
+
+    // 自动选中的版本常常在很靠下的位置（上千个版本里按实例挑出来的），列表不滚过去的话
+    // 用户只看到最上面几张、找不到高亮的那张。列表是虚拟化的，目标多半还没生成容器，
+    // 所以交给面板自己的 BringIndexIntoView（ListBox.ScrollIntoView 走的同一条路）。
+    private void ScrollResVersionIntoView(ResDetailVersionModel? version)
+    {
+        if (version is null || ResDetailVersionList is null) return;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+        {
+            if (_vm is not { IsResDetailOpen: true } || !ReferenceEquals(_vm.SelectedResDetailVersion, version)
+                || ResDetailVersionList is not { } list)
+            {
+                return;
+            }
+
+            // 列表绑定的是分组后的 ResDetailVersionGroups，不是平铺的 ResDetailVersions；
+            // 仅在目标组实际处于展开态时才滚动过去，切换筛选后不再把未展开的组强行滚出来。
+            var groupIndex = -1;
+            for (var i = 0; i < _vm.ResDetailVersionGroups.Count; i++)
+            {
+                var g = _vm.ResDetailVersionGroups[i];
+                if (g.IsExpanded && g.Versions.Contains(version))
+                {
+                    groupIndex = i;
+                    break;
+                }
+            }
+
+            if (groupIndex >= 0 && groupIndex < list.Items.Count
+                && FindVisual<NegiVirtualizingStackPanel>(list) is { } panel)
+            {
+                panel.BringIndexIntoViewPublic(groupIndex);
+            }
+        }));
+    }
+
+    private static T? FindVisual<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match) return match;
+            if (FindVisual<T>(child) is { } nested) return nested;
+        }
+        return null;
     }
 
     private FlowDocument BuildMarkdownDocument(string? markdown)
@@ -1184,7 +1347,11 @@ public partial class MainWindow : Window
             inlines.Add(new Run(text[last..]));
     }
 
-    private void OnResScrollToTopRequested() => DlResScrollViewer?.ScrollToTop();
+    private void OnResScrollToTopRequested()
+    {
+        _dlResListViewer?.ScrollToTop();
+        _dlResGridViewer?.ScrollToTop();
+    }
 
     private void OnCopyTextRequested(string text)
     {
@@ -1199,8 +1366,8 @@ public partial class MainWindow : Window
 
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "选择实例图标",
-            Filter = "图片文件|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp|所有文件|*.*",
+            Title = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.iconTitle"),
+            Filter = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.iconFilter"),
             Multiselect = false,
         };
 
@@ -1237,7 +1404,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            vm.ShowBanner($"无法读取这张图片：{ex.Message}");
+            vm.ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.readImageFailed"), ex.Message));
         }
     }
 

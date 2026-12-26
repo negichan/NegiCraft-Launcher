@@ -199,7 +199,11 @@ public partial class MainWindowViewModel : ViewModelBase
         // 新不新由下面 LoadGameVersionsAsync 里那次后台条件刷新去确认。
         LoaderCatalog.LoadPersistentCache();
 
-        _bgArt = PixelArt.CreateBackground(dark: true);
+        var hasCustomBg = (!string.IsNullOrEmpty(_launcher.Settings.CustomBackgroundPath) &&
+                           File.Exists(_launcher.Settings.CustomBackgroundPath)) ||
+                          (!string.IsNullOrEmpty(_launcher.Settings.VideoBackgroundPath) &&
+                           File.Exists(_launcher.Settings.VideoBackgroundPath));
+        _bgArt = hasCustomBg ? null : PixelArt.CreateBackground(dark: true);
 
         ApplySettingsToUi(_launcher.Settings);
         Downloads.CollectionChanged += OnDownloadsCollectionChanged;
@@ -606,6 +610,16 @@ public partial class MainWindowViewModel : ViewModelBase
     /// </summary>
     public string BackgroundDecodeState { get; private set; } = "idle";
 
+    private TaskCompletionSource<bool>? _initialBackgroundReady;
+
+    /// <summary>等待启动阶段首次自选壁纸解码与调色完成（带超时保护，永不卡死启动）。</summary>
+    public Task WaitForInitialBackgroundAsync(TimeSpan timeout)
+    {
+        var ready = _initialBackgroundReady?.Task;
+        if (ready is null || ready.IsCompleted) return Task.CompletedTask;
+        return Task.WhenAny(ready, Task.Delay(timeout));
+    }
+
     /// <summary>换图 / 清图：重新解码。latest-wins，旧请求直接作废。</summary>
     private void RequestBackgroundDecode()
     {
@@ -620,6 +634,7 @@ public partial class MainWindowViewModel : ViewModelBase
             _bgSource = null;
             _bgOut = null;
             PublishGraded(null);
+            _initialBackgroundReady?.TrySetResult(true);
             return;
         }
 
@@ -628,8 +643,11 @@ public partial class MainWindowViewModel : ViewModelBase
             BackgroundDecodeState = "no decoder injected";
             _bgSource = null;
             PublishGraded(null);
+            _initialBackgroundReady?.TrySetResult(true);
             return;
         }
+
+        _initialBackgroundReady ??= new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         var decoder = Decoder;
         var cts = new CancellationTokenSource();
@@ -659,6 +677,10 @@ public partial class MainWindowViewModel : ViewModelBase
                 if (cts.IsCancellationRequested) return;
                 _bgSource = decoded;
                 _bgOut = null;   // 尺寸可能变了，输出缓冲重建
+                if (decoded is null && !IsVideoBackground && BgArt is null)
+                {
+                    BgArt = PixelArt.CreateBackground(dark: true);
+                }
                 Regrade();
             });
         }, cts.Token);
@@ -734,10 +756,15 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private void PublishGraded(PixelBuffer? art)
     {
-        if (ReferenceEquals(_bgGraded, art)) return;
-        _bgGraded = art;
-        WallpaperDominantRgb = SampleDominantRgb(art);
-        OnPropertyChanged(nameof(BgCustomArt));
+        var changed = !ReferenceEquals(_bgGraded, art);
+        if (changed)
+        {
+            _bgGraded = art;
+            WallpaperDominantRgb = SampleDominantRgb(art);
+            OnPropertyChanged(nameof(BgCustomArt));
+        }
+
+        _initialBackgroundReady?.TrySetResult(true);
     }
 
     private static uint SampleDominantRgb(PixelBuffer? buffer)
@@ -785,7 +812,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (!IsReadableImage(path))
         {
-            ShowBanner("无法读取这张图片，请换一张试试。");
+            ShowBanner(NegiCraftLauncher.Core.Localization.Loc.Current.Get("bg.unreadableImage"));
             return;
         }
 
@@ -825,7 +852,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (!IsPlayableVideo(path))
         {
-            ShowBanner("这不是一个可播放的视频文件。");
+            ShowBanner(NegiCraftLauncher.Core.Localization.Loc.Current.Get("bg.invalidVideo"));
             return;
         }
 
@@ -859,38 +886,38 @@ public partial class MainWindowViewModel : ViewModelBase
     private void SyncWallpaperEngine()
     {
         var current = WallpaperEngineLocator.GetCurrent(refresh: true);
+        var l = NegiCraftLauncher.Core.Localization.Loc.Current;
         if (current is null)
         {
-            ShowBanner("没找到 Wallpaper Engine 的壁纸设置，确认它已经装好并选过壁纸。");
+            ShowBanner(l.Get("we.notFound"));
             return;
         }
 
-        var title = string.IsNullOrWhiteSpace(current.Title) ? "当前壁纸" : current.Title!;
+        var title = string.IsNullOrWhiteSpace(current.Title) ? l.Get("we.defaultTitle") : current.Title!;
 
         if (current.Kind != WallpaperEngineKind.Video)
         {
-            ShowBanner($"Wallpaper Engine 的「{title}」是{DescribeKind(current.Kind)}，目前只支持视频壁纸。");
+            ShowBanner(string.Format(l.Get("we.unsupportedKind"), title, DescribeKind(current.Kind)));
             return;
         }
 
         if (current.VideoPath is null)
         {
-            ShowBanner($"Wallpaper Engine 的「{title}」是视频，但文件已经不在原处了。");
+            ShowBanner(string.Format(l.Get("we.missingVideo"), title));
             return;
         }
 
         SetVideoBackground(current.VideoPath);
-        ShowBanner($"已同步 Wallpaper Engine 的视频壁纸：{title}");
+        ShowBanner(string.Format(l.Get("we.synced"), title));
     }
 
-    /// <summary>壁纸类型的中文说法，直接接在「是……」后面用，所以自带「壁纸」二字。</summary>
-    private static string DescribeKind(WallpaperEngineKind kind) => kind switch
+    private static string DescribeKind(WallpaperEngineKind kind) => NegiCraftLauncher.Core.Localization.Loc.Current.Get(kind switch
     {
-        WallpaperEngineKind.Scene => "场景壁纸",
-        WallpaperEngineKind.Web => "网页壁纸",
-        WallpaperEngineKind.Application => "应用壁纸",
-        _ => "未知类型壁纸",
-    };
+        WallpaperEngineKind.Scene => "we.kind.scene",
+        WallpaperEngineKind.Web => "we.kind.web",
+        WallpaperEngineKind.Application => "we.kind.app",
+        _ => "we.kind.unknown",
+    });
 
     [RelayCommand]
     private void OpenBgTuning()
@@ -1029,14 +1056,14 @@ public partial class MainWindowViewModel : ViewModelBase
     private bool _isAccountInfoOpen;
 
     /// <summary>信息卡上的账户名。没有账户时说清楚是"未登录"，别留一片空白。</summary>
-    public string AccountInfoName => CurrentAccount?.Name ?? "未登录";
+    public string AccountInfoName => CurrentAccount?.Name ?? NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.notLoggedIn");
 
     /// <summary>信息卡上的登录方式；一个账户都没有时，这行改成引导去添加。</summary>
-    public string AccountInfoType => CurrentAccount?.Type ?? "点击头像添加账户";
+    public string AccountInfoType => CurrentAccount?.Type ?? NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.typeEmpty");
 
-    public string AccountInfoTypeShort => CurrentAccount?.TypeShort ?? "未登录";
+    public string AccountInfoTypeShort => CurrentAccount?.TypeShort ?? NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.notLoggedIn");
 
-    public string AccountInfoHint => CurrentAccount is null ? "点击头像添加或登录账户" : "点击头像切换或管理账户";
+    public string AccountInfoHint => NegiCraftLauncher.Core.Localization.Loc.Current.Get(CurrentAccount is null ? "acc.hint.empty" : "acc.hint.manage");
 
     public bool HasCurrentAccount => CurrentAccount is not null;
 
@@ -1079,15 +1106,16 @@ public partial class MainWindowViewModel : ViewModelBase
         Accounts.Any(a => !a.IsMicrosoft &&
                           string.Equals(a.Name, OfflineTrimmedName, StringComparison.OrdinalIgnoreCase));
 
-    public string OfflineConfirmButtonText => IsOfflineDuplicateName ? "切换账户" : "添加账户";
+    public string OfflineConfirmButtonText =>
+        NegiCraftLauncher.Core.Localization.Loc.Current.Get(IsOfflineDuplicateName ? "acc.offline.confirmSwitch" : "acc.offline.confirmAdd");
 
     public bool HasOfflineInlineHint => IsOfflineInputInvalid || IsOfflineDuplicateName;
 
     public string OfflineInlineHintText =>
         IsOfflineInputInvalid
-            ? "玩家名需为 3–16 位字母、数字或下划线"
+            ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.offline.invalid")
             : IsOfflineDuplicateName
-                ? "该离线账户已存在，确认后将直接切换到此账户"
+                ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.offline.duplicate")
                 : "";
 
     partial void OnIsOfflineAccountDialogOpenChanged(bool value)
@@ -1463,7 +1491,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (string.IsNullOrWhiteSpace(MsUserCode)) return;
         CopyTextRequested?.Invoke(MsUserCode);
-        ShowBanner("已复制验证码到剪贴板。");
+        ShowBanner(NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.ms.copied"));
     }
 
     [RelayCommand]
@@ -1472,7 +1500,7 @@ public partial class MainWindowViewModel : ViewModelBase
         if (!string.IsNullOrWhiteSpace(MsUserCode))
         {
             CopyTextRequested?.Invoke(MsUserCode);
-            MsStatusText = "已复制验证码，请在浏览器中粘贴";
+            MsStatusText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.ms.copiedHint");
         }
         OpenResDetailLink(MsVerificationUri);
     }
@@ -1485,13 +1513,19 @@ public partial class MainWindowViewModel : ViewModelBase
         var clientId = MicrosoftAuthConfig.ResolveClientId();
         if (string.IsNullOrEmpty(clientId))
         {
-            MsErrorText = $"未配置 Client ID，请在编译时设置环境变量 {MicrosoftAuthConfig.EnvVarName}。";
+#if DEBUG
+            MsErrorText = string.Format(
+                NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.ms.err.noClientIdDebug"),
+                MicrosoftAuthConfig.EnvVarName);
+#else
+            MsErrorText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.ms.err.noClientIdRelease");
+#endif
             return;
         }
 
         if (!MicrosoftAuthConfig.IsLikelyValidClientId(clientId))
         {
-            MsErrorText = "Client ID 格式无效";
+            MsErrorText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.ms.err.invalidClientId");
             return;
         }
 
@@ -1504,7 +1538,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _msPollSignal = pollSignal;
         var seq = _msLoginSeq;
         IsMsLoginBusy = true;
-        MsStatusText = "正在获取验证码…";
+        MsStatusText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.ms.fetching");
 
         CancellationTokenSource? countdownCts = null;
         try
@@ -1516,7 +1550,7 @@ public partial class MainWindowViewModel : ViewModelBase
             MsUserCode = deviceCode.UserCode;
             MsVerificationUri = deviceCode.VerificationUri;
             HasMsDeviceCode = true;
-            MsStatusText = "打开验证页并输入上方验证码";
+            MsStatusText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.ms.openAndEnter");
 
             countdownCts = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
             var deadline = DateTimeOffset.UtcNow.AddSeconds(Math.Max(30, deviceCode.ExpiresInSeconds));
@@ -1537,7 +1571,7 @@ public partial class MainWindowViewModel : ViewModelBase
             if (seq != _msLoginSeq || cts.IsCancellationRequested) return;
 
             HasMsDeviceCode = false;
-            MsStatusText = "正在完成登录…";
+            MsStatusText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.ms.completing");
 
             var account = await client.CompleteLoginFromOAuthAsync(clientId, oauth, statusProgress, cts.Token);
             if (seq != _msLoginSeq || cts.IsCancellationRequested) return;
@@ -1545,7 +1579,7 @@ public partial class MainWindowViewModel : ViewModelBase
             _launcher.Accounts.Add(account);
             IsMicrosoftLoginDialogOpen = false;
             RefreshAccounts();
-            ShowBanner($"已登录微软账户：{account.Name}");
+            ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.ms.loggedIn"), account.Name));
         }
         catch (MicrosoftAuthException ex) when (ex.Kind == MicrosoftAuthErrorKind.Cancelled)
         {
@@ -1569,7 +1603,7 @@ public partial class MainWindowViewModel : ViewModelBase
             HasMsDeviceCode = false;
             MsStatusText = "";
             MsCountdownText = "";
-            MsErrorText = $"登录失败：{ex.Message}";
+            MsErrorText = string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.ms.failed"), ex.Message);
         }
         finally
         {
@@ -1599,12 +1633,15 @@ public partial class MainWindowViewModel : ViewModelBase
                 {
                     await AppDispatcher.Current.InvokeAsync(() =>
                     {
-                        if (seq == _msLoginSeq) MsCountdownText = "即将过期";
+                        if (seq == _msLoginSeq) MsCountdownText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.ms.expiring");
                     });
                     return;
                 }
 
-                var text = $"剩余 {(int)remaining.TotalMinutes:D2}:{remaining.Seconds:D2}";
+                var text = string.Format(
+                    NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.ms.remaining"),
+                    $"{(int)remaining.TotalMinutes:D2}",
+                    $"{remaining.Seconds:D2}");
                 await AppDispatcher.Current.InvokeAsync(() =>
                 {
                     if (seq == _msLoginSeq) MsCountdownText = text;
@@ -1624,9 +1661,11 @@ public partial class MainWindowViewModel : ViewModelBase
         IsAccPopOpen = false;
 
         var ok = await ShowDialogAsync(
-            "删除账户",
-            $"确定要删除「{account.Name}」（{account.Type}）吗？此操作不会删除本地存档和皮肤缓存。",
-            null, null, "删除", isDanger: true);
+            NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.remove.title"),
+            string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.remove.message"), account.Name, account.Type),
+            null, null,
+            NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.common.delete"),
+            isDanger: true);
         if (ok is null) return;
 
         _launcher.Accounts.Remove(account.Source);
@@ -1740,11 +1779,11 @@ public partial class MainWindowViewModel : ViewModelBase
             var hasQuery = InstanceSearch.Trim().Length > 0;
             var hasLoader = InstanceLoader != LoaderOptionModel.AllName;
             var hasVersion = InstanceVersion != VersionOptionModel.AllName;
-            if (hasQuery && (hasLoader || hasVersion)) return "当前筛选条件下没有叫这个名字的实例";
-            if (hasQuery) return "换个关键词试试";
-            if (hasVersion && hasLoader) return "当前版本与加载器组合下还没有实例";
-            if (hasVersion) return "这个游戏版本下还没有实例";
-            return "这个加载器下还没有实例";
+            if (hasQuery && (hasLoader || hasVersion)) return NegiCraftLauncher.Core.Localization.Loc.Current.Get("instances.empty.hint.queryAndFilter");
+            if (hasQuery) return NegiCraftLauncher.Core.Localization.Loc.Current.Get("instances.empty.hint.query");
+            if (hasVersion && hasLoader) return NegiCraftLauncher.Core.Localization.Loc.Current.Get("instances.empty.hint.versionAndLoader");
+            if (hasVersion) return NegiCraftLauncher.Core.Localization.Loc.Current.Get("instances.empty.hint.version");
+            return NegiCraftLauncher.Core.Localization.Loc.Current.Get("instances.empty.hint.loader");
         }
     }
 
@@ -1774,9 +1813,17 @@ public partial class MainWindowViewModel : ViewModelBase
     private bool _isInstSortPopOpen;
 
     /// <summary>按钮前缀已有「加载器:」「版本:」，值文本直接显示「全部」或具体选项。</summary>
-    public string InstanceLoaderLabel => InstanceLoader == LoaderOptionModel.AllName ? "全部" : InstanceLoader;
+    public string InstanceLoaderLabel => InstanceLoader == LoaderOptionModel.AllName
+        ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("common.all")
+        : InstanceLoader;
 
-    public string InstanceVersionLabel => InstanceVersion == VersionOptionModel.AllName ? "全部" : InstanceVersion;
+    public string InstanceVersionLabel => InstanceVersion == VersionOptionModel.AllName
+        ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("common.all")
+        : InstanceVersion;
+
+    public string InstanceSortLabel => InstanceSort == "名称"
+        ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("instances.sort.name")
+        : NegiCraftLauncher.Core.Localization.Loc.Current.Get("instances.sort.recent");
 
     [RelayCommand]
     private void ToggleLoaderPop()
@@ -1863,7 +1910,11 @@ public partial class MainWindowViewModel : ViewModelBase
         foreach (var option in VersionChoices) option.IsSelected = option.Version == InstanceVersion;
     }
 
-    partial void OnInstanceSortChanged(string value) => ApplyInstanceFilter();
+    partial void OnInstanceSortChanged(string value)
+    {
+        OnPropertyChanged(nameof(InstanceSortLabel));
+        ApplyInstanceFilter();
+    }
 
     /// <summary>
     /// 卡片本体点击 = 设为当前，但不跳页。
@@ -1884,7 +1935,7 @@ public partial class MainWindowViewModel : ViewModelBase
         // 先判断再动状态：运行中直接回掉的话，当前实例被换、页面被跳，游戏却没动静。
         if (IsLaunching || IsGameRunning)
         {
-            ShowBanner("游戏正在运行中。");
+            ShowBanner(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.gameRunning"));
             return;
         }
 
@@ -2009,7 +2060,8 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (_launcher.Settings.FindFolder(path) is not { } folder) return;
 
-        var name = await ShowDialogAsync("重命名目录", folder.Name, "显示用的名字", folder.Name, "保存");
+        var l = NegiCraftLauncher.Core.Localization.Loc.Current;
+        var name = await ShowDialogAsync(l.Get("dialog.renameFolder"), folder.Name, l.Get("dialog.displayName"), folder.Name, l.Get("dialog.save"));
         if (name is null || string.IsNullOrWhiteSpace(name)) return;
 
         _launcher.TryRenameFolder(path, name);
@@ -2303,13 +2355,13 @@ public partial class MainWindowViewModel : ViewModelBase
         if (IsPackImportBusy)
         {
             IsPackImportOpen = true;
-            ShowBanner("当前正在导入整合包，请等待完成后再试。");
+            ShowBanner(NegiCraftLauncher.Core.Localization.Loc.Current.Get("pack.busy"));
             return;
         }
 
         if (!File.Exists(path))
         {
-            ShowBanner("这个文件已经不在了。");
+            ShowBanner(NegiCraftLauncher.Core.Localization.Loc.Current.Get("pack.missingFile"));
             return;
         }
 
@@ -2317,7 +2369,7 @@ public partial class MainWindowViewModel : ViewModelBase
         var extension = Path.GetExtension(path).ToLowerInvariant();
         if (extension is not (".zip" or ".mrpack"))
         {
-            ShowBanner($"不支持 {extension}，请使用 .mrpack 或 .zip。");
+            ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("pack.unsupportedExt"), extension));
             return;
         }
 
@@ -2367,7 +2419,7 @@ public partial class MainWindowViewModel : ViewModelBase
         if (!CanStartPackImport) return;
         if (!File.Exists(PackSourcePath))
         {
-            ShowBanner("这个文件已经不在了。");
+            ShowBanner(NegiCraftLauncher.Core.Localization.Loc.Current.Get("pack.missingFile"));
             return;
         }
 
@@ -2377,7 +2429,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         IsPackTargetMenuOpen = false;
         IsPackImportBusy = true;
-        PackStageText = "准备导入";
+        PackStageText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("pack.preparing");
         PackProgressValue = 0;
         PackSpeedText = "";
         PackEtaText = "";
@@ -2399,7 +2451,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 source, target, name.Length == 0 ? null : name, progress, task.Cts!.Token);
             OnPropertyChanged(nameof(SourceHint));
 
-            FinishTask(task, "已完成");
+            FinishTask(task, NegiCraftLauncher.Core.Localization.Loc.Current.Get("task.state.done"));
             PackSpeedText = "";
             PackEtaText = "";
             IsPackImportBusy = false;
@@ -2420,8 +2472,8 @@ public partial class MainWindowViewModel : ViewModelBase
             RefreshInstances();
             ClosePackImport();
             ShowBanner(result.NewGameFolder is { } folder
-                ? $"已经解压成一个新的游戏目录：{Path.GetFileName(folder)}"
-                : $"「{result.Manifest.Name}」导入好了，可以直接启动。");
+                ? string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("pack.extractedFolder"), Path.GetFileName(folder))
+                : string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("pack.importedReady"), result.Manifest.Name));
         }
         catch (Exception ex)
         {
@@ -2430,10 +2482,10 @@ public partial class MainWindowViewModel : ViewModelBase
             PackSpeedText = "";
             PackEtaText = "";
             IsPackImportBusy = false;
-            if (task.Status is not ("已暂停" or "已取消"))
+            if (task.TaskState != "paused")
             {
                 AppendInstallLog($"导入整合包 {Path.GetFileName(source)}", ex);
-                ShowBanner($"导入失败：{ex.Message}");
+                ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("pack.importFailed"), ex.Message));
             }
         }
     }
@@ -2804,13 +2856,13 @@ public partial class MainWindowViewModel : ViewModelBase
         EditingInstance is { } i ? $"{i.MetaText} · 所在目录：{ActiveFolderName}" : "";
 
     [ObservableProperty]
-    private string _editingModCountText = "0 模组";
+    private string _editingModCountText = string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.mods.countFmt"), 0);
 
     [ObservableProperty]
-    private string _editingResourcePackCountText = "0 个资源包";
+    private string _editingResourcePackCountText = string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.rp.countFmt"), 0);
 
     [ObservableProperty]
-    private string _editingWorldCountText = "0 个世界";
+    private string _editingWorldCountText = string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.worlds.countFmt"), 0);
 
     [ObservableProperty]
     private string _modSearch = "";
@@ -2853,11 +2905,12 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public int SelectedModCount => EditingMods.Count(m => m.IsSelected);
     public bool HasSelectedMods => SelectedModCount > 0;
-    public string SelectedModCountText => $"已选 {SelectedModCount} 个";
+    public string SelectedModCountText => string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.mods.selectedCountFmt"), SelectedModCount);
     public string SelectAllModsButtonText =>
-        FilteredEditingMods.Count > 0 && FilteredEditingMods.All(m => m.IsSelected)
-            ? "取消全选"
-            : "全选";
+        NegiCraftLauncher.Core.Localization.Loc.Current.Get(
+            FilteredEditingMods.Count > 0 && FilteredEditingMods.All(m => m.IsSelected)
+                ? "instManage.mods.deselectAll"
+                : "instManage.mods.selectAll");
 
     private void NotifyModSelectionChanged()
     {
@@ -2927,12 +2980,13 @@ public partial class MainWindowViewModel : ViewModelBase
         var targets = EditingMods.Where(m => m.IsSelected).ToList();
         if (targets.Count == 0) return;
 
+        var l = NegiCraftLauncher.Core.Localization.Loc.Current;
         var ok = await ShowDialogAsync(
-            "删除选中模组",
-            $"确定要删除选中的 {targets.Count} 个模组吗？文件会移入回收站。",
+            l.Get("instManage.mods.deleteSelectedTitle"),
+            string.Format(l.Get("instManage.mods.deleteSelectedMsg"), targets.Count),
             null,
             null,
-            "删除");
+            l.Get("common.delete"));
         if (ok is null) return;
 
         var failed = 0;
@@ -2954,14 +3008,14 @@ public partial class MainWindowViewModel : ViewModelBase
         _lastSelectedMod = null;
         var enabledCount = EditingMods.Count(m => m.IsEnabled);
         EditingModCountText = EditingMods.Count == enabledCount
-            ? $"{EditingMods.Count} 模组"
-            : $"已启用 {enabledCount} / 共 {EditingMods.Count} 模组";
+            ? string.Format(l.Get("instManage.mods.countFmt"), EditingMods.Count)
+            : string.Format(l.Get("instManage.mods.countEnabledFmt"), enabledCount, EditingMods.Count);
         OnPropertyChanged(nameof(EditingModCountText));
         OnPropertyChanged(nameof(HasEditingMods));
         OnPropertyChanged(nameof(HasFilteredEditingMods));
         NotifyModSelectionChanged();
         EditingInstance?.Refresh();
-        if (failed > 0) ShowBanner($"有 {failed} 个模组删除失败，其余已移入回收站");
+        if (failed > 0) ShowBanner(string.Format(l.Get("instManage.mods.deletePartialFail"), failed));
     }
 
     public event Action? RequestAddModFile;
@@ -3003,7 +3057,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            ShowBanner($"添加文件失败：{ex.Message}");
+            ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.mods.addFileFailed"), ex.Message));
         }
         return copied;
     }
@@ -3013,7 +3067,7 @@ public partial class MainWindowViewModel : ViewModelBase
     // ==========================================================
 
     /// <summary>图标那行在空闲时显示的说明（出错时会被换成具体的错误话）。</summary>
-    private const string IconHintIdle = "点铅笔挑一个标志或方块";
+    private static string IconHintIdle => NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.icon.hintIdle");
 
     /// <summary>这个实例有没有自定义图标 —— 决定「重置」那颗按钮显不显示。</summary>
     public bool HasCustomIcon =>
@@ -3416,6 +3470,12 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsEditingCurrentInstance));
         OnPropertyChanged(nameof(ConfigInstPinned));
         OnPropertyChanged(nameof(EditingPinActionText));
+        EditingResourcePackCountText = string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.rp.countFmt"), EditingResourcePacks.Count);
+        EditingWorldCountText = string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.worlds.countFmt"), EditingWorlds.Count);
+        var enabledModCount = EditingMods.Count(m => m.IsEnabled);
+        EditingModCountText = EditingMods.Count == enabledModCount
+            ? string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.mods.countFmt"), EditingMods.Count)
+            : string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.mods.countEnabledFmt"), enabledModCount, EditingMods.Count);
         OnPropertyChanged(nameof(EditingGameDirectory));
         OnPropertyChanged(nameof(EditingSavesDirectory));
         OnPropertyChanged(nameof(EditingModsDirectory));
@@ -3447,7 +3507,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    public string EditingPinActionText => ConfigInstPinned ? "取消置顶" : "置顶";
+    public string EditingPinActionText => NegiCraftLauncher.Core.Localization.Loc.Current.Get(ConfigInstPinned ? "inst.unpin" : "inst.pin");
 
     [RelayCommand]
     private void TogglePinInstance(InstanceModel instance) =>
@@ -3469,6 +3529,12 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             OnPropertyChanged(nameof(ConfigInstPinned));
             OnPropertyChanged(nameof(EditingPinActionText));
+        EditingResourcePackCountText = string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.rp.countFmt"), EditingResourcePacks.Count);
+        EditingWorldCountText = string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.worlds.countFmt"), EditingWorlds.Count);
+        var enabledModCount = EditingMods.Count(m => m.IsEnabled);
+        EditingModCountText = EditingMods.Count == enabledModCount
+            ? string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.mods.countFmt"), EditingMods.Count)
+            : string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.mods.countEnabledFmt"), enabledModCount, EditingMods.Count);
         }
     }
 
@@ -3664,7 +3730,7 @@ public partial class MainWindowViewModel : ViewModelBase
         var name = ConfigInstName.Trim();
         if (string.IsNullOrWhiteSpace(name))
         {
-            ShowBanner("实例名称不能为空。");
+            ShowBanner(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.instanceNameEmpty"));
             return false;
         }
 
@@ -3760,7 +3826,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            ShowBanner($"无法打开文件位置：{ex.Message}");
+            ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.openLocationFailed"), ex.Message));
         }
     }
 
@@ -3797,7 +3863,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            ShowBanner($"无法打开文件位置：{ex.Message}");
+            ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.openLocationFailed"), ex.Message));
         }
     }
 
@@ -3831,8 +3897,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
             var enabledCount = EditingMods.Count(m => m.IsEnabled);
             EditingModCountText = EditingMods.Count == enabledCount
-                ? $"{EditingMods.Count} 模组"
-                : $"已启用 {enabledCount} / 共 {EditingMods.Count} 模组";
+                ? string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.mods.countFmt"), EditingMods.Count)
+                : string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.mods.countEnabledFmt"), enabledCount, EditingMods.Count);
             OnPropertyChanged(nameof(EditingModCountText));
             if (ModStatusFilter != "全部")
             {
@@ -3854,7 +3920,8 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private async Task DeleteModAsync(ModItemModel item)
     {
-        var ok = await ShowDialogAsync("删除模组", $"确定要删除模组「{item.DisplayName}」吗？", null, null, "删除");
+        var l = NegiCraftLauncher.Core.Localization.Loc.Current;
+        var ok = await ShowDialogAsync(l.Get("dialog.deleteMod"), string.Format(l.Get("dialog.deleteModMsg"), item.DisplayName), null, null, l.Get("common.delete"));
         if (ok is null) return;
 
         try
@@ -3865,8 +3932,8 @@ public partial class MainWindowViewModel : ViewModelBase
             FilteredEditingMods.Remove(item);
             var enabledCount = EditingMods.Count(m => m.IsEnabled);
             EditingModCountText = EditingMods.Count == enabledCount
-                ? $"{EditingMods.Count} 模组"
-                : $"已启用 {enabledCount} / 共 {EditingMods.Count} 模组";
+                ? string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.mods.countFmt"), EditingMods.Count)
+                : string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.mods.countEnabledFmt"), enabledCount, EditingMods.Count);
             OnPropertyChanged(nameof(EditingModCountText));
             OnPropertyChanged(nameof(HasEditingMods));
             OnPropertyChanged(nameof(HasFilteredEditingMods));
@@ -3882,14 +3949,15 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private async Task DeleteResourcePackAsync(ResourcePackItemModel item)
     {
-        var ok = await ShowDialogAsync("删除资源包", $"确定要删除资源包「{item.Name}」吗？", null, null, "删除");
+        var l = NegiCraftLauncher.Core.Localization.Loc.Current;
+        var ok = await ShowDialogAsync(l.Get("dialog.deleteRp"), string.Format(l.Get("dialog.deleteRpMsg"), item.Name), null, null, l.Get("common.delete"));
         if (ok is null) return;
 
         try
         {
             RecycleBin.Delete(item.FilePath);
             EditingResourcePacks.Remove(item);
-            EditingResourcePackCountText = $"{EditingResourcePacks.Count} 个资源包";
+            EditingResourcePackCountText = string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.rp.countFmt"), EditingResourcePacks.Count);
             OnPropertyChanged(nameof(EditingResourcePackCountText));
             OnPropertyChanged(nameof(HasEditingResourcePacks));
             ApplyResourcePackFilter();
@@ -3903,14 +3971,15 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private async Task DeleteWorldAsync(WorldItemModel item)
     {
-        var ok = await ShowDialogAsync("删除世界存档", $"确定要删除世界「{item.Name}」吗？删除后会移入回收站。", null, null, "删除");
+        var l = NegiCraftLauncher.Core.Localization.Loc.Current;
+        var ok = await ShowDialogAsync(l.Get("dialog.deleteWorld"), string.Format(l.Get("dialog.deleteWorldMsg"), item.Name), null, null, l.Get("common.delete"));
         if (ok is null) return;
 
         try
         {
             RecycleBin.Delete(item.FolderPath);
             EditingWorlds.Remove(item);
-            EditingWorldCountText = $"{EditingWorlds.Count} 个世界";
+            EditingWorldCountText = string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.worlds.countFmt"), EditingWorlds.Count);
             OnPropertyChanged(nameof(EditingWorldCountText));
             OnPropertyChanged(nameof(HasEditingWorlds));
             ApplyWorldFilter();
@@ -3932,7 +4001,7 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             EditingMods.ReplaceAll([]);
             FilteredEditingMods.ReplaceAll([]);
-            EditingModCountText = "0 模组";
+            EditingModCountText = string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.mods.countFmt"), 0);
             OnPropertyChanged(nameof(EditingModCountText));
             OnPropertyChanged(nameof(HasEditingMods));
             OnPropertyChanged(nameof(HasFilteredEditingMods));
@@ -3943,7 +4012,9 @@ public partial class MainWindowViewModel : ViewModelBase
         var dir = EditingModsDirectory;
         EditingMods.ReplaceAll([]);
         FilteredEditingMods.ReplaceAll([]);
-        EditingModCountText = Directory.Exists(dir) ? "正在扫描…" : "0 模组";
+        EditingModCountText = Directory.Exists(dir)
+            ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.scanning")
+            : string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.mods.countFmt"), 0);
         OnPropertyChanged(nameof(EditingModCountText));
         OnPropertyChanged(nameof(HasEditingMods));
         OnPropertyChanged(nameof(HasFilteredEditingMods));
@@ -4033,8 +4104,8 @@ public partial class MainWindowViewModel : ViewModelBase
                 EditingMods.ReplaceAll(models);
                 var enabledCount = models.Count(m => m.IsEnabled);
                 EditingModCountText = models.Count == enabledCount
-                    ? $"{models.Count} 模组"
-                    : $"已启用 {enabledCount} / 共 {models.Count} 模组";
+                    ? string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.mods.countFmt"), models.Count)
+                    : string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.mods.countEnabledFmt"), enabledCount, models.Count);
                 OnPropertyChanged(nameof(EditingModCountText));
                 OnPropertyChanged(nameof(HasEditingMods));
                 ApplyModFilter();
@@ -4129,7 +4200,7 @@ public partial class MainWindowViewModel : ViewModelBase
         if (EditingInstance is null)
         {
             FilteredEditingResourcePacks.Clear();
-            EditingResourcePackCountText = "0 个资源包";
+            EditingResourcePackCountText = string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.rp.countFmt"), 0);
             OnPropertyChanged(nameof(HasEditingResourcePacks));
             OnPropertyChanged(nameof(HasFilteredEditingResourcePacks));
             return;
@@ -4169,7 +4240,7 @@ public partial class MainWindowViewModel : ViewModelBase
             catch { }
         }
 
-        EditingResourcePackCountText = $"{EditingResourcePacks.Count} 个资源包";
+        EditingResourcePackCountText = string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.rp.countFmt"), EditingResourcePacks.Count);
         OnPropertyChanged(nameof(EditingResourcePackCountText));
         OnPropertyChanged(nameof(HasEditingResourcePacks));
         ApplyResourcePackFilter();
@@ -4196,7 +4267,7 @@ public partial class MainWindowViewModel : ViewModelBase
         if (EditingInstance is null)
         {
             FilteredEditingWorlds.Clear();
-            EditingWorldCountText = "0 个世界";
+            EditingWorldCountText = string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.worlds.countFmt"), 0);
             OnPropertyChanged(nameof(HasEditingWorlds));
             OnPropertyChanged(nameof(HasFilteredEditingWorlds));
             return;
@@ -4223,7 +4294,7 @@ public partial class MainWindowViewModel : ViewModelBase
             catch { }
         }
 
-        EditingWorldCountText = $"{EditingWorlds.Count} 个世界";
+        EditingWorldCountText = string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.worlds.countFmt"), EditingWorlds.Count);
         OnPropertyChanged(nameof(EditingWorldCountText));
         OnPropertyChanged(nameof(HasEditingWorlds));
         ApplyWorldFilter();
@@ -4328,7 +4399,7 @@ public partial class MainWindowViewModel : ViewModelBase
                         }
                         if (!string.IsNullOrWhiteSpace(meta.GameModeLabel))
                         {
-                            item.GameModeText = meta.GameModeLabel;
+                            item.GameModeText = LocalizeWorldMode(meta.GameModeLabel);
                             textChanged = true;
                         }
                         if (!string.IsNullOrWhiteSpace(meta.VersionName))
@@ -4417,7 +4488,7 @@ public partial class MainWindowViewModel : ViewModelBase
         var runtime = JavaRuntimeLocator.Probe(path, Path.GetFileName(Path.GetDirectoryName(path)!));
         if (runtime is null)
         {
-            ShowBanner("指定的路径不是有效的 Java 运行时。");
+            ShowBanner(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.invalidJavaPath"));
             return;
         }
 
@@ -4443,7 +4514,7 @@ public partial class MainWindowViewModel : ViewModelBase
         var extraRoots = BuildJavaExtraRoots();
         if (updateGlobal && !JavaRuntimeLocator.HasCache)
         {
-            JavaCountText = "正在扫描 Java…";
+            JavaCountText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("java.scanning");
         }
 
         _ = Task.Run(() =>
@@ -4463,7 +4534,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 if (seq != System.Threading.Volatile.Read(ref _javaScanSeq)) return;
                 if (updateGlobal) ApplyGlobalJavaRuntimes(runtimes);
                 if (updateInst) ApplyInstJavaRuntimes(runtimes);
-                if (bannerOnComplete) ShowBanner($"已刷新 Java 列表（{JavaCountText}）。");
+                if (bannerOnComplete) ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.javaRefreshed"), JavaCountText));
             });
         });
     }
@@ -4492,8 +4563,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
             var followGlobal = new JavaOptionModel
             {
-                Label = "跟随全局设置",
-                Badge = "全局",
+                Label = NegiCraftLauncher.Core.Localization.Loc.Current.Get("java.followGlobal"),
+                Badge = NegiCraftLauncher.Core.Localization.Loc.Current.Get("java.globalBadge"),
                 Path = null,
                 IsSelected = string.IsNullOrEmpty(ConfigInstJavaPath)
             };
@@ -4552,7 +4623,8 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private async Task RenameInstanceAsync(InstanceModel instance)
     {
-        var name = await ShowDialogAsync("重命名实例", instance.Name, "新名字", instance.Name, "保存");
+        var l = NegiCraftLauncher.Core.Localization.Loc.Current;
+        var name = await ShowDialogAsync(l.Get("dialog.renameInstance"), instance.Name, l.Get("dialog.newName"), instance.Name, l.Get("dialog.save"));
         if (name is null || string.IsNullOrWhiteSpace(name)) return;
 
         if (!_launcher.Instances.Rename(instance.Id, name)) return;
@@ -4575,7 +4647,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (instance is null || string.IsNullOrWhiteSpace(targetPath)) return;
 
-        ShowBanner("正在导出整合包…");
+        ShowBanner(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.exportingPack"));
         var task = BeginTask($"导出 {instance.Name}");
 
         try
@@ -4583,16 +4655,16 @@ public partial class MainWindowViewModel : ViewModelBase
             var result = await _launcher.ExportInstanceAsync(
                 instance.Source, targetPath, Track(task), task.Cts!.Token);
 
-            FinishTask(task, "已完成");
-            ShowBanner($"已导出「{instance.ExportFileName}」：{result.FileCount} 个文件，{FormatFileSize(result.TotalBytes)}。");
+            FinishTask(task, NegiCraftLauncher.Core.Localization.Loc.Current.Get("task.state.done"));
+            ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.exportedPack"), instance.ExportFileName, result.FileCount, FormatFileSize(result.TotalBytes)));
         }
         catch (Exception ex)
         {
             EndTask(task, ex);
-            if (task.Status is not ("已暂停" or "已取消"))
+            if (task.TaskState != "paused")
             {
                 AppendInstallLog($"导出整合包 {instance.Name}", ex);
-                ShowBanner($"导出失败：{ex.Message}");
+                ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.exportFailed"), ex.Message));
             }
         }
     }
@@ -4603,7 +4675,7 @@ public partial class MainWindowViewModel : ViewModelBase
         var message = instance.Isolated
             ? $"删除「{instance.Name}」？游戏目录、存档和模组会一起移入回收站。"
             : $"删除「{instance.Name}」？只删除版本本体（移入回收站），共用目录里的存档和模组不受影响。";
-        var ok = await ShowDialogAsync("删除实例", message, null, null, "删除");
+        var ok = await ShowDialogAsync(NegiCraftLauncher.Core.Localization.Loc.Current.Get("dialog.deleteInstance"), message, null, null, NegiCraftLauncher.Core.Localization.Loc.Current.Get("common.delete"));
         if (ok is null) return;
 
         if (CurrentInstance is { } current && current.Id == instance.Id)
@@ -4820,7 +4892,9 @@ public partial class MainWindowViewModel : ViewModelBase
     /// </summary>
     private PixelBuffer BlockIcon(string type)
     {
-        if (BlockAssets.Load(type) is { } bitmap) return bitmap;
+        // Built-in block PNGs are 64x64 pixel art upscaled 16x to 1024x1024 (4 MB LOH each).
+        // 128px keeps 2x sharpness at 64 DIP while staying under the 85 KB LOH threshold.
+        if (BlockAssets.Load(type, BlockIconSize) is { } bitmap) return bitmap;
 
         return PixelArt.CreateBlockCube(type, BlockIconSize);
     }
@@ -4924,7 +4998,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            ShowBanner($"无法打开文件夹：{ex.Message}");
+            ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.openDirFailed"), ex.Message));
         }
     }
 
@@ -4942,7 +5016,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private bool _isGameRunning;
 
     [ObservableProperty]
-    private string _launchBtnText = "启动游戏";
+    private string _launchBtnText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("home.launch");
 
     [ObservableProperty]
     private double _launchProgress;
@@ -4968,7 +5042,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(CanLaunch));
         OnPropertyChanged(nameof(CanQuickLaunch));
-        LaunchBtnText = value ? "游戏运行中" : "启动游戏";
+        LaunchBtnText = NegiCraftLauncher.Core.Localization.Loc.Current.Get(value ? "home.launch.running" : "home.launch");
     }
 
     [RelayCommand]
@@ -4980,13 +5054,13 @@ public partial class MainWindowViewModel : ViewModelBase
 
         if (CurrentInstance is not { } instance)
         {
-            ShowBanner("还没有实例，先安装一个版本。");
+            ShowBanner(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.noInstanceLaunch"));
             return;
         }
 
         if (CurrentAccount is not { } account)
         {
-            ShowBanner("请先添加一个账户。");
+            ShowBanner(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.noAccountLaunch"));
             IsAccPopOpen = true;
             IsInstPopOpen = false;
             return;
@@ -4997,8 +5071,8 @@ public partial class MainWindowViewModel : ViewModelBase
         CurrentPage = "home";
         LaunchProgress = 0;
         LaunchPctText = "0%";
-        LaunchStepText = "准备中";
-        LaunchBtnText = "启动中";
+        LaunchStepText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("home.launch.preparing");
+        LaunchBtnText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("home.launch.launching");
 
         var task = BeginTask($"启动 {instance.Name}");
         var hidden = false;
@@ -5017,10 +5091,10 @@ public partial class MainWindowViewModel : ViewModelBase
             }
 
             IsWaitingForWindow = true;
-            LaunchStepText = "等待游戏窗口出现…";
+            LaunchStepText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("home.launch.waitingWindow");
             LaunchProgress = 100;
             LaunchPctText = "";
-            LaunchBtnText = "等待窗口";
+            LaunchBtnText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("home.launch.waitingBtn");
             task.Status = "等待游戏窗口出现";
             task.Progress = 100;
             task.PercentText = "";
@@ -5037,19 +5111,19 @@ public partial class MainWindowViewModel : ViewModelBase
                 var diagnosis = session.Diagnose();
                 if (crashedCode != 0)
                 {
-                    FailTask(task, new LaunchException(diagnosis ?? $"游戏异常退出（{crashedCode}）"));
+                    FailTask(task, new LaunchException(diagnosis ?? string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.gameCrashedShort"), crashedCode)));
                     ShowBanner(diagnosis is null
-                        ? $"游戏异常退出（{crashedCode}）"
-                        : $"游戏异常退出（{crashedCode}）：{diagnosis}");
+                        ? string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.gameCrashedShort"), crashedCode)
+                        : string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.gameCrashed"), crashedCode, diagnosis));
                 }
                 else
                 {
-                    FinishTask(task, "已退出");
+                    FinishTask(task, NegiCraftLauncher.Core.Localization.Loc.Current.Get("task.state.exited"));
                 }
                 return;
             }
 
-            FinishTask(task, "已启动");
+            FinishTask(task, NegiCraftLauncher.Core.Localization.Loc.Current.Get("task.state.launched"));
             IsLaunching = false;
             IsGameRunning = true;
 
@@ -5074,14 +5148,14 @@ public partial class MainWindowViewModel : ViewModelBase
         catch (Exception ex)
         {
             FailTask(task, ex);
-            ShowBanner(ex is LaunchException ? ex.Message : $"启动失败：{ex.Message}");
+            ShowBanner(ex is LaunchException ? ex.Message : string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.launchFailed"), ex.Message));
         }
         finally
         {
             IsWaitingForWindow = false;
             IsLaunching = false;
             IsGameRunning = _launcher.IsGameRunning;
-            LaunchBtnText = IsGameRunning ? "游戏运行中" : "启动游戏";
+            LaunchBtnText = NegiCraftLauncher.Core.Localization.Loc.Current.Get(IsGameRunning ? "home.launch.running" : "home.launch");
             if (hidden) ShowWindowRequested?.Invoke();
             RefreshInstances();
         }
@@ -5098,8 +5172,8 @@ public partial class MainWindowViewModel : ViewModelBase
             IsWaitingForWindow = false;
             LaunchProgress = 0;
             LaunchPctText = "0%";
-            LaunchStepText = $"下载 Java {missingJava.RequiredJavaMajor}";
-            LaunchBtnText = "下载中";
+            LaunchStepText = string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("home.launch.downloadingJava"), missingJava.RequiredJavaMajor);
+            LaunchBtnText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("home.launch.downloadingBtn");
 
             bool downloaded;
             try
@@ -5110,7 +5184,7 @@ public partial class MainWindowViewModel : ViewModelBase
             finally
             {
                 IsLaunching = false;
-                LaunchBtnText = _launcher.IsGameRunning ? "游戏运行中" : "启动游戏";
+                LaunchBtnText = NegiCraftLauncher.Core.Localization.Loc.Current.Get(_launcher.IsGameRunning ? "home.launch.running" : "home.launch");
             }
 
             if (downloaded)
@@ -5161,7 +5235,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private bool _isGameLoading;
 
     [ObservableProperty]
-    private string _gameEmptyText = "正在加载版本列表…";
+    private string _gameEmptyText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.loadingVersionList");
 
     [ObservableProperty]
     private bool _isGameSortPopOpen;
@@ -5199,9 +5273,9 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public string GameSortLabel => GameSort switch
     {
-        "version" => "版本号",
-        "name" => "名称",
-        _ => "最新发布",
+        "version" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("download.sort.version"),
+        "name" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("download.sort.name"),
+        _ => NegiCraftLauncher.Core.Localization.Loc.Current.Get("download.sort.newest"),
     };
 
     public string DownloadPlaceholderText => "这个分类还没接到新页面。";
@@ -5482,7 +5556,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private bool _hasCustomInstallName;
 
     private PixelBuffer GameBlockIcon =>
-        _gameIcon ??= BlockAssets.Load("grass") ?? PixelArt.CreateBlockCube("grass", BlockIconSize);
+        _gameIcon ??= BlockAssets.Load("grass", 64) ?? PixelArt.CreateBlockCube("grass", BlockIconSize);
 
     private PixelBuffer IconForLoaderKind(string kind) => kind switch
     {
@@ -6129,13 +6203,13 @@ public partial class MainWindowViewModel : ViewModelBase
                             Label = apiLabel,
                             IsOptionalApi = true,
                             IsLoading = false,
-                            Placeholder = "不安装",
+                            Placeholder = NegiCraftLauncher.Core.Localization.Loc.Current.Get("loader.notInstalled"),
                             OnSelectionChanged = OnInlineVersionOptionChanged,
                         };
 
                         var noneOpt = new LoaderVersionModel
                         {
-                            Version = "不安装",
+                            Version = NegiCraftLauncher.Core.Localization.Loc.Current.Get("loader.notInstalled"),
                             Build = null,
                             IsLatest = false,
                         };
@@ -6231,7 +6305,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 tile.IsSelected = true;
                 tile.IsEnabled = true;
                 tile.IsLoading = true;
-                tile.SubText = "加载中…";
+                tile.SubText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("common.loading");
                 continue;
             }
 
@@ -6245,12 +6319,12 @@ public partial class MainWindowViewModel : ViewModelBase
             else if (tile.IsLoading)
             {
                 tile.IsEnabled = true;
-                tile.SubText = "加载中…";
+                tile.SubText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("common.loading");
             }
             else
             {
                 tile.IsEnabled = true;
-                tile.SubText = anySelected ? "可叠加" : "不安装";
+                tile.SubText = NegiCraftLauncher.Core.Localization.Loc.Current.Get(anySelected ? "loader.stackable" : "loader.notInstalled");
             }
         }
     }
@@ -6460,18 +6534,18 @@ public partial class MainWindowViewModel : ViewModelBase
                 _launcher.Instances.SetIconPreset(installed, iconPreset);
             }
 
-            FinishTask(task, "已完成");
+            FinishTask(task, NegiCraftLauncher.Core.Localization.Loc.Current.Get("task.state.done"));
             _launcher.SelectInstance(installed);
             RefreshInstances();
-            ShowBanner($"「{installed.DisplayName}」已经可以启动了。");
+            ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.installReady"), installed.DisplayName));
         }
         catch (Exception ex)
         {
             EndTask(task, ex);
-            if (task.Status is not ("已暂停" or "已取消"))
+            if (task.TaskState != "paused")
             {
                 AppendInstallLog($"安装 {name} ({version.Id})", ex);
-                ShowBanner($"安装 {version.Id} 失败：{ex.Message}");
+                ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.installVersionFailed"), version.Id, ex.Message));
             }
         }
     }
@@ -6645,7 +6719,7 @@ public partial class MainWindowViewModel : ViewModelBase
             : $"[{task.Name}]\n{task.Detail}";
         if (string.IsNullOrWhiteSpace(text)) return;
         CopyTextRequested?.Invoke(text);
-        ShowBanner("已复制错误信息。");
+        ShowBanner(NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.copiedError"));
     }
 
     private DownloadTaskModel BeginTask(string name)
@@ -6659,6 +6733,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private static void FinishTask(DownloadTaskModel task, string status)
     {
         task.CompleteSteps();
+        task.Outcome = "done";
         task.Status = status;
         task.Progress = 100;
         task.PercentText = "100%";
@@ -6673,7 +6748,8 @@ public partial class MainWindowViewModel : ViewModelBase
         task.ErrorDetail = ex.ToString();
         task.FailCurrentStep(ex.Message);
         task.IsExpanded = true;
-        task.Status = "失败";
+        task.Outcome = "failed";
+        task.Status = NegiCraftLauncher.Core.Localization.Loc.Current.Get("task.state.failed");
         task.SpeedText = "";
         task.EtaText = "";
         task.Detail = ex.Message;
@@ -6686,10 +6762,11 @@ public partial class MainWindowViewModel : ViewModelBase
         if (task.Cts?.IsCancellationRequested == true)
         {
             task.CancelCurrentStep(task.PauseRequested);
-            task.Status = task.PauseRequested ? "已暂停" : "已取消";
+            task.Outcome = "paused";
+            task.Status = NegiCraftLauncher.Core.Localization.Loc.Current.Get(task.PauseRequested ? "task.state.paused" : "task.state.cancelled");
             task.SpeedText = "";
             task.EtaText = "";
-            task.Detail = task.PauseRequested ? "点「继续」接着下，已完成的文件会直接跳过。" : "";
+            task.Detail = task.PauseRequested ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.pauseDetail") : "";
             task.IsFinished = true;
             return;
         }
@@ -6808,36 +6885,48 @@ public partial class MainWindowViewModel : ViewModelBase
         public string Loader = "全部";
         public string Type = "全部";
         public string Sort = "downloads";
+        public string ViewMode;
         public int Page = 1;
         public int TotalHits;
         public bool Loaded;
         public bool LoadFailed;
         public string CacheKey = "";
         public readonly Dictionary<int, ModrinthSearchPage> PageCache = new();
+        public readonly Dictionary<int, (int TotalHits, List<ResourceModel> Items)> BuiltCache = new();
+
+        public ResTabState(string defaultViewMode = "list")
+        {
+            ViewMode = defaultViewMode;
+        }
+
+        public int PageSize => ResPageItemCount;
 
         public void EnsureCacheKey(string key)
         {
             if (string.Equals(CacheKey, key, StringComparison.Ordinal)) return;
             CacheKey = key;
             PageCache.Clear();
+            BuiltCache.Clear();
         }
     }
 
-    private const int DefaultResPageSize = 20;
+    private const int ResGridRowsPerPage = 8;
+    private const int ResGridColumns = 3;
+    private const int ResPageItemCount = ResGridRowsPerPage * ResGridColumns;
     private const int ResPrefetchAheadPages = 2;
     private CancellationTokenSource? _resPrefetchCts;
     private readonly Dictionary<string, Task<ModrinthSearchPage>> _inFlightResPages = new();
 
     private readonly Dictionary<string, ResTabState> _resTabStates = new()
     {
-        ["mod"] = new(),
-        ["pack"] = new(),
-        ["rp"] = new(),
-        ["shader"] = new(),
-        ["datapack"] = new(),
+        ["mod"] = new("list"),
+        ["pack"] = new("grid"),
+        ["rp"] = new("grid"),
+        ["shader"] = new("grid"),
+        ["datapack"] = new("list"),
     };
 
-    private static readonly string[] ResSourceChoices = { "全部", "Modrinth" };
+    private static readonly string[] ResSourceChoices = { "全部", "Modrinth", "CurseForge" };
 
     private static readonly Dictionary<string, (string Label, string Slug)[]> ResLoaderChoices = new()
     {
@@ -6948,6 +7037,14 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public BatchObservableCollection<ResourceModel> FilteredResources { get; } = new();
 
+    public BatchObservableCollection<ResourceCardRow> ResourceCardRows { get; } = new();
+
+    public BatchObservableCollection<object> ResListEntries { get; } = new();
+
+    public BatchObservableCollection<object> ResGridEntries { get; } = new();
+
+    private static readonly ResPaginationFooter PaginationFooterMarker = new();
+
     public ObservableCollection<ResFilterOptionModel> ResFilterPopOptions { get; } = new();
 
     public BatchObservableCollection<ResPageButtonModel> ResPaginationItems { get; } = new();
@@ -6959,7 +7056,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private bool _isLoadingResources;
 
     [ObservableProperty]
-    private string _resourceEmptyText = "暂无内容";
+    private string _resourceEmptyText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("download.res.empty");
 
     [ObservableProperty]
     private bool _isResSortPopOpen;
@@ -6972,43 +7069,161 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private bool _syncingResState;
 
-    public bool HasResources => FilteredResources.Count > 0;
+    public bool HasResources => IsResTab && (ActiveResState.ViewMode == "grid" ? ResourceCardRows.Count > 0 : FilteredResources.Count > 0);
 
-    public bool IsResListVisible => IsResTab && FilteredResources.Count > 0;
+    public bool IsResListView => IsResTab && ActiveResState.ViewMode == "list";
 
-    public bool IsResEmptyVisible => IsResTab && FilteredResources.Count == 0;
+    public bool IsResGridView => IsResTab && ActiveResState.ViewMode == "grid";
+
+    public bool IsResListVisible => IsResTab && HasResources;
+
+    public bool IsResEmptyVisible => IsResTab && !HasResources;
 
     private ResTabState ActiveResState =>
         _resTabStates.TryGetValue(CurrentResCategory, out var s) ? s : _resTabStates["mod"];
 
     public string ResSearchPlaceholder => CurrentResCategory switch
     {
-        "pack" => "搜索整合包",
-        "rp" => "搜索资源包",
-        "shader" => "搜索光影",
-        "datapack" => "搜索数据包",
-        _ => "搜索模组",
+        "pack" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("download.res.search.pack"),
+        "rp" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("download.res.search.rp"),
+        "shader" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("download.res.search.shader"),
+        "datapack" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("download.res.search.datapack"),
+        _ => NegiCraftLauncher.Core.Localization.Loc.Current.Get("download.res.search.mod"),
     };
 
     public string ResSourceFilter => ActiveResState.Source;
 
+    public string ResSourceFilterLabel => LocalizeResAll(ActiveResState.Source);
+
     public string ResVersionFilter => ActiveResState.Version;
 
+    public string ResVersionFilterLabel => LocalizeResAll(ActiveResState.Version);
+
     public string ResLoaderFilter => ActiveResState.Loader;
+
+    public string ResLoaderFilterLabel => LocalizeResAll(ActiveResState.Loader);
 
     public bool HasResLoaderFilter => CurrentResCategory is "mod" or "pack" or "shader";
 
     public string ResTypeFilter => ActiveResState.Type;
 
+    public string ResTypeFilterLabel => LocalizeResTypeLabel(CurrentResCategory, ActiveResState.Type);
+
     public string ResSort => ActiveResState.Sort;
 
     public string ResSortLabel => ActiveResState.Sort switch
     {
-        "relevance" => "相关度",
-        "follows" => "收藏数",
-        "modified" => "最近更新",
-        _ => "下载量",
+        "relevance" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("download.res.sort.relevance"),
+        "follows" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("download.res.sort.follows"),
+        "modified" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("download.res.sort.modified"),
+        _ => NegiCraftLauncher.Core.Localization.Loc.Current.Get("download.res.sort.downloads"),
     };
+
+    private static string LocalizeResAll(string value) =>
+        value == "全部" ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("common.all") : value;
+
+    private static string LocalizeResTypeLabel(string category, string rawLabel)
+    {
+        if (rawLabel == "全部") return NegiCraftLauncher.Core.Localization.Loc.Current.Get("common.all");
+        if (rawLabel == "汉化") return NegiCraftLauncher.Core.Localization.Loc.Current.Get("download.type.translation");
+        var slug = LookupCategorySlug(category, rawLabel);
+        if (string.IsNullOrEmpty(slug)) return rawLabel;
+        var key = $"download.type.{slug}";
+        var localized = NegiCraftLauncher.Core.Localization.Loc.Current.Get(key);
+        return localized == key ? rawLabel : localized;
+    }
+
+    private void RefreshLocalizedMainUi()
+    {
+        // Home
+        if (!IsLaunching)
+            LaunchBtnText = NegiCraftLauncher.Core.Localization.Loc.Current.Get(IsGameRunning ? "home.launch.running" : "home.launch");
+
+        // Accounts
+        foreach (var acc in Accounts) acc.RefreshLocalized();
+        OnPropertyChanged(nameof(AccountInfoName));
+        OnPropertyChanged(nameof(AccountInfoType));
+        OnPropertyChanged(nameof(AccountInfoTypeShort));
+        OnPropertyChanged(nameof(AccountInfoHint));
+        OnPropertyChanged(nameof(OfflineConfirmButtonText));
+        OnPropertyChanged(nameof(OfflineInlineHintText));
+        OnPropertyChanged(nameof(ExternalAuthConfirmText));
+
+        // Instances, Backgrounds, Mods, ResourcePacks, Settings choices
+        foreach (var inst in Instances) inst.RefreshLocalized();
+        foreach (var bg in BackgroundLibrary) bg.RefreshLocalized();
+        CurrentBackground?.RefreshLocalized();
+        foreach (var mod in EditingMods) mod.RefreshLocalized();
+        foreach (var rp in EditingResourcePacks) rp.RefreshLocalized();
+        foreach (var gv in _allGameVersions) gv.RefreshLocalized();
+        foreach (var tgt in ResTargetInstances) tgt.RefreshLocalized();
+        RebuildInstSettingChoices();
+        OnPropertyChanged(nameof(MemoryAllocatedLabel));
+        OnPropertyChanged(nameof(InstMemoryAllocatedLabel));
+        OnPropertyChanged(nameof(SelectedModCountText));
+        OnPropertyChanged(nameof(SelectAllModsButtonText));
+        OnPropertyChanged(nameof(EditingPinActionText));
+        EditingResourcePackCountText = string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.rp.countFmt"), EditingResourcePacks.Count);
+        EditingWorldCountText = string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.worlds.countFmt"), EditingWorlds.Count);
+        var enabledModCount = EditingMods.Count(m => m.IsEnabled);
+        EditingModCountText = EditingMods.Count == enabledModCount
+            ? string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.mods.countFmt"), EditingMods.Count)
+            : string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.mods.countEnabledFmt"), enabledModCount, EditingMods.Count);
+        OnPropertyChanged(nameof(ResDetailInstallButtonText));
+        OnPropertyChanged(nameof(ResDetailHintText));
+        OnPropertyChanged(nameof(ResDetailHintActionText));
+        if (IsResDetailOpen)
+        {
+            RebuildResDetailLinks();
+            if (_allResDetailVersions.Count > 0)
+            {
+                PopulateResDetailFilterOptions(_allResDetailVersions);
+                ApplyResDetailVersionFilters();
+            }
+            UpdateResTargetInstanceFit();
+            ApplySelectedResTargetInstance(SelectedResTargetInstance());
+            (ResDetailClientBadge, ResDetailClientSideKind) = FormatSideBadge(NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.side.client"), _lastResClientSide);
+            (ResDetailServerBadge, ResDetailServerSideKind) = FormatSideBadge(NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.side.server"), _lastResServerSide);
+        }
+
+        // Instances
+        OnPropertyChanged(nameof(InstanceSortLabel));
+        OnPropertyChanged(nameof(InstanceLoaderLabel));
+        OnPropertyChanged(nameof(InstanceVersionLabel));
+        OnPropertyChanged(nameof(InstanceEmptyHint));
+        foreach (var opt in LoaderChoices) opt.RefreshLabel();
+        foreach (var opt in VersionChoices) opt.RefreshLabel();
+
+        // Download
+        OnPropertyChanged(nameof(GameSortLabel));
+        OnPropertyChanged(nameof(ResSortLabel));
+        OnPropertyChanged(nameof(ResSearchPlaceholder));
+        OnPropertyChanged(nameof(ResSourceFilterLabel));
+        OnPropertyChanged(nameof(ResVersionFilterLabel));
+        OnPropertyChanged(nameof(ResLoaderFilterLabel));
+        OnPropertyChanged(nameof(ResTypeFilterLabel));
+        foreach (var st in _resTabStates.Values) st.BuiltCache.Clear();
+        if (IsResTab && ActiveResState.PageCache.TryGetValue(ActiveResState.Page, out var cachedPage))
+        {
+            ApplyModrinthPage(CurrentResCategory, ActiveResState, ResourceSearch.Trim(), cachedPage, notify: true);
+        }
+        else if (!HasResources && !ActiveResState.LoadFailed)
+        {
+            ResourceEmptyText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("download.res.empty");
+        }
+
+        // Java
+        if (JavaRuntimeLocator.HasCache)
+        {
+            var runtimes = JavaRuntimeLocator.FindAll(refresh: false, BuildJavaExtraRoots());
+            ApplyGlobalJavaRuntimes(runtimes);
+            ApplyInstJavaRuntimes(runtimes);
+        }
+        else
+        {
+            JavaCountText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("java.scanning");
+        }
+    }
 
     public bool IsResSourceActive => ActiveResState.Source != "全部";
 
@@ -7025,11 +7240,11 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public int ResPage => ActiveResState.Page;
 
-    public int ResPageSize => DefaultResPageSize;
+    public int ResPageSize => ActiveResState.PageSize;
 
     public int ResTotalPages => Math.Max(1, (int)Math.Ceiling(ActiveResState.TotalHits / (double)ResPageSize));
 
-    public bool HasResPagination => IsResTab && FilteredResources.Count > 0 && ResTotalPages > 1;
+    public bool HasResPagination => IsResTab && HasResources && ResTotalPages > 1;
 
     partial void OnIsResSortPopOpenChanged(bool value) => OnPropertyChanged(nameof(HasOpenPopover));
 
@@ -7050,25 +7265,38 @@ public partial class MainWindowViewModel : ViewModelBase
             _syncingResState = false;
         }
 
-        // Prepare FilteredResources BEFORE flipping tab flags so the newly active ItemsControl
-        // never transiently realizes cards from the previous tab's items.
+        // Prepare displayed items BEFORE flipping tab flags so the newly active ListBox
+        // never transiently realizes containers from the previous tab's items.
         ModrinthSearchPage? cachedPage = null;
+        (int TotalHits, List<ResourceModel> Items) cachedBuilt = default;
         string cacheKey = "";
         var query = ResourceSearch.Trim();
+        var hasBuiltHit = false;
         var hasCachedHit = false;
         if (IsResTab && nextState is not null)
         {
             cacheKey = BuildResCacheKey(nextState);
-            if (string.Equals(nextState.CacheKey, cacheKey, StringComparison.Ordinal) &&
-                nextState.Source != "CurseForge" &&
-                nextState.PageCache.TryGetValue(nextState.Page, out cachedPage))
+            if (string.Equals(nextState.CacheKey, cacheKey, StringComparison.Ordinal))
             {
-                hasCachedHit = true;
-                ApplyModrinthPage(value, nextState, query, cachedPage, notify: false);
+                if (nextState.BuiltCache.TryGetValue(nextState.Page, out cachedBuilt))
+                {
+                    hasBuiltHit = true;
+                    hasCachedHit = true;
+                    ApplyBuiltResourcePage(nextState, query, value, cachedBuilt.TotalHits, cachedBuilt.Items, notify: false);
+                }
+                else if (nextState.PageCache.TryGetValue(nextState.Page, out cachedPage))
+                {
+                    hasCachedHit = true;
+                    ApplyModrinthPage(value, nextState, query, cachedPage, notify: false);
+                }
+                else
+                {
+                    ClearDisplayedResources();
+                }
             }
-            else if (FilteredResources.Count > 0)
+            else
             {
-                FilteredResources.Clear();
+                ClearDisplayedResources();
             }
         }
 
@@ -7077,7 +7305,7 @@ public partial class MainWindowViewModel : ViewModelBase
         if (IsResTab)
         {
             ResScrollToTopRequested?.Invoke();
-            if (hasCachedHit && nextState is not null)
+            if ((hasBuiltHit || hasCachedHit) && nextState is not null)
             {
                 StartResPrefetch(value, nextState, query, cacheKey, nextState.Page);
             }
@@ -7115,6 +7343,8 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsPackTab));
         OnPropertyChanged(nameof(IsRpTab));
         OnPropertyChanged(nameof(IsShaderTab));
+        OnPropertyChanged(nameof(IsResListView));
+        OnPropertyChanged(nameof(IsResGridView));
         OnPropertyChanged(nameof(IsDownloadPlaceholder));
         OnPropertyChanged(nameof(IsGameListVisible));
         OnPropertyChanged(nameof(IsGameEmptyVisible));
@@ -7123,10 +7353,14 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(DownloadPlaceholderText));
         OnPropertyChanged(nameof(ResSearchPlaceholder));
         OnPropertyChanged(nameof(ResSourceFilter));
+        OnPropertyChanged(nameof(ResSourceFilterLabel));
         OnPropertyChanged(nameof(ResVersionFilter));
+        OnPropertyChanged(nameof(ResVersionFilterLabel));
         OnPropertyChanged(nameof(ResLoaderFilter));
+        OnPropertyChanged(nameof(ResLoaderFilterLabel));
         OnPropertyChanged(nameof(HasResLoaderFilter));
         OnPropertyChanged(nameof(ResTypeFilter));
+        OnPropertyChanged(nameof(ResTypeFilterLabel));
         OnPropertyChanged(nameof(ResSort));
         OnPropertyChanged(nameof(ResSortLabel));
         OnPropertyChanged(nameof(IsResSourceActive));
@@ -7143,6 +7377,34 @@ public partial class MainWindowViewModel : ViewModelBase
 
     [RelayCommand]
     private void SelectResCategory(string category) => CurrentResCategory = category;
+
+    [RelayCommand]
+    private void SelectResViewMode(string mode)
+    {
+        if (!IsResTab) return;
+        var normalized = mode == "grid" ? "grid" : "list";
+        var st = ActiveResState;
+        if (st.ViewMode == normalized) return;
+
+        st.ViewMode = normalized;
+        if (st.BuiltCache.TryGetValue(st.Page, out var built))
+        {
+            ApplyBuiltResourcePage(st, st.Search.Trim(), CurrentResCategory, built.TotalHits, built.Items, notify: false);
+            NotifyResPropertiesChanged(rebuildPagination: true);
+        }
+        else if (st.PageCache.TryGetValue(st.Page, out var cachedPage))
+        {
+            ApplyModrinthPage(CurrentResCategory, st, st.Search.Trim(), cachedPage, notify: false);
+            NotifyResPropertiesChanged(rebuildPagination: true);
+        }
+        else
+        {
+            ClearDisplayedResources();
+            NotifyResPropertiesChanged(rebuildPagination: false);
+            UpdateFilteredResources(delayMs: 0);
+        }
+        ResScrollToTopRequested?.Invoke();
+    }
 
     [RelayCommand]
     private void RefreshDownloadHeader()
@@ -7234,11 +7496,11 @@ public partial class MainWindowViewModel : ViewModelBase
         if (slot == "source")
         {
             foreach (var opt in ResSourceChoices)
-                ResFilterPopOptions.Add(new ResFilterOptionModel(opt, opt, opt == ActiveResState.Source));
+                ResFilterPopOptions.Add(new ResFilterOptionModel(opt, LocalizeResAll(opt), opt == ActiveResState.Source));
         }
         else if (slot == "version")
         {
-            ResFilterPopOptions.Add(new ResFilterOptionModel("全部", "全部", ActiveResState.Version == "全部"));
+            ResFilterPopOptions.Add(new ResFilterOptionModel("全部", LocalizeResAll("全部"), ActiveResState.Version == "全部"));
             foreach (var ver in _allGameVersions
                          .Where(v => v.Kind == "release")
                          .Select(v => v.Id)
@@ -7253,7 +7515,7 @@ public partial class MainWindowViewModel : ViewModelBase
             if (ResLoaderChoices.TryGetValue(CurrentResCategory, out var loaders))
             {
                 foreach (var (label, _) in loaders)
-                    ResFilterPopOptions.Add(new ResFilterOptionModel(label, label, label == ActiveResState.Loader));
+                    ResFilterPopOptions.Add(new ResFilterOptionModel(label, LocalizeResAll(label), label == ActiveResState.Loader));
             }
         }
         else if (slot == "type")
@@ -7261,7 +7523,7 @@ public partial class MainWindowViewModel : ViewModelBase
             if (ResTypeChoices.TryGetValue(CurrentResCategory, out var list))
             {
                 foreach (var (label, _) in list)
-                    ResFilterPopOptions.Add(new ResFilterOptionModel(label, label, label == ActiveResState.Type));
+                    ResFilterPopOptions.Add(new ResFilterOptionModel(label, LocalizeResTypeLabel(CurrentResCategory, label), label == ActiveResState.Type));
             }
         }
 
@@ -7306,8 +7568,11 @@ public partial class MainWindowViewModel : ViewModelBase
         var ct = _resDetailCts.Token;
 
         _userPickedResVersion = false;
+        _autoExpandedResVersionOnce = false;
         _allResDetailVersions.Clear();
         ResDetailVersions.Clear();
+        ResDetailVersionGroups.Clear();
+        _expandedResVersionGroups.Clear();
         ResDetailTags.Clear();
         ResDetailLinks.Clear();
         ResDetailGallery.Clear();
@@ -7323,6 +7588,7 @@ public partial class MainWindowViewModel : ViewModelBase
         ResDetailBodyMarkdown = "";
         ResDetailIconUrl = item.IconUrl;
         ResDetailInitial = item.Initial;
+        // 头部的统计列自带图标和「下载」标签，这里只要数字
         ResDetailDownloadsText = item.DownloadsShortText;
         ResDetailFollowersText = "";
         ResDetailUpdatedText = item.ModifiedDateText;
@@ -7331,11 +7597,19 @@ public partial class MainWindowViewModel : ViewModelBase
         ResDetailServerBadge = "";
         ResDetailClientSideKind = "";
         ResDetailServerSideKind = "";
+        _lastResClientSide = null;
+        _lastResServerSide = null;
+        _lastResDetailTitle = item.Name;
+        _lastResDetailSlug = null;
+        _lastResDetailProjectType = null;
+        _lastResDetailWebsiteUrl = null;
+        _lastResDetailSource = item.Source;
+        _lastResDetailCategory = ResDetailCategory;
         ResDetailError = "";
-        ResDetailTab = "detail";
+        ResDetailTab = "versions";
         ResDetailChannelFilter = "all";
-        ResDetailGameVersionFilter = "全部";
-        ResDetailLoaderFilter = "全部";
+        ResDetailGameVersionFilter = AllGameVersionsFilter;
+        ResDetailLoaderFilter = AllLoadersFilter;
         SelectedResDetailVersion = null;
         SelectedResGalleryImage = null;
         IsResTargetMenuOpen = false;
@@ -7363,6 +7637,8 @@ public partial class MainWindowViewModel : ViewModelBase
     private CancellationTokenSource? _resDetailCts;
     private readonly List<ModrinthVersion> _allResDetailVersions = new();
     private bool _userPickedResVersion;
+    private bool _autoExpandedResVersionOnce;
+    private bool _suppressResFilterApply;
     private IReadOnlyList<string> _resDetailProjectGameVersions = Array.Empty<string>();
 
     [ObservableProperty]
@@ -7377,8 +7653,9 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private string _resDetailError = "";
 
+    // 默认停在「版本」页（排在前面），要读介绍再切到「详情」
     [ObservableProperty]
-    private string _resDetailTab = "detail";
+    private string _resDetailTab = "versions";
 
     [ObservableProperty]
     private string _resDetailCategory = "mod";
@@ -7425,6 +7702,39 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private string _resDetailServerBadge = "";
 
+    private string? _lastResClientSide;
+    private string? _lastResServerSide;
+    private string? _lastResDetailTitle;
+    private string? _lastResDetailSlug;
+    private string? _lastResDetailProjectType;
+    private string? _lastResDetailWebsiteUrl;
+    private string _lastResDetailSource = "Modrinth";
+    private string _lastResDetailCategory = "mod";
+
+    private void RebuildResDetailLinks()
+    {
+        ResDetailLinks.Clear();
+        if (_lastResDetailSource == "CurseForge")
+        {
+            if (!string.IsNullOrWhiteSpace(_lastResDetailWebsiteUrl))
+            {
+                ResDetailLinks.Add(new ResDetailLinkModel("CurseForge", _lastResDetailWebsiteUrl, "OpenInNew"));
+            }
+        }
+        else if (!string.IsNullOrWhiteSpace(_lastResDetailSlug) && !string.IsNullOrWhiteSpace(_lastResDetailProjectType))
+        {
+            ResDetailLinks.Add(new ResDetailLinkModel("Modrinth", $"https://modrinth.com/{_lastResDetailProjectType}/{_lastResDetailSlug}", "OpenInNew"));
+        }
+
+        // MC百科仅中文模式且仅「模组」分类显示
+        if (string.Equals(NegiCraftLauncher.Core.Localization.Loc.Current.CurrentCulture, NegiCraftLauncher.Core.Localization.Loc.ZhCn, StringComparison.Ordinal)
+            && _lastResDetailCategory == "mod"
+            && !string.IsNullOrWhiteSpace(_lastResDetailTitle))
+        {
+            ResDetailLinks.Add(new ResDetailLinkModel("MC百科", BuildMcWikiSearchUrl(_lastResDetailTitle), "OpenInNew"));
+        }
+    }
+
     [ObservableProperty]
     private string _resDetailServerSideKind = "";
 
@@ -7439,18 +7749,41 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public BatchObservableCollection<ResDetailVersionModel> ResDetailVersions { get; } = new();
 
+    // 版本页两个筛选下拉的「不过滤」项。带名字是为了让人一眼看出筛的是什么（全部版本 / 全部加载器）。
+    private static string AllGameVersionsFilter => NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.allGameVersions");
+    private static string AllLoadersFilter => NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.allLoaders");
+    private static bool IsAllGameVersions(string? value) => string.IsNullOrEmpty(value) || value is "全部版本" or "All versions";
+    private static bool IsAllLoaders(string? value) => string.IsNullOrEmpty(value) || value is "全部加载器" or "All loaders";
+    private static string LocalizeWorldMode(string mode) => mode switch
+    {
+        "极限" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("world.mode.hardcore"),
+        "生存" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("world.mode.survival"),
+        "创造" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("world.mode.creative"),
+        "冒险" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("world.mode.adventure"),
+        "旁观" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("world.mode.spectator"),
+        _ => mode,
+    };
+
+    // 版本页实际显示的列表：按「加载器 + 游戏版本」折叠分组（ResDetailVersions 是筛出来的平铺列表）
+    public BatchObservableCollection<ResDetailVersionGroupModel> ResDetailVersionGroups { get; } = new();
+
+    // 用户手动展开过的组 —— 换筛选条件重建分组时还要记得
+    private readonly HashSet<string> _expandedResVersionGroups = new(StringComparer.Ordinal);
+
+    public bool HasResDetailVersionGroups => ResDetailVersionGroups.Count > 0;
+
     [ObservableProperty]
     private string _resDetailChannelFilter = "all";
 
     public ObservableCollection<string> ResDetailGameVersionOptions { get; } = new();
 
     [ObservableProperty]
-    private string _resDetailGameVersionFilter = "全部";
+    private string _resDetailGameVersionFilter = "全部版本";
 
     public ObservableCollection<string> ResDetailLoaderOptions { get; } = new();
 
     [ObservableProperty]
-    private string _resDetailLoaderFilter = "全部";
+    private string _resDetailLoaderFilter = "全部加载器";
 
     [ObservableProperty]
     private ResDetailVersionModel? _selectedResDetailVersion;
@@ -7465,6 +7798,15 @@ public partial class MainWindowViewModel : ViewModelBase
 
     [ObservableProperty]
     private string _resTargetInstanceSubtitle = "";
+
+    [ObservableProperty]
+    private string _resTargetInstancePickerSub = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasResTargetInstanceIcon))]
+    private PixelBuffer? _resTargetInstanceIconBitmap;
+
+    public bool HasResTargetInstanceIcon => ResTargetInstanceIconBitmap is not null;
 
     [ObservableProperty]
     private bool _isResTargetMenuOpen;
@@ -7552,6 +7894,18 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
+    // 「自动安装依赖」后面的小数字 = 所选版本带的前置模组数
+    public int SelectedResVersionDepCount => SelectedResDetailVersion?.RequiredDepCount ?? 0;
+
+    public bool HasSelectedResVersionDeps => SelectedResVersionDepCount > 0;
+
+    public string SelectedResVersionDepCountText => SelectedResVersionDepCount.ToString();
+
+    // 「版本」页签上的数量角标
+    public bool HasResDetailVersionCount => ResDetailVersions.Count > 0;
+
+    public string ResDetailVersionCountText => ResDetailVersions.Count.ToString();
+
     public string ResPackTargetFolderPath => ResPackTargetFolder;
 
     public string ResPackTargetFolderName =>
@@ -7560,41 +7914,54 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public string ResDetailInstallButtonText => ResDetailCategory switch
     {
-        "pack" => "安装整合包",
-        "datapack" => "安装到世界",
-        _ => "安装",
+        "pack" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.install.pack"),
+        "datapack" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.install.datapack"),
+        _ => NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.install.action"),
     };
 
-    public string ResDetailHintText
+    // 底部提示 = 文案 + 语气（info 蓝 / warn 黄）+ 可选的一个动作：
+    // "versions" 跳到版本页手选，"target" 换个实例
+    private (string Text, string Tone, string Action) GetResDetailHint()
     {
-        get
+        var l = NegiCraftLauncher.Core.Localization.Loc.Current;
+        if (IsResDetailPack)
         {
-            if (IsResDetailPack)
-            {
-                return string.IsNullOrWhiteSpace(ResPackTargetFolder) ? "请先选择安装目录。" : "";
-            }
-            if (!HasResTargetInstances)
-            {
-                return "请先创建一个游戏实例。";
-            }
-            var target = SelectedResTargetInstance();
-            if (IsResDetailDatapack && !HasResTargetWorlds)
-            {
-                return "该实例暂无世界，请先进入游戏创建世界。";
-            }
-            if (SelectedResDetailVersion is null && !IsResDetailVersionsLoading)
-            {
-                return target is null
-                    ? "没有可安装的版本。"
-                    : $"未找到适配 {target.VersionId} 的版本，请在「版本」页手动选择。";
-            }
-            if (IsResDetailMod && target is not null && string.IsNullOrEmpty(target.LoaderFacet))
-            {
-                return "该实例为原版，模组不会生效。";
-            }
-            return "";
+            return (string.IsNullOrWhiteSpace(ResPackTargetFolder) ? l.Get("res.hint.selectFolder") : "", "warn", "");
         }
+        if (!HasResTargetInstances)
+        {
+            return (l.Get("res.hint.noInstances"), "warn", "");
+        }
+        var target = SelectedResTargetInstance();
+        if (IsResDetailDatapack && !HasResTargetWorlds)
+        {
+            return (l.Get("res.hint.noWorlds"), "warn", "");
+        }
+        if (SelectedResDetailVersion is null && !IsResDetailVersionsLoading)
+        {
+            return target is null
+                ? (l.Get("res.hint.noVersions"), "warn", "")
+                : (string.Format(l.Get("res.hint.noMatchedVersion"), target.VersionId), "info", "versions");
+        }
+        if (IsResDetailMod && target is not null && string.IsNullOrEmpty(target.LoaderFacet))
+        {
+            return (l.Get("res.hint.vanillaMod"), "warn", "target");
+        }
+        return ("", "", "");
     }
+
+    public string ResDetailHintText => GetResDetailHint().Text;
+
+    public string ResDetailHintTone => GetResDetailHint().Tone;
+
+    public string ResDetailHintActionText => GetResDetailHint().Action switch
+    {
+        "versions" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.hint.action.versions"),
+        "target" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.hint.action.target"),
+        _ => "",
+    };
+
+    public bool HasResDetailHintAction => ResDetailHintActionText.Length > 0;
 
     public bool HasResDetailHint => !string.IsNullOrWhiteSpace(ResDetailHintText);
 
@@ -7619,7 +7986,11 @@ public partial class MainWindowViewModel : ViewModelBase
     partial void OnResDetailServerBadgeChanged(string value) => OnPropertyChanged(nameof(HasResDetailServerBadge));
     partial void OnSelectedResGalleryImageChanged(ResDetailGalleryItemModel? value) => OnPropertyChanged(nameof(IsResGalleryPreviewOpen));
     partial void OnIsResDetailVersionsLoadingChanged(bool value) => NotifyResDetailComputed();
-    partial void OnSelectedResDetailVersionChanged(ResDetailVersionModel? value) => NotifyResDetailComputed();
+    partial void OnSelectedResDetailVersionChanged(ResDetailVersionModel? value)
+    {
+        NotifyResDetailComputed();
+        ExpandResVersionGroupOf(value);
+    }
     partial void OnResPackTargetFolderChanged(string value)
     {
         MarkResPackTargetSelected();
@@ -7630,12 +8001,12 @@ public partial class MainWindowViewModel : ViewModelBase
 
     partial void OnResDetailGameVersionFilterChanged(string value)
     {
-        if (IsResDetailOpen && _allResDetailVersions.Count > 0) ApplyResDetailVersionFilters();
+        if (!_suppressResFilterApply && IsResDetailOpen && _allResDetailVersions.Count > 0) ApplyResDetailVersionFilters();
     }
 
     partial void OnResDetailLoaderFilterChanged(string value)
     {
-        if (IsResDetailOpen && _allResDetailVersions.Count > 0) ApplyResDetailVersionFilters();
+        if (!_suppressResFilterApply && IsResDetailOpen && _allResDetailVersions.Count > 0) ApplyResDetailVersionFilters();
     }
 
     private void NotifyResDetailComputed()
@@ -7656,8 +8027,17 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasResTargetWorlds));
         OnPropertyChanged(nameof(HasSelectedResDetailVersion));
         OnPropertyChanged(nameof(SelectedResDetailVersionLabel));
+        OnPropertyChanged(nameof(HasResDetailVersionGroups));
+        OnPropertyChanged(nameof(SelectedResVersionDepCount));
+        OnPropertyChanged(nameof(HasSelectedResVersionDeps));
+        OnPropertyChanged(nameof(SelectedResVersionDepCountText));
+        OnPropertyChanged(nameof(HasResDetailVersionCount));
+        OnPropertyChanged(nameof(ResDetailVersionCountText));
         OnPropertyChanged(nameof(ResDetailInstallButtonText));
         OnPropertyChanged(nameof(ResDetailHintText));
+        OnPropertyChanged(nameof(ResDetailHintTone));
+        OnPropertyChanged(nameof(ResDetailHintActionText));
+        OnPropertyChanged(nameof(HasResDetailHintAction));
         OnPropertyChanged(nameof(HasResDetailHint));
         OnPropertyChanged(nameof(CanConfirmResInstall));
     }
@@ -7685,7 +8065,6 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             var facet = LoaderFacet(inst.Source.Loader) ?? "";
             var matched = supported is null || supported.Contains(inst.Source.VersionId);
-            var loaderLabel = string.IsNullOrWhiteSpace(inst.Source.Loader) ? "原版" : inst.Source.Loader;
             ResTargetInstances.Add(new ResTargetInstanceModel
             {
                 Id = inst.Id,
@@ -7693,8 +8072,9 @@ public partial class MainWindowViewModel : ViewModelBase
                 VersionId = inst.Source.VersionId,
                 Loader = inst.Source.Loader,
                 LoaderFacet = facet,
+                IconBitmap = IconFor(inst.Source),
+                ModCount = inst.Source.ModCount,
                 GameDirectory = _launcher.Instances.GameDirectoryFor(inst.Source),
-                Subtitle = $"{inst.Source.VersionId} · {loaderLabel}",
                 IsMatched = matched,
             });
         }
@@ -7709,6 +8089,34 @@ public partial class MainWindowViewModel : ViewModelBase
         pick ??= ResTargetInstances.FirstOrDefault();
 
         ApplySelectedResTargetInstance(pick);
+        UpdateResTargetInstanceFit();
+    }
+
+    // 实例菜单每一项右侧的适配标签：模组装到原版实例上不会生效，单独标「原版」；
+    // 其余看游戏版本对不对得上，模组还要加载器也对得上。版本列表读回来之后再算一遍（之前只知道项目支持哪些游戏版本）。
+    private void UpdateResTargetInstanceFit()
+    {
+        var loaders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var loader in _allResDetailVersions.SelectMany(v => v.Loaders ?? Array.Empty<string>()))
+        {
+            if (LoaderFacet(loader) is { } facet) loaders.Add(facet);
+        }
+
+        foreach (var inst in ResTargetInstances)
+        {
+            if (IsResDetailMod && string.IsNullOrEmpty(inst.LoaderFacet))
+            {
+                (inst.FitTone, inst.FitLabel) = ("warn", NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.fit.vanilla"));
+            }
+            else if (!inst.IsMatched || (IsResDetailMod && loaders.Count > 0 && !loaders.Contains(inst.LoaderFacet)))
+            {
+                (inst.FitTone, inst.FitLabel) = ("bad", NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.fit.mismatch"));
+            }
+            else
+            {
+                (inst.FitTone, inst.FitLabel) = ("ok", NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.fit.matched"));
+            }
+        }
     }
 
     private void ApplySelectedResTargetInstance(ResTargetInstanceModel? pick)
@@ -7717,8 +8125,13 @@ public partial class MainWindowViewModel : ViewModelBase
             item.IsSelected = pick is not null && item.Id == pick.Id;
 
         ResTargetInstanceId = pick?.Id ?? "";
-        ResTargetInstanceName = pick?.Name ?? "暂无实例";
+        ResTargetInstanceName = pick?.Name ?? NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.noInstances");
         ResTargetInstanceSubtitle = pick?.Subtitle ?? "";
+        // 选择器宽度有限：名字里已经带着版本号（「1.20.4」）就只标加载器
+        ResTargetInstancePickerSub = pick is null
+            ? ""
+            : pick.Name.Contains(pick.VersionId, StringComparison.OrdinalIgnoreCase) ? pick.LoaderLabel : pick.Subtitle;
+        ResTargetInstanceIconBitmap = pick?.IconBitmap;
 
         if (IsResDetailDatapack)
         {
@@ -7795,7 +8208,7 @@ public partial class MainWindowViewModel : ViewModelBase
         ResTargetWorldSubtitle = pick?.Subtitle ?? "";
     }
 
-    private async Task LoadCurseForgeDetailAsync(int modId, string projectId, CancellationToken ct)
+    private async Task LoadCurseForgeDetailAsync(int modId, string projectId, string category, CancellationToken ct)
     {
         try
         {
@@ -7817,18 +8230,20 @@ public partial class MainWindowViewModel : ViewModelBase
                 ResDetailSummary = project.Summary;
                 ResDetailBodyMarkdown = project.Summary;
                 if (!string.IsNullOrWhiteSpace(project.IconUrl)) ResDetailIconUrl = project.IconUrl;
-                ResDetailDownloadsText = "↓ " + FormatShortDownloads((int)Math.Min(int.MaxValue, project.DownloadCount));
+                ResDetailDownloadsText = FormatShortDownloads((int)Math.Min(int.MaxValue, project.DownloadCount));
                 ResDetailUpdatedText = project.DateModified?.ToLocalTime().ToString("yyyy-MM-dd") ?? "";
 
                 ResDetailTags.Clear();
                 foreach (var cat in project.Categories.Take(6))
                     ResDetailTags.Add(new ResDetailTagModel(cat, ""));
 
-                ResDetailLinks.Clear();
-                if (!string.IsNullOrWhiteSpace(project.WebsiteUrl))
-                {
-                    ResDetailLinks.Add(new ResDetailLinkModel("CurseForge", project.WebsiteUrl, "OpenInNew"));
-                }
+                _lastResDetailTitle = project.Name;
+                _lastResDetailSlug = null;
+                _lastResDetailProjectType = null;
+                _lastResDetailWebsiteUrl = project.WebsiteUrl;
+                _lastResDetailSource = "CurseForge";
+                _lastResDetailCategory = category;
+                RebuildResDetailLinks();
             }
 
             IsResDetailLoading = false;
@@ -7893,7 +8308,7 @@ public partial class MainWindowViewModel : ViewModelBase
         if (projectId.StartsWith("cf:", StringComparison.Ordinal) &&
             int.TryParse(projectId[3..], out var cfModId))
         {
-            await LoadCurseForgeDetailAsync(cfModId, projectId, ct).ConfigureAwait(true);
+            await LoadCurseForgeDetailAsync(cfModId, projectId, category, ct).ConfigureAwait(true);
             return;
         }
 
@@ -7912,7 +8327,7 @@ public partial class MainWindowViewModel : ViewModelBase
             }
             else
             {
-                ApplyResProjectDetail(detail);
+                ApplyResProjectDetail(detail, category);
             }
         }
         catch (OperationCanceledException)
@@ -7942,6 +8357,7 @@ public partial class MainWindowViewModel : ViewModelBase
             _allResDetailVersions.AddRange(versions);
 
             PopulateResDetailFilterOptions(versions);
+            UpdateResTargetInstanceFit();
             ApplyResDetailVersionFilters();
             if (!_userPickedResVersion) AutoSelectResDetailVersion();
         }
@@ -7965,19 +8381,27 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    private void ApplyResProjectDetail(ModrinthProjectDetail detail)
+    private void ApplyResProjectDetail(ModrinthProjectDetail detail, string category)
     {
         ResDetailTitle = detail.Title;
         ResDetailSummary = detail.Description;
         ResDetailBodyMarkdown = detail.Body ?? "";
         if (!string.IsNullOrWhiteSpace(detail.IconUrl)) ResDetailIconUrl = detail.IconUrl;
-        ResDetailDownloadsText = "↓ " + FormatShortDownloads((int)Math.Min(int.MaxValue, detail.Downloads));
-        ResDetailFollowersText = $"{FormatShortDownloads((int)Math.Min(int.MaxValue, detail.Followers))} 关注";
+        ResDetailDownloadsText = FormatShortDownloads((int)Math.Min(int.MaxValue, detail.Downloads));
+        ResDetailFollowersText = FormatShortDownloads((int)Math.Min(int.MaxValue, detail.Followers));
         ResDetailUpdatedText = detail.Updated?.ToLocalTime().ToString("yyyy-MM-dd") ?? "";
         ResDetailLicenseText = detail.License?.Name is { Length: > 0 } licName ? licName : (detail.License?.Id ?? "");
 
-        (ResDetailClientBadge, ResDetailClientSideKind) = FormatSideBadge("客户端", detail.ClientSide);
-        (ResDetailServerBadge, ResDetailServerSideKind) = FormatSideBadge("服务端", detail.ServerSide);
+        _lastResClientSide = detail.ClientSide;
+        _lastResServerSide = detail.ServerSide;
+        _lastResDetailTitle = detail.Title;
+        _lastResDetailSlug = detail.Slug;
+        _lastResDetailProjectType = detail.ProjectType;
+        _lastResDetailWebsiteUrl = null;
+        _lastResDetailSource = "Modrinth";
+        _lastResDetailCategory = category;
+        (ResDetailClientBadge, ResDetailClientSideKind) = FormatSideBadge(NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.side.client"), detail.ClientSide);
+        (ResDetailServerBadge, ResDetailServerSideKind) = FormatSideBadge(NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.side.server"), detail.ServerSide);
 
         ResDetailTags.Clear();
         foreach (var l in ExtractLoaders(detail.Loaders.Count > 0 ? detail.Loaders : detail.Categories))
@@ -7991,11 +8415,7 @@ public partial class MainWindowViewModel : ViewModelBase
             ResDetailTags.Add(new ResDetailTagModel(cat, ""));
         }
 
-        ResDetailLinks.Clear();
-        if (!string.IsNullOrWhiteSpace(detail.SourceUrl)) ResDetailLinks.Add(new ResDetailLinkModel("源码", detail.SourceUrl, "SourceBranch"));
-        if (!string.IsNullOrWhiteSpace(detail.IssuesUrl)) ResDetailLinks.Add(new ResDetailLinkModel("问题反馈", detail.IssuesUrl, "BugOutline"));
-        if (!string.IsNullOrWhiteSpace(detail.WikiUrl)) ResDetailLinks.Add(new ResDetailLinkModel("Wiki", detail.WikiUrl, "BookOpenVariantOutline"));
-        if (!string.IsNullOrWhiteSpace(detail.DiscordUrl)) ResDetailLinks.Add(new ResDetailLinkModel("Discord", detail.DiscordUrl, "ForumOutline"));
+        RebuildResDetailLinks();
 
         ResDetailGallery.Clear();
         foreach (var g in detail.Gallery.Where(x => !string.IsNullOrWhiteSpace(x.Url)).Take(12))
@@ -8019,27 +8439,35 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private static (string Label, string Kind) FormatSideBadge(string prefix, string? side) => (side ?? "").ToLowerInvariant() switch
     {
-        "required" => ($"{prefix}必选", "required"),
-        "optional" => ($"{prefix}可选", "optional"),
-        "unsupported" => ($"{prefix}不支持", "unsupported"),
+        "required" => (string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.side.required"), prefix), "required"),
+        "optional" => (string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.side.optional"), prefix), "optional"),
+        "unsupported" => (string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.side.unsupported"), prefix), "unsupported"),
         _ => ("", ""),
     };
+
+    // MC百科没有稳定的项目页可对应，按项目名走站内搜索
+    private static string BuildMcWikiSearchUrl(string title) =>
+        $"https://search.mcmod.cn/s?key={Uri.EscapeDataString(title.Trim())}";
 
     private void PopulateResDetailFilterOptions(IReadOnlyList<ModrinthVersion> versions)
     {
         ResDetailGameVersionOptions.Clear();
-        ResDetailGameVersionOptions.Add("全部");
+        ResDetailGameVersionOptions.Add(AllGameVersionsFilter);
+        // 选项与分组标题是同一套写法：正式版就是版本号，预发布版归并成「基准版本 预览版」。
+        // 这样下拉里不会塞进一长串 -pre1 / -rc1，而且选中哪一项就等于只留哪一组。
         foreach (var gv in versions
                      .SelectMany(v => v.GameVersions ?? Array.Empty<string>())
                      .Where(v => !string.IsNullOrWhiteSpace(v))
+                     .Select(GameVersionFilterLabel)
                      .Distinct(StringComparer.OrdinalIgnoreCase)
-                     .OrderByDescending(v => v, Comparer<string>.Create(CompareVersionIds)))
+                     .OrderByDescending(v => PreviewBaseVersion(v), Comparer<string>.Create(CompareVersionIds))
+                     .ThenBy(v => IsPreviewFilterLabel(v) ? 1 : 0))
         {
             ResDetailGameVersionOptions.Add(gv);
         }
 
         ResDetailLoaderOptions.Clear();
-        ResDetailLoaderOptions.Add("全部");
+        ResDetailLoaderOptions.Add(AllLoadersFilter);
         foreach (var l in versions
                      .SelectMany(v => v.Loaders ?? Array.Empty<string>())
                      .Where(l => !string.IsNullOrWhiteSpace(l))
@@ -8049,8 +8477,14 @@ public partial class MainWindowViewModel : ViewModelBase
             ResDetailLoaderOptions.Add(l);
         }
 
-        ResDetailGameVersionFilter = "全部";
-        ResDetailLoaderFilter = "全部";
+        // 选项集合刚被清空重建：Avalonia 的 ComboBox 这时会把选中文案弄丢，而 SelectedItem 的值没变就不会再刷新。
+        // 先拨空再拨回「全部」，强制两边重新认一次选中项（拨动过程里不触发筛选）。
+        _suppressResFilterApply = true;
+        ResDetailGameVersionFilter = "";
+        ResDetailLoaderFilter = "";
+        ResDetailGameVersionFilter = AllGameVersionsFilter;
+        ResDetailLoaderFilter = AllLoadersFilter;
+        _suppressResFilterApply = false;
     }
 
     private static string FormatLoaderLabel(string loader) => loader.Trim().ToLowerInvariant() switch
@@ -8062,9 +8496,177 @@ public partial class MainWindowViewModel : ViewModelBase
         "iris" => "Iris",
         "optifine" => "OptiFine",
         "minecraft" => "Minecraft",
-        "datapack" => "数据包",
+        "datapack" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("download.tab.datapack"),
         var other => other.Length > 0 ? char.ToUpperInvariant(other[0]) + other[1..] : "",
     };
+
+    // ---- 版本页的分组与「按版本筛选」----
+    // 列表按「加载器 + 游戏版本」折叠：Fabric 26.4.1 / Fabric 26.4 / Fabric 26.4 预览版 …
+    // 预发布版（-pre / -rc / 周目快照）单独一组，挂在去掉后缀的基准版本名下（26.4-rc1 → 「26.4 预览版」）。
+
+    /// <summary>26.4-rc1 / 26.4-pre1 / 25w18a 这类不算正式版的游戏版本号。</summary>
+    private static bool IsPreviewGameVersion(string id) =>
+        id.Contains('-') || (id.Length > 3 && char.IsDigit(id[0]) && char.IsDigit(id[1]) && id[2] == 'w');
+
+    /// <summary>预发布版所属的基准版本：去掉 -pre1 / -rc1 后缀；周目快照（25w18a）本身就是基准。</summary>
+    private static string PreviewBaseVersion(string id)
+    {
+        var dash = id.IndexOf('-');
+        return dash > 0 ? id[..dash] : id;
+    }
+
+    /// <summary>分组标题和筛选项共用的写法。</summary>
+    private static string GameVersionFilterLabel(string id) =>
+        IsPreviewGameVersion(id)
+            ? string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.previewSuffix"), PreviewBaseVersion(id))
+            : id;
+
+    private static bool IsPreviewFilterLabel(string label) =>
+        label.EndsWith(" 预览版", StringComparison.Ordinal) || label.EndsWith(" Preview", StringComparison.Ordinal);
+
+    private static bool GameVersionMatchesFilter(string id, string filter)
+    {
+        if (IsPreviewFilterLabel(filter))
+        {
+            var baseId = filter.EndsWith(" Preview", StringComparison.Ordinal)
+                ? filter[..^" Preview".Length]
+                : filter[..^" 预览版".Length];
+            return IsPreviewGameVersion(id) && string.Equals(PreviewBaseVersion(id), baseId, StringComparison.OrdinalIgnoreCase);
+        }
+        return !IsPreviewGameVersion(id) && string.Equals(id, filter, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // 分组标题里的加载器顺序：NeoForge 排在 Fabric 前面
+    private static int LoaderGroupOrder(string loader) => loader switch
+    {
+        "NeoForge" => 0,
+        "Forge" => 1,
+        "Fabric" => 2,
+        "Quilt" => 3,
+        _ => 9,
+    };
+
+    // 资源包 / 数据包的版本里加载器一栏是 minecraft / datapack，不该出现在标题里
+    private static bool IsGroupLoader(string loader) =>
+        loader != "Minecraft" && loader != "数据包" && loader != "Data packs";
+
+    private const string OtherVersionsGroupKey = "\0other";
+
+    // 一个文件支持几个游戏版本，就同时出现在那几组里 —— 展开某一版时能用的文件是全的。
+    // 几组里放的是同一个模型对象，所以选中态（已选按钮、展开日志）天然是同步的。
+    private void RebuildResDetailVersionGroups(IReadOnlyList<ResDetailVersionModel> models, string gvFilter)
+    {
+        var filtered = !IsAllGameVersions(gvFilter);
+        var groups = new Dictionary<string, ResDetailVersionGroupModel>(StringComparer.OrdinalIgnoreCase);
+
+        ResDetailVersionGroupModel Group(string key, string title, string sortId, bool preview, string loader)
+        {
+            if (!groups.TryGetValue(key, out var group))
+            {
+                group = new ResDetailVersionGroupModel { Key = key, Title = title, SortId = sortId, IsPreview = preview, Loader = loader };
+                groups.Add(key, group);
+            }
+            return group;
+        }
+
+        foreach (var model in models)
+        {
+            var placed = false;
+            var loader = model.Loaders.FirstOrDefault(IsGroupLoader) ?? "";
+            foreach (var id in model.Version.GameVersions ?? Array.Empty<string>())
+            {
+                if (string.IsNullOrWhiteSpace(id) || (filtered && !GameVersionMatchesFilter(id, gvFilter))) continue;
+                var label = GameVersionFilterLabel(id);
+                var group = Group($"{loader}|{label}", (loader.Length > 0 ? loader + " " : "") + label,
+                    PreviewBaseVersion(id), IsPreviewGameVersion(id), loader);
+                if (!group.Versions.Contains(model)) group.Versions.Add(model);
+                placed = true;
+            }
+            if (!placed && !filtered)
+            {
+                // 没写支持哪些游戏版本的文件也得有地方放
+                Group(OtherVersionsGroupKey, NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.otherVersions"), "", false, "").Versions.Add(model);
+            }
+        }
+
+        var ordered = groups.Values
+            .OrderByDescending(g => g.SortId, Comparer<string>.Create(CompareVersionIds))
+            .ThenBy(g => g.IsPreview ? 1 : 0)
+            .ThenBy(g => LoaderGroupOrder(g.Loader))
+            .ThenBy(g => g.Title, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var selected = SelectedResDetailVersion;
+        // 仅第一次点进弹窗时自动展开目标实例对应的那一组；切换筛选条件时不再自动展开。
+        var autoExpand = !_autoExpandedResVersionOnce && selected is not null
+            ? PickPreferredGroupForVersion(ordered, selected)
+            : null;
+        if (autoExpand is not null) _autoExpandedResVersionOnce = true;
+        foreach (var group in ordered)
+        {
+            group.IsExpanded = _expandedResVersionGroups.Contains(group.Key)
+                               || ReferenceEquals(group, autoExpand);
+        }
+        ResDetailVersionGroups.ReplaceAll(ordered);
+    }
+
+    // 一个文件可能同时兼容多个 MC 版本（如 1.20.3 和 1.20.4），自动展开时只挑最贴合目标实例的那一组，
+    // 不要把其他兼容组也一并展开（否则目标实例是 1.20.4 时 1.20.3 也会被拉开）。
+    private ResDetailVersionGroupModel? PickPreferredGroupForVersion(
+        IReadOnlyList<ResDetailVersionGroupModel> groups,
+        ResDetailVersionModel version)
+    {
+        ResDetailVersionGroupModel? first = null;
+        ResDetailVersionGroupModel? mcMatch = null;
+        var target = IsResDetailNeedsInstance ? SelectedResTargetInstance() : null;
+        var targetVerLabel = target is not null && !string.IsNullOrWhiteSpace(target.VersionId)
+            ? GameVersionFilterLabel(target.VersionId)
+            : null;
+        var targetLoader = target is not null && !string.IsNullOrEmpty(target.LoaderFacet)
+            ? FormatLoaderLabel(target.LoaderFacet)
+            : null;
+
+        foreach (var group in groups)
+        {
+            if (!group.Versions.Contains(version)) continue;
+            first ??= group;
+
+            if (targetVerLabel is not null)
+            {
+                var matchesVersion = string.Equals(group.SortId, PreviewBaseVersion(target!.VersionId), StringComparison.OrdinalIgnoreCase)
+                                     && group.IsPreview == IsPreviewGameVersion(target.VersionId);
+                if (matchesVersion)
+                {
+                    if (targetLoader is not null && string.Equals(group.Loader, targetLoader, StringComparison.OrdinalIgnoreCase))
+                        return group;
+                    mcMatch ??= group;
+                }
+            }
+        }
+
+        return mcMatch ?? first;
+    }
+
+    [RelayCommand]
+    private void ToggleResVersionGroup(ResDetailVersionGroupModel? group)
+    {
+        if (group is null) return;
+        group.IsExpanded = !group.IsExpanded;
+        if (group.IsExpanded) _expandedResVersionGroups.Add(group.Key);
+        else _expandedResVersionGroups.Remove(group.Key);
+    }
+
+    // 选中版本所在的组自动展开：仅第一次打开弹窗时自动展开最贴合目标实例的那一个组，
+    // 切换筛选条件或后续手动点选时不再强制自动展开。
+    private void ExpandResVersionGroupOf(ResDetailVersionModel? version)
+    {
+        if (version is null || _autoExpandedResVersionOnce) return;
+        if (PickPreferredGroupForVersion(ResDetailVersionGroups, version) is { } targetGroup)
+        {
+            targetGroup.IsExpanded = true;
+            _autoExpandedResVersionOnce = true;
+        }
+    }
 
     private void ApplyResDetailVersionFilters()
     {
@@ -8077,12 +8679,12 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             var vt = (v.VersionType ?? "release").ToLowerInvariant();
             if (channel != "all" && vt != channel) return false;
-            if (!string.IsNullOrEmpty(gvFilter) && gvFilter != "全部")
+            if (!IsAllGameVersions(gvFilter))
             {
-                if (v.GameVersions is null || !v.GameVersions.Any(g => string.Equals(g, gvFilter, StringComparison.OrdinalIgnoreCase)))
+                if (v.GameVersions is null || !v.GameVersions.Any(g => GameVersionMatchesFilter(g, gvFilter)))
                     return false;
             }
-            if (!string.IsNullOrEmpty(loaderFilter) && loaderFilter != "全部")
+            if (!IsAllLoaders(loaderFilter))
             {
                 if (v.Loaders is null || !v.Loaders.Any(l => string.Equals(FormatLoaderLabel(l), loaderFilter, StringComparison.OrdinalIgnoreCase)))
                     return false;
@@ -8103,7 +8705,7 @@ public partial class MainWindowViewModel : ViewModelBase
             {
                 0 => "",
                 <= 3 => string.Join(", ", gvs),
-                _ => $"{gvs[0]} 等 {gvs.Count} 个版本",
+                _ => string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.gvMoreFmt"), gvs[0], gvs.Count),
             };
             var reqDeps = v.Dependencies?.Count(d => d.IsRequired) ?? 0;
 
@@ -8117,11 +8719,13 @@ public partial class MainWindowViewModel : ViewModelBase
                 {
                     "beta" => "Beta",
                     "alpha" => "Alpha",
-                    _ => "正式",
+                    _ => NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.channel.release"),
                 },
                 Changelog = StripMarkdownCompact(v.Changelog),
-                PublishedText = v.DatePublished?.ToLocalTime().ToString("yyyy-MM-dd") ?? "",
-                DownloadsText = "↓ " + FormatShortDownloads((int)Math.Min(int.MaxValue, v.Downloads)),
+                PublishedText = v.DatePublished?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "",
+                DownloadsText = string.Format(
+                    NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.downloadsFmt"),
+                    FormatShortDownloads((int)Math.Min(int.MaxValue, v.Downloads))),
                 GameVersionsText = gvText,
                 Loaders = loaders,
                 LoadersText = string.Join(" · ", loaders),
@@ -8131,6 +8735,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }).ToList();
 
         ResDetailVersions.ReplaceAll(models);
+        RebuildResDetailVersionGroups(models, gvFilter);
         if (selectedId is not null && models.FirstOrDefault(m => m.Id == selectedId) is { } reselect)
         {
             SelectedResDetailVersion = reselect;
@@ -8275,7 +8880,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            ShowBanner($"无法打开链接：{ex.Message}");
+            ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.openLinkFailed"), ex.Message));
         }
     }
 
@@ -8295,6 +8900,21 @@ public partial class MainWindowViewModel : ViewModelBase
         IsResWorldMenuOpen = false;
         IsResPackTargetMenuOpen = false;
         IsResTargetMenuOpen = !IsResTargetMenuOpen;
+    }
+
+    // 提示行右侧那个动作按钮：没适配版本 → 去版本页手选；原版实例 → 直接展开实例菜单换一个
+    [RelayCommand]
+    private void RunResDetailHintAction()
+    {
+        switch (GetResDetailHint().Action)
+        {
+            case "versions":
+                ResDetailTab = "versions";
+                break;
+            case "target" when !IsResTargetMenuOpen:
+                ToggleResTargetMenu();
+                break;
+        }
     }
 
     [RelayCommand]
@@ -8407,28 +9027,28 @@ public partial class MainWindowViewModel : ViewModelBase
                 ct: ct,
                 client: _modrinth);
 
-            FinishTask(task, "已完成");
+            FinishTask(task, NegiCraftLauncher.Core.Localization.Loc.Current.Get("task.state.done"));
             var depCount = result.Items.Count(i => i.IsDependency);
             var depHint = depCount > 0 ? $"（含 {depCount} 个前置依赖）" : "";
-            ShowBanner($"「{title}」已放进 {target.Name} 的{CategoryName(category)}{depHint}。");
+            ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.installSuccess"), title, target.Name, CategoryName(category), depHint));
 
             if (result.Warnings.Count > 0)
             {
                 AppendInstallLog($"安装 {title} 提示", new InvalidOperationException(string.Join("\n", result.Warnings)));
-                ShowBanner($"部分前置依赖未能自动安装（{result.Warnings.Count} 项），详情见 install.log。");
+                ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.depsPartialFail"), result.Warnings.Count));
             }
             else if (category == "mod" && string.IsNullOrEmpty(target.LoaderFacet))
             {
-                ShowBanner("这个实例没有安装 Mod 加载器，模组不会生效。");
+                ShowBanner(NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.noModLoaderWarn"));
             }
         }
         catch (Exception ex)
         {
             EndTask(task, ex);
-            if (task.Status is not ("已暂停" or "已取消"))
+            if (task.TaskState != "paused")
             {
                 AppendInstallLog($"安装资源 {title} ({category})", ex);
-                ShowBanner($"安装失败：{ex.Message}");
+                ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.installFailed"), ex.Message));
             }
         }
     }
@@ -8448,23 +9068,23 @@ public partial class MainWindowViewModel : ViewModelBase
                 ct: ct,
                 client: _modrinth);
 
-            FinishTask(task, "已完成");
+            FinishTask(task, NegiCraftLauncher.Core.Localization.Loc.Current.Get("task.state.done"));
             var depCount = result.Items.Count(i => i.IsDependency);
             var depHint = depCount > 0 ? $"（含 {depCount} 个前置依赖）" : "";
-            ShowBanner($"「{title}」已放进 {target.Name} 的世界「{world.DisplayName}」{depHint}。");
+            ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.installWorldSuccess"), title, target.Name, world.DisplayName, depHint));
             if (result.Warnings.Count > 0)
             {
                 AppendInstallLog($"安装数据包 {title} 提示", new InvalidOperationException(string.Join("\n", result.Warnings)));
-                ShowBanner($"部分前置依赖未能自动安装（{result.Warnings.Count} 项），详情见 install.log。");
+                ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.depsPartialFail"), result.Warnings.Count));
             }
         }
         catch (Exception ex)
         {
             EndTask(task, ex);
-            if (task.Status is not ("已暂停" or "已取消"))
+            if (task.TaskState != "paused")
             {
                 AppendInstallLog($"安装数据包 {title}", ex);
-                ShowBanner($"安装失败：{ex.Message}");
+                ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.installFailed"), ex.Message));
             }
         }
     }
@@ -8499,7 +9119,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 mrpackPath, targetFolder, instanceName, WindowInstallProgress(task, 0.35, 1.0), ct);
             OnPropertyChanged(nameof(SourceHint));
 
-            FinishTask(task, "已完成");
+            FinishTask(task, NegiCraftLauncher.Core.Localization.Loc.Current.Get("task.state.done"));
 
             if (result.NewGameFolder is { } extracted)
             {
@@ -8521,7 +9141,7 @@ public partial class MainWindowViewModel : ViewModelBase
         catch (Exception ex)
         {
             EndTask(task, ex);
-            if (task.Status is not ("已暂停" or "已取消"))
+            if (task.TaskState != "paused")
             {
                 AppendInstallLog($"安装整合包 {title}", ex);
                 ShowBanner($"安装整合包失败：{ex.Message}");
@@ -8531,7 +9151,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private void RebuildResPagination()
     {
-        if (!IsResTab || FilteredResources.Count == 0 || ResTotalPages <= 1)
+        if (!IsResTab || !HasResources || ResTotalPages <= 1)
         {
             if (ResPaginationItems.Count > 0) ResPaginationItems.Clear();
             return;
@@ -8585,7 +9205,9 @@ public partial class MainWindowViewModel : ViewModelBase
         if (CurrentResCategory == "game")
         {
             IsLoadingResources = false;
-            ResourceEmptyText = _gameResources.Count == 0 ? "正在加载版本列表…" : "没有匹配的版本";
+            ResourceEmptyText = _gameResources.Count == 0
+            ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.loadingVersionList")
+            : NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.noMatchVersions");
             FillFiltered(_gameResources);
             return;
         }
@@ -8607,7 +9229,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private async Task LoadGameVersionsAsync(bool force = false)
     {
         IsGameLoading = true;
-        if (_allGameVersions.Count == 0) GameEmptyText = "正在加载版本列表…";
+        if (_allGameVersions.Count == 0) GameEmptyText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.loadingVersionList");
 
         try
         {
@@ -8646,13 +9268,6 @@ public partial class MainWindowViewModel : ViewModelBase
                 {
                     Id = version.Id,
                     Kind = kind,
-                    KindLabel = kind switch
-                    {
-                        "release" => "正式版",
-                        "snapshot" => "快照",
-                        "april" => "愚人节",
-                        _ => "远古",
-                    },
                     ReleasedAt = version.EffectiveDate,
                     ReleaseText = version.EffectiveDate.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"),
                     ReleaseDateText = version.EffectiveDate.ToLocalTime().ToString("yyyy-MM-dd"),
@@ -8716,7 +9331,7 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     private static string BuildResCacheKey(ResTabState st) =>
-        $"{st.Search.Trim()}\0{st.Source}\0{st.Version}\0{st.Loader}\0{st.Type}\0{st.Sort}";
+        $"{st.Search.Trim()}\0{st.Source}\0{st.Version}\0{st.Loader}\0{st.Type}\0{st.Sort}\0{st.PageSize}";
 
     private async Task LoadModrinthAsync(string category, string query, int delayMs, CancellationToken ct)
     {
@@ -8730,16 +9345,24 @@ public partial class MainWindowViewModel : ViewModelBase
             if (!NegiCraftLauncher.Core.CurseForge.CurseForgeConfig.IsConfigured)
             {
                 _resPrefetchCts?.Cancel();
-                FilteredResources.Clear();
+                ClearDisplayedResources();
                 tabState.TotalHits = 0;
                 IsLoadingResources = false;
-                ResourceEmptyText = $"未配置 {NegiCraftLauncher.Core.CurseForge.CurseForgeConfig.EnvVarName} 环境变量，无法搜索 CurseForge。";
+                ResourceEmptyText = string.Format(
+                NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.curseforgeUnconfigured"),
+                NegiCraftLauncher.Core.CurseForge.CurseForgeConfig.EnvVarName);
                 NotifyResListChanged();
                 return;
             }
         }
 
-        // 命中预载或历史缓存时直接瞬切，不闪加载态，并继续向后预载 2 页。
+        // 命中已构建模型缓存或原始分页缓存时直接瞬切，不闪加载态，并继续向后预载 2 页。
+        if (tabState.BuiltCache.TryGetValue(tabState.Page, out var cachedBuilt))
+        {
+            ApplyBuiltResourcePage(tabState, query, category, cachedBuilt.TotalHits, cachedBuilt.Items);
+            StartResPrefetch(category, tabState, query, cacheKey, tabState.Page);
+            return;
+        }
         if (tabState.PageCache.TryGetValue(tabState.Page, out var cachedPage))
         {
             ApplyModrinthPage(category, tabState, query, cachedPage);
@@ -8748,8 +9371,8 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         IsLoadingResources = true;
-        ResourceEmptyText = "正在搜索…";
-        FilteredResources.Clear();
+        ResourceEmptyText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.searching");
+        ClearDisplayedResources();
         NotifyResListChanged();
 
         try
@@ -8774,7 +9397,7 @@ public partial class MainWindowViewModel : ViewModelBase
             if (ct.IsCancellationRequested) return;
             tabState.TotalHits = 0;
             tabState.LoadFailed = true;
-            ResourceEmptyText = $"加载失败：{ex.Message}";
+            ResourceEmptyText = string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.loadFailed"), ex.Message);
         }
         finally
         {
@@ -8812,7 +9435,8 @@ public partial class MainWindowViewModel : ViewModelBase
             var gameVersion = tabState.Version == "全部" ? null : tabState.Version;
             var loaderSlug = LookupLoaderSlug(category, tabState.Loader);
             var categorySlug = LookupCategorySlug(category, tabState.Type);
-            var offset = Math.Max(0, (targetPage - 1) * DefaultResPageSize);
+            var pageSize = tabState.PageSize;
+            var offset = Math.Max(0, (targetPage - 1) * pageSize);
             var sort = tabState.Sort is "relevance" or "follows" or "modified" ? tabState.Sort : "downloads";
 
             if (tabState.Source == "CurseForge")
@@ -8822,10 +9446,23 @@ public partial class MainWindowViewModel : ViewModelBase
                     classId,
                     category,
                     query,
-                    DefaultResPageSize,
+                    pageSize,
                     offset,
                     gameVersion,
                     loaderSlug,
+                    sort);
+            }
+            else if (tabState.Source == "全部" && NegiCraftLauncher.Core.CurseForge.CurseForgeConfig.IsConfigured)
+            {
+                task = SearchMergedAllSourcesAsync(
+                    projectType,
+                    category,
+                    query,
+                    pageSize,
+                    targetPage,
+                    gameVersion,
+                    loaderSlug,
+                    categorySlug,
                     sort);
             }
             else
@@ -8833,7 +9470,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 task = _modrinth.SearchAsync(
                     projectType,
                     query,
-                    DefaultResPageSize,
+                    pageSize,
                     offset,
                     gameVersion,
                     loader: loaderSlug,
@@ -8847,6 +9484,53 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         return await task.WaitAsync(ct).ConfigureAwait(true);
+    }
+
+    private async Task<ModrinthSearchPage> SearchMergedAllSourcesAsync(
+        string projectType,
+        string category,
+        string query,
+        int pageSize,
+        int targetPage,
+        string? gameVersion,
+        string? loaderSlug,
+        string? categorySlug,
+        string sort)
+    {
+        var modrinthLimit = pageSize / 2;
+        var cfLimit = pageSize - modrinthLimit;
+        var modrinthOffset = Math.Max(0, (targetPage - 1) * modrinthLimit);
+        var cfOffset = Math.Max(0, (targetPage - 1) * cfLimit);
+        var classId = NegiCraftLauncher.Core.CurseForge.CurseForgeClient.ClassIdForCategory(category);
+
+        var modrinthTask = _modrinth.SearchAsync(
+            projectType, query, modrinthLimit, modrinthOffset,
+            gameVersion, loader: loaderSlug, category: categorySlug, sort: sort, ct: CancellationToken.None);
+        var cfTask = SearchCurseForgeAsPageAsync(
+            classId, category, query, cfLimit, cfOffset, gameVersion, loaderSlug, sort);
+
+        ModrinthSearchPage? mPage = null;
+        ModrinthSearchPage? cPage = null;
+        try { mPage = await modrinthTask.ConfigureAwait(false); } catch { }
+        try { cPage = await cfTask.ConfigureAwait(false); } catch { }
+
+        if (mPage is null && cPage is null)
+            return await _modrinth.SearchAsync(
+                projectType, query, pageSize, Math.Max(0, (targetPage - 1) * pageSize),
+                gameVersion, loader: loaderSlug, category: categorySlug, sort: sort, ct: CancellationToken.None)
+                .ConfigureAwait(false);
+
+        var merged = new List<ModrinthProject>(pageSize);
+        if (mPage is not null) merged.AddRange(mPage.Hits);
+        if (cPage is not null) merged.AddRange(cPage.Hits);
+
+        if (sort == "downloads")
+            merged.Sort((a, b) => b.Downloads.CompareTo(a.Downloads));
+        else if (sort == "modified")
+            merged.Sort((a, b) => (b.DateModified ?? DateTimeOffset.MinValue).CompareTo(a.DateModified ?? DateTimeOffset.MinValue));
+
+        var total = (mPage?.TotalHits ?? 0) + (cPage?.TotalHits ?? 0);
+        return new ModrinthSearchPage(merged, total);
     }
 
     private static async Task<ModrinthSearchPage> SearchCurseForgeAsPageAsync(
@@ -8905,12 +9589,63 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    private void ApplyModrinthPage(string category, ResTabState tabState, string query, ModrinthSearchPage page, bool notify = true)
+    private void ClearDisplayedResources()
     {
-        tabState.TotalHits = page.TotalHits;
+        if (FilteredResources.Count > 0) FilteredResources.Clear();
+        if (ResourceCardRows.Count > 0) ResourceCardRows.Clear();
+        if (ResListEntries.Count > 0) ResListEntries.Clear();
+        if (ResGridEntries.Count > 0) ResGridEntries.Clear();
+    }
+
+    private void PublishResourceItems(ResTabState tabState, IReadOnlyList<ResourceModel> items)
+    {
+        var hasPagination = items.Count > 0 && Math.Max(1, (int)Math.Ceiling(tabState.TotalHits / (double)tabState.PageSize)) > 1;
+        if (tabState.ViewMode == "grid")
+        {
+            if (FilteredResources.Count > 0) FilteredResources.Clear();
+            if (ResListEntries.Count > 0) ResListEntries.Clear();
+            var rows = new List<ResourceCardRow>((items.Count + ResGridColumns - 1) / ResGridColumns);
+            var entries = new List<object>(rows.Capacity + 1);
+            for (var i = 0; i < items.Count; i += ResGridColumns)
+            {
+                var a = items[i];
+                var b = i + 1 < items.Count ? items[i + 1] : null;
+                var c = i + 2 < items.Count ? items[i + 2] : null;
+                var row = new ResourceCardRow(a, b, c);
+                rows.Add(row);
+                entries.Add(row);
+            }
+            if (hasPagination) entries.Add(PaginationFooterMarker);
+            ResourceCardRows.ReplaceAll(rows);
+            ResGridEntries.ReplaceAll(entries);
+        }
+        else
+        {
+            if (ResourceCardRows.Count > 0) ResourceCardRows.Clear();
+            if (ResGridEntries.Count > 0) ResGridEntries.Clear();
+            var entries = new List<object>(items.Count + 1);
+            for (var i = 0; i < items.Count; i++) entries.Add(items[i]);
+            if (hasPagination) entries.Add(PaginationFooterMarker);
+            FilteredResources.ReplaceAll(items);
+            ResListEntries.ReplaceAll(entries);
+        }
+    }
+
+    private void ApplyBuiltResourcePage(ResTabState tabState, string query, string category, int totalHits, List<ResourceModel> items, bool notify = true)
+    {
+        tabState.TotalHits = totalHits;
         tabState.Loaded = true;
         tabState.LoadFailed = false;
+        PublishResourceItems(tabState, items);
+        ResourceEmptyText = query.Length == 0
+            ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("download.res.empty")
+            : $"没有和「{query}」匹配的{ResDisplayName(category)}";
+        IsLoadingResources = false;
+        if (notify) NotifyResListChanged();
+    }
 
+    private void ApplyModrinthPage(string category, ResTabState tabState, string query, ModrinthSearchPage page, bool notify = true)
+    {
         var categoryIcon = category switch
         {
             "mod" => "dirt",
@@ -8920,19 +9655,18 @@ public partial class MainWindowViewModel : ViewModelBase
         };
         var fallbackIcon = BlockAssets.Load(categoryIcon, 64) ?? PixelArt.CreateBlockCube(categoryIcon);
 
-        FilteredResources.ReplaceAll(page.Hits.Select(hit => BuildResourceModel(category, hit, fallbackIcon)));
+        var items = new List<ResourceModel>(page.Hits.Count);
+        foreach (var hit in page.Hits) items.Add(BuildResourceModel(category, hit, fallbackIcon));
+        tabState.BuiltCache[tabState.Page] = (page.TotalHits, items);
 
-        ResourceEmptyText = query.Length == 0
-            ? "当前筛选下没有匹配的资源"
-            : $"没有和「{query}」匹配的{ResDisplayName(category)}";
-
-        IsLoadingResources = false;
-        if (notify) NotifyResListChanged();
+        ApplyBuiltResourcePage(tabState, query, category, page.TotalHits, items, notify);
     }
 
     private void NotifyResListChanged()
     {
         OnPropertyChanged(nameof(HasResources));
+        OnPropertyChanged(nameof(IsResListView));
+        OnPropertyChanged(nameof(IsResGridView));
         OnPropertyChanged(nameof(IsResListVisible));
         OnPropertyChanged(nameof(IsResEmptyVisible));
         OnPropertyChanged(nameof(IsResLoadFailed));
@@ -8948,7 +9682,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _resPrefetchCts = cts;
         var ct = cts.Token;
 
-        var totalPages = Math.Max(1, (int)Math.Ceiling(tabState.TotalHits / (double)DefaultResPageSize));
+        var totalPages = Math.Max(1, (int)Math.Ceiling(tabState.TotalHits / (double)tabState.PageSize));
         _ = PrefetchLoopAsync(category, tabState, query, cacheKey, currentPage, totalPages, ct);
     }
 
@@ -9014,17 +9748,28 @@ public partial class MainWindowViewModel : ViewModelBase
             : PackCoverPalettes[hash % PackCoverPalettes.Length];
 
         var tags = new List<ResourceTagModel>();
-        if (category == "mod")
+        if (category is "mod" or "pack")
         {
-            foreach (var l in loaders.Take(2))
-                tags.Add(new ResourceTagModel(l, l.ToLowerInvariant()));
-            var firstCat = dispCats.Select(TranslateCategory).FirstOrDefault(t => !string.IsNullOrEmpty(t));
-            if (!string.IsNullOrEmpty(firstCat)) tags.Add(new ResourceTagModel(firstCat, ""));
+            foreach (var t in dispCats.Select(TranslateCategory).Where(t => !string.IsNullOrEmpty(t)).Distinct(StringComparer.Ordinal).Take(3))
+                tags.Add(new ResourceTagModel(t, ""));
         }
         else if (category == "datapack")
         {
-            tags.Add(new ResourceTagModel("数据包", ""));
-            foreach (var t in dispCats.Select(TranslateCategory).Where(t => !string.IsNullOrEmpty(t)).Take(2))
+            tags.Add(new ResourceTagModel(NegiCraftLauncher.Core.Localization.Loc.Current.Get("download.tab.datapack"), ""));
+            foreach (var t in dispCats.Select(TranslateCategory).Where(t => !string.IsNullOrEmpty(t)).Distinct(StringComparer.Ordinal).Take(2))
+                tags.Add(new ResourceTagModel(t, ""));
+        }
+        else if (category == "rp")
+        {
+            var rpRes = allCats.FirstOrDefault(c => c is "8x-" or "16x" or "32x" or "48x" or "64x" or "128x" or "256x" or "512x+");
+            if (!string.IsNullOrEmpty(rpRes))
+                tags.Add(new ResourceTagModel(rpRes == "8x-" ? "8x" : rpRes, ""));
+            foreach (var t in dispCats.Select(TranslateCategory).Where(t => !string.IsNullOrEmpty(t)).Distinct(StringComparer.Ordinal).Take(2))
+                tags.Add(new ResourceTagModel(t, ""));
+        }
+        else if (category == "shader")
+        {
+            foreach (var t in dispCats.Select(TranslateCategory).Where(t => !string.IsNullOrEmpty(t)).Distinct(StringComparer.Ordinal).Take(3))
                 tags.Add(new ResourceTagModel(t, ""));
         }
 
@@ -9043,9 +9788,9 @@ public partial class MainWindowViewModel : ViewModelBase
 
         var (loadLevel, loadLabel) = allCats switch
         {
-            _ when allCats.Contains("high") || allCats.Contains("screenshot") => (3, "高负载"),
-            _ when allCats.Contains("potato") || allCats.Contains("low") => (1, "低负载"),
-            _ => (2, "中负载"),
+            _ when allCats.Contains("high") || allCats.Contains("screenshot") => (3, NegiCraftLauncher.Core.Localization.Loc.Current.Get("download.shader.high")),
+            _ when allCats.Contains("potato") || allCats.Contains("low") => (1, NegiCraftLauncher.Core.Localization.Loc.Current.Get("download.shader.low")),
+            _ => (2, NegiCraftLauncher.Core.Localization.Loc.Current.Get("download.shader.medium")),
         };
 
         var cleanTitle = hit.Title.Trim();
@@ -9055,14 +9800,15 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             Name = hit.Title,
             Desc = hit.Description,
-            Stat = FormatCount(hit.Downloads) + " 下载",
-            DownloadsShortText = "↓ " + FormatShortDownloads(hit.Downloads),
+            Stat = string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("download.res.downloadsFmt"), FormatCount(hit.Downloads)),
+            DownloadsShortText = FormatShortDownloads(hit.Downloads),
             ModifiedDateText = hit.DateModified?.ToLocalTime().ToString("yyyy-MM-dd") ?? "",
             Category = category,
+            Source = hit.Id.StartsWith("cf:", StringComparison.Ordinal) ? "CurseForge" : "Modrinth",
             ProjectId = hit.Id,
             Author = string.IsNullOrWhiteSpace(hit.Author) ? "Modrinth" : hit.Author,
             IconUrl = hit.IconUrl,
-            CoverUrl = hit.CoverUrl ?? (category == "rp" ? hit.IconUrl : null),
+            CoverUrl = hit.CoverUrl ?? hit.IconUrl,
             CoverStartHex = startHex,
             CoverEndHex = endHex,
             PrimaryLoader = loaders.FirstOrDefault() ?? "",
@@ -9095,32 +9841,40 @@ public partial class MainWindowViewModel : ViewModelBase
         return list;
     }
 
-    private static string TranslateCategory(string slug) => slug.ToLowerInvariant() switch
+    private static string TranslateCategory(string slug)
     {
-        "optimization" => "优化",
-        "library" => "前置库",
-        "utility" => "实用",
-        "decoration" => "装饰",
-        "adventure" => "冒险",
-        "technology" => "科技",
-        "food" => "食物",
-        "magic" => "魔法",
-        "lightweight" => "轻量",
-        "challenging" => "生存",
-        "vanilla-like" => "原版风格",
-        "realistic" => "写实",
-        "simplistic" => "简约",
-        "gui" => "界面",
-        "entities" => "实体",
-        "tweaks" => "方块",
-        "fantasy" => "奇幻",
-        "semi-realistic" => "半写实",
-        "cartoon" => "卡通",
-        "game-mechanics" => "游戏机制",
-        "worldgen" => "世界生成",
-        "equipment" => "装备",
-        _ => "",
-    };
+        var raw = slug.Trim().ToLowerInvariant();
+        var mapped = raw switch
+        {
+            "api and library" or "library" or "libraries" => "library",
+            "utility & qol" or "server utility" or "map and information" or "player transport"
+                or "storage" or "twitch integration" or "performance" or "bug fixes" =>
+                raw == "performance" ? "optimization" : "utility",
+            "cosmetic" or "decoration" or "miscellaneous" => "decoration",
+            "world gen" or "biomes" or "structures" or "dimensions" or "ores and resources" => "worldgen",
+            "adventure and rpg" or "combat / pvp" or "exploration" or "quests" or "hardcore" => "adventure",
+            "armor, weapons, and tools" or "equipment" => "equipment",
+            "vanilla+" or "vanilla-like" => "vanilla-like",
+            "photo realistic" or "realistic" => "realistic",
+            "magic" => "magic",
+            "food" => "food",
+            "technology" or "applied energistics 2" or "create" or "energy" or "automation" => "technology",
+            "sci-fi" or "fantasy" => "fantasy",
+            "lightweight" => "lightweight",
+            "multiplayer" or "challenging" => "challenging",
+            "gui" or "hud" or "fonts" => "gui",
+            "simplistic" => "simplistic",
+            "traditional" => "vanilla-like",
+            "cartoon" or "themed" => "cartoon",
+            "tweaks" => "tweaks",
+            "game mechanics" or "game-mechanics" or "redstone" => "game-mechanics",
+            "mobs" or "entities" => "entities",
+            _ => raw,
+        };
+        var key = $"download.type.{mapped}";
+        var localized = NegiCraftLauncher.Core.Localization.Loc.Current.Get(key);
+        return localized == key ? "" : localized;
+    }
 
     private static string FormatShortDownloads(int downloads) => downloads switch
     {
@@ -9141,12 +9895,15 @@ public partial class MainWindowViewModel : ViewModelBase
         return null;
     }
 
-    private static string FormatCount(int downloads) => downloads switch
-    {
-        >= 100_000_000 => $"{downloads / 100_000_000.0:0.#}亿",
-        >= 10_000 => $"{downloads / 10_000.0:0.#}万",
-        _ => downloads.ToString(),
-    };
+    private static string FormatCount(int downloads) =>
+        string.Equals(NegiCraftLauncher.Core.Localization.Loc.Current.CurrentCulture, NegiCraftLauncher.Core.Localization.Loc.EnUs, StringComparison.Ordinal)
+            ? FormatShortDownloads(downloads)
+            : downloads switch
+            {
+                >= 100_000_000 => $"{downloads / 100_000_000.0:0.#}亿",
+                >= 10_000 => $"{downloads / 10_000.0:0.#}万",
+                _ => downloads.ToString(),
+            };
 
     [RelayCommand]
     private async Task InstallResourceAsync(ResourceModel resource)
@@ -9184,7 +9941,7 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             var instance = await _launcher.CreateInstanceAsync(versionId, name, Track(task), ct);
 
-            FinishTask(task, "已完成");
+            FinishTask(task, NegiCraftLauncher.Core.Localization.Loc.Current.Get("task.state.done"));
             resource.ActionText = "已安装";
             _launcher.SelectInstance(instance);
             RefreshInstances();
@@ -9195,7 +9952,7 @@ public partial class MainWindowViewModel : ViewModelBase
             EndTask(task, ex);
             resource.ActionText = "重试";
             resource.IsActionEnabled = true;
-            if (task.Status is not ("已暂停" or "已取消")) ShowBanner($"安装 {versionId} 失败：{ex.Message}");
+            if (task.TaskState != "paused") ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.installVersionFailed"), versionId, ex.Message));
         }
     }
 
@@ -9203,7 +9960,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (CurrentInstance is null)
         {
-            ShowBanner("先在首页选择一个实例。");
+            ShowBanner(NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.pickInstanceFirst"));
             return;
         }
 
@@ -9218,7 +9975,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         if (CurrentInstance is not { } instance)
         {
-            ShowBanner("先在首页选择一个实例。");
+            ShowBanner(NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.pickInstanceFirst"));
             return;
         }
 
@@ -9250,7 +10007,7 @@ public partial class MainWindowViewModel : ViewModelBase
                     task.RecordStep("下载中", p.CurrentItem, p.Percent);
                 })), ct);
 
-            FinishTask(task, "已完成");
+            FinishTask(task, NegiCraftLauncher.Core.Localization.Loc.Current.Get("task.state.done"));
             resource.ActionText = "已安装";
             ShowBanner($"「{resource.Name}」已放进 {instance.Name} 的{CategoryName(resource.Category)}。");
 
@@ -9264,10 +10021,10 @@ public partial class MainWindowViewModel : ViewModelBase
             EndTask(task, ex);
             resource.ActionText = "重试";
             resource.IsActionEnabled = true;
-            if (task.Status is not ("已暂停" or "已取消"))
+            if (task.TaskState != "paused")
             {
                 AppendInstallLog($"下载资源 {resource.Name}", ex);
-                ShowBanner($"下载失败：{ex.Message}");
+                ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.downloadFailed"), ex.Message));
             }
         }
     }
@@ -9278,17 +10035,17 @@ public partial class MainWindowViewModel : ViewModelBase
         "pack" => "整合包",
         "rp" => "资源包",
         "shader" => "光影",
-        "datapack" => "数据包",
+        "datapack" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("download.tab.datapack"),
         _ => "资源",
     };
 
     private static string CategoryName(string category) => category switch
     {
-        "mod" => "mods 文件夹",
-        "rp" => "资源包文件夹",
-        "shader" => "光影文件夹",
-        "datapack" => "世界数据包文件夹",
-        _ => "游戏目录",
+        "mod" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.category.modsFolder"),
+        "rp" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.category.rpFolder"),
+        "shader" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.category.shaderFolder"),
+        "datapack" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.category.datapackFolder"),
+        _ => NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.category.gameDir"),
     };
 
     // ==========================================================
@@ -9296,7 +10053,7 @@ public partial class MainWindowViewModel : ViewModelBase
     // ==========================================================
 
     [ObservableProperty]
-    private string _currentSettingsTab = "游戏";
+    private string _currentSettingsTab = "常规";
 
     [ObservableProperty]
     private int _maxMemoryGb = 6;
@@ -9346,25 +10103,28 @@ public partial class MainWindowViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(ProbeDownloadSourceButtonText))]
     private bool _isProbingDownloadSource;
 
-    public string ProbeDownloadSourceButtonText => IsProbingDownloadSource ? "测速中…" : "测速";
+    public string ProbeDownloadSourceButtonText => IsProbingDownloadSource
+        ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("dl.source.probing")
+        : NegiCraftLauncher.Core.Localization.Loc.Current.Get("dl.source.probe");
 
     public string SourceHint
     {
         get
         {
+            var loc = NegiCraftLauncher.Core.Localization.Loc.Current;
             var summary = BuildProbeSummary();
             return DownloadSource switch
             {
                 "官方" => summary is null
-                    ? "直连 Mojang，国内速度可能较慢。"
-                    : $"直连 Mojang，国内速度可能较慢（上次测速：{summary}）。",
+                    ? loc.Get("dl.source.hint.official")
+                    : $"{loc.Get("dl.source.hint.official")} ({summary})",
                 "BMCLAPI" => summary is null
-                    ? "国内镜像，下载失败时自动回退官方。"
-                    : $"国内镜像，失败自动回退官方（上次测速：{summary}）。",
+                    ? loc.Get("dl.source.hint.bmclapi")
+                    : $"{loc.Get("dl.source.hint.bmclapi")} ({summary})",
                 _ when _launcher.CachedSource is { } resolved => summary is null
-                    ? $"自动测速：当前使用 {resolved.DisplayName}（失败自动回退）。"
-                    : $"自动测速：当前使用 {resolved.DisplayName}（{summary}），失败自动回退。",
-                _ => "首次下载时并发测速，自动选择更快的源并支持失败回退。",
+                    ? $"{resolved.DisplayName}"
+                    : $"{resolved.DisplayName} ({summary})",
+                _ => loc.Get("dl.source.hint.auto"),
             };
         }
     }
@@ -9374,7 +10134,9 @@ public partial class MainWindowViewModel : ViewModelBase
         var results = AutoDownloadSource.Current.LastProbeResults;
         if (results.Count == 0) return null;
         return string.Join(" · ", results.Select(r =>
-            r.LatencyMs is { } ms ? $"{r.Name} {ms} ms" : $"{r.Name} 不可达"));
+            r.LatencyMs is { } ms
+                ? $"{r.Name} {ms} ms"
+                : string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("dl.probe.unreachable"), r.Name)));
     }
 
     [RelayCommand]
@@ -9387,13 +10149,14 @@ public partial class MainWindowViewModel : ViewModelBase
             var best = await _launcher.ReprobeSourceAsync().ConfigureAwait(true);
             OnPropertyChanged(nameof(SourceHint));
             var summary = BuildProbeSummary() ?? best.DisplayName;
+            var l = NegiCraftLauncher.Core.Localization.Loc.Current;
             ShowBanner(DownloadSource == "自动"
-                ? $"测速完成：{summary}，当前使用 {best.DisplayName}。"
-                : $"测速完成：{summary}（推荐 {best.DisplayName}）。");
+                ? string.Format(l.Get("dl.probe.doneAuto"), summary, best.DisplayName)
+                : string.Format(l.Get("dl.probe.doneManual"), summary, best.DisplayName));
         }
         catch (Exception ex)
         {
-            ShowBanner($"测速失败：{ex.Message}");
+            ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.speedTestFailed"), ex.Message));
         }
         finally
         {
@@ -9408,10 +10171,11 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (value == RegionTab)
         {
-            CurrentSettingsTab = "游戏";
+            CurrentSettingsTab = "常规";
             return;
         }
 
+        if (value == "常规") RefreshImageCacheStats();
         if (value == "游戏") RefreshSystemMemory();
         if (value == "Java") RefreshJavaOptions(refresh: false);
     }
@@ -9457,7 +10221,11 @@ public partial class MainWindowViewModel : ViewModelBase
         RestartApplicationRequested?.Invoke();
     }
 
-    partial void OnCloseWindowBehaviorChanged(string value) => PersistSettings();
+    partial void OnCloseWindowBehaviorChanged(string value)
+    {
+        OnPropertyChanged(nameof(SelectedCloseBehaviorChoice));
+        PersistSettings();
+    }
 
     /// <summary>
     /// Raised when the window has to actually leave: the tray menu's exit item and the close
@@ -9544,6 +10312,7 @@ public partial class MainWindowViewModel : ViewModelBase
     partial void OnDownloadSourceChanged(string value)
     {
         OnPropertyChanged(nameof(SourceHint));
+        OnPropertyChanged(nameof(SelectedDownloadSourceChoice));
         if (_applyingSettings) return;
 
         _launcher.Settings.DownloadSource = ParseSource(value);
@@ -9583,6 +10352,7 @@ public partial class MainWindowViewModel : ViewModelBase
     partial void OnMotionPreferenceChanged(MotionPreference value)
     {
         OnPropertyChanged(nameof(MotionPreferenceLabel));
+        OnPropertyChanged(nameof(SelectedMotionPreferenceChoice));
         MotionPreferenceChanged?.Invoke(value);
         PersistSettings();
     }
@@ -9614,7 +10384,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (!_downloadingJavaMajors.Add(major))
         {
-            ShowBanner($"Java {major} 正在下载中。");
+            ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.javaDownloading"), major));
             return false;
         }
 
@@ -9641,21 +10411,21 @@ public partial class MainWindowViewModel : ViewModelBase
             var progress = mirrorToLaunch ? TrackLaunch(task) : Track(task);
             var runtime = await installer.InstallForMajorAsync(major, preferredComponent, source, progress, ct);
 
-            FinishTask(task, "已完成");
+            FinishTask(task, NegiCraftLauncher.Core.Localization.Loc.Current.Get("task.state.done"));
             StartJavaScan(refresh: true, updateGlobal: true, updateInst: true);
             if (showBannerOnSuccess)
             {
-                ShowBanner($"官方 Java {runtime.MajorVersion} 已下载完成。");
+                ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.javaDownloaded"), runtime.MajorVersion));
             }
             return true;
         }
         catch (Exception ex)
         {
             EndTask(task, ex);
-            if (task.Status is not ("已暂停" or "已取消"))
+            if (task.TaskState != "paused")
             {
                 AppendInstallLog($"下载 Java {major}", ex);
-                ShowBanner($"下载 Java {major} 失败：{ex.Message}");
+                ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.javaDownloadFailed"), major, ex.Message));
             }
             return false;
         }
@@ -9668,7 +10438,7 @@ public partial class MainWindowViewModel : ViewModelBase
             if (!JavaRuntimeLocator.HasCache)
             {
                 ApplyGlobalJavaRuntimes(Array.Empty<JavaRuntime>());
-                JavaCountText = "正在扫描 Java…";
+                JavaCountText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("java.scanning");
             }
             StartJavaScan(refresh, updateGlobal: true, updateInst: false);
             return;
@@ -9690,8 +10460,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
             var autoOption = new JavaOptionModel
             {
-                Label = "自动选择（按版本匹配）",
-                Badge = "自动",
+                Label = NegiCraftLauncher.Core.Localization.Loc.Current.Get("java.auto.label"),
+                Badge = NegiCraftLauncher.Core.Localization.Loc.Current.Get("java.auto.badge"),
                 Path = null,
                 IsCustom = false,
                 IsSelected = selected is null,
@@ -9735,7 +10505,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 DetectedJavaList.Add(model);
             }
 
-            JavaCountText = $"共 {detectedCount} 个 Java";
+            JavaCountText = string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("java.count"), detectedCount);
             var active = JavaOptions.FirstOrDefault(o => o.IsSelected) ?? autoOption;
             SelectedJavaOption = active;
             JavaLabel = active.Label;
@@ -9765,7 +10535,7 @@ public partial class MainWindowViewModel : ViewModelBase
         var runtime = JavaRuntimeLocator.Probe(path, Path.GetFileName(Path.GetDirectoryName(path)!));
         if (runtime is null)
         {
-            ShowBanner("这个文件不是可用的 Java 运行时，请选择 javaw.exe。");
+            ShowBanner(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.invalidJavaFile"));
             return;
         }
 
@@ -9779,7 +10549,7 @@ public partial class MainWindowViewModel : ViewModelBase
         RefreshJavaOptions();
         IsJavaChooserOpen = false;
         PersistSettings();
-        ShowBanner($"已添加并选择 Java {runtime.MajorVersion}。");
+        ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.addedJava"), runtime.MajorVersion));
     }
 
     // ---- persistence ----
@@ -9811,6 +10581,10 @@ public partial class MainWindowViewModel : ViewModelBase
             InstanceViewMode = settings.InstanceViewMode;
             DownloadThreads = settings.DownloadThreads;
             DownloadSpeedLimitMb = settings.DownloadSpeedLimitMb;
+            ImageCacheMaxMb = settings.ImageCacheMaxMb;
+            Language = settings.Language;
+            NegiCraftLauncher.Core.Localization.Loc.Current.SetLanguage(Language);
+            RefreshImageCacheStats();
             ProxyEnabled = settings.ProxyEnabled;
             ProxyUrl = settings.ProxyUrl;
             RefreshSystemMemory();
@@ -9894,6 +10668,8 @@ public partial class MainWindowViewModel : ViewModelBase
         settings.InstanceViewMode = InstanceViewMode;
         settings.DownloadThreads = DownloadThreads;
         settings.DownloadSpeedLimitMb = DownloadSpeedLimitMb;
+        settings.ImageCacheMaxMb = ImageCacheMaxMb;
+        settings.Language = Language;
         settings.ProxyEnabled = ProxyEnabled;
         settings.ProxyUrl = ProxyUrl?.Trim() ?? "";
         settings.IsDark = IsDark;

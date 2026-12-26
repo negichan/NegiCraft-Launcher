@@ -2,8 +2,10 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
+using NegiCraftLauncher.Core.Localization;
 using NegiCraftLauncher.Theme;
 using NegiCraftLauncher.ViewModels;
 
@@ -121,31 +123,29 @@ public partial class MainWindow
     {
         var stack = new NegiStackPanel();
 
-        stack.Children.Add(HintRow(
-            "Debug 调试项",
-            "仅在 Debug 模式可见；Release 打包时这段 UI 不会被编译进去。"));
+        stack.Children.Add(HintRow("debug.title", "debug.desc"));
 
         // ---- 窗口阴影 ----
         _dbgShadowToggle = new CheckBox { IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
         _dbgShadowToggle.Checked += (_, _) => ApplyShadowState();
         _dbgShadowToggle.Unchecked += (_, _) => ApplyShadowState();
-        stack.Children.Add(OptionRow("窗口阴影", "窗口外壳那圈投影（Tailwind shadow-lg，两层）。", _dbgShadowToggle));
+        stack.Children.Add(OptionRow("debug.shadow.title", "debug.shadow.desc", _dbgShadowToggle));
 
         _dbgShadowOpacity = new Slider { Minimum = 0, Maximum = 100, Value = 100, Width = 210 };
         _dbgShadowOpacityText = ValueText("100%");
         _dbgShadowOpacity.ValueChanged += (_, _) => ApplyShadowState();
-        stack.Children.Add(SliderRow("阴影浓度", _dbgShadowOpacity, _dbgShadowOpacityText));
+        stack.Children.Add(SliderRow("debug.shadowOpacity.title", _dbgShadowOpacity, _dbgShadowOpacityText));
 
         // ---- 模糊半径（两处，出厂值就是 XAML 里写死的那个）----
         _dbgSidebarBlur = BlurSlider(BaseSidebarBlur);
         _dbgSidebarBlurText = ValueText($"{BaseSidebarBlur:0} px");
         _dbgSidebarBlur.ValueChanged += (_, _) => ApplySidebarBlurState();
-        stack.Children.Add(SliderRow("侧栏磨砂模糊", _dbgSidebarBlur, _dbgSidebarBlurText));
+        stack.Children.Add(SliderRow("debug.sidebarBlur.title", _dbgSidebarBlur, _dbgSidebarBlurText));
 
         _dbgCardBlur = BlurSlider(BaseCardBlur);
         _dbgCardBlurText = ValueText($"{BaseCardBlur:0} px");
         _dbgCardBlur.ValueChanged += (_, _) => ApplyCardBlurState();
-        stack.Children.Add(SliderRow("浮卡投影模糊", _dbgCardBlur, _dbgCardBlurText, divider: false));
+        stack.Children.Add(SliderRow("debug.cardBlur.title", _dbgCardBlur, _dbgCardBlurText, divider: false));
 
         var card = new Border
         {
@@ -275,10 +275,10 @@ public partial class MainWindow
             });
         var text = new TextBlock
         {
-            Text = DebugTab,
             Margin = new Thickness(10, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
         };
+        BindLoc(text, TextBlock.TextProperty, "debug.tab");
         Grid.SetColumn(text, 1);
         grid.Children.Add(icon);
         grid.Children.Add(text);
@@ -307,15 +307,15 @@ public partial class MainWindow
         return Row(grid, divider);
     }
 
-    private static Border SliderRow(string title, Slider slider, TextBlock value, bool divider = true)
+    private static Border SliderRow(string titleKey, Slider slider, TextBlock value, bool divider = true)
     {
         var label = new TextBlock
         {
-            Text = title,
             FontSize = 13.5,
             FontWeight = FontWeights.Medium,
             VerticalAlignment = VerticalAlignment.Center,
         };
+        BindLoc(label, TextBlock.TextProperty, titleKey);
         label.SetResourceReference(TextBlock.ForegroundProperty, "GlassTextPrimaryBrush");
 
         var right = new NegiStackPanel
@@ -347,28 +347,31 @@ public partial class MainWindow
         return border;
     }
 
-    private static NegiStackPanel Titled(string title, string desc)
+    private static NegiStackPanel Titled(string titleKey, string descKey)
     {
         var panel = new NegiStackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0) };
         var titleBlock = new TextBlock
         {
-            Text = title,
             FontSize = 13.5,
             FontWeight = FontWeights.Medium,
         };
+        BindLoc(titleBlock, TextBlock.TextProperty, titleKey);
         titleBlock.SetResourceReference(TextBlock.ForegroundProperty, "GlassTextPrimaryBrush");
         var descBlock = new TextBlock
         {
-            Text = desc,
             FontSize = 12,
             LineHeight = 17,
             TextWrapping = TextWrapping.Wrap,
         };
+        BindLoc(descBlock, TextBlock.TextProperty, descKey);
         descBlock.SetResourceReference(TextBlock.ForegroundProperty, "GlassTextSecondaryBrush");
         panel.Children.Add(titleBlock);
         panel.Children.Add(descBlock);
         return panel;
     }
+
+    private static void BindLoc(DependencyObject target, DependencyProperty property, string key) =>
+        BindingOperations.SetBinding(target, property, new Binding($"[{key}]") { Source = Loc.Current });
 
     private static TextBlock ValueText(string text)
     {

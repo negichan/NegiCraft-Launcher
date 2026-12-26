@@ -30,6 +30,7 @@ public partial class MainWindowViewModel
 
     partial void OnBackgroundVideoQualityChanged(string value)
     {
+        OnPropertyChanged(nameof(SelectedVideoQualityChoice));
         if (value is not ("efficient" or "clear" or "original"))
         {
             BackgroundVideoQuality = "original";

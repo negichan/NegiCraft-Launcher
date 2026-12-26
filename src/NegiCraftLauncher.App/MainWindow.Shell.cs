@@ -126,7 +126,7 @@ public partial class MainWindow
 
         if (!TryStartNewInstance())
         {
-            _vm?.ShowBanner("没能启动新的启动器进程，请手动重启。");
+            _vm?.ShowBanner(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.restartFailed"));
             return;
         }
 
@@ -259,7 +259,7 @@ public partial class MainWindow
     {
         if (_petTrayMenuItem != null)
         {
-            _petTrayMenuItem.Header = _petWindow is { IsVisible: true } ? "收起桌宠" : "桌面宠物";
+            _petTrayMenuItem.Header = NegiCraftLauncher.Core.Localization.Loc.Current.Get(_petWindow is { IsVisible: true } ? "tray.petHide" : "tray.pet");
         }
     }
 

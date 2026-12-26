@@ -574,6 +574,12 @@
                                     CornerRadius="{Binding Path=(neg:Negi.CornerRadius), RelativeSource={RelativeSource TemplatedParent}}"
                                     HorizontalAlignment="Left"
                                     Width="0" />
+                            <Border x:Name="PART_IndeterminateBar2"
+                                    Background="{TemplateBinding Foreground}"
+                                    CornerRadius="{Binding Path=(neg:Negi.CornerRadius), RelativeSource={RelativeSource TemplatedParent}}"
+                                    HorizontalAlignment="Left"
+                                    Opacity="0.82"
+                                    Width="0" />
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>

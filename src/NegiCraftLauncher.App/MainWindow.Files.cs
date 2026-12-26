@@ -42,8 +42,8 @@ public partial class MainWindow
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "选择背景图片",
-            Filter = "图片|*.png;*.jpg;*.jpeg;*.webp;*.bmp|所有文件|*.*",
+            Title = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.bgImageTitle"),
+            Filter = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.bgImageFilter"),
             Multiselect = false,
         };
 
@@ -55,8 +55,8 @@ public partial class MainWindow
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "选择视频背景",
-            Filter = "视频|*.mp4;*.webm;*.avi;*.mkv;*.mov;*.m4v;*.wmv|所有文件|*.*",
+            Title = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.bgVideoTitle"),
+            Filter = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.bgVideoFilter"),
             Multiselect = false,
         };
 
@@ -72,8 +72,8 @@ public partial class MainWindow
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "选择 javaw.exe",
-            Filter = "Java 运行时|javaw.exe;java.exe|所有文件|*.*",
+            Title = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.javaTitle"),
+            Filter = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.javaFilter"),
             Multiselect = false,
         };
 
@@ -84,8 +84,8 @@ public partial class MainWindow
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "选择 javaw.exe",
-            Filter = "Java 运行时|javaw.exe;java.exe|所有文件|*.*",
+            Title = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.javaTitle"),
+            Filter = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.javaFilter"),
             Multiselect = false,
         };
 
@@ -99,8 +99,8 @@ public partial class MainWindow
 
         var dlg = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "选择要添加的模组 (.jar)",
-            Filter = "Minecraft 模组 (*.jar)|*.jar|所有文件 (*.*)|*.*",
+            Title = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.modTitle"),
+            Filter = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.modFilter"),
             Multiselect = true
         };
         if (dlg.ShowDialog(this) == true && dlg.FileNames.Length > 0)
@@ -118,7 +118,7 @@ public partial class MainWindow
             }
             catch (Exception ex)
             {
-                vm.ShowBanner($"添加模组失败：{ex.Message}");
+                vm.ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.addModFailed"), ex.Message));
             }
         }
     }
@@ -130,8 +130,8 @@ public partial class MainWindow
 
         var dlg = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "选择要添加的资源包 (.zip)",
-            Filter = "Minecraft 资源包 (*.zip)|*.zip|所有文件 (*.*)|*.*",
+            Title = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.rpTitle"),
+            Filter = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.rpFilter"),
             Multiselect = true
         };
         if (dlg.ShowDialog(this) == true && dlg.FileNames.Length > 0)
@@ -149,7 +149,7 @@ public partial class MainWindow
             }
             catch (Exception ex)
             {
-                vm.ShowBanner($"添加资源包失败：{ex.Message}");
+                vm.ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.addRpFailed"), ex.Message));
             }
         }
     }
@@ -176,8 +176,8 @@ public partial class MainWindow
 
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "选择实例图标",
-            Filter = "图片文件|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp|所有文件|*.*",
+            Title = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.iconTitle"),
+            Filter = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.iconFilter"),
             Multiselect = false,
         };
 
@@ -214,7 +214,7 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            vm.ShowBanner($"无法读取这张图片：{ex.Message}");
+            vm.ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.readImageFailed"), ex.Message));
         }
     }
 
@@ -222,8 +222,8 @@ public partial class MainWindow
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "选择整合包",
-            Filter = "整合包|*.mrpack;*.zip|Modrinth (.mrpack)|*.mrpack|压缩包 (.zip)|*.zip|所有文件|*.*",
+            Title = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.packTitle"),
+            Filter = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.packFilter"),
             Multiselect = false,
         };
 
@@ -235,8 +235,8 @@ public partial class MainWindow
     {
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
-            Title = "导出整合包",
-            Filter = "Modrinth 整合包 (*.mrpack)|*.mrpack",
+            Title = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.exportPackTitle"),
+            Filter = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.exportPackFilter"),
             DefaultExt = ".mrpack",
             AddExtension = true,
             OverwritePrompt = true,
@@ -252,7 +252,7 @@ public partial class MainWindow
     /// <summary>.NET 8 起 WPF 自己有目录选择框，不必再拼 SHBrowseForFolder。</summary>
     private void OnPickGameFolderClick(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "选择已有的游戏目录" };
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.gameFolderTitle") };
         if (dialog.ShowDialog(this) == true) _vm?.OfferNewFolder(dialog.FolderName);
     }
 
@@ -308,20 +308,20 @@ public partial class MainWindow
         {
             if (dragged.Any(f => f.EndsWith(".jar", StringComparison.OrdinalIgnoreCase)))
             {
-                vm.DropOverlayText = "释放以添加模组";
-                vm.DropOverlaySubtext = "复制进当前实例的 mods 文件夹";
+                vm.DropOverlayText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("drop.mod.title");
+                vm.DropOverlaySubtext = NegiCraftLauncher.Core.Localization.Loc.Current.Get("drop.mod.sub");
                 return;
             }
             if (vm.ConfigTab == "资源包" && dragged.Any(f => f.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)))
             {
-                vm.DropOverlayText = "释放以添加资源包";
-                vm.DropOverlaySubtext = "复制进当前实例的 resourcepacks 文件夹";
+                vm.DropOverlayText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("drop.rp.title");
+                vm.DropOverlaySubtext = NegiCraftLauncher.Core.Localization.Loc.Current.Get("drop.rp.sub");
                 return;
             }
         }
 
-        vm.DropOverlayText = "释放以导入整合包";
-        vm.DropOverlaySubtext = $"导入到当前文件夹：{vm.ActiveFolderName}";
+        vm.DropOverlayText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("drop.pack.title");
+        vm.DropOverlaySubtext = string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("drop.pack.sub"), vm.ActiveFolderName);
     }
 
     private void OnWindowDragLeave(object sender, DragEventArgs e)
