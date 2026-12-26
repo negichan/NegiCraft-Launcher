@@ -13,6 +13,10 @@
 
 [English](README.md) · **简体中文**
 
+<br />
+
+<img src=".github/assets/home-zh-CN.png" alt="NegiCraft Launcher 首页（简体中文）" width="880" />
+
 </div>
 
 > **声明：** 本软件并非官方 Minecraft 产品。未获得 Mojang 或 Microsoft 批准，也不与 Mojang 或 Microsoft 关联。
