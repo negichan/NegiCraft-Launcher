@@ -4,7 +4,7 @@
     <OutputType>WinExe</OutputType>
     <!-- Windows 端走原生 WPF；macOS / Linux 继续用 Avalonia 那份（NegiCraftLauncher.App.Avalonia）。
          两边共用 Core / ViewModels / Raster，只有 view 层不同。 -->
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.17763.0</TargetFramework>
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -15,6 +15,7 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <AssemblyName>NegiCraftLauncher</AssemblyName>
     <RootNamespace>NegiCraftLauncher.App</RootNamespace>
+    <Version>0.9.0</Version>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <!-- 托盘图标走 WinForms 的 NotifyIcon：WPF 自己没有托盘 API，而 System.Windows.Forms
          本来就随 Microsoft.WindowsDesktop.App 一起发布，框架依赖模式下不增加体积。 -->

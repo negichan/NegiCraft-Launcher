@@ -85,8 +85,13 @@ public static class Pop
             };
         }
 
+        private bool IsCenteredModal =>
+            !GetTip(_target) && GetPin(_target).Length == 0 && GetAnchor(_target) == "Center";
+
         public void Open()
         {
+            if (IsCenteredModal && _target.Visibility != Visibility.Visible)
+                _target.Visibility = Visibility.Visible;
             Measure();
             var tip = GetTip(_target);
             if (!_visible)
@@ -213,6 +218,7 @@ public static class Pop
             _target.Clip = null;
             _target.Opacity = _restOpacity;
             _target.IsHitTestVisible = false;
+            if (IsCenteredModal) _target.Visibility = Visibility.Collapsed;
         }
 
         private void Measure()
@@ -248,12 +254,15 @@ public static class Pop
                 var x = pin switch
                 {
                     "UnderCenter" => triggerAt.X + (trigger.ActualWidth - width) / 2,
-                    "UnderRight" => triggerAt.X + trigger.ActualWidth - width,
+                    "UnderRight" or "AboveRight" => triggerAt.X + trigger.ActualWidth - width,
                     _ => triggerAt.X,
                 };
                 x = Math.Clamp(x, 12, Math.Max(12, host.ActualWidth - width - 12));
                 _pinX = x - popAt.X;
-                _pinY = triggerAt.Y + trigger.ActualHeight + GetPinGap(_target) - popAt.Y;
+                var y = pin.StartsWith("Above", StringComparison.Ordinal)
+                    ? triggerAt.Y - _target.ActualHeight - GetPinGap(_target)
+                    : triggerAt.Y + trigger.ActualHeight + GetPinGap(_target);
+                _pinY = Math.Max(12, y) - popAt.Y;
             }
             catch (InvalidOperationException)
             {

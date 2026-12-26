@@ -12,12 +12,17 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <!-- 设计 token + 自研控件样式。与 Avalonia 的 NegiCraftLauncher.Theme.Avalonia 视觉对齐，
-                     但源码是两份（XAML 没有共同编译器）。 -->
+                <!-- 设计 token + 自研控件样式。 -->
                 <ResourceDictionary Source="pack://application:,,,/NegiCraftLauncher.Theme;component/Theme.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
             <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
+            <conv:HexToColorConverter x:Key="HexToColor" />
+
+            <!-- 全局屏蔽 WPF 默认虚线焦点框（如按住 Alt 再点击控件时弹出的系统虚框）。 -->
+            <Style x:Key="{x:Static SystemParameters.FocusVisualStyleKey}" TargetType="{x:Type Control}">
+                <Setter Property="Template" Value="{x:Null}" />
+            </Style>
 
             <!-- BoxShadow 的等价物。x:Shared="False" 是必须的：Freezable 不能被两个元素共用。
                  ⚠️ 用在哪里，那层就必须挂 BitmapCache（见 MainWindow 的 PopoverStyle）：
@@ -87,8 +92,8 @@
                 <Setter Property="VerticalContentAlignment" Value="Center" />
             </Style>
             <Style x:Key="BtnPrimaryStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource BtnStyle}">
-                <Setter Property="Background" Value="#fafafa" />
-                <Setter Property="Foreground" Value="#18181b" />
+                <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundBrush}" />
                 <Style.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
                         <Setter Property="Opacity" Value="0.9" />
@@ -96,33 +101,50 @@
                 </Style.Triggers>
             </Style>
             <Style x:Key="BtnOutlineStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource BtnStyle}">
-                <Setter Property="Background" Value="#111114" />
-                <Setter Property="Foreground" Value="#fafafa" />
-                <Setter Property="BorderBrush" Value="#26262b" />
+                <Setter Property="Background" Value="{DynamicResource ControlBgBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
                 <Style.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
-                        <Setter Property="Background" Value="#1c1c21" />
+                        <Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderHoverBrush}" />
+                    </Trigger>
+                    <Trigger Property="IsPressed" Value="True">
+                        <Setter Property="Background" Value="{DynamicResource ControlActiveBgBrush}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderActiveBrush}" />
                     </Trigger>
                 </Style.Triggers>
             </Style>
             <Style x:Key="BtnSmPrimaryStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource BtnSmStyle}">
-                <Setter Property="Background" Value="#fafafa" />
-                <Setter Property="Foreground" Value="#18181b" />
+                <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundBrush}" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
                 <Style.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
-                        <Setter Property="Opacity" Value="0.9" />
+                        <Setter Property="Opacity" Value="0.92" />
+                    </Trigger>
+                    <Trigger Property="IsEnabled" Value="False">
+                        <Setter Property="Opacity" Value="0.38" />
+                        <Setter Property="Cursor" Value="Arrow" />
                     </Trigger>
                 </Style.Triggers>
             </Style>
             <Style x:Key="BtnSmOutlineStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource BtnSmStyle}">
-                <Setter Property="Background" Value="#111114" />
-                <Setter Property="Foreground" Value="#fafafa" />
-                <Setter Property="BorderBrush" Value="#26262b" />
+                <Setter Property="Background" Value="{DynamicResource ControlBgBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
                 <Style.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
-                        <Setter Property="Background" Value="#1c1c21" />
+                        <Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderHoverBrush}" />
+                    </Trigger>
+                    <Trigger Property="IsPressed" Value="True">
+                        <Setter Property="Background" Value="{DynamicResource ControlActiveBgBrush}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderActiveBrush}" />
                     </Trigger>
                 </Style.Triggers>
             </Style>

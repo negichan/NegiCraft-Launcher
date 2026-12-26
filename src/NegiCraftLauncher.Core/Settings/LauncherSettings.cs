@@ -78,7 +78,22 @@ public sealed class LauncherSettings
     /// <summary>Explicit javaw.exe; null means pick one automatically per version.</summary>
     public string? JavaPath { get; set; }
 
+    /// <summary>用户手动添加的 Java 可执行文件路径列表（Java 管理页常驻展示）。</summary>
+    public List<string> CustomJavaPaths { get; set; } = new();
+
+    public bool AutoMemory { get; set; }
     public int MaxMemoryMb { get; set; } = 4096;
+
+    /// <summary>进程优先级：high / aboveNormal / normal / belowNormal / low。</summary>
+    public string ProcessPriority { get; set; } = "normal";
+
+    /// <summary>GC 策略：default / g1gc / zgc。</summary>
+    public string GcStrategy { get; set; } = "default";
+
+    /// <summary>全局附加 JVM 参数、游戏参数与启动前命令。</summary>
+    public string GlobalJvmArguments { get; set; } = "-XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:-OmitStackTraceInFastThrow";
+    public string GlobalGameArguments { get; set; } = "";
+    public string GlobalPreLaunchCommand { get; set; } = "";
 
     public DownloadSource DownloadSource { get; set; } = DownloadSource.Auto;
 
@@ -87,6 +102,19 @@ public sealed class LauncherSettings
     ///     at most this many ranged segments.
     /// </summary>
     public int DownloadThreads { get; set; } = 16;
+
+    /// <summary>下载速度上限（MB/s），0 表示不限速。</summary>
+    public int DownloadSpeedLimitMb { get; set; }
+
+    /// <summary>可选代理开关与地址（支持 http://、https://、socks5://）。</summary>
+    public bool ProxyEnabled { get; set; }
+    public string ProxyUrl { get; set; } = "";
+
+    /// <summary>远程图标与图片磁盘缓存上限（MB），0 表示无限制。</summary>
+    public int ImageCacheMaxMb { get; set; } = 512;
+
+    /// <summary>界面语言偏好（"system" / "zh-CN" / "en-US"）。</summary>
+    public string Language { get; set; } = "system";
 
     /// <summary>实例页的排法："grid" 卡片墙，"list" 紧凑列表。只是看法，不影响任何东西。</summary>
     public string InstanceViewMode { get; set; } = "grid";
@@ -120,6 +148,8 @@ public sealed class LauncherSettings
     public string MotionPreference { get; set; } = "system";
 
     public string? CustomBackgroundPath { get; set; }
+    public List<BackgroundAsset> BackgroundLibrary { get; set; } = new();
+    public string BackgroundVideoQuality { get; set; } = "original";
     public double BackgroundBlur { get; set; }
     public double BackgroundBrightness { get; set; }
 
@@ -457,9 +487,31 @@ public sealed class LauncherSettings
     private void Clamp()
     {
         NormalizeFolders();
+        BackgroundVideoQuality = BackgroundVideoQuality is "efficient" or "clear"
+            ? BackgroundVideoQuality : "original";
+        BackgroundLibrary ??= new();
+        var seenBackgrounds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        BackgroundLibrary.RemoveAll(asset => asset is null || string.IsNullOrWhiteSpace(asset.Path) ||
+            !seenBackgrounds.Add(asset.Path));
         InstanceViewMode = InstanceViewMode == "list" ? "list" : "grid";
         MaxMemoryMb = Math.Clamp(MaxMemoryMb, 512, 65536);
         DownloadThreads = Math.Clamp(DownloadThreads, 1, 64);
+        DownloadSpeedLimitMb = Math.Clamp(DownloadSpeedLimitMb, 0, 100);
+        ImageCacheMaxMb = Math.Clamp(ImageCacheMaxMb, 0, 10240);
+        Language = Localization.Loc.NormalizePreference(Language);
+        ProcessPriority = ProcessPriority is "high" or "aboveNormal" or "normal" or "belowNormal" or "low"
+            ? ProcessPriority : "normal";
+        GcStrategy = GcStrategy is "default" or "g1gc" or "zgc" ? GcStrategy : "default";
+        GlobalJvmArguments = GlobalJvmArguments?.Trim() ?? "";
+        GlobalGameArguments = GlobalGameArguments?.Trim() ?? "";
+        GlobalPreLaunchCommand = GlobalPreLaunchCommand?.Trim() ?? "";
+        CustomJavaPaths ??= new();
+        CustomJavaPaths = CustomJavaPaths
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .Select(p => p.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        ProxyUrl = ProxyUrl?.Trim() ?? "";
         BackgroundBlur = Finite(BackgroundBlur, 0, 40, 0);
         BackgroundBrightness = Finite(BackgroundBrightness, -100, 100, 0);
         BackgroundPanX = Finite(BackgroundPanX, -100, 100, 0);

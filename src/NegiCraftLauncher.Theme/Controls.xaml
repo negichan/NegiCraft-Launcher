@@ -33,6 +33,9 @@
 
     <!-- ============ 基础件（必须声明在用到它们的样式之前，StaticResource 是顺序敏感的） ============ -->
 
+    <!-- TextBox 的 PART_ContentHost 用它抵消 TextBoxBase 自动塞进来的那份 Padding（见类注释）。 -->
+    <neg:NegateThicknessConverter x:Key="NegiNegateThickness" />
+
     <!-- 滑动条/滚动条里的填充按钮：Avalonia 版是全透明 -->
     <Style x:Key="NegiFlatRepeatButtonStyle" TargetType="{x:Type RepeatButton}">
         <Setter Property="Background" Value="Transparent" />
@@ -94,11 +97,20 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type Thumb}">
-                    <Border Background="{DynamicResource MutedBrush}"
-                            CornerRadius="2"
+                    <Border x:Name="ThumbBar"
+                            Background="#2EFFFFFF"
+                            CornerRadius="3"
                             HorizontalAlignment="Center"
-                            Margin="0,3"
-                            Width="4" />
+                            Margin="0,2"
+                            Width="6" />
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="ThumbBar" Property="Background" Value="#52FFFFFF" />
+                        </Trigger>
+                        <Trigger Property="IsDragging" Value="True">
+                            <Setter TargetName="ThumbBar" Property="Background" Value="#52FFFFFF" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -108,11 +120,20 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type Thumb}">
-                    <Border Background="{DynamicResource MutedBrush}"
-                            CornerRadius="2"
-                            Height="4"
-                            Margin="3,0"
+                    <Border x:Name="ThumbBar"
+                            Background="#2EFFFFFF"
+                            CornerRadius="3"
+                            Height="6"
+                            Margin="2,0"
                             VerticalAlignment="Center" />
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="ThumbBar" Property="Background" Value="#52FFFFFF" />
+                        </Trigger>
+                        <Trigger Property="IsDragging" Value="True">
+                            <Setter TargetName="ThumbBar" Property="Background" Value="#52FFFFFF" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -199,6 +220,8 @@
                             neg:ButtonMotion.Enabled="True"
                             neg:ButtonMotion.Pressed="{Binding IsPressed, RelativeSource={RelativeSource TemplatedParent}}"
                             neg:ButtonMotion.Hovered="{Binding IsMouseOver, RelativeSource={RelativeSource TemplatedParent}}"
+                            neg:ButtonMotion.HoverScale="{Binding Path=(neg:ButtonMotion.HoverScale), RelativeSource={RelativeSource TemplatedParent}}"
+                            neg:ButtonMotion.PressScale="{Binding Path=(neg:ButtonMotion.PressScale), RelativeSource={RelativeSource TemplatedParent}}"
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
@@ -207,6 +230,7 @@
                             ClipToBounds="True"
                             TextElement.Foreground="{TemplateBinding Foreground}">
                         <ContentPresenter x:Name="PART_ContentPresenter"
+                                          UseLayoutRounding="False"
                                           Content="{TemplateBinding Content}"
                                           ContentTemplate="{TemplateBinding ContentTemplate}"
                                           HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
@@ -250,7 +274,9 @@
                              Padding 只挂在整行上。左槽（neg:Negi.LeadingIcon，对应 Avalonia 的
                              InnerLeftContent）有内容时文字被布局推开，槽是空的就整列 Collapsed。
                              以前图标是叠在控件外面 + 手调一个 padding-left，于是图标位置和文字
-                             起始位是两条互不相干的数，改一处就得重新量另一处。 -->
+                             起始位是两条互不相干的数，改一处就得重新量另一处。
+                             ⚠️ 文字那格必须用负 Margin 抵消 content host 自带的那份 Padding，
+                             否则文字是「整行 Padding + content host Padding」两份，水印只有一份。 -->
                         <Grid Margin="{TemplateBinding Padding}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
@@ -269,12 +295,18 @@
                                            Foreground="{DynamicResource MutedForegroundBrush}"
                                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                           Padding="2,0,0,0"
                                            IsHitTestVisible="False"
                                            Visibility="Collapsed" />
                                 <!-- WPF 的 TextBox 模板**必须**有一个叫 PART_ContentHost 的
-                                     ScrollViewer 或 AdornerDecorator，否则输入区不显示。 -->
+                                     ScrollViewer 或 AdornerDecorator，否则输入区不显示。
+                                     ⚠️ TextBoxBase 会把 TextBox.Padding 写进这个 ScrollViewer 的 Padding
+                                     （模板里写什么都会被覆盖），所以这里给一个负 Margin 把它抵消，
+                                     让文字和内缩过一格的 Watermark 从同一个 x 开始。 -->
                                 <ScrollViewer x:Name="PART_ContentHost"
                                               Focusable="False"
+                                              Margin="{Binding Padding, RelativeSource={RelativeSource TemplatedParent},
+                                                               Converter={StaticResource NegiNegateThickness}}"
                                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                               HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
                                               VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}" />
@@ -310,15 +342,15 @@
 
     <!-- ============ SearchBox（专用搜索输入框，含搜索图标、占位符与一键清空按钮） ============ -->
     <Style x:Key="SearchBoxStyle" TargetType="{x:Type TextBox}">
-        <Setter Property="Background" Value="#111114" />
-        <Setter Property="Foreground" Value="#fafafa" />
-        <Setter Property="BorderBrush" Value="#26262b" />
+        <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderLineBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="21,0,24,0" />
         <Setter Property="Height" Value="32" />
         <Setter Property="MinHeight" Value="32" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="CaretBrush" Value="#fafafa" />
+        <Setter Property="CaretBrush" Value="{DynamicResource ForegroundBrush}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource RingBrush}" />
         <Setter Property="FontSize" Value="12.5" />
         <Setter Property="neg:Negi.CornerRadius" Value="8" />
@@ -380,11 +412,11 @@
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="BtnBorder" Property="Background" Value="#27272a" />
-                                                <Setter TargetName="IconPath" Property="Fill" Value="#fafafa" />
+                                                <Setter TargetName="BtnBorder" Property="Background" Value="{DynamicResource MutedBrush}" />
+                                                <Setter TargetName="IconPath" Property="Fill" Value="{DynamicResource ForegroundBrush}" />
                                             </Trigger>
                                             <Trigger Property="IsPressed" Value="True">
-                                                <Setter TargetName="BtnBorder" Property="Background" Value="#3f3f46" />
+                                                <Setter TargetName="BtnBorder" Property="Background" Value="{DynamicResource SeparatorBrush}" />
                                             </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
@@ -400,7 +432,7 @@
                         </Trigger>
                         <!-- 悬停态：边框微亮 -->
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Border" Property="BorderBrush" Value="#3f3f46" />
+                            <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource SeparatorBrush}" />
                         </Trigger>
                         <!-- 聚焦态：边框亮起（shadcn 风格） -->
                         <Trigger Property="IsKeyboardFocusWithin" Value="True">
@@ -483,13 +515,13 @@
                                VerticalAlignment="Center">
                             <Track.DecreaseRepeatButton>
                                 <RepeatButton x:Name="PART_DecreaseButton"
-                                              Background="{DynamicResource MutedBrush}"
+                                              Background="{DynamicResource PrimaryBrush}"
                                               Focusable="False"
                                               Style="{StaticResource SliderTrackButtonStyle}" />
                             </Track.DecreaseRepeatButton>
                             <Track.IncreaseRepeatButton>
                                 <RepeatButton x:Name="PART_IncreaseButton"
-                                              Background="{DynamicResource MutedBrush}"
+                                              Background="{DynamicResource ControlBorderHoverBrush}"
                                               Focusable="False"
                                               Style="{StaticResource SliderTrackButtonStyle}" />
                             </Track.IncreaseRepeatButton>
@@ -532,30 +564,29 @@
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="{Binding Path=(neg:Negi.CornerRadius), RelativeSource={RelativeSource TemplatedParent}}"
                             ClipToBounds="True">
-                        <Border x:Name="PART_Indicator"
-                                Background="{TemplateBinding Foreground}"
-                                CornerRadius="{Binding Path=(neg:Negi.CornerRadius), RelativeSource={RelativeSource TemplatedParent}}"
-                                HorizontalAlignment="Left" />
+                        <Grid>
+                            <Border x:Name="PART_Indicator"
+                                    Background="{TemplateBinding Foreground}"
+                                    CornerRadius="{Binding Path=(neg:Negi.CornerRadius), RelativeSource={RelativeSource TemplatedParent}}"
+                                    HorizontalAlignment="Left" />
+                            <Border x:Name="PART_IndeterminateBar"
+                                    Background="{TemplateBinding Foreground}"
+                                    CornerRadius="{Binding Path=(neg:Negi.CornerRadius), RelativeSource={RelativeSource TemplatedParent}}"
+                                    HorizontalAlignment="Left"
+                                    Width="0" />
+                            <Border x:Name="PART_IndeterminateBar2"
+                                    Background="{TemplateBinding Foreground}"
+                                    CornerRadius="{Binding Path=(neg:Negi.CornerRadius), RelativeSource={RelativeSource TemplatedParent}}"
+                                    HorizontalAlignment="Left"
+                                    Opacity="0.82"
+                                    Width="0" />
+                        </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
-                        <!-- 不定态：WPF 不像 Avalonia 那样自带滑动动画（Avalonia 的 ProgressBar
-                             在 IsIndeterminate 时会自己跑）。这里用"整条铺满 + 呼吸"来兜底 ——
-                             不用宽度数学，也不会和 ProgressBar 自己设的 Indicator.Width 打架。
-                             应用里只有资源加载那一处用它（120x4），够表达"正在忙"。 -->
+                        <!-- 不定态：由 ProgressBarEffects 驱动 PART_IndeterminateBar 做从左到右的拉伸→收缩往返滑动，
+                             这里只负责切掉确定态的 PART_Indicator，避免和 WPF 内部改写 Width 打架。 -->
                         <Trigger Property="IsIndeterminate" Value="True">
-                            <Setter TargetName="PART_Indicator" Property="HorizontalAlignment" Value="Stretch" />
-                            <Trigger.EnterActions>
-                                <BeginStoryboard x:Name="IndeterminateStoryboard">
-                                    <Storyboard RepeatBehavior="Forever" AutoReverse="True">
-                                        <DoubleAnimation Storyboard.TargetName="PART_Indicator"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         From="0.15" To="1" Duration="0:0:0.7" />
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </Trigger.EnterActions>
-                            <Trigger.ExitActions>
-                                <StopStoryboard BeginStoryboardName="IndeterminateStoryboard" />
-                            </Trigger.ExitActions>
+                            <Setter TargetName="PART_Indicator" Property="Opacity" Value="0" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -571,12 +602,12 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="MinWidth" Value="0" />
         <Setter Property="MinHeight" Value="0" />
-        <Setter Property="Width" Value="10" />
+        <Setter Property="Width" Value="8" />
         <Setter Property="Template" Value="{StaticResource ScrollBarVerticalTemplate}" />
         <Style.Triggers>
             <Trigger Property="Orientation" Value="Horizontal">
                 <Setter Property="Width" Value="Auto" />
-                <Setter Property="Height" Value="10" />
+                <Setter Property="Height" Value="8" />
                 <Setter Property="Template" Value="{StaticResource ScrollBarHorizontalTemplate}" />
             </Trigger>
         </Style.Triggers>
@@ -617,6 +648,8 @@
                         <ScrollContentPresenter x:Name="PART_ScrollContentPresenter"
                                                 Grid.Row="0"
                                                 Grid.Column="0"
+                                                Grid.RowSpan="2"
+                                                Grid.ColumnSpan="2"
                                                 Margin="{TemplateBinding Padding}"
                                                 CanContentScroll="{TemplateBinding CanContentScroll}"
                                                 Content="{TemplateBinding Content}"
@@ -624,6 +657,7 @@
                         <ScrollBar x:Name="PART_HorizontalScrollBar"
                                    Grid.Row="1"
                                    Grid.Column="0"
+                                   VerticalAlignment="Bottom"
                                    Orientation="Horizontal"
                                    Maximum="{TemplateBinding ScrollableWidth}"
                                    ViewportSize="{TemplateBinding ViewportWidth}"
@@ -632,6 +666,7 @@
                         <ScrollBar x:Name="PART_VerticalScrollBar"
                                    Grid.Row="0"
                                    Grid.Column="1"
+                                   HorizontalAlignment="Right"
                                    Orientation="Vertical"
                                    Maximum="{TemplateBinding ScrollableHeight}"
                                    ViewportSize="{TemplateBinding ViewportHeight}"
@@ -688,8 +723,8 @@
     <Style TargetType="{x:Type Separator}">
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Height" Value="1" />
-        <Setter Property="Margin" Value="4,4" />
-        <Setter Property="Background" Value="{DynamicResource SeparatorBrush}" />
+        <Setter Property="Margin" Value="8,4" />
+        <Setter Property="Background" Value="#24FFFFFF" />
         <Setter Property="Template" Value="{StaticResource NegiSeparatorTemplate}" />
     </Style>
 
@@ -697,8 +732,8 @@
     <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="{x:Type Separator}">
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Height" Value="1" />
-        <Setter Property="Margin" Value="4,4" />
-        <Setter Property="Background" Value="{DynamicResource SeparatorBrush}" />
+        <Setter Property="Margin" Value="8,4" />
+        <Setter Property="Background" Value="#24FFFFFF" />
         <Setter Property="Template" Value="{StaticResource NegiSeparatorTemplate}" />
     </Style>
 
@@ -712,20 +747,20 @@
             整个菜单看着就是个矩形。Avalonia 同样被切，但因为它本来就收在圆角内，所以看不见。
          ⇒ 不加反而与 Avalonia 逐点吻合（圆角外就是桌面色，无跳变）。 -->
     <Style x:Key="NegiMenuPopupBorderStyle" TargetType="{x:Type Border}">
-        <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource BorderLineBrush}" />
+        <Setter Property="Background" Value="{DynamicResource InstMenuGlassBrush}" />
+        <Setter Property="BorderBrush" Value="#24FFFFFF" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="12" />
-        <Setter Property="Padding" Value="4" />
+        <Setter Property="Padding" Value="5" />
     </Style>
 
     <!-- ============ ContextMenu ============ -->
     <Style TargetType="{x:Type ContextMenu}">
-        <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource BorderLineBrush}" />
+        <Setter Property="Background" Value="{DynamicResource InstMenuGlassBrush}" />
+        <Setter Property="BorderBrush" Value="#24FFFFFF" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Padding" Value="4" />
-        <Setter Property="MinWidth" Value="140" />
+        <Setter Property="Padding" Value="5" />
+        <Setter Property="MinWidth" Value="160" />
         <Setter Property="MaxWidth" Value="280" />
         <Setter Property="neg:Negi.CornerRadius" Value="12" />
         <Setter Property="Template">
@@ -752,11 +787,11 @@
     <!-- ============ MenuItem ============ -->
     <Style TargetType="{x:Type MenuItem}">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
-        <Setter Property="Padding" Value="12,7" />
+        <Setter Property="Foreground" Value="#E6FFFFFF" />
+        <Setter Property="Padding" Value="10,6,14,6" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="neg:Negi.CornerRadius" Value="8" />
+        <Setter Property="neg:Negi.CornerRadius" Value="7" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type MenuItem}">
@@ -766,7 +801,6 @@
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 Padding="{TemplateBinding Padding}"
-                                Margin="0,1"
                                 CornerRadius="{Binding Path=(neg:Negi.CornerRadius), RelativeSource={RelativeSource TemplatedParent}}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -777,13 +811,15 @@
                                 <ContentPresenter x:Name="PART_IconPresenter"
                                                   Grid.Column="0"
                                                   ContentSource="Icon"
-                                                  Margin="0,0,8,0"
-                                                  VerticalAlignment="Center" />
+                                                  Margin="0,0,9,0"
+                                                  VerticalAlignment="Center"
+                                                  TextElement.Foreground="{TemplateBinding Foreground}" />
                                 <ContentPresenter x:Name="PART_HeaderPresenter"
                                                   Grid.Column="1"
                                                   ContentSource="Header"
                                                   RecognizesAccessKey="True"
                                                   VerticalAlignment="Center"
+                                                  UseLayoutRounding="False"
                                                   TextElement.Foreground="{TemplateBinding Foreground}"
                                                   TextElement.FontSize="{TemplateBinding FontSize}" />
                                 <Path x:Name="PART_ChevronPath"
@@ -813,6 +849,9 @@
                         </Popup>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="Icon" Value="{x:Null}">
+                            <Setter TargetName="PART_IconPresenter" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
                         <Trigger Property="Role" Value="SubmenuHeader">
                             <Setter TargetName="PART_ChevronPath" Property="Visibility" Value="Visible" />
                         </Trigger>
@@ -820,12 +859,14 @@
                             <Setter TargetName="PART_ChevronPath" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger Property="IsHighlighted" Value="True">
-                            <Setter TargetName="PART_LayoutRoot" Property="Background" Value="{DynamicResource AccentBrush}" />
+                            <Setter TargetName="PART_LayoutRoot" Property="Background" Value="#1CFFFFFF" />
+                            <Setter Property="Foreground" Value="#FFFFFF" />
                         </Trigger>
                         <!-- IsHighlighted 是父级 Menu 在鼠标经过时置的；脱离 Menu 单独放
                              （比如主题画廊里）时它不会动，所以再补一条 IsMouseOver。 -->
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="PART_LayoutRoot" Property="Background" Value="{DynamicResource AccentBrush}" />
+                            <Setter TargetName="PART_LayoutRoot" Property="Background" Value="#1CFFFFFF" />
+                            <Setter Property="Foreground" Value="#FFFFFF" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.4" />

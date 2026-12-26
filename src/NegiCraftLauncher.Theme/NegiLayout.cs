@@ -207,3 +207,14 @@ public class NegiStackPanel : Panel
         return finalSize;
     }
 }
+
+/// <summary>
+/// 把 <see cref="VirtualizingStackPanel.BringIndexIntoView"/> 公开出来。
+/// <para>那个方法是 protected 的（<c>ListBox.ScrollIntoView</c> 内部走的就是它），而挂在
+/// <see cref="ItemsControl"/> 上的虚拟化列表没有别的入口能让「还没生成容器的第 N 项」滚进视野 ——
+/// 虚拟化下的偏移量是估出来的，自己按行高算 <c>ScrollToVerticalOffset</c> 会差出去十几行。</para>
+/// </summary>
+public class NegiVirtualizingStackPanel : VirtualizingStackPanel
+{
+    public void BringIndexIntoViewPublic(int index) => BringIndexIntoView(index);
+}

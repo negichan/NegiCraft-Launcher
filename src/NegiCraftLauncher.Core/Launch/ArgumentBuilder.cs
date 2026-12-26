@@ -104,6 +104,18 @@ public static partial class ArgumentBuilder
         }
 
         result.AddRange(context.ExtraGameArguments.Select(a => Substitute(a, Placeholders(context))));
+
+        if (!string.IsNullOrWhiteSpace(context.QuickPlayMultiplayer))
+        {
+            result.Add("--quickPlayMultiplayer");
+            result.Add(context.QuickPlayMultiplayer.Trim());
+        }
+        else if (!string.IsNullOrWhiteSpace(context.QuickPlaySingleplayer))
+        {
+            result.Add("--quickPlaySingleplayer");
+            result.Add(context.QuickPlaySingleplayer.Trim());
+        }
+
         return result;
     }
 
@@ -136,8 +148,8 @@ public static partial class ArgumentBuilder
             // Offline identities are still reported as msa: modern clients branch on this only to
             // choose a services backend, which offline play never reaches.
             ["user_type"] = "msa",
-            ["clientid"] = "",
-            ["auth_xuid"] = "",
+            ["clientid"] = account.ClientId,
+            ["auth_xuid"] = account.Xuid,
             ["version_name"] = version.InstanceId,
             ["version_type"] = version.InstanceId,
             ["game_directory"] = NormaliseDirectory(context.GameDirectory),
@@ -148,6 +160,7 @@ public static partial class ArgumentBuilder
             ["launcher_version"] = context.LauncherVersion,
             ["classpath"] = string.Join(Path.PathSeparator, context.Classpath),
             ["classpath_sep"] = Path.PathSeparator.ToString(),
+            ["classpath_separator"] = Path.PathSeparator.ToString(),
             ["library_directory"] = NormaliseDirectory(context.LibrariesRoot),
             ["minecraft_library_directory"] = NormaliseDirectory(context.LibrariesRoot),
             ["primary_jar"] = version.ClientJarPath,

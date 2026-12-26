@@ -76,6 +76,7 @@ public partial class App : Application
         // ShutdownMode 在 App.xaml 里声明为 OnLastWindowClose。
         MainWindow = petWindow;
         petWindow.Show();
+        petWindow.PlaceAtDefaultCorner();
 
         // 桌宠是个没有标题栏、贴在桌面上的小人，收起 / 结束它都得先找到它 —— 所以独立版要有托盘。
         _tray = new StandalonePetTray(petWindow);

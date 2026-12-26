@@ -76,9 +76,19 @@ public sealed class BmclapiDownloadSource : IDownloadSource
         if (!HostMap.TryGetValue(uri.Host, out var replacement)) return url;
 
         var builder = new UriBuilder(uri) { Host = Host, Port = -1 };
+        var path = uri.AbsolutePath;
+        // maven.neoforged.net 的制品路径带 /releases/ 前缀，BMCLAPI 镜像下直接挂在 /maven/ 后面。
+        if (string.Equals(uri.Host, "maven.neoforged.net", StringComparison.OrdinalIgnoreCase) &&
+            path.StartsWith("/releases/", StringComparison.OrdinalIgnoreCase))
+        {
+            path = path["/releases".Length..];
+        }
         var suffix = replacement.Contains('/') ? replacement[(replacement.IndexOf('/') + 1)..] : "";
-        builder.Path = string.IsNullOrEmpty(suffix) ? uri.AbsolutePath : "/" + suffix + uri.AbsolutePath;
-        return builder.Uri.ToString();
+        builder.Path = string.IsNullOrEmpty(suffix) ? path : "/" + suffix + path;
+        // .NET Uri.ToString() 会把 %2B 还原成 '+'，而 BMCLAPI 对含 '+' 的 Maven 路径路由与 '%2B' 不同；
+        // 使用 AbsoluteUri 并显式转义 '+' 可稳定命中健康镜像节点。
+        var mapped = builder.Uri.AbsoluteUri;
+        return mapped.Contains('+') ? mapped.Replace("+", "%2B") : mapped;
     }
 
     public IReadOnlyList<string> Candidates(string url)
@@ -105,6 +115,8 @@ public static class DownloadSources
     };
 }
 
+public sealed record SourceLatency(string Name, int? LatencyMs);
+
 /// <summary>
 /// "自动" resolves once per run by timing the version manifest on each source, then behaves like the winner.
 /// </summary>
@@ -117,24 +129,49 @@ public sealed class AutoDownloadSource : IDownloadSource
 
     public IDownloadSource Winner => _winner ??= OfficialDownloadSource.Instance;
 
+    public IReadOnlyList<SourceLatency> LastProbeResults { get; private set; } = Array.Empty<SourceLatency>();
+
     public void SetWinner(IDownloadSource source) => _winner = source;
 
     public string DisplayName => Winner.DisplayName;
     public string VersionManifestUrl => Winner.VersionManifestUrl;
     public string Map(string url) => Winner.Map(url);
-    public IReadOnlyList<string> Candidates(string url) => Winner.Candidates(url);
+    public IReadOnlyList<string> Candidates(string url)
+    {
+        if (Winner is BmclapiDownloadSource)
+        {
+            return BmclapiDownloadSource.Instance.Candidates(url);
+        }
+
+        // 官方胜出时也保留 BMCLAPI 作为兜底回退，避免单个文件卡死或失败。
+        var mapped = BmclapiDownloadSource.Instance.Map(url);
+        return mapped == url ? new[] { url } : new[] { url, mapped };
+    }
 
     public static async Task<IDownloadSource> ProbeAsync(HttpClient http, CancellationToken ct = default)
     {
         var candidates = new IDownloadSource[] { OfficialDownloadSource.Instance, BmclapiDownloadSource.Instance };
+        var probeTimeout = TimeSpan.FromSeconds(4);
+
         var timings = await Task.WhenAll(candidates.Select(async source =>
         {
+            using var probeCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            probeCts.CancelAfter(probeTimeout);
             var started = Stopwatch.GetTimestamp();
             try
             {
                 using var response = await http.GetAsync(source.VersionManifestUrl,
-                    HttpCompletionOption.ResponseHeadersRead, ct);
-                return response.IsSuccessStatusCode ? Stopwatch.GetElapsedTime(started).TotalMilliseconds : double.MaxValue;
+                    HttpCompletionOption.ResponseHeadersRead, probeCts.Token).ConfigureAwait(false);
+                if (response.IsSuccessStatusCode)
+                    return Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+                // 429 说明节点可达但短时限流，不应据此把整次会话永久切去国内可能不通的官源。
+                if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
+                    return Stopwatch.GetElapsedTime(started).TotalMilliseconds + 100;
+                return double.MaxValue;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception)
             {
@@ -142,13 +179,18 @@ public sealed class AutoDownloadSource : IDownloadSource
             }
         })).ConfigureAwait(false);
 
+        var results = new SourceLatency[candidates.Length];
         var bestIndex = 0;
-        for (var i = 1; i < timings.Length; i++)
+        for (var i = 0; i < candidates.Length; i++)
         {
-            if (timings[i] < timings[bestIndex]) bestIndex = i;
+            results[i] = new SourceLatency(
+                candidates[i].DisplayName,
+                timings[i] < double.MaxValue ? Math.Max(1, (int)Math.Round(timings[i])) : null);
+            if (i > 0 && timings[i] < timings[bestIndex]) bestIndex = i;
         }
 
         var best = candidates[bestIndex];
+        Current.LastProbeResults = results;
         Current.SetWinner(best);
         return best;
     }

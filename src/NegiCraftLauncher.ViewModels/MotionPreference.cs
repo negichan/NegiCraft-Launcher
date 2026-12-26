@@ -48,9 +48,9 @@ public static class MotionPreferenceExtensions
     /// <summary>界面上显示的文案。</summary>
     public static string Label(this MotionPreference preference) => preference switch
     {
-        MotionPreference.AlwaysOn => "总是开",
-        MotionPreference.AlwaysOff => "总是关",
-        _ => "跟随系统",
+        MotionPreference.AlwaysOn => NegiCraftLauncher.Core.Localization.Loc.Current.Get("appearance.motion.alwaysOn"),
+        MotionPreference.AlwaysOff => NegiCraftLauncher.Core.Localization.Loc.Current.Get("appearance.motion.alwaysOff"),
+        _ => NegiCraftLauncher.Core.Localization.Loc.Current.Get("appearance.motion.system"),
     };
 
     /// <summary>

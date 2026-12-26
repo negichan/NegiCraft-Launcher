@@ -112,9 +112,23 @@ public sealed class VersionProfile
         game.AddRange(parent.Game);
         game.AddRange(child.Game);
 
-        // A loader that ships its own JVM arguments (Forge swaps -cp for -DlegacyClassPath and a
-        // module path) must win outright, otherwise both sets get applied and the JVM refuses to start.
-        var jvm = child.Jvm.Count > 0 ? child.Jvm : parent.Jvm;
+        // Only replace parent JVM args when the child explicitly defines its own classpath (-cp/-classpath);
+        // modern Forge / NeoForge profiles only list additive flags (e.g. --add-opens, -DlibraryDirectory)
+        // and expect parent's -cp and natives properties to remain.
+        var childOverridesClasspath = child.Jvm.Any(a =>
+            a.Enumerate().Any(v => v is "-cp" or "-classpath"));
+
+        List<ArgumentValue> jvm;
+        if (childOverridesClasspath)
+        {
+            jvm = child.Jvm;
+        }
+        else
+        {
+            jvm = new List<ArgumentValue>(parent.Jvm.Count + child.Jvm.Count);
+            jvm.AddRange(parent.Jvm);
+            jvm.AddRange(child.Jvm);
+        }
 
         return new ArgumentsBlock { Game = game, Jvm = jvm };
     }

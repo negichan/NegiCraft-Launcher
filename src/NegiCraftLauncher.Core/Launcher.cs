@@ -34,8 +34,14 @@ public sealed class Launcher
     public GameSession? RunningSession { get; private set; }
     public bool IsGameRunning => RunningSession is { HasExited: false };
 
+    /// <summary>
+    /// 主屏大小，给游戏窗口的默认值封顶用（见 <c>GameWindowSize</c>）。问屏幕得走界面层、还得在 UI 线程上问，
+    /// 所以由 VM 在每次启动前读好写进来；<c>null</c> ＝ 读不到，不封顶。
+    /// </summary>
+    public ScreenSize? PrimaryScreen { get; set; }
+
     public string Version { get; } =
-        Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) is { } v ? v : "1.0.0";
+        Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) is { } v ? v : "0.9.0";
 
     public Launcher()
     {
@@ -47,6 +53,8 @@ public sealed class Launcher
 
     public void Initialize()
     {
+        NclHttp.ConfigureProxy(Settings.ProxyEnabled, Settings.ProxyUrl);
+
         // 官方目录的接管要排在最前：它可能换掉默认与当前目录，后面挂旧元数据、
         // 建实例管理器都得跟着新默认走。
         AdoptOfficialLauncherFolders();
@@ -163,6 +171,9 @@ public sealed class Launcher
         return true;
     }
 
+    /// <summary>当前已解析的下载源（未探测时为 null）。</summary>
+    public IDownloadSource? CachedSource => _source;
+
     /// <summary>"自动" resolves by timing both sources; explicit choices skip the probe.</summary>
     public async Task<IDownloadSource> ResolveSourceAsync(CancellationToken ct = default)
     {
@@ -173,6 +184,14 @@ public sealed class Launcher
             : DownloadSources.Resolve(Settings.DownloadSource);
 
         return _source;
+    }
+
+    /// <summary>重新并发测速所有下载源；处于「自动」模式时同步更新缓存的下载源。</summary>
+    public async Task<IDownloadSource> ReprobeSourceAsync(CancellationToken ct = default)
+    {
+        var best = await AutoDownloadSource.ProbeAsync(NclHttp.Shared, ct).ConfigureAwait(false);
+        if (Settings.DownloadSource == DownloadSource.Auto) _source = best;
+        return best;
     }
 
     /// <summary>Drops the resolved source so a settings change takes effect immediately.</summary>
@@ -249,8 +268,13 @@ public sealed class Launcher
             throw new LaunchException("游戏已经在运行中。");
         }
 
+        if (account.ShouldRefresh(TimeSpan.FromMinutes(5)))
+        {
+            account = await RefreshMicrosoftAccountForLaunchAsync(account, progress, ct).ConfigureAwait(false);
+        }
+
         var source = await ResolveSourceAsync(ct).ConfigureAwait(false);
-        var launcher = new GameLauncher(Settings, Instances, source, Version);
+        var launcher = new GameLauncher(Settings, Instances, source, Version) { PrimaryScreen = PrimaryScreen };
 
         var session = await launcher.LaunchAsync(instance, account, progress, ct).ConfigureAwait(false);
 
@@ -259,5 +283,47 @@ public sealed class Launcher
         return session;
     }
 
-    public void SaveSettings() => Settings.Save();
+    private async Task<GameAccount> RefreshMicrosoftAccountForLaunchAsync(
+        GameAccount account,
+        IProgress<InstallProgress>? progress,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(account.RefreshToken))
+        {
+            if (account.IsExpired)
+            {
+                throw new LaunchException("微软账户登录已过期且缺少刷新令牌，请重新登录微软账户。");
+            }
+
+            return account;
+        }
+
+        progress?.Report(new InstallProgress("刷新微软登录令牌", 0));
+        try
+        {
+            var status = progress is null
+                ? null
+                : new CallbackProgress<string>(msg => progress.Report(new InstallProgress(msg, 0)));
+            var refreshed = await new MicrosoftAuthClient()
+                .RefreshAccountAsync(account, status, ct)
+                .ConfigureAwait(false);
+            Accounts.Update(refreshed);
+            return refreshed;
+        }
+        catch (MicrosoftAuthException ex)
+        {
+            if (!account.IsExpired)
+            {
+                return account;
+            }
+
+            throw new LaunchException($"微软账户令牌已过期，自动刷新失败：{ex.Message}", ex);
+        }
+    }
+
+    public void SaveSettings()
+    {
+        NclHttp.ConfigureProxy(Settings.ProxyEnabled, Settings.ProxyUrl);
+        Settings.Save();
+    }
 }
