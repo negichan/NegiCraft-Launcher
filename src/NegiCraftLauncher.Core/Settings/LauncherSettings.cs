@@ -110,6 +110,12 @@ public sealed class LauncherSettings
     public bool ProxyEnabled { get; set; }
     public string ProxyUrl { get; set; } = "";
 
+    /// <summary>远程图标与图片磁盘缓存上限（MB），0 表示无限制。</summary>
+    public int ImageCacheMaxMb { get; set; } = 512;
+
+    /// <summary>界面语言偏好（"system" / "zh-CN" / "en-US"）。</summary>
+    public string Language { get; set; } = "system";
+
     /// <summary>实例页的排法："grid" 卡片墙，"list" 紧凑列表。只是看法，不影响任何东西。</summary>
     public string InstanceViewMode { get; set; } = "grid";
 
@@ -491,6 +497,8 @@ public sealed class LauncherSettings
         MaxMemoryMb = Math.Clamp(MaxMemoryMb, 512, 65536);
         DownloadThreads = Math.Clamp(DownloadThreads, 1, 64);
         DownloadSpeedLimitMb = Math.Clamp(DownloadSpeedLimitMb, 0, 100);
+        ImageCacheMaxMb = Math.Clamp(ImageCacheMaxMb, 0, 10240);
+        Language = Localization.Loc.NormalizePreference(Language);
         ProcessPriority = ProcessPriority is "high" or "aboveNormal" or "normal" or "belowNormal" or "low"
             ? ProcessPriority : "normal";
         GcStrategy = GcStrategy is "default" or "g1gc" or "zgc" ? GcStrategy : "default";

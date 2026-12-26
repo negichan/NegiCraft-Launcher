@@ -85,8 +85,13 @@ public static class Pop
             };
         }
 
+        private bool IsCenteredModal =>
+            !GetTip(_target) && GetPin(_target).Length == 0 && GetAnchor(_target) == "Center";
+
         public void Open()
         {
+            if (IsCenteredModal && _target.Visibility != Visibility.Visible)
+                _target.Visibility = Visibility.Visible;
             Measure();
             var tip = GetTip(_target);
             if (!_visible)
@@ -213,6 +218,7 @@ public static class Pop
             _target.Clip = null;
             _target.Opacity = _restOpacity;
             _target.IsHitTestVisible = false;
+            if (IsCenteredModal) _target.Visibility = Visibility.Collapsed;
         }
 
         private void Measure()

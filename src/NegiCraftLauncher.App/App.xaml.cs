@@ -87,11 +87,11 @@ public partial class App : Application
 
     var window = new MainWindow { DataContext = vm };
         MainWindow = window;
-        window.Show();
 
         // 只在 --debug 启动时开本地控制通道（%TEMP%\ncl-debug）。
         // 必须在 Show 之后：桥要拿窗口的 HWND，也要能读到已经建好的可视树。
-        Services.DebugBridge.StartIfNeeded(window);
+        // 等首次背景解码与首帧布局全部完成后再真正显现，避免启动闪烁。
+        _ = window.RevealWhenReadyAsync(vm, () => Services.DebugBridge.StartIfNeeded(window));
     }
 
     /// <summary>

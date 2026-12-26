@@ -5105,57 +5105,137 @@
                         pop:Pop.Anchor="Center"
                         pop:Pop.IsOpen="{Binding IsResDetailOpen}"
                         Classes.Open="{Binding IsResDetailOpen}">
-                    <Grid RowDefinitions="Auto Auto * Auto">
-                        <!-- 头部 -->
-                        <Border Grid.Row="0" BorderBrush="#14FFFFFF" BorderThickness="0,0,0,1" Padding="22,18,18,14">
-                            <Grid ColumnDefinitions="Auto * Auto">
-                                <Border Grid.Column="0" Width="52" Height="52" CornerRadius="13"
-                                        Background="#14FFFFFF" BorderBrush="#1FFFFFFF" BorderThickness="1"
-                                        ClipToBounds="True" VerticalAlignment="Center">
-                                    <Panel>
-                                        <TextBlock Text="{Binding ResDetailInitial}" FontSize="19" FontWeight="Bold"
-                                                   Foreground="#D9FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                        <Image conv:RemoteImage.DecodeWidth="128"
-                                               conv:RemoteImage.SourceUrl="{Binding ResDetailIconUrl}"
-                                               Stretch="UniformToFill"
-                                               RenderOptions.BitmapInterpolationMode="HighQuality"/>
-                                    </Panel>
-                                </Border>
+                    <Grid>
+                        <!-- 玻璃底只有 86% 不透明：弹窗里是大段正文，透出来的壁纸花纹会干扰阅读，所以再压一层暗色 -->
+                        <Border Background="#990B0B0E"/>
+                        <Grid RowDefinitions="Auto Auto * Auto">
+                            <!-- 头部：图标 + 标题/环境徽标 + 作者·许可，右侧三组关键数字（下载 / 关注 / 更新于），最右关闭 -->
+                            <Border Grid.Row="0" BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1" Padding="20,16,16,16">
+                                <Grid ColumnDefinitions="Auto * Auto Auto">
+                                    <Border Grid.Column="0" Width="56" Height="56" CornerRadius="14"
+                                            Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1"
+                                            ClipToBounds="True" VerticalAlignment="Center">
+                                        <Panel>
+                                            <TextBlock Text="{Binding ResDetailInitial}" FontSize="20" FontWeight="Bold"
+                                                       Foreground="#D9FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            <Image conv:RemoteImage.DecodeWidth="128"
+                                                   conv:RemoteImage.SourceUrl="{Binding ResDetailIconUrl}"
+                                                   Stretch="UniformToFill"
+                                                   RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                                        </Panel>
+                                    </Border>
 
-                                <StackPanel Grid.Column="1" Margin="14,0,12,0" VerticalAlignment="Center" Spacing="5">
-                                    <TextBlock Text="{Binding ResDetailTitle}" FontSize="17" FontWeight="SemiBold"
-                                               Foreground="#F5FFFFFF" TextTrimming="CharacterEllipsis"/>
-                                    <StackPanel Orientation="Horizontal" Spacing="10">
-                                        <TextBlock Text="{Binding ResDetailAuthor}" FontSize="12" Foreground="#B3FFFFFF" VerticalAlignment="Center"/>
-                                        <TextBlock Text="{Binding ResDetailDownloadsText}" FontSize="12" Foreground="#99FFFFFF" VerticalAlignment="Center"/>
-                                        <TextBlock Text="{Binding ResDetailFollowersText}" FontSize="12" Foreground="#99FFFFFF" VerticalAlignment="Center"
-                                                   IsVisible="{Binding HasResDetailFollowers}"/>
-                                        <TextBlock Text="{Binding ResDetailUpdatedText, StringFormat='更新于 {0}'}" FontSize="12" Foreground="#80FFFFFF" VerticalAlignment="Center"
-                                                   IsVisible="{Binding HasResDetailUpdated}"/>
-                                        <Border CornerRadius="5" Padding="6,1" Background="#14FFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1"
-                                                VerticalAlignment="Center" IsVisible="{Binding HasResDetailLicense}">
-                                            <TextBlock Text="{Binding ResDetailLicenseText}" FontSize="10.5" Foreground="#B8FFFFFF"/>
+                                    <StackPanel Grid.Column="1" Margin="14,0,12,0" VerticalAlignment="Center" Spacing="4">
+                                        <!-- 标题 + 环境徽标：WrapPanel 按可用宽度逐个约束子元素，放不下的徽标整组折到下一行 -->
+                                        <WrapPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding ResDetailTitle}" FontSize="18" FontWeight="SemiBold"
+                                                       Foreground="#F2FFFFFF" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                            <Border Classes="ResEnvBadge" Margin="0,0,5,0"
+                                                    Classes.Required="{Binding ResDetailClientSideKind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='required'}"
+                                                    IsVisible="{Binding HasResDetailClientBadge}">
+                                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                                    <materialIcons:MaterialIcon Kind="MonitorSmall" Width="12" Height="12" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding ResDetailClientBadge}" FontSize="11" FontWeight="Medium" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Classes="ResEnvBadge"
+                                                    Classes.Required="{Binding ResDetailServerSideKind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='required'}"
+                                                    IsVisible="{Binding HasResDetailServerBadge}">
+                                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                                    <materialIcons:MaterialIcon Kind="Server" Width="12" Height="12" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding ResDetailServerBadge}" FontSize="11" FontWeight="Medium" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </WrapPanel>
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <TextBlock Text="{Binding ResDetailAuthor}" FontSize="12.5" FontWeight="Medium" Foreground="#E0FFFFFF" VerticalAlignment="Center"/>
+                                            <TextBlock Text="·" FontSize="12.5" Foreground="#6BFFFFFF" VerticalAlignment="Center" IsVisible="{Binding HasResDetailLicense}"/>
+                                            <TextBlock Text="{Binding ResDetailLicenseText}" FontSize="12.5" Foreground="#A3FFFFFF" VerticalAlignment="Center" IsVisible="{Binding HasResDetailLicense}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <!-- 三组关键数字：图标 + 数值一行，标签在数值下方；没有数据的那组连同左侧分隔线一起收起 -->
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <StackPanel Spacing="2" Margin="0,0,18,0" VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <materialIcons:MaterialIcon Kind="DownloadOutline" Width="13" Height="13" Foreground="#6BFFFFFF" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding ResDetailDownloadsText}" Classes="ResStatValue"/>
+                                            </StackPanel>
+                                            <TextBlock Text="下载" Classes="ResStatLabel" Margin="19,0,0,0"/>
+                                        </StackPanel>
+                                        <Border BorderBrush="#12FFFFFF" BorderThickness="1,0,0,0" Padding="18,0,18,0" Margin="0,3,0,3"
+                                                IsVisible="{Binding HasResDetailFollowers}">
+                                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                    <materialIcons:MaterialIcon Kind="StarOutline" Width="13" Height="13" Foreground="#6BFFFFFF" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding ResDetailFollowersText}" Classes="ResStatValue"/>
+                                                </StackPanel>
+                                                <TextBlock Text="关注" Classes="ResStatLabel" Margin="19,0,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <Border BorderBrush="#12FFFFFF" BorderThickness="1,0,0,0" Padding="18,0,18,0" Margin="0,3,0,3"
+                                                IsVisible="{Binding HasResDetailUpdated}">
+                                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                    <materialIcons:MaterialIcon Kind="CalendarOutline" Width="13" Height="13" Foreground="#6BFFFFFF" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding ResDetailUpdatedText}" Classes="ResStatValue"/>
+                                                </StackPanel>
+                                                <TextBlock Text="更新于" Classes="ResStatLabel" Margin="19,0,0,0"/>
+                                            </StackPanel>
                                         </Border>
                                     </StackPanel>
-                                </StackPanel>
 
-                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
-                                    <ItemsControl ItemsSource="{Binding ResDetailLinks}" IsVisible="{Binding HasResDetailLinks}">
+                                    <Button Grid.Column="3" Classes="WinCtrl" Width="28" Height="28"
+                                            CornerRadius="8" ToolTip.Tip="关闭" VerticalAlignment="Top"
+                                            Command="{Binding CloseResDetailCommand}">
+                                        <materialIcons:MaterialIcon Kind="Close" Width="14" Height="14"/>
+                                    </Button>
+                                </Grid>
+                            </Border>
+
+                            <!-- 模式栏：版本（默认）/ 详情 切换，右侧只留两条项目外链（Modrinth · MC百科） -->
+                            <Border Grid.Row="1" BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1" Padding="20,10,14,10">
+                                <Grid ColumnDefinitions="Auto * Auto">
+                                    <Border Grid.Column="0" Background="#0FFFFFFF" BorderBrush="#12FFFFFF" BorderThickness="1"
+                                            CornerRadius="10" Padding="3" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" Spacing="2">
+                                            <Button Classes="DlSegBtn" Height="28" Padding="12,0" FontSize="12.5"
+                                                    CornerRadius="7"
+                                                    Classes.On="{Binding ResDetailTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='versions'}"
+                                                    Command="{Binding SelectResDetailTabCommand}" CommandParameter="versions">
+                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                    <TextBlock Text="版本" VerticalAlignment="Center"/>
+                                                    <!-- 数量角标：列表读回来之后才显示 -->
+                                                    <Border CornerRadius="5" MinWidth="18" Height="17" Padding="5,0" Background="#1AFFFFFF"
+                                                            VerticalAlignment="Center" IsVisible="{Binding HasResDetailVersionCount}">
+                                                        <TextBlock Text="{Binding ResDetailVersionCountText}" FontSize="10.5" FontWeight="SemiBold"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                </StackPanel>
+                                            </Button>
+                                            <Button Classes="DlSegBtn" Height="28" Padding="12,0" FontSize="12.5"
+                                                    CornerRadius="7" Content="详情"
+                                                    Classes.On="{Binding ResDetailTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='detail'}"
+                                                    Command="{Binding SelectResDetailTabCommand}" CommandParameter="detail"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <ItemsControl Grid.Column="2" ItemsSource="{Binding ResDetailLinks}" VerticalAlignment="Center"
+                                                  IsVisible="{Binding HasResDetailLinks}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
-                                                <StackPanel Orientation="Horizontal" Spacing="4"/>
+                                                <StackPanel Orientation="Horizontal" Spacing="2"/>
                                             </ItemsPanelTemplate>
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="models:ResDetailLinkModel">
-                                                <Button Classes="InstManageToolbarBtn" Height="28" Padding="9,0"
-                                                        CornerRadius="8" ToolTip.Tip="{Binding Url}"
+                                                <Button Classes="ResLink" Height="28" Padding="9,0" ToolTip.Tip="{Binding Url}"
                                                         Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenResDetailLinkCommand}"
                                                         CommandParameter="{Binding Url}">
                                                     <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding Label}" FontSize="11.5" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding Label}" FontSize="12" VerticalAlignment="Center"/>
                                                         <Path Data="M 2,8 L 8,2 M 3.5,2 L 8,2 L 8,6.5" Width="8" Height="8" Stretch="Uniform"
-                                                              Stroke="{Binding $parent[Button].Foreground}"
+                                                              Stroke="{Binding $parent[Button].Foreground}" Opacity="0.6"
                                                               StrokeThickness="1.35" StrokeLineCap="Round" StrokeJoin="Round"
                                                               VerticalAlignment="Center"/>
                                                     </StackPanel>
@@ -5163,470 +5243,468 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                    <Button Classes="WinCtrl" Width="28" Height="28"
-                                            CornerRadius="8" ToolTip.Tip="关闭"
-                                            Command="{Binding CloseResDetailCommand}">
-                                        <materialIcons:MaterialIcon Kind="Close" Width="14" Height="14"/>
-                                    </Button>
-                                </StackPanel>
-                            </Grid>
-                        </Border>
+                                </Grid>
+                            </Border>
 
-                        <!-- 页签栏 -->
-                        <Border Grid.Row="1" BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1" Padding="22,9">
-                            <Grid ColumnDefinitions="Auto * Auto">
-                                <Border Grid.Column="0" Background="#12000000" BorderBrush="#18FFFFFF" BorderThickness="1"
-                                        CornerRadius="10" Padding="3">
-                                    <StackPanel Orientation="Horizontal" Spacing="2">
-                                        <Button Classes="DlSegBtn" Height="26" Padding="14,0" FontSize="12.5"
-                                                CornerRadius="7" Content="详情"
-                                                Classes.On="{Binding ResDetailTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='detail'}"
-                                                Command="{Binding SelectResDetailTabCommand}" CommandParameter="detail"/>
-                                        <Button Classes="DlSegBtn" Height="26" Padding="14,0" FontSize="12.5"
-                                                CornerRadius="7" Content="版本"
-                                                Classes.On="{Binding ResDetailTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='versions'}"
-                                                Command="{Binding SelectResDetailTabCommand}" CommandParameter="versions"/>
-                                    </StackPanel>
-                                </Border>
+                            <!-- 中间内容区 -->
+                            <Panel Grid.Row="2">
+                                <!-- 详情页签 -->
+                                <ScrollViewer Padding="22,14,22,16" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                              IsVisible="{Binding ResDetailTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='detail'}">
+                                    <StackPanel Spacing="12">
+                                        <TextBlock Text="{Binding ResDetailSummary}" FontSize="13.5" LineHeight="21"
+                                                   Foreground="#E6FFFFFF" TextWrapping="Wrap"/>
 
-                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                    <Border CornerRadius="6" Padding="7,2" Background="#1AFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1"
-                                            IsVisible="{Binding HasResDetailClientBadge}">
-                                        <TextBlock Text="{Binding ResDetailClientBadge}" FontSize="11" Foreground="#D4FFFFFF"/>
-                                    </Border>
-                                    <Border CornerRadius="6" Padding="7,2" Background="#1AFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1"
-                                            IsVisible="{Binding HasResDetailServerBadge}">
-                                        <TextBlock Text="{Binding ResDetailServerBadge}" FontSize="11" Foreground="#D4FFFFFF"/>
-                                    </Border>
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-
-                        <!-- 中间内容区 -->
-                        <Panel Grid.Row="2">
-                            <!-- 详情页签 -->
-                            <ScrollViewer Padding="22,14,22,16" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                          IsVisible="{Binding ResDetailTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='detail'}">
-                                <StackPanel Spacing="12">
-                                    <TextBlock Text="{Binding ResDetailSummary}" FontSize="13.5" LineHeight="21"
-                                               Foreground="#E6FFFFFF" TextWrapping="Wrap"/>
-
-                                    <ItemsControl ItemsSource="{Binding ResDetailTags}" IsVisible="{Binding HasResDetailTags}">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <WrapPanel Orientation="Horizontal"/>
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="models:ResDetailTagModel">
-                                                <Border CornerRadius="6" Padding="8,2.5" Margin="0,0,6,6"
-                                                        Background="#14FFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
-                                                    <TextBlock Text="{Binding Text}" FontSize="11" FontWeight="Medium" Foreground="#D9FFFFFF"/>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-
-                                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
-                                                  IsVisible="{Binding HasResDetailGallery}">
-                                        <ItemsControl ItemsSource="{Binding ResDetailGallery}">
+                                        <ItemsControl ItemsSource="{Binding ResDetailTags}" IsVisible="{Binding HasResDetailTags}">
                                             <ItemsControl.ItemsPanel>
                                                 <ItemsPanelTemplate>
-                                                    <StackPanel Orientation="Horizontal" Spacing="8"/>
+                                                    <WrapPanel Orientation="Horizontal"/>
                                                 </ItemsPanelTemplate>
                                             </ItemsControl.ItemsPanel>
                                             <ItemsControl.ItemTemplate>
-                                                <DataTemplate x:DataType="models:ResDetailGalleryItemModel">
-                                                    <Button Padding="0" Background="Transparent" BorderThickness="0" Cursor="Hand"
-                                                            ToolTip.Tip="{Binding Title}"
-                                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenResGalleryImageCommand}"
-                                                            CommandParameter="{Binding .}">
-                                                        <Border Width="168" Height="98" CornerRadius="10"
-                                                                Background="#14FFFFFF" BorderBrush="#1FFFFFFF" BorderThickness="1"
-                                                                ClipToBounds="True">
-                                                            <Image conv:RemoteImage.DecodeWidth="336"
-                                                                   conv:RemoteImage.SourceUrl="{Binding Url}"
-                                                                   Stretch="UniformToFill"
-                                                                   RenderOptions.BitmapInterpolationMode="HighQuality"/>
-                                                        </Border>
-                                                    </Button>
+                                                <DataTemplate x:DataType="models:ResDetailTagModel">
+                                                    <Border CornerRadius="6" Padding="8,2.5" Margin="0,0,6,6"
+                                                            Background="#14FFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
+                                                        <TextBlock Text="{Binding Text}" FontSize="11" FontWeight="Medium" Foreground="#D9FFFFFF"/>
+                                                    </Border>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
-                                    </ScrollViewer>
 
-                                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
-                                                IsVisible="{Binding IsResDetailLoading}">
-                                        <ProgressBar IsIndeterminate="True" Width="96" Height="4" MinHeight="0"
-                                                     CornerRadius="2"
-                                                     Foreground="{DynamicResource PrimaryBrush}" Background="#1FFFFFFF"
-                                                     VerticalAlignment="Center"/>
-                                        <TextBlock Text="正在加载详情…" FontSize="12" Foreground="#99FFFFFF" VerticalAlignment="Center"/>
+                                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                                                      IsVisible="{Binding HasResDetailGallery}">
+                                            <ItemsControl ItemsSource="{Binding ResDetailGallery}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <StackPanel Orientation="Horizontal" Spacing="8"/>
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="models:ResDetailGalleryItemModel">
+                                                        <Button Padding="0" Background="Transparent" BorderThickness="0" Cursor="Hand"
+                                                                ToolTip.Tip="{Binding Title}"
+                                                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenResGalleryImageCommand}"
+                                                                CommandParameter="{Binding .}">
+                                                            <Border Width="168" Height="98" CornerRadius="10"
+                                                                    Background="#14FFFFFF" BorderBrush="#1FFFFFFF" BorderThickness="1"
+                                                                    ClipToBounds="True">
+                                                                <Image conv:RemoteImage.DecodeWidth="336"
+                                                                       conv:RemoteImage.SourceUrl="{Binding Url}"
+                                                                       Stretch="UniformToFill"
+                                                                       RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                                                            </Border>
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+
+                                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
+                                                    IsVisible="{Binding IsResDetailLoading}">
+                                            <ProgressBar IsIndeterminate="True" Width="96" Height="4" MinHeight="0"
+                                                         CornerRadius="2"
+                                                         Foreground="{DynamicResource PrimaryBrush}" Background="#1FFFFFFF"
+                                                         VerticalAlignment="Center"/>
+                                            <TextBlock Text="正在加载详情…" FontSize="12" Foreground="#99FFFFFF" VerticalAlignment="Center"/>
+                                        </StackPanel>
+
+                                        <Border CornerRadius="10" Padding="12,9" Background="#20F43F5E" BorderBrush="#40F43F5E" BorderThickness="1"
+                                                IsVisible="{Binding HasResDetailError}">
+                                            <Grid ColumnDefinitions="* Auto">
+                                                <TextBlock Grid.Column="0" Text="{Binding ResDetailError}" FontSize="12"
+                                                           Foreground="#FECDD3" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                                <Button Grid.Column="1" Classes="InstManageToolbarBtn" Height="26" Padding="10,0"
+                                                        Content="重试" Command="{Binding RetryResDetailCommand}"/>
+                                            </Grid>
+                                        </Border>
+
+                                        <Border CornerRadius="12" Background="#0CFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1"
+                                                Padding="16,14" IsVisible="{Binding HasResDetailBody}">
+                                            <Border x:Name="ResDetailMarkdownHost"/>
+                                        </Border>
                                     </StackPanel>
+                                </ScrollViewer>
 
-                                    <Border CornerRadius="10" Padding="12,9" Background="#20F43F5E" BorderBrush="#40F43F5E" BorderThickness="1"
-                                            IsVisible="{Binding HasResDetailError}">
-                                        <Grid ColumnDefinitions="* Auto">
-                                            <TextBlock Grid.Column="0" Text="{Binding ResDetailError}" FontSize="12"
-                                                       Foreground="#FECDD3" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                            <Button Grid.Column="1" Classes="InstManageToolbarBtn" Height="26" Padding="10,0"
-                                                    Content="重试" Command="{Binding RetryResDetailCommand}"/>
-                                        </Grid>
-                                    </Border>
+                                <!-- 版本页签 -->
+                                <Grid RowDefinitions="Auto *" Margin="22,12,22,10"
+                                      IsVisible="{Binding ResDetailTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='versions'}">
+                                    <Grid Grid.Row="0" ColumnDefinitions="Auto * Auto Auto" Margin="0,0,0,10">
+                                        <Border Grid.Column="0" Background="#12000000" BorderBrush="#18FFFFFF" BorderThickness="1"
+                                                CornerRadius="9" Padding="3" VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                                <Button Classes="DlSegBtn" Height="26" Padding="10,0" FontSize="11.5"
+                                                        CornerRadius="6" Content="全部"
+                                                        Classes.On="{Binding ResDetailChannelFilter, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='all'}"
+                                                        Command="{Binding SelectResDetailChannelCommand}" CommandParameter="all"/>
+                                                <Button Classes="DlSegBtn" Height="26" Padding="10,0" FontSize="11.5"
+                                                        CornerRadius="6" Content="正式"
+                                                        Classes.On="{Binding ResDetailChannelFilter, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='release'}"
+                                                        Command="{Binding SelectResDetailChannelCommand}" CommandParameter="release"/>
+                                                <Button Classes="DlSegBtn" Height="26" Padding="10,0" FontSize="11.5"
+                                                        CornerRadius="6" Content="Beta"
+                                                        Classes.On="{Binding ResDetailChannelFilter, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='beta'}"
+                                                        Command="{Binding SelectResDetailChannelCommand}" CommandParameter="beta"/>
+                                                <Button Classes="DlSegBtn" Height="26" Padding="10,0" FontSize="11.5"
+                                                        CornerRadius="6" Content="Alpha"
+                                                        Classes.On="{Binding ResDetailChannelFilter, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='alpha'}"
+                                                        Command="{Binding SelectResDetailChannelCommand}" CommandParameter="alpha"/>
+                                            </StackPanel>
+                                        </Border>
 
-                                    <Border CornerRadius="12" Background="#0CFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1"
-                                            Padding="16,14" IsVisible="{Binding HasResDetailBody}">
-                                        <Border x:Name="ResDetailMarkdownHost"/>
-                                    </Border>
-                                </StackPanel>
-                            </ScrollViewer>
+                                        <ComboBox Grid.Column="2" Classes="DlVersionCombo" Width="140" Height="34"
+                                                  Margin="8,0,0,0" ItemsSource="{Binding ResDetailGameVersionOptions}"
+                                                  SelectedItem="{Binding ResDetailGameVersionFilter, Mode=TwoWay}"
+                                                  ToolTip.Tip="按游戏版本筛选"/>
 
-                            <!-- 版本页签 -->
-                            <Grid RowDefinitions="Auto *" Margin="22,12,22,10"
-                                  IsVisible="{Binding ResDetailTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='versions'}">
-                                <Grid Grid.Row="0" ColumnDefinitions="Auto * Auto Auto" Margin="0,0,0,10">
-                                    <Border Grid.Column="0" Background="#12000000" BorderBrush="#18FFFFFF" BorderThickness="1"
-                                            CornerRadius="9" Padding="3" VerticalAlignment="Center">
-                                        <StackPanel Orientation="Horizontal" Spacing="2">
-                                            <Button Classes="DlSegBtn" Height="26" Padding="10,0" FontSize="11.5"
-                                                    CornerRadius="6" Content="全部"
-                                                    Classes.On="{Binding ResDetailChannelFilter, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='all'}"
-                                                    Command="{Binding SelectResDetailChannelCommand}" CommandParameter="all"/>
-                                            <Button Classes="DlSegBtn" Height="26" Padding="10,0" FontSize="11.5"
-                                                    CornerRadius="6" Content="正式"
-                                                    Classes.On="{Binding ResDetailChannelFilter, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='release'}"
-                                                    Command="{Binding SelectResDetailChannelCommand}" CommandParameter="release"/>
-                                            <Button Classes="DlSegBtn" Height="26" Padding="10,0" FontSize="11.5"
-                                                    CornerRadius="6" Content="Beta"
-                                                    Classes.On="{Binding ResDetailChannelFilter, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='beta'}"
-                                                    Command="{Binding SelectResDetailChannelCommand}" CommandParameter="beta"/>
-                                            <Button Classes="DlSegBtn" Height="26" Padding="10,0" FontSize="11.5"
-                                                    CornerRadius="6" Content="Alpha"
-                                                    Classes.On="{Binding ResDetailChannelFilter, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='alpha'}"
-                                                    Command="{Binding SelectResDetailChannelCommand}" CommandParameter="alpha"/>
+                                        <ComboBox Grid.Column="3" Classes="DlVersionCombo" Width="124" Height="34"
+                                                  Margin="8,0,0,0" ItemsSource="{Binding ResDetailLoaderOptions}"
+                                                  SelectedItem="{Binding ResDetailLoaderFilter, Mode=TwoWay}"
+                                                  IsVisible="{Binding ShowResDetailLoaderFilter}"
+                                                  ToolTip.Tip="按加载器筛选"/>
+                                    </Grid>
+
+                                    <!-- 版本列表（UI 虚拟化，避免数百上千个版本一次性实例化卡顿） -->
+                                    <ListBox x:Name="ResDetailVersionList" Classes="ResVerList" Grid.Row="1"
+                                             ItemsSource="{Binding ResDetailVersions}"
+                                             IsVisible="{Binding HasResDetailVersions}"
+                                             Background="Transparent"
+                                             BorderThickness="0"
+                                             Padding="0,0,14,0"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                        <ListBox.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <VirtualizingStackPanel/>
+                                            </ItemsPanelTemplate>
+                                        </ListBox.ItemsPanel>
+                                        <ListBox.Styles>
+                                            <Style Selector="ListBoxItem">
+                                                <Setter Property="Padding" Value="0"/>
+                                                <Setter Property="Margin" Value="0"/>
+                                                <Setter Property="Background" Value="Transparent"/>
+                                                <Setter Property="BorderThickness" Value="0"/>
+                                                <Setter Property="MinHeight" Value="0"/>
+                                            </Style>
+                                            <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                                                <Setter Property="Background" Value="Transparent"/>
+                                            </Style>
+                                            <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+                                                <Setter Property="Background" Value="Transparent"/>
+                                            </Style>
+                                        </ListBox.Styles>
+                                        <ListBox.ItemTemplate>
+                                                <DataTemplate x:DataType="models:ResDetailVersionModel">
+                                                    <Border Classes="ResVerCard" Classes.Selected="{Binding IsSelected}">
+                                                        <StackPanel Spacing="7">
+                                                            <Grid ColumnDefinitions="* Auto">
+                                                                <Button Grid.Column="0" Classes="TaskHeader"
+                                                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectResDetailVersionCommand}"
+                                                                        CommandParameter="{Binding .}">
+                                                                    <StackPanel Spacing="4">
+                                                                        <StackPanel Orientation="Horizontal" Spacing="7">
+                                                                            <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"
+                                                                                       Foreground="#F5FFFFFF" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                                            <Border Classes="ResVerChannel"
+                                                                                    Classes.Beta="{Binding VersionType, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='beta'}"
+                                                                                    Classes.Alpha="{Binding VersionType, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='alpha'}">
+                                                                                <TextBlock Text="{Binding ChannelLabel}" Classes="ResVerChannelText"
+                                                                                           Classes.Beta="{Binding VersionType, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='beta'}"
+                                                                                           Classes.Alpha="{Binding VersionType, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='alpha'}"/>
+                                                                            </Border>
+                                                                            <Border CornerRadius="5" Padding="6,1" Background="#16FFFFFF" VerticalAlignment="Center"
+                                                                                    IsVisible="{Binding HasRequiredDeps}">
+                                                                                <TextBlock Text="{Binding DepBadgeText}" FontSize="10.5" Foreground="#C4FFFFFF"/>
+                                                                            </Border>
+                                                                        </StackPanel>
+                                                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                                                            <TextBlock Text="{Binding GameVersionsText}" FontSize="11.5" Foreground="#A6FFFFFF"/>
+                                                                            <TextBlock Text="{Binding LoadersText}" FontSize="11.5" Foreground="#99FFFFFF"
+                                                                                       IsVisible="{Binding HasLoaders}"/>
+                                                                            <TextBlock Text="{Binding PublishedText}" FontSize="11.5" Foreground="#7AFFFFFF"/>
+                                                                            <TextBlock Text="{Binding DownloadsText}" FontSize="11.5" Foreground="#7AFFFFFF"/>
+                                                                        </StackPanel>
+                                                                    </StackPanel>
+                                                                </Button>
+
+                                                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                                    <Button Classes="InstManageToolbarBtn" Height="26" Padding="9,0"
+                                                                            FontSize="11.5" CornerRadius="7" Content="日志"
+                                                                            IsVisible="{Binding HasChangelog}"
+                                                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ToggleResVersionChangelogCommand}"
+                                                                            CommandParameter="{Binding .}"/>
+                                                                    <Button Classes="ResVerSelectBtn" Classes.Selected="{Binding IsSelected}"
+                                                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectResDetailVersionCommand}"
+                                                                            CommandParameter="{Binding .}">
+                                                                        <Panel>
+                                                                            <TextBlock Text="选择" IsVisible="{Binding !IsSelected}"/>
+                                                                            <TextBlock Text="已选" IsVisible="{Binding IsSelected}"/>
+                                                                        </Panel>
+                                                                    </Button>
+                                                                </StackPanel>
+                                                            </Grid>
+
+                                                            <Border BorderBrush="#14FFFFFF" BorderThickness="0,1,0,0" Padding="0,8,0,0"
+                                                                    IsVisible="{Binding IsChangelogExpanded}">
+                                                                <TextBlock Text="{Binding Changelog}" FontSize="12" LineHeight="18.5"
+                                                                           Foreground="#CCFFFFFF" TextWrapping="Wrap"/>
+                                                            </Border>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+
+                                    <Border Grid.Row="1" CornerRadius="14" Background="#0AFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1"
+                                            Padding="20,40" VerticalAlignment="Top"
+                                            IsVisible="{Binding IsResDetailVersionsLoading}">
+                                        <StackPanel HorizontalAlignment="Center" Spacing="10">
+                                            <ProgressBar IsIndeterminate="True" Width="110" Height="4" MinHeight="0" CornerRadius="2"
+                                                         Foreground="#FAFAFA" Background="#1FFFFFFF" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="正在获取版本列表…" FontSize="12.5" Foreground="#99FFFFFF" HorizontalAlignment="Center"/>
                                         </StackPanel>
                                     </Border>
 
-                                    <ComboBox Grid.Column="2" Classes="DlVersionCombo" Width="140" Height="34"
-                                              Margin="8,0,0,0" ItemsSource="{Binding ResDetailGameVersionOptions}"
-                                              SelectedItem="{Binding ResDetailGameVersionFilter, Mode=TwoWay}"
-                                              ToolTip.Tip="按游戏版本筛选"/>
-
-                                    <ComboBox Grid.Column="3" Classes="DlVersionCombo" Width="124" Height="34"
-                                              Margin="8,0,0,0" ItemsSource="{Binding ResDetailLoaderOptions}"
-                                              SelectedItem="{Binding ResDetailLoaderFilter, Mode=TwoWay}"
-                                              IsVisible="{Binding ShowResDetailLoaderFilter}"
-                                              ToolTip.Tip="按加载器筛选"/>
+                                    <Border Grid.Row="1" CornerRadius="14" Background="#0AFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1"
+                                            Padding="20,40" VerticalAlignment="Top"
+                                            IsVisible="{Binding IsResDetailVersionsEmpty}">
+                                        <TextBlock Text="{Binding ResDetailVersionsEmptyText}" FontSize="12.5" Foreground="#99FFFFFF"
+                                                   HorizontalAlignment="Center"/>
+                                    </Border>
                                 </Grid>
+                            </Panel>
 
-                                <!-- 版本列表（UI 虚拟化，避免数百上千个版本一次性实例化卡顿） -->
-                                <ListBox Grid.Row="1"
-                                         ItemsSource="{Binding ResDetailVersions}"
-                                         IsVisible="{Binding HasResDetailVersions}"
-                                         Background="Transparent"
-                                         BorderThickness="0"
-                                         Padding="0,0,14,0"
-                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                                    <ListBox.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <VirtualizingStackPanel/>
-                                        </ItemsPanelTemplate>
-                                    </ListBox.ItemsPanel>
-                                    <ListBox.Styles>
-                                        <Style Selector="ListBoxItem">
-                                            <Setter Property="Padding" Value="0"/>
-                                            <Setter Property="Margin" Value="0"/>
-                                            <Setter Property="Background" Value="Transparent"/>
-                                            <Setter Property="BorderThickness" Value="0"/>
-                                            <Setter Property="MinHeight" Value="0"/>
-                                        </Style>
-                                        <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-                                            <Setter Property="Background" Value="Transparent"/>
-                                        </Style>
-                                        <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-                                            <Setter Property="Background" Value="Transparent"/>
-                                        </Style>
-                                    </ListBox.Styles>
-                                    <ListBox.ItemTemplate>
-                                            <DataTemplate x:DataType="models:ResDetailVersionModel">
-                                                <Border Classes="ResVerCard" Classes.Selected="{Binding IsSelected}">
-                                                    <StackPanel Spacing="7">
-                                                        <Grid ColumnDefinitions="* Auto">
-                                                            <Button Grid.Column="0" Classes="TaskHeader"
-                                                                    Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectResDetailVersionCommand}"
-                                                                    CommandParameter="{Binding .}">
-                                                                <StackPanel Spacing="4">
-                                                                    <StackPanel Orientation="Horizontal" Spacing="7">
-                                                                        <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"
-                                                                                   Foreground="#F5FFFFFF" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                                                        <Border Classes="ResVerChannel"
-                                                                                Classes.Beta="{Binding VersionType, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='beta'}"
-                                                                                Classes.Alpha="{Binding VersionType, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='alpha'}">
-                                                                            <TextBlock Text="{Binding ChannelLabel}" Classes="ResVerChannelText"
-                                                                                       Classes.Beta="{Binding VersionType, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='beta'}"
-                                                                                       Classes.Alpha="{Binding VersionType, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='alpha'}"/>
-                                                                        </Border>
-                                                                        <Border CornerRadius="5" Padding="6,1" Background="#16FFFFFF" VerticalAlignment="Center"
-                                                                                IsVisible="{Binding HasRequiredDeps}">
-                                                                            <TextBlock Text="{Binding DepBadgeText}" FontSize="10.5" Foreground="#C4FFFFFF"/>
-                                                                        </Border>
-                                                                    </StackPanel>
-                                                                    <StackPanel Orientation="Horizontal" Spacing="10">
-                                                                        <TextBlock Text="{Binding GameVersionsText}" FontSize="11.5" Foreground="#A6FFFFFF"/>
-                                                                        <TextBlock Text="{Binding LoadersText}" FontSize="11.5" Foreground="#99FFFFFF"
-                                                                                   IsVisible="{Binding HasLoaders}"/>
-                                                                        <TextBlock Text="{Binding PublishedText}" FontSize="11.5" Foreground="#7AFFFFFF"/>
-                                                                        <TextBlock Text="{Binding DownloadsText}" FontSize="11.5" Foreground="#7AFFFFFF"/>
-                                                                    </StackPanel>
-                                                                </StackPanel>
-                                                            </Button>
+                            <!-- 底部安装区：提示行（可选）+ 一行「安装到 [实例] [版本] 自动安装依赖 …… [安装]」。
+                                 下拉菜单里的选中项只靠底色区分，不打对勾 -->
+                            <Border Grid.Row="3" BorderBrush="#12FFFFFF" BorderThickness="0,1,0,0" Padding="20,12,18,14"
+                                    Background="#24000000">
+                                <StackPanel Spacing="10">
+                                    <!-- 提示行：底色跟语气走（warn 黄 / info 蓝），右侧可带一个动作按钮 -->
+                                    <Border Classes="ResHint"
+                                            Classes.Info="{Binding ResDetailHintTone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='info'}"
+                                            Padding="10,0,8,0" Height="34" IsVisible="{Binding HasResDetailHint}">
+                                        <Grid ColumnDefinitions="* Auto">
+                                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="7">
+                                                <materialIcons:MaterialIcon Kind="AlertCircleOutline" Width="13" Height="13" VerticalAlignment="Center"
+                                                                            Foreground="{Binding #ResHintText.Foreground}"/>
+                                                <TextBlock x:Name="ResHintText" Text="{Binding ResDetailHintText}" FontSize="12" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Classes="ResHintAction"
+                                                    Classes.Info="{Binding ResDetailHintTone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='info'}"
+                                                    Height="24" Padding="9,0" FontSize="11.5" FontWeight="Medium" CornerRadius="6"
+                                                    Content="{Binding ResDetailHintActionText}" Command="{Binding RunResDetailHintActionCommand}"
+                                                    IsVisible="{Binding HasResDetailHintAction}"/>
+                                        </Grid>
+                                    </Border>
 
-                                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                                                <Button Classes="InstManageToolbarBtn" Height="26" Padding="9,0"
-                                                                        FontSize="11.5" CornerRadius="7" Content="日志"
-                                                                        IsVisible="{Binding HasChangelog}"
-                                                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ToggleResVersionChangelogCommand}"
-                                                                        CommandParameter="{Binding .}"/>
-                                                                <Button Classes="ResVerSelectBtn" Classes.Selected="{Binding IsSelected}"
-                                                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectResDetailVersionCommand}"
-                                                                        CommandParameter="{Binding .}">
-                                                                    <Panel>
-                                                                        <TextBlock Text="选择" IsVisible="{Binding !IsSelected}"/>
-                                                                        <TextBlock Text="已选" IsVisible="{Binding IsSelected}"/>
-                                                                    </Panel>
-                                                                </Button>
-                                                            </StackPanel>
-                                                        </Grid>
+                                    <Grid ColumnDefinitions="* Auto">
+                                        <!-- 模组 / 资源包 / 光影 / 数据包：安装到 [实例]（数据包再加 [世界]）[版本] 自动安装依赖 -->
+                                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"
+                                                    IsVisible="{Binding IsResDetailNeedsInstance}">
+                                            <TextBlock Text="安装到" FontSize="12" Foreground="#6BFFFFFF" VerticalAlignment="Center" Margin="2,0,0,0"/>
 
-                                                        <Border BorderBrush="#14FFFFFF" BorderThickness="0,1,0,0" Padding="0,8,0,0"
-                                                                IsVisible="{Binding IsChangelogExpanded}">
-                                                            <TextBlock Text="{Binding Changelog}" FontSize="12" LineHeight="18.5"
-                                                                       Foreground="#CCFFFFFF" TextWrapping="Wrap"/>
-                                                        </Border>
-                                                    </StackPanel>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ListBox.ItemTemplate>
-                                    </ListBox>
+                                            <!-- 目标实例：名字 + 游戏版本·加载器，菜单从按钮上方弹出 -->
+                                            <Grid>
+                                                <Button x:Name="ResTargetDropdownBtn" Classes="ResPicker" Classes.Open="{Binding IsResTargetMenuOpen}"
+                                                        MaxWidth="180" Padding="10,0,9,0"
+                                                        Command="{Binding ToggleResTargetMenuCommand}" ToolTip.Tip="{Binding ResTargetInstanceSubtitle}">
+                                                    <Grid ColumnDefinitions="Auto * Auto Auto">
+                                                        <materialIcons:MaterialIcon Grid.Column="0" Kind="CubeOutline" Width="14" Height="14"
+                                                                                    Foreground="#A3FFFFFF" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding ResTargetInstanceName}" FontSize="12.5" FontWeight="Medium"
+                                                                   Foreground="#F5FFFFFF" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                        <TextBlock Grid.Column="2" Text="{Binding ResTargetInstancePickerSub}" FontSize="12" FontWeight="Normal"
+                                                                   Foreground="#6BFFFFFF" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                                        <materialIcons:MaterialIcon Grid.Column="3" Kind="ChevronDown" Width="14" Height="14"
+                                                                                    Foreground="#6BFFFFFF" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                                    </Grid>
+                                                </Button>
 
-                                <Border Grid.Row="1" CornerRadius="14" Background="#0AFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1"
-                                        Padding="20,40" VerticalAlignment="Top"
-                                        IsVisible="{Binding IsResDetailVersionsLoading}">
-                                    <StackPanel HorizontalAlignment="Center" Spacing="10">
-                                        <ProgressBar IsIndeterminate="True" Width="110" Height="4" MinHeight="0" CornerRadius="2"
-                                                     Foreground="#FAFAFA" Background="#1FFFFFFF" HorizontalAlignment="Center"/>
-                                        <TextBlock Text="正在获取版本列表…" FontSize="12.5" Foreground="#99FFFFFF" HorizontalAlignment="Center"/>
-                                    </StackPanel>
-                                </Border>
-
-                                <Border Grid.Row="1" CornerRadius="14" Background="#0AFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1"
-                                        Padding="20,40" VerticalAlignment="Top"
-                                        IsVisible="{Binding IsResDetailVersionsEmpty}">
-                                    <TextBlock Text="{Binding ResDetailVersionsEmptyText}" FontSize="12.5" Foreground="#99FFFFFF"
-                                               HorizontalAlignment="Center"/>
-                                </Border>
-                            </Grid>
-                        </Panel>
-
-                        <!-- 底部安装操作区 -->
-                        <Border Grid.Row="3" BorderBrush="#14FFFFFF" BorderThickness="0,1,0,0" Padding="22,13">
-                            <StackPanel Spacing="9">
-                                <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasResDetailHint}">
-                                    <materialIcons:MaterialIcon Kind="AlertCircleOutline" Width="13" Height="13"
-                                                                Foreground="#FCD34D" VerticalAlignment="Center"/>
-                                    <TextBlock Text="{Binding ResDetailHintText}" FontSize="11.5" Foreground="#FCD34D" VerticalAlignment="Center"/>
-                                </StackPanel>
-
-                                <Grid ColumnDefinitions="* Auto">
-                                    <!-- 模组/资源包/光影/数据包 -->
-                                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"
-                                                IsVisible="{Binding IsResDetailNeedsInstance}">
-                                        <Grid>
-                                            <Button x:Name="ResTargetDropdownBtn" Classes="PackTargetDropdown"
-                                                    Classes.Open="{Binding IsResTargetMenuOpen}"
-                                                    Height="34" MinWidth="196" MaxWidth="250" Padding="11,0" CornerRadius="9"
-                                                    Command="{Binding ToggleResTargetMenuCommand}" ToolTip.Tip="{Binding ResTargetInstanceSubtitle}">
-                                                <Grid ColumnDefinitions="Auto * Auto">
-                                                    <materialIcons:MaterialIcon Grid.Column="0" Kind="CubeOutline" Width="14" Height="14"
-                                                                                Foreground="#B3FFFFFF" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                                                    <TextBlock Grid.Column="1" Text="{Binding ResTargetInstanceName}" FontSize="12.5" FontWeight="Medium"
-                                                               Foreground="#F2FFFFFF" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                                    <materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronDown" Width="14" Height="14"
-                                                                                Foreground="#9EFFFFFF" Margin="6,0,0,0" VerticalAlignment="Center"/>
-                                                </Grid>
-                                            </Button>
-
-                                            <Popup IsOpen="{Binding IsResTargetMenuOpen, Mode=TwoWay}"
-                                                   PlacementTarget="{Binding #ResTargetDropdownBtn}"
-                                                   Placement="Top" VerticalOffset="-6"
-                                                   IsLightDismissEnabled="True"
-                                                   pop:PopupMotion.Enable="True" pop:PopupMotion.Origin="BottomLeft">
-                                                <Border MinWidth="260" MaxWidth="340"
-                                                        Background="{DynamicResource InstMenuGlassBrush}"
-                                                        BorderBrush="#24FFFFFF" BorderThickness="1"
-                                                        CornerRadius="12" Padding="5">
-                                                    <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto">
-                                                        <ItemsControl ItemsSource="{Binding ResTargetInstances}">
-                                                            <ItemsControl.ItemTemplate>
-                                                                <DataTemplate x:DataType="models:ResTargetInstanceModel">
-                                                                    <Button Classes="PackTargetItem" Classes.On="{Binding IsSelected}"
-                                                                            Command="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).SelectResTargetInstanceCommand}"
-                                                                            CommandParameter="{Binding Id}">
-                                                                        <Grid ColumnDefinitions="* Auto">
-                                                                            <StackPanel Grid.Column="0" Spacing="1" Margin="0,0,8,0">
+                                                <Popup IsOpen="{Binding IsResTargetMenuOpen, Mode=TwoWay}"
+                                                       PlacementTarget="{Binding #ResTargetDropdownBtn}"
+                                                       Placement="Top" VerticalOffset="-6"
+                                                       IsLightDismissEnabled="True"
+                                                       pop:PopupMotion.Enable="True" pop:PopupMotion.Origin="BottomLeft">
+                                                    <Border MinWidth="260" MaxWidth="340"
+                                                            Background="{DynamicResource InstMenuGlassBrush}"
+                                                            BorderBrush="#24FFFFFF" BorderThickness="1"
+                                                            CornerRadius="12" Padding="5">
+                                                        <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto">
+                                                            <ItemsControl ItemsSource="{Binding ResTargetInstances}">
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate x:DataType="models:ResTargetInstanceModel">
+                                                                        <Button Classes="PackTargetItem" Classes.On="{Binding IsSelected}"
+                                                                                Command="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).SelectResTargetInstanceCommand}"
+                                                                                CommandParameter="{Binding Id}">
+                                                                            <StackPanel Spacing="1">
                                                                                 <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="Medium"
                                                                                            Foreground="#F2FFFFFF" TextTrimming="CharacterEllipsis"/>
                                                                                 <TextBlock Text="{Binding Subtitle}" FontSize="11" Foreground="#88FFFFFF" TextTrimming="CharacterEllipsis"/>
                                                                             </StackPanel>
-                                                                            <materialIcons:MaterialIcon Grid.Column="1" Kind="Check" Width="14" Height="14"
-                                                                                                        Foreground="#F2FFFFFF" VerticalAlignment="Center"
-                                                                                                        IsVisible="{Binding IsSelected}"/>
-                                                                        </Grid>
-                                                                    </Button>
-                                                                </DataTemplate>
-                                                            </ItemsControl.ItemTemplate>
-                                                        </ItemsControl>
-                                                    </ScrollViewer>
-                                                </Border>
-                                            </Popup>
-                                        </Grid>
+                                                                        </Button>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                        </ScrollViewer>
+                                                    </Border>
+                                                </Popup>
+                                            </Grid>
 
-                                        <!-- 数据包世界选择 -->
-                                        <Grid IsVisible="{Binding IsResDetailDatapack}">
-                                            <Button x:Name="ResWorldDropdownBtn" Classes="PackTargetDropdown"
-                                                    Classes.Open="{Binding IsResWorldMenuOpen}"
-                                                    Height="34" MinWidth="168" MaxWidth="220" Padding="11,0" CornerRadius="9"
-                                                    IsEnabled="{Binding HasResTargetWorlds}"
-                                                    Command="{Binding ToggleResWorldMenuCommand}" ToolTip.Tip="{Binding ResTargetWorldSubtitle}">
-                                                <Grid ColumnDefinitions="Auto * Auto">
-                                                    <materialIcons:MaterialIcon Grid.Column="0" Kind="Earth" Width="14" Height="14"
-                                                                                Foreground="#B3FFFFFF" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                                                    <TextBlock Grid.Column="1" Text="{Binding ResTargetWorldName}" FontSize="12.5" FontWeight="Medium"
-                                                               Foreground="#F2FFFFFF" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                                    <materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronDown" Width="14" Height="14"
-                                                                                Foreground="#9EFFFFFF" Margin="6,0,0,0" VerticalAlignment="Center"/>
-                                                </Grid>
-                                            </Button>
+                                            <!-- 数据包专用：目标世界 -->
+                                            <Grid IsVisible="{Binding IsResDetailDatapack}">
+                                                <Button x:Name="ResWorldDropdownBtn" Classes="ResPicker" Classes.Open="{Binding IsResWorldMenuOpen}"
+                                                        MaxWidth="150" Padding="10,0,9,0"
+                                                        IsEnabled="{Binding HasResTargetWorlds}"
+                                                        Command="{Binding ToggleResWorldMenuCommand}" ToolTip.Tip="{Binding ResTargetWorldSubtitle}">
+                                                    <Grid ColumnDefinitions="Auto * Auto">
+                                                        <materialIcons:MaterialIcon Grid.Column="0" Kind="Earth" Width="14" Height="14"
+                                                                                    Foreground="#A3FFFFFF" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding ResTargetWorldName}" FontSize="12.5" FontWeight="Medium"
+                                                                   Foreground="#F5FFFFFF" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                        <materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronDown" Width="14" Height="14"
+                                                                                    Foreground="#6BFFFFFF" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                                    </Grid>
+                                                </Button>
 
-                                            <Popup IsOpen="{Binding IsResWorldMenuOpen, Mode=TwoWay}"
-                                                   PlacementTarget="{Binding #ResWorldDropdownBtn}"
-                                                   Placement="Top" VerticalOffset="-6"
-                                                   IsLightDismissEnabled="True"
-                                                   pop:PopupMotion.Enable="True" pop:PopupMotion.Origin="BottomLeft">
-                                                <Border MinWidth="220" MaxWidth="320"
-                                                        Background="{DynamicResource InstMenuGlassBrush}"
-                                                        BorderBrush="#24FFFFFF" BorderThickness="1"
-                                                        CornerRadius="12" Padding="5">
-                                                    <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto">
-                                                        <ItemsControl ItemsSource="{Binding ResTargetWorlds}">
-                                                            <ItemsControl.ItemTemplate>
-                                                                <DataTemplate x:DataType="models:ResTargetWorldModel">
-                                                                    <Button Classes="PackTargetItem" Classes.On="{Binding IsSelected}"
-                                                                            Command="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).SelectResTargetWorldCommand}"
-                                                                            CommandParameter="{Binding FolderPath}">
-                                                                        <Grid ColumnDefinitions="* Auto">
-                                                                            <StackPanel Grid.Column="0" Spacing="1" Margin="0,0,8,0">
+                                                <Popup IsOpen="{Binding IsResWorldMenuOpen, Mode=TwoWay}"
+                                                       PlacementTarget="{Binding #ResWorldDropdownBtn}"
+                                                       Placement="Top" VerticalOffset="-6"
+                                                       IsLightDismissEnabled="True"
+                                                       pop:PopupMotion.Enable="True" pop:PopupMotion.Origin="BottomLeft">
+                                                    <Border MinWidth="220" MaxWidth="320"
+                                                            Background="{DynamicResource InstMenuGlassBrush}"
+                                                            BorderBrush="#24FFFFFF" BorderThickness="1"
+                                                            CornerRadius="12" Padding="5">
+                                                        <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto">
+                                                            <ItemsControl ItemsSource="{Binding ResTargetWorlds}">
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate x:DataType="models:ResTargetWorldModel">
+                                                                        <Button Classes="PackTargetItem" Classes.On="{Binding IsSelected}"
+                                                                                Command="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).SelectResTargetWorldCommand}"
+                                                                                CommandParameter="{Binding FolderPath}">
+                                                                            <StackPanel Spacing="1">
                                                                                 <TextBlock Text="{Binding DisplayName}" FontSize="12.5" FontWeight="Medium"
                                                                                            Foreground="#F2FFFFFF" TextTrimming="CharacterEllipsis"/>
                                                                                 <TextBlock Text="{Binding Subtitle}" FontSize="11" Foreground="#88FFFFFF" TextTrimming="CharacterEllipsis"/>
                                                                             </StackPanel>
-                                                                            <materialIcons:MaterialIcon Grid.Column="1" Kind="Check" Width="14" Height="14"
-                                                                                                        Foreground="#F2FFFFFF" VerticalAlignment="Center"
-                                                                                                        IsVisible="{Binding IsSelected}"/>
-                                                                        </Grid>
-                                                                    </Button>
-                                                                </DataTemplate>
-                                                            </ItemsControl.ItemTemplate>
-                                                        </ItemsControl>
-                                                    </ScrollViewer>
-                                                </Border>
-                                            </Popup>
-                                        </Grid>
+                                                                        </Button>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                        </ScrollViewer>
+                                                    </Border>
+                                                </Popup>
+                                            </Grid>
 
-                                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
-                                                    IsVisible="{Binding ShowResDetailAutoDeps}">
-                                            <CheckBox Classes="Tick" IsChecked="{Binding ResInstallAutoDeps}"/>
-                                            <TextBlock Text="自动安装依赖" FontSize="12" Foreground="#C4FFFFFF" VerticalAlignment="Center"/>
-                                        </StackPanel>
-                                    </StackPanel>
-
-                                    <!-- 整合包 -->
-                                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"
-                                                IsVisible="{Binding IsResDetailPack}">
-                                        <Grid>
-                                            <Button x:Name="ResPackTargetDropdownBtn" Classes="PackTargetDropdown"
-                                                    Classes.Open="{Binding IsResPackTargetMenuOpen}"
-                                                    Height="34" MinWidth="176" MaxWidth="220" Padding="11,0" CornerRadius="9"
-                                                    Command="{Binding ToggleResPackTargetMenuCommand}" ToolTip.Tip="{Binding ResPackTargetFolderPath}">
-                                                <Grid ColumnDefinitions="Auto * Auto">
-                                                    <materialIcons:MaterialIcon Grid.Column="0" Kind="FolderOutline" Width="14" Height="14"
-                                                                                Foreground="#B3FFFFFF" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                                                    <TextBlock Grid.Column="1" Text="{Binding ResPackTargetFolderName}" FontSize="12.5" FontWeight="Medium"
-                                                               Foreground="#F2FFFFFF" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                            <!-- 版本选择器：点一下跳到「版本」页去挑。前面不写「版本」二字，内容本身就是版本号 -->
+                                            <Button Classes="ResPicker" MaxWidth="190" ToolTip.Tip="前往「版本」页选择版本"
+                                                    Command="{Binding SelectResDetailTabCommand}" CommandParameter="versions">
+                                                <Grid ColumnDefinitions="* Auto Auto">
+                                                    <TextBlock Grid.Column="0" Text="{Binding SelectedResDetailVersionName}" FontSize="12.5" FontWeight="Medium"
+                                                               Foreground="#F5FFFFFF" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                    <TextBlock Grid.Column="1" Text="{Binding SelectedResDetailVersionLoaders}" FontSize="12" FontWeight="Normal"
+                                                               Foreground="#6BFFFFFF" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                               IsVisible="{Binding HasSelectedResDetailVersionLoaders}"/>
                                                     <materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronDown" Width="14" Height="14"
-                                                                                Foreground="#9EFFFFFF" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                                                                Foreground="#6BFFFFFF" Margin="8,0,0,0" VerticalAlignment="Center"/>
                                                 </Grid>
                                             </Button>
 
-                                            <Popup IsOpen="{Binding IsResPackTargetMenuOpen, Mode=TwoWay}"
-                                                   PlacementTarget="{Binding #ResPackTargetDropdownBtn}"
-                                                   Placement="Top" VerticalOffset="-6"
-                                                   IsLightDismissEnabled="True"
-                                                   pop:PopupMotion.Enable="True" pop:PopupMotion.Origin="BottomLeft">
-                                                <Border MinWidth="260" MaxWidth="340"
-                                                        Background="{DynamicResource InstMenuGlassBrush}"
-                                                        BorderBrush="#24FFFFFF" BorderThickness="1"
-                                                        CornerRadius="12" Padding="5">
-                                                    <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto">
-                                                        <ItemsControl ItemsSource="{Binding Folders}">
-                                                            <ItemsControl.ItemTemplate>
-                                                                <DataTemplate x:DataType="models:GameFolderModel">
-                                                                    <Button Classes="PackTargetItem" Classes.On="{Binding IsResPackTarget}"
-                                                                            ToolTip.Tip="{Binding Path}"
-                                                                            Command="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).SelectResPackTargetFolderCommand}"
-                                                                            CommandParameter="{Binding Path}">
-                                                                        <Grid ColumnDefinitions="Auto * Auto">
-                                                                            <materialIcons:MaterialIcon Grid.Column="0" Kind="FolderOutline" Width="14" Height="14"
-                                                                                                        Foreground="#BFFFFFFF" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                                                            <StackPanel Grid.Column="1" Spacing="1" Margin="0,0,8,0">
-                                                                                <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="Medium"
-                                                                                           Foreground="#F2FFFFFF" TextTrimming="CharacterEllipsis"/>
-                                                                                <TextBlock Text="{Binding Path}" FontSize="11" Foreground="#80FFFFFF" TextTrimming="CharacterEllipsis"/>
-                                                                            </StackPanel>
-                                                                            <materialIcons:MaterialIcon Grid.Column="2" Kind="Check" Width="14" Height="14"
-                                                                                                        Foreground="#F2FFFFFF" VerticalAlignment="Center"
-                                                                                                        IsVisible="{Binding IsResPackTarget}"/>
-                                                                        </Grid>
-                                                                    </Button>
-                                                                </DataTemplate>
-                                                            </ItemsControl.ItemTemplate>
-                                                        </ItemsControl>
-                                                    </ScrollViewer>
+                                            <!-- 模组专用：自动安装必要依赖（后面的数字 = 所选版本带的前置模组数） -->
+                                            <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center"
+                                                        IsVisible="{Binding ShowResDetailAutoDeps}">
+                                                <CheckBox Classes="Tick" IsChecked="{Binding ResInstallAutoDeps}"/>
+                                                <TextBlock Text="自动安装依赖" FontSize="12.5" Foreground="#D1FFFFFF" VerticalAlignment="Center"/>
+                                                <Border CornerRadius="5" MinWidth="17" Height="16" Padding="4,0" Background="#1FFFFFFF" VerticalAlignment="Center"
+                                                        IsVisible="{Binding HasSelectedResVersionDeps}">
+                                                    <TextBlock Text="{Binding SelectedResVersionDepCountText}" FontSize="10.5" FontWeight="SemiBold"
+                                                               Foreground="#E6FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                 </Border>
-                                            </Popup>
-                                        </Grid>
+                                            </StackPanel>
+                                        </StackPanel>
 
-                                        <TextBox Width="200" Height="34" MinHeight="34" Padding="11,0" VerticalContentAlignment="Center"
-                                                 CornerRadius="9" PlaceholderText="实例名称"
-                                                 Background="#1A000000" BorderBrush="#20FFFFFF" BorderThickness="1"
-                                                 Foreground="#F2FFFFFF" FontSize="12.5"
-                                                 Text="{Binding ResPackInstanceName, Mode=TwoWay}"/>
-                                    </StackPanel>
+                                        <!-- 整合包：安装到 [目录] + 新实例名称 + [版本] -->
+                                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"
+                                                    IsVisible="{Binding IsResDetailPack}">
+                                            <TextBlock Text="安装到" FontSize="12" Foreground="#6BFFFFFF" VerticalAlignment="Center" Margin="2,0,0,0"/>
+                                            <Grid>
+                                                <Button x:Name="ResPackTargetDropdownBtn" Classes="ResPicker" Classes.Open="{Binding IsResPackTargetMenuOpen}"
+                                                        MaxWidth="180" Padding="10,0,9,0"
+                                                        Command="{Binding ToggleResPackTargetMenuCommand}" ToolTip.Tip="{Binding ResPackTargetFolderPath}">
+                                                    <Grid ColumnDefinitions="Auto * Auto">
+                                                        <materialIcons:MaterialIcon Grid.Column="0" Kind="FolderOutline" Width="14" Height="14"
+                                                                                    Foreground="#A3FFFFFF" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding ResPackTargetFolderName}" FontSize="12.5" FontWeight="Medium"
+                                                                   Foreground="#F5FFFFFF" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                        <materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronDown" Width="14" Height="14"
+                                                                                    Foreground="#6BFFFFFF" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                                    </Grid>
+                                                </Button>
 
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" Margin="12,0,0,0">
-                                        <Border CornerRadius="8" Padding="9,5" Background="#12FFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1"
-                                                MaxWidth="210" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding SelectedResDetailVersionLabel}" FontSize="11.5" Foreground="#D4FFFFFF"
-                                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SelectedResDetailVersionLabel}"/>
-                                        </Border>
-                                        <Button Classes="BtnSm BtnPrimary" Height="34" Padding="18,0"
-                                                Content="{Binding ResDetailInstallButtonText}"
+                                                <Popup IsOpen="{Binding IsResPackTargetMenuOpen, Mode=TwoWay}"
+                                                       PlacementTarget="{Binding #ResPackTargetDropdownBtn}"
+                                                       Placement="Top" VerticalOffset="-6"
+                                                       IsLightDismissEnabled="True"
+                                                       pop:PopupMotion.Enable="True" pop:PopupMotion.Origin="BottomLeft">
+                                                    <Border MinWidth="260" MaxWidth="340"
+                                                            Background="{DynamicResource InstMenuGlassBrush}"
+                                                            BorderBrush="#24FFFFFF" BorderThickness="1"
+                                                            CornerRadius="12" Padding="5">
+                                                        <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto">
+                                                            <ItemsControl ItemsSource="{Binding Folders}">
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate x:DataType="models:GameFolderModel">
+                                                                        <Button Classes="PackTargetItem" Classes.On="{Binding IsResPackTarget}"
+                                                                                ToolTip.Tip="{Binding Path}"
+                                                                                Command="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).SelectResPackTargetFolderCommand}"
+                                                                                CommandParameter="{Binding Path}">
+                                                                            <Grid ColumnDefinitions="Auto *">
+                                                                                <materialIcons:MaterialIcon Grid.Column="0" Kind="FolderOutline" Width="14" Height="14"
+                                                                                                            Foreground="#BFFFFFFF" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                                                <StackPanel Grid.Column="1" Spacing="1">
+                                                                                    <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="Medium"
+                                                                                               Foreground="#F2FFFFFF" TextTrimming="CharacterEllipsis"/>
+                                                                                    <TextBlock Text="{Binding Path}" FontSize="11" Foreground="#80FFFFFF" TextTrimming="CharacterEllipsis"/>
+                                                                                </StackPanel>
+                                                                            </Grid>
+                                                                        </Button>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                        </ScrollViewer>
+                                                    </Border>
+                                                </Popup>
+                                            </Grid>
+
+                                            <TextBox Width="140" Height="36" MinHeight="36" Padding="10,0" VerticalContentAlignment="Center"
+                                                     CornerRadius="9" PlaceholderText="新实例名称"
+                                                     Background="#38000000" BorderBrush="#1FFFFFFF" BorderThickness="1"
+                                                     Foreground="#F5FFFFFF" FontSize="12.5"
+                                                     Text="{Binding ResPackInstanceName, Mode=TwoWay}"/>
+
+                                            <Button Classes="ResPicker" MaxWidth="190" ToolTip.Tip="前往「版本」页选择版本"
+                                                    Command="{Binding SelectResDetailTabCommand}" CommandParameter="versions">
+                                                <Grid ColumnDefinitions="* Auto">
+                                                    <TextBlock Grid.Column="0" Text="{Binding SelectedResDetailVersionName}" FontSize="12.5" FontWeight="Medium"
+                                                               Foreground="#F5FFFFFF" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                    <materialIcons:MaterialIcon Grid.Column="1" Kind="ChevronDown" Width="14" Height="14"
+                                                                                Foreground="#6BFFFFFF" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                                </Grid>
+                                            </Button>
+                                        </StackPanel>
+
+                                        <!-- 安装 -->
+                                        <Button Grid.Column="1" Classes="BtnSm BtnPrimary" Height="36" Padding="20,0" Margin="12,0,0,0"
+                                                VerticalAlignment="Center"
                                                 IsEnabled="{Binding CanConfirmResInstall}"
-                                                Command="{Binding ConfirmResInstallCommand}"/>
-                                    </StackPanel>
-                                </Grid>
-                            </StackPanel>
-                        </Border>
+                                                Command="{Binding ConfirmResInstallCommand}">
+                                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                                <materialIcons:MaterialIcon Kind="Download" Width="15" Height="15" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding ResDetailInstallButtonText}" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
                     </Grid>
                 </Border>
 

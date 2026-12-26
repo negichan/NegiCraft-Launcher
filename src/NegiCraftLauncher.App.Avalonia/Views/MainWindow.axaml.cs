@@ -305,6 +305,12 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (e.PropertyName == nameof(MainWindowViewModel.SelectedResDetailVersion) && _vm is not null)
+        {
+            ScrollResVersionIntoView(_vm.SelectedResDetailVersion);
+            return;
+        }
+
         // 背景调节窗口只认这一个标志（见 SyncBackgroundTuningWindow）。
         if (e.PropertyName == nameof(MainWindowViewModel.IsBgTuningOpen))
         {
@@ -594,6 +600,18 @@ public partial class MainWindow : Window
         ResDetailMarkdownHost.Child = MarkdownView.Build(
             markdown,
             url => _vm?.OpenResDetailLinkCommand.Execute(url));
+    }
+
+    // 与 WPF 的 ScrollResVersionIntoView 是同一件事：自动选中的版本往往在很靠下的位置
+    // （上千个版本里按实例挑出来的），列表不滚过去的话用户只看到最上面几张、找不到高亮的那张。
+    private void ScrollResVersionIntoView(ResDetailVersionModel? version)
+    {
+        if (version is null || ResDetailVersionList is null) return;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_vm is not { IsResDetailOpen: true } || !ReferenceEquals(_vm.SelectedResDetailVersion, version)) return;
+            ResDetailVersionList.ScrollIntoView(version);
+        }, DispatcherPriority.Loaded);
     }
 
     private void OnInstallBackdropPointerPressed(object? sender, PointerPressedEventArgs e) =>

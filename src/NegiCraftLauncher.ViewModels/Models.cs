@@ -18,7 +18,9 @@ public partial class InstanceModel : ObservableObject
 
     public string Name => Source.DisplayName;
 
-    public string MetaText => Source.MetaText;
+    public string MetaText => string.IsNullOrWhiteSpace(Source.Loader) || Source.Loader == "原版"
+        ? $"{VersionId} · {NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.vanilla")}"
+        : Source.MetaText;
 
     public string VersionId => Source.VersionId;
 
@@ -63,7 +65,7 @@ public partial class InstanceModel : ObservableObject
 
     public bool IsPinned => Source.Pinned;
 
-    public string PinActionText => IsPinned ? "取消置顶" : "置顶";
+    public string PinActionText => NegiCraftLauncher.Core.Localization.Loc.Current.Get(IsPinned ? "inst.unpin" : "inst.pin");
 
     /// <summary>导出时保存框默认的文件名；名字里 Windows 不认的字符会被剔掉。</summary>
     public string ExportFileName
@@ -71,7 +73,7 @@ public partial class InstanceModel : ObservableObject
         get
         {
             var name = InstanceManager.SanitizeId(Source.DisplayName);
-            return (name.Length == 0 ? "整合包" : name) + ".mrpack";
+            return (name.Length == 0 ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("inst.exportDefaultName") : name) + ".mrpack";
         }
     }
 
@@ -94,25 +96,41 @@ public partial class InstanceModel : ObservableObject
     ///
     /// <para>从没启动过时只说「未启动过」，不加"最近游玩"前缀 ——「最近游玩 未启动过」读着像坏了。</para>
     /// </summary>
-    public string LastPlayedShortText => Source.LastPlayed is { } played ? RelativeTime(played) : "从未游玩";
+    public string LastPlayedShortText => Source.LastPlayed is { } played
+        ? RelativeTime(played)
+        : NegiCraftLauncher.Core.Localization.Loc.Current.Get("inst.lastPlayed.never");
 
-    public string LastPlayedText => Source.LastPlayed is { } played ? "最近游玩 " + RelativeTime(played) : "从未游玩";
+    public string LastPlayedText => Source.LastPlayed is { } played
+        ? string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("inst.lastPlayed.prefix"), RelativeTime(played))
+        : NegiCraftLauncher.Core.Localization.Loc.Current.Get("inst.lastPlayed.never");
 
-    public string LastPlayedTooltip => Source.LastPlayed is { } played ? $"上次游玩：{played:yyyy-MM-dd HH:mm}" : "尚未启动过";
+    public string LastPlayedTooltip => Source.LastPlayed is { } played
+        ? string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("inst.lastPlayed.tooltip"), $"{played:yyyy-MM-dd HH:mm}")
+        : NegiCraftLauncher.Core.Localization.Loc.Current.Get("inst.lastPlayed.tooltipNever");
 
-    /// <summary>按自然日对齐的相对时间：刚刚 / N 分钟前 / N 小时前 / 昨天 / 前天 / N 天前 / N 个月前 / N 年前。</summary>
+    /// <summary>按自然日对齐的相对时间。</summary>
     private static string RelativeTime(DateTime when)
     {
+        var l = NegiCraftLauncher.Core.Localization.Loc.Current;
         var span = DateTime.Now - when;
-        if (span.TotalMinutes < 1) return "刚刚";
-        if (span.TotalHours < 1) return $"{(int)span.TotalMinutes} 分钟前";
+        if (span.TotalMinutes < 1) return l.Get("time.justNow");
+        if (span.TotalHours < 1) return string.Format(l.Get("time.minutesAgo"), (int)span.TotalMinutes);
         var days = (DateTime.Today - when.Date).Days;
-        if (days <= 0) return $"{Math.Max(1, (int)span.TotalHours)} 小时前";
-        if (days == 1) return "昨天";
-        if (days == 2) return "前天";
-        if (days < 30) return $"{days} 天前";
-        if (days < 365) return $"{days / 30} 个月前";
-        return $"{days / 365} 年前";
+        if (days <= 0) return string.Format(l.Get("time.hoursAgo"), Math.Max(1, (int)span.TotalHours));
+        if (days == 1) return l.Get("time.yesterday");
+        if (days == 2) return l.Get("time.dayBeforeYesterday");
+        if (days < 30) return string.Format(l.Get("time.daysAgo"), days);
+        if (days < 365) return string.Format(l.Get("time.monthsAgo"), days / 30);
+        return string.Format(l.Get("time.yearsAgo"), days / 365);
+    }
+
+    public void RefreshLocalized()
+    {
+        OnPropertyChanged(nameof(MetaText));
+        OnPropertyChanged(nameof(PinActionText));
+        OnPropertyChanged(nameof(LastPlayedShortText));
+        OnPropertyChanged(nameof(LastPlayedText));
+        OnPropertyChanged(nameof(LastPlayedTooltip));
     }
 
     /// <summary>平台中立像素；由视图层转成自己的 Bitmap。</summary>
@@ -214,7 +232,9 @@ public partial class LoaderOptionModel : ObservableObject
     public int Count { get; }
 
     /// <summary>「全部」在下拉里写成「全部加载器」，光一个"全部"看着像没选东西。</summary>
-    public string Label => Name == AllName ? "全部加载器" : Name;
+    public string Label => Name == AllName ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("instances.allLoaders") : Name;
+
+    public void RefreshLabel() => OnPropertyChanged(nameof(Label));
 
     public string CountText => $"{Count}";
 
@@ -237,7 +257,9 @@ public partial class VersionOptionModel : ObservableObject
 
     public int Count { get; }
 
-    public string Label => Version == AllName ? "全部版本" : Version;
+    public string Label => Version == AllName ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("instances.allVersions") : Version;
+
+    public void RefreshLabel() => OnPropertyChanged(nameof(Label));
 
     public string CountText => $"{Count}";
 
@@ -282,11 +304,26 @@ public partial class AccountModel : ObservableObject
 
     public string Name => Source.Name;
 
-    public string Type => Source.Type == GameAccountType.Microsoft && Source.IsExpired
-        ? "微软账户 · 已过期"
-        : Source.TypeName;
+    public string Type => Source.Type switch
+    {
+        GameAccountType.Microsoft when Source.IsExpired => NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.type.microsoftExpired"),
+        GameAccountType.Microsoft => NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.type.microsoft"),
+        GameAccountType.External => NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.type.external"),
+        _ => NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.type.offline"),
+    };
 
-    public string TypeShort => Source.Type == GameAccountType.Microsoft ? "微软" : "离线";
+    public string TypeShort => Source.Type switch
+    {
+        GameAccountType.Microsoft => NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.typeShort.microsoft"),
+        GameAccountType.External => NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.typeShort.external"),
+        _ => NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.typeShort.offline"),
+    };
+
+    public void RefreshLocalized()
+    {
+        OnPropertyChanged(nameof(Type));
+        OnPropertyChanged(nameof(TypeShort));
+    }
 
     public bool IsMicrosoft => Source.Type == GameAccountType.Microsoft;
 
@@ -310,6 +347,12 @@ public partial class ResourceModel : ObservableObject
 
     /// <summary>Tab id: game, mod, pack, rp or shader.</summary>
     public string Category { get; init; } = "";
+
+    public string Source { get; init; } = "Modrinth";
+
+    public bool IsCurseForgeSource => Source == "CurseForge";
+
+    public string AuthorWithSource => string.IsNullOrWhiteSpace(Author) ? Source : $"{Author} · {Source}";
 
     public PixelBuffer? IconBitmap { get; init; }
 
@@ -363,16 +406,28 @@ public partial class ResourceModel : ObservableObject
 
     public bool HasCompatBadge => CompatBadge.Length > 0;
 
+    public bool HasDesc => Desc.Length > 0;
+
+    public bool IsPackCategory => Category == "pack";
+
+    public bool IsRpCategory => Category == "rp";
+
+    public bool IsShaderCategory => Category == "shader";
+
     public bool LoadBar2On => LoadLevel >= 2;
 
     public bool LoadBar3On => LoadLevel >= 3;
 
     [ObservableProperty]
-    private string _actionText = "安装";
+    private string _actionText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("common.install");
 
     [ObservableProperty]
     private bool _isActionEnabled = true;
 }
+
+public sealed record ResourceCardRow(ResourceModel? Item1, ResourceModel? Item2, ResourceModel? Item3);
+
+public sealed record ResPaginationFooter;
 
 public sealed record ResourceTagModel(string Text, string Kind);
 
@@ -411,7 +466,7 @@ public partial class ResDetailVersionModel : ObservableObject
     /// <summary>"release" | "beta" | "alpha"</summary>
     public string VersionType { get; init; } = "release";
 
-    public string ChannelLabel { get; init; } = "正式";
+    public string ChannelLabel { get; init; } = NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.channel.release");
 
     public string Changelog { get; init; } = "";
 
@@ -431,7 +486,9 @@ public partial class ResDetailVersionModel : ObservableObject
 
     public int RequiredDepCount { get; init; }
 
-    public string DepBadgeText => RequiredDepCount > 0 ? $"含 {RequiredDepCount} 依赖" : "";
+    public string DepBadgeText => RequiredDepCount > 0
+        ? string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.depBadgeFmt"), RequiredDepCount)
+        : "";
 
     public bool HasRequiredDeps => RequiredDepCount > 0;
 
@@ -440,6 +497,29 @@ public partial class ResDetailVersionModel : ObservableObject
 
     [ObservableProperty]
     private bool _isChangelogExpanded;
+}
+
+/// <summary>
+/// 版本页里的一组：同一个加载器 + 同一个游戏版本（预发布版单独一组，标题带「预览版」）。
+/// 一个文件支持几个游戏版本就同时出现在那几组里，所以不同组里的 <see cref="ResDetailVersionModel"/> 可能是同一个对象。
+/// </summary>
+public partial class ResDetailVersionGroupModel : ObservableObject
+{
+    public string Key { get; init; } = "";
+
+    public string Title { get; init; } = "";
+
+    /// <summary>排序用的游戏版本号：预发布版取基准版本，这样紧跟在它所属的正式版后面。</summary>
+    public string SortId { get; init; } = "";
+
+    public bool IsPreview { get; init; }
+
+    public string Loader { get; init; } = "";
+
+    public List<ResDetailVersionModel> Versions { get; } = new();
+
+    [ObservableProperty]
+    private bool _isExpanded;
 }
 
 public partial class ResTargetInstanceModel : ObservableObject
@@ -454,11 +534,38 @@ public partial class ResTargetInstanceModel : ObservableObject
 
     public string LoaderFacet { get; init; } = "";
 
+    public string LoaderLabel => string.IsNullOrWhiteSpace(Loader) || Loader == "原版"
+        ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.vanilla")
+        : Loader;
+
+    public PixelBuffer? IconBitmap { get; init; }
+
+    public int ModCount { get; init; }
+
+    public string Subtitle => $"{VersionId} · {LoaderLabel}";
+
+    /// <summary>实例菜单每一项的第二行：游戏版本 · 加载器 · 模组数。</summary>
+    public string MenuSubtitle => ModCount > 0
+        ? string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.target.modCountFmt"), Subtitle, ModCount)
+        : Subtitle;
+
     public string GameDirectory { get; init; } = "";
 
-    public string Subtitle { get; init; } = "";
+    public void RefreshLocalized()
+    {
+        OnPropertyChanged(nameof(LoaderLabel));
+        OnPropertyChanged(nameof(Subtitle));
+        OnPropertyChanged(nameof(MenuSubtitle));
+    }
 
     public bool IsMatched { get; init; }
+
+    /// <summary>菜单里适配标签的语气："ok" 适配 / "warn" 原版 / "bad" 不匹配。</summary>
+    [ObservableProperty]
+    private string _fitTone = "";
+
+    [ObservableProperty]
+    private string _fitLabel = "";
 
     [ObservableProperty]
     private bool _isSelected;
@@ -525,7 +632,10 @@ public partial class DownloadTaskModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsSucceeded))]
     [NotifyPropertyChangedFor(nameof(IsFailed))]
     [NotifyPropertyChangedFor(nameof(TaskState))]
-    private string _status = "等待中";
+    private string _status = NegiCraftLauncher.Core.Localization.Loc.Current.Get("task.state.waiting");
+
+    /// <summary>语言无关的状态码："done" / "failed" / "paused" / null（未设时按文案兜底）。</summary>
+    public string? Outcome { get; set; }
 
     [ObservableProperty]
     private double _progress;
@@ -566,8 +676,9 @@ public partial class DownloadTaskModel : ObservableObject
         get
         {
             if (!IsFinished) return "running";
-            if (Status is "已完成" or "已启动" or "已退出") return "done";
-            if (Status == "失败") return "failed";
+            if (!string.IsNullOrEmpty(Outcome)) return Outcome;
+            if (Status is "已完成" or "已启动" or "已退出" or "Done" or "Launched" or "Exited") return "done";
+            if (Status is "失败" or "Failed") return "failed";
             return "paused";
         }
     }
@@ -598,11 +709,11 @@ public partial class DownloadTaskModel : ObservableObject
 
     public bool CanPause => IsRunning && Retry is not null;
 
-    public bool CanResume => IsFinished && Retry is not null && Status is not ("已完成" or "已启动" or "已退出");
+    public bool CanResume => IsFinished && Retry is not null && TaskState != "done";
 
-    public bool IsSucceeded => IsFinished && Status is "已完成" or "已启动" or "已退出";
+    public bool IsSucceeded => IsFinished && TaskState == "done";
 
-    public bool IsFailed => IsFinished && Status == "失败";
+    public bool IsFailed => IsFinished && TaskState == "failed";
 
     public void RecordStep(string stage, string? detail = null, double? stepFraction = null)
     {
@@ -635,7 +746,7 @@ public partial class DownloadTaskModel : ObservableObject
             {
                 step.State = "done";
                 step.Progress = 100;
-                step.PercentText = "已完成";
+                step.PercentText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("task.state.done");
             }
         }
 
@@ -645,7 +756,7 @@ public partial class DownloadTaskModel : ObservableObject
             Title = stage,
             Detail = detail ?? "",
             Progress = initPct,
-            PercentText = pct is not null ? $"{(int)initPct}%" : "进行中",
+            PercentText = pct is not null ? $"{(int)initPct}%" : NegiCraftLauncher.Core.Localization.Loc.Current.Get("task.state.running"),
             State = "running",
         });
         OnPropertyChanged(nameof(HasSteps));
@@ -659,21 +770,22 @@ public partial class DownloadTaskModel : ObservableObject
             {
                 step.State = "done";
                 step.Progress = 100;
-                step.PercentText = "已完成";
+                step.PercentText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("task.state.done");
             }
         }
     }
 
     public void FailCurrentStep(string? reason)
     {
+        var failedText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("task.state.failed");
         if (Steps.Count == 0)
         {
             Steps.Add(new DownloadStepModel
             {
-                Title = string.IsNullOrWhiteSpace(Status) ? "执行任务" : Status,
+                Title = string.IsNullOrWhiteSpace(Status) ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("task.state.defaultTitle") : Status,
                 Detail = reason ?? "",
                 Progress = Math.Clamp(Progress, 0, 100),
-                PercentText = "失败",
+                PercentText = failedText,
                 State = "failed",
             });
             OnPropertyChanged(nameof(HasSteps));
@@ -682,7 +794,7 @@ public partial class DownloadTaskModel : ObservableObject
 
         var last = Steps[^1];
         last.State = "failed";
-        last.PercentText = "失败";
+        last.PercentText = failedText;
         if (!string.IsNullOrWhiteSpace(reason)) last.Detail = reason!;
     }
 
@@ -692,9 +804,10 @@ public partial class DownloadTaskModel : ObservableObject
         var last = Steps[^1];
         if (last.State == "running")
         {
+            var text = NegiCraftLauncher.Core.Localization.Loc.Current.Get(paused ? "task.state.paused" : "task.state.cancelled");
             last.State = "cancelled";
-            last.PercentText = paused ? "已暂停" : "已取消";
-            last.Detail = paused ? "已暂停" : "已取消";
+            last.PercentText = text;
+            last.Detail = text;
         }
     }
 
@@ -714,7 +827,9 @@ public partial class JavaOptionModel : ObservableObject
 
     public string? Path { get; init; }
 
-    public string DisplayPath => string.IsNullOrEmpty(Path) ? "根据实例 Minecraft 版本自动匹配" : Path;
+    public string DisplayPath => string.IsNullOrEmpty(Path)
+        ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("java.auto.desc")
+        : Path;
 
     public string ComboDisplayText => string.IsNullOrEmpty(Path)
         ? Label
@@ -780,8 +895,14 @@ public partial class ModItemModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ToggleActionText), nameof(StatusText))]
     private bool _isEnabled = true;
 
-    public string ToggleActionText => IsEnabled ? "禁用" : "启用";
-    public string StatusText => IsEnabled ? "已启用" : "已禁用";
+    public string ToggleActionText => NegiCraftLauncher.Core.Localization.Loc.Current.Get(IsEnabled ? "mod.disable" : "mod.enable");
+    public string StatusText => NegiCraftLauncher.Core.Localization.Loc.Current.Get(IsEnabled ? "mod.enabled" : "mod.disabled");
+
+    public void RefreshLocalized()
+    {
+        OnPropertyChanged(nameof(ToggleActionText));
+        OnPropertyChanged(nameof(StatusText));
+    }
 
     [ObservableProperty]
     private bool _isSelected;
@@ -842,7 +963,9 @@ public partial class ResourcePackItemModel : ObservableObject
         }
     }
 
-    public string KindLabel => IsDirectory ? "文件夹" : "ZIP";
+    public string KindLabel => IsDirectory ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("rp.folder") : "ZIP";
+
+    public void RefreshLocalized() => OnPropertyChanged(nameof(KindLabel));
 
     public string MetaSummary
     {
@@ -903,14 +1026,22 @@ public partial class WorldItemModel : ObservableObject
 }
 
 /// <summary>下载页「游戏版本」列表里的一行，数据直接来自 Mojang 版本清单。</summary>
-public sealed class GameVersionModel
+public sealed partial class GameVersionModel : ObservableObject
 {
     public required string Id { get; init; }
 
-    /// <summary>release / snapshot / old —— 页面的类型筛选与 tag 都吃这个值。</summary>
+    /// <summary>release / snapshot / old / april —— 页面的类型筛选与 tag 都吃这个值。</summary>
     public required string Kind { get; init; }
 
-    public required string KindLabel { get; init; }
+    public string KindLabel => Kind switch
+    {
+        "release" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("download.game.release"),
+        "snapshot" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("download.game.snapshot"),
+        "april" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("download.game.april"),
+        _ => NegiCraftLauncher.Core.Localization.Loc.Current.Get("download.game.old"),
+    };
+
+    public void RefreshLocalized() => OnPropertyChanged(nameof(KindLabel));
 
     public required DateTimeOffset ReleasedAt { get; init; }
 
@@ -955,7 +1086,7 @@ public partial class LoaderChoiceModel : ObservableObject
     private bool _isLoading;
 
     [ObservableProperty]
-    private string _subText = "不安装";
+    private string _subText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("loader.notInstalled");
 
     public bool CanClear => Kind != "vanilla" && IsSelected;
 
@@ -984,7 +1115,7 @@ public partial class InstallVersionRowModel : ObservableObject
 
     public bool IsOptionalApi { get; init; }
 
-    public string Placeholder { get; init; } = "加载中…";
+    public string Placeholder { get; init; } = NegiCraftLauncher.Core.Localization.Loc.Current.Get("common.loading");
 
     public System.Collections.ObjectModel.ObservableCollection<LoaderVersionModel> Options { get; } = new();
 

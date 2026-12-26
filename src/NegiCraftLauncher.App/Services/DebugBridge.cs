@@ -538,6 +538,46 @@ public sealed class DebugBridge
                         preview.ApplySkin(File.ReadAllBytes(arg));
                         return "OK " + arg;
                     });
+                // 资源详情弹窗：头部 / 安装区的布局只有看图能判，而脚本不能点列表项。
+                //   `res mod`              切到该分类（列表随后异步加载，抓图前等一会儿）
+                //   `res open [序号|名字]`  打开弹窗（默认列表第一个）
+                //   `res tab detail`        切页签；`res menu` 开关目标实例菜单；`res close` 关弹窗
+                case "res":
+                    return await PetDebugMailbox.Ui(() =>
+                    {
+                        var parts = arg.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                        if (parts.Length == 0)
+                        {
+                            _vm.GoCommand.Execute("download");
+                            return $"OK category={_vm.CurrentResCategory} loaded={_vm.FilteredResources.Count}";
+                        }
+                        switch (parts[0])
+                        {
+                            case "close":
+                                _vm.CloseResDetailCommand.Execute(null);
+                                return "OK closed";
+                            case "tab":
+                                _vm.ResDetailTab = parts.Length > 1 ? parts[1] : "versions";
+                                return $"OK tab={_vm.ResDetailTab}";
+                            case "menu":
+                                _vm.ToggleResTargetMenuCommand.Execute(null);
+                                return $"OK menu={_vm.IsResTargetMenuOpen}";
+                            case "open":
+                            {
+                                var pick = parts.Length > 1 ? parts[1] : "0";
+                                var item = int.TryParse(pick, out var idx)
+                                    ? _vm.FilteredResources.ElementAtOrDefault(idx)
+                                    : _vm.FilteredResources.FirstOrDefault(r => r.Name.Contains(pick, StringComparison.OrdinalIgnoreCase));
+                                if (item is null) return $"ERR no item ({_vm.FilteredResources.Count} loaded)";
+                                _vm.OpenResItemCommand.Execute(item);
+                                return $"OK {item.Name}";
+                            }
+                            default:
+                                _vm.GoCommand.Execute("download");
+                                _vm.SelectResCategoryCommand.Execute(parts[0]);
+                                return $"OK category={_vm.CurrentResCategory}";
+                        }
+                    });
                 case "state":
                     return await PetDebugMailbox.Ui(State);
                 // 命中测试：脚本不能摸鼠标，而"这块区域到底吃不吃点击"只有可视树自己知道。

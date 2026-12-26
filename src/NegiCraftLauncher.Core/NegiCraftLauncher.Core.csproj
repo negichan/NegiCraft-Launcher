@@ -14,4 +14,22 @@
     <AssemblyMetadata Include="CurseForgeApiKey" Value="$(CURSEFORGE_API_KEY)" />
   </ItemGroup>
 
+  <Target Name="LoadLocalSecretsFromDotEnv" BeforeTargets="GetAssemblyAttributes"
+          Condition="('$(CURSEFORGE_API_KEY)' == '' Or '$(NCL_MS_CLIENT_ID)' == '') And Exists('$(MSBuildThisFileDirectory)..\..\.env')">
+    <PropertyGroup>
+      <_DotEnvContent>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\..\.env'))</_DotEnvContent>
+      <_RawCfKey Condition="'$(CURSEFORGE_API_KEY)' == ''">$([System.Text.RegularExpressions.Regex]::Match($(_DotEnvContent), '(?m)^\s*CURSEFORGE_API_KEY\s*=\s*(.+?)\s*$').Groups[1].Value.Trim().Trim('&quot;').Trim(&quot;'&quot;))</_RawCfKey>
+      <_RawMsClientId Condition="'$(NCL_MS_CLIENT_ID)' == ''">$([System.Text.RegularExpressions.Regex]::Match($(_DotEnvContent), '(?m)^\s*NCL_MS_CLIENT_ID\s*=\s*(.+?)\s*$').Groups[1].Value.Trim().Trim('&quot;').Trim(&quot;'&quot;))</_RawMsClientId>
+    </PropertyGroup>
+    <ItemGroup>
+      <AssemblyMetadata Include="CurseForgeApiKey" Value="$([MSBuild]::Escape($(_RawCfKey)))" Condition="'$(_RawCfKey)' != ''" />
+      <AssemblyMetadata Include="MicrosoftClientId" Value="$([MSBuild]::Escape($(_RawMsClientId)))" Condition="'$(_RawMsClientId)' != ''" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Localization\Strings.zh-CN.json" WithCulture="false" LogicalName="NegiCraftLauncher.Core.Localization.Strings.zh-CN.json" />
+    <EmbeddedResource Include="Localization\Strings.en-US.json" WithCulture="false" LogicalName="NegiCraftLauncher.Core.Localization.Strings.en-US.json" />
+  </ItemGroup>
+
 </Project>

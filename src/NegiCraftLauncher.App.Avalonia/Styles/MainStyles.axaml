@@ -2217,6 +2217,137 @@
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
 
+        <!-- 资源详情弹窗 · 版本列表。Theme 同样没生成 ListBox 的 ControlTheme（见 ListBox.ModList 那段注释），
+             没有 Template 就是一整块空白 —— 所以这里也给完整模板。 -->
+        <Style Selector="ListBox.ResVerList">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                        <ScrollViewer Name="PART_ScrollViewer"
+                                      HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                                      VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}">
+                            <ItemsPresenter Name="PART_ItemsPresenter"
+                                            ItemsPanel="{TemplateBinding ItemsPanel}"
+                                            Margin="{TemplateBinding Padding}"/>
+                        </ScrollViewer>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox.ResVerList > ListBoxItem">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      HorizontalAlignment="Stretch"
+                                      VerticalAlignment="Stretch"/>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+
+        <!-- 资源详情弹窗 · 模式栏右侧的项目外链（Modrinth / MC百科）：纯文字 + ↗，无外框，悬停轻亮 -->
+        <Style Selector="Button.ResLink">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="7"/>
+            <Setter Property="Foreground" Value="#A3FFFFFF"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.ResLink:pointerover">
+            <Setter Property="Background" Value="#0FFFFFFF"/>
+            <Setter Property="Foreground" Value="#F2FFFFFF"/>
+        </Style>
+
+        <!-- 资源详情弹窗 · 底部安装区的选择器（安装到哪个实例 / 目录 / 版本）。
+             要省略的那段文字放在 Grid 的 * 列：按钮靠 MaxWidth 封顶，封顶后 * 列才会裁出省略号，
+             没到顶时 * 列就是内容宽，各段仍然紧挨着。 -->
+        <Style Selector="Button.ResPicker">
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Padding" Value="10,0,9,0"/>
+            <Setter Property="CornerRadius" Value="9"/>
+            <Setter Property="Background" Value="#38000000"/>
+            <Setter Property="BorderBrush" Value="#1FFFFFFF"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="#F5FFFFFF"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+        </Style>
+        <Style Selector="Button.ResPicker:pointerover">
+            <Setter Property="Background" Value="#17FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#38FFFFFF"/>
+        </Style>
+        <Style Selector="Button.ResPicker.Open">
+            <Setter Property="Background" Value="#17FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#38FFFFFF"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+        </Style>
+
+        <!-- 资源详情弹窗 · 底部提示行与它的动作按钮：warn 黄 / info 蓝，文字和图标颜色从提示行继承 -->
+        <Style Selector="Border.ResHint">
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Background" Value="#17FBBF24"/>
+            <Setter Property="BorderBrush" Value="#29FBBF24"/>
+            <Setter Property="TextElement.Foreground" Value="#FCD34D"/>
+        </Style>
+        <Style Selector="Border.ResHint.Info">
+            <Setter Property="Background" Value="#1760A5FA"/>
+            <Setter Property="BorderBrush" Value="#2E60A5FA"/>
+            <Setter Property="TextElement.Foreground" Value="#BFDBFE"/>
+        </Style>
+        <Style Selector="Button.ResHintAction">
+            <Setter Property="Background" Value="#1AFBBF24"/>
+            <Setter Property="BorderBrush" Value="#47FBBF24"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="#FCD34D"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+        </Style>
+        <Style Selector="Button.ResHintAction.Info">
+            <Setter Property="Background" Value="#1F60A5FA"/>
+            <Setter Property="BorderBrush" Value="#4D60A5FA"/>
+            <Setter Property="Foreground" Value="#BFDBFE"/>
+        </Style>
+        <Style Selector="Button.ResHintAction:pointerover">
+            <Setter Property="Opacity" Value="0.8"/>
+        </Style>
+
+        <!-- 资源详情弹窗 · 头部的环境徽标（必选 = 蓝底）与三组关键数字 -->
+        <Style Selector="Border.ResEnvBadge">
+            <Setter Property="TextElement.Foreground" Value="#D1FFFFFF"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Height" Value="20"/>
+            <Setter Property="Padding" Value="7,0"/>
+            <Setter Property="Background" Value="#14FFFFFF"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.ResEnvBadge.Required">
+            <Setter Property="Background" Value="#2960A5FA"/>
+        </Style>
+        <Style Selector="TextBlock.ResStatValue">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="#F2FFFFFF"/>
+        </Style>
+        <Style Selector="TextBlock.ResStatLabel">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="#6BFFFFFF"/>
+        </Style>
+
         <!-- 页面入场过渡**不在这里**了：XAML 样式读不到"上一页是谁"，
              而方向恰恰是"上一页 → 下一页"的函数（侧栏竖直顺序）。
              改成代码驱动，见 App.Avalonia/Views/PageTransition.cs（与 WPF 侧对照的两份）。

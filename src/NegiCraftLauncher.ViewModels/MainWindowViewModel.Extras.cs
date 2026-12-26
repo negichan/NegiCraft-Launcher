@@ -48,7 +48,7 @@ public partial class MainWindowViewModel
         }
         else if (string.IsNullOrWhiteSpace(ProxyUrl))
         {
-            ProxyErrorText = "请输入代理地址（如 http://127.0.0.1:7890）";
+            ProxyErrorText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("proxy.err.empty");
         }
         else if (!NclHttp.TryValidateProxyUrl(ProxyUrl, out var error))
         {
@@ -70,7 +70,9 @@ public partial class MainWindowViewModel
 
     public bool CanCheckUpdate => !IsCheckingUpdate;
 
-    public string CheckUpdateButtonText => IsCheckingUpdate ? "检查中…" : "检查更新";
+    public string CheckUpdateButtonText => IsCheckingUpdate
+        ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("about.checkingUpdate")
+        : NegiCraftLauncher.Core.Localization.Loc.Current.Get("about.checkUpdate");
 
     partial void OnIsCheckingUpdateChanged(bool value)
     {
@@ -83,7 +85,7 @@ public partial class MainWindowViewModel
     {
         if (IsCheckingUpdate) return;
         IsCheckingUpdate = true;
-        UpdateStatusText = "正在检查…";
+        UpdateStatusText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("update.checking");
 
         try
         {
@@ -91,11 +93,12 @@ public partial class MainWindowViewModel
             var info = await checker.CheckAsync(_launcher.Version);
             if (info.HasUpdate)
             {
-                UpdateStatusText = $"发现新版本 v{info.LatestVersion}";
+                var l = NegiCraftLauncher.Core.Localization.Loc.Current;
+                UpdateStatusText = string.Format(l.Get("update.foundShort"), info.LatestVersion);
                 var go = await ShowDialogAsync(
-                    "发现新版本",
-                    $"当前版本 {_launcher.Version}，最新版本 {info.LatestVersion}。\n是否前往 GitHub Releases 查看更新？",
-                    null, null, "前往下载");
+                    l.Get("update.foundTitle"),
+                    string.Format(l.Get("update.foundMessage"), _launcher.Version, info.LatestVersion),
+                    null, null, l.Get("update.foundBtn"));
                 if (go is not null && !string.IsNullOrWhiteSpace(info.ReleaseUrl))
                 {
                     OpenResDetailLink(info.ReleaseUrl);
@@ -103,14 +106,16 @@ public partial class MainWindowViewModel
             }
             else
             {
-                UpdateStatusText = "已是最新版本";
-                ShowBanner($"当前已是最新版本（{_launcher.Version}）。");
+                var l = NegiCraftLauncher.Core.Localization.Loc.Current;
+                UpdateStatusText = l.Get("update.latestShort");
+                ShowBanner(string.Format(l.Get("update.latestBanner"), _launcher.Version));
             }
         }
         catch (Exception ex)
         {
-            UpdateStatusText = "检查失败";
-            ShowBanner($"检查更新失败：{ex.Message}");
+            var l = NegiCraftLauncher.Core.Localization.Loc.Current;
+            UpdateStatusText = l.Get("update.checkFailedShort");
+            ShowBanner(string.Format(l.Get("update.checkFailedBanner"), ex.Message));
         }
         finally
         {
@@ -123,21 +128,21 @@ public partial class MainWindowViewModel
     {
         if (CurrentInstance is not { } instance)
         {
-            ShowBanner("请先选择一个实例。");
+            ShowBanner(NegiCraftLauncher.Core.Localization.Loc.Current.Get("modUpdate.noInstance"));
             return;
         }
 
         var modsDir = Path.Combine(_launcher.Instances.GameDirectoryFor(instance.Source), "mods");
         if (!Directory.Exists(modsDir))
         {
-            ShowBanner("当前实例没有 mods 目录。");
+            ShowBanner(NegiCraftLauncher.Core.Localization.Loc.Current.Get("modUpdate.noModsDir"));
             return;
         }
 
         var jars = Directory.EnumerateFiles(modsDir, "*.jar").ToList();
         if (jars.Count == 0)
         {
-            ShowBanner("当前实例没有已安装的模组。");
+            ShowBanner(NegiCraftLauncher.Core.Localization.Loc.Current.Get("modUpdate.noMods"));
             return;
         }
 
@@ -160,18 +165,17 @@ public partial class MainWindowViewModel
 
             if (updates.Count == 0)
             {
-                ShowBanner("所有可识别的 Modrinth 模组均已是最新版本。");
+                ShowBanner(NegiCraftLauncher.Core.Localization.Loc.Current.Get("modUpdate.allLatest"));
             }
             else
             {
-                var names = string.Join("、", updates.Take(5).Select(u => u.LatestFileName));
-                var suffix = updates.Count > 5 ? $" 等 {updates.Count} 个" : $"（共 {updates.Count} 个）";
-                ShowBanner($"发现模组更新{suffix}：{names}");
+                var names = string.Join(", ", updates.Take(5).Select(u => u.LatestFileName));
+                ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("modUpdate.found"), updates.Count, names));
             }
         }
         catch (Exception ex)
         {
-            ShowBanner($"检查模组更新失败：{ex.Message}");
+            ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("modUpdate.failed"), ex.Message));
         }
     }
 
@@ -197,7 +201,8 @@ public partial class MainWindowViewModel
 
     public bool HasExternalAuthError => !string.IsNullOrWhiteSpace(ExternalAuthErrorText);
     public bool CanSubmitExternalAuth => !IsExternalAuthBusy;
-    public string ExternalAuthConfirmText => IsExternalAuthBusy ? "登录中…" : "登录";
+    public string ExternalAuthConfirmText =>
+        NegiCraftLauncher.Core.Localization.Loc.Current.Get(IsExternalAuthBusy ? "acc.ext.loggingIn" : "acc.ext.login");
 
     partial void OnExternalAuthErrorTextChanged(string value) =>
         OnPropertyChanged(nameof(HasExternalAuthError));
@@ -233,7 +238,7 @@ public partial class MainWindowViewModel
             string.IsNullOrWhiteSpace(ExternalAuthUserInput) ||
             string.IsNullOrEmpty(ExternalAuthPasswordInput))
         {
-            ExternalAuthErrorText = "请填写认证服务器地址、邮箱/用户名和密码。";
+            ExternalAuthErrorText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.ext.err.required");
             return;
         }
 
@@ -255,7 +260,7 @@ public partial class MainWindowViewModel
             ExternalAuthPasswordInput = "";
             IsExternalAuthDialogOpen = false;
             RefreshAccounts();
-            ShowBanner($"已登录外置账户：{profiles[0].Name}");
+            ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.ext.loggedIn"), profiles[0].Name));
         }
         catch (Exception ex)
         {

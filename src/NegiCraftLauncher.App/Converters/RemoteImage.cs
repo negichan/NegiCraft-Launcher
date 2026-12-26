@@ -40,6 +40,16 @@ public static class RemoteImage
     private static readonly SemaphoreSlim LoadGate = new(6, 6);
     private const int MaxCacheEntries = 240;
 
+    /// <summary>磁盘缓存上限（MB），0 表示无限制；由设置页实时同步。</summary>
+    public static int MaxDiskCacheMb { get; set; } = 512;
+
+    /// <summary>清空内存中的已解码图片缓存（配合磁盘缓存清理使用）。</summary>
+    public static void ClearMemoryCache()
+    {
+        Cache.Clear();
+        while (CacheOrder.TryDequeue(out _)) { }
+    }
+
     public static string? GetSourceUrl(DependencyObject obj) => (string?)obj.GetValue(SourceUrlProperty);
 
     public static void SetSourceUrl(DependencyObject obj, string? value) => obj.SetValue(SourceUrlProperty, value);
@@ -108,10 +118,15 @@ public static class RemoteImage
             {
                 if (Cache.TryGetValue(cacheKey, out var cached)) return cached;
 
-                using var response = await NclHttp.Shared.GetAsync(url, HttpCompletionOption.ResponseContentRead).ConfigureAwait(false);
-                if (!response.IsSuccessStatusCode) return null;
-                var bytes = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
-                if (bytes.Length == 0) return null;
+                var bytes = ImageDiskCache.TryRead(url);
+                if (bytes is null)
+                {
+                    using var response = await NclHttp.Shared.GetAsync(url, HttpCompletionOption.ResponseContentRead).ConfigureAwait(false);
+                    if (!response.IsSuccessStatusCode) return null;
+                    bytes = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+                    if (bytes.Length == 0) return null;
+                    ImageDiskCache.Save(url, bytes, MaxDiskCacheMb);
+                }
 
                 var bmp = new BitmapImage();
                 using (var ms = new MemoryStream(bytes))
