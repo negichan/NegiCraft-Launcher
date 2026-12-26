@@ -470,24 +470,36 @@
                                           RecognizesAccessKey="True" />
                         <Grid x:Name="PART_ToggleContainer" Background="Transparent" Margin="8,0,0,0">
                             <Border x:Name="Track"
-                                    Background="{DynamicResource MutedBrush}"
+                                    Background="#26FFFFFF"
+                                    BorderBrush="#1AFFFFFF"
+                                    BorderThickness="1"
                                     CornerRadius="10"
                                     Height="20"
                                     Width="36" />
                             <Border x:Name="SwitchKnob"
-                                    Background="{DynamicResource CardBackgroundBrush}"
-                                    CornerRadius="8"
-                                    Height="16"
-                                    Width="16"
+                                    Background="#E4E4E7"
+                                    CornerRadius="7"
+                                    Height="14"
+                                    Width="14"
                                     HorizontalAlignment="Left"
-                                    Margin="2,0,0,0" />
+                                    VerticalAlignment="Center"
+                                    Margin="3,0,0,0" />
                         </Grid>
                     </StackPanel>
                     <ControlTemplate.Triggers>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsMouseOver" Value="True" />
+                                <Condition Property="IsChecked" Value="False" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Track" Property="Background" Value="#34FFFFFF" />
+                        </MultiTrigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Track" Property="Background" Value="{DynamicResource PrimaryBrush}" />
+                            <Setter TargetName="Track" Property="BorderBrush" Value="Transparent" />
+                            <Setter TargetName="SwitchKnob" Property="Background" Value="#18181B" />
                             <Setter TargetName="SwitchKnob" Property="HorizontalAlignment" Value="Right" />
-                            <Setter TargetName="SwitchKnob" Property="Margin" Value="0,0,2,0" />
+                            <Setter TargetName="SwitchKnob" Property="Margin" Value="0,0,3,0" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.5" />

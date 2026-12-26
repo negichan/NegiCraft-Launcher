@@ -31,6 +31,9 @@ public static class Motion
     /// <summary>明显位移：页面入场、浮层回弹。</summary>
     public static readonly TimeSpan Slow = TimeSpan.FromMilliseconds(240);
 
+    /// <summary>主窗口首次显现：比页面过渡慢一档，配合 Enter 曲线柔和落定（只做纯淡入，不晃 3D 小人）。</summary>
+    public static readonly TimeSpan Reveal = TimeSpan.FromMilliseconds(500);
+
     /// <summary>元素进入：快出慢停（decelerate）。</summary>
     public static KeySpline Enter { get; } = new(0.2, 0.75, 0.25, 1);
 

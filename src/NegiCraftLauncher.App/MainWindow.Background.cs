@@ -78,12 +78,15 @@ public partial class MainWindow
             if (!_videoBackground.HasVideo) return;
             BgVideo.Fill = _videoBackground.HasVideo ? _videoBackground.Brush : null;
             SidebarVideo.Fill = _videoBackground.HasVideo ? _videoBackground.SidebarBrush : null;
-            vm.BackgroundVideoStatus = NegiCraftLauncher.Core.Localization.Loc.Current.Get(quality switch
-            {
-                "original" => "video.playing.original",
-                "clear" => "video.playing.clear",
-                _ => "video.playing.efficient",
-            });
+            var directOriginalFallback = quality != "original" &&
+                string.Equals(Path.GetFullPath(prepared), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase);
+            vm.BackgroundVideoStatus = NegiCraftLauncher.Core.Localization.Loc.Current.Get(
+                directOriginalFallback ? "video.playing.originalFallback" : quality switch
+                {
+                    "original" => "video.playing.original",
+                    "clear" => "video.playing.clear",
+                    _ => "video.playing.efficient",
+                });
             ApplyBackgroundFraming();
             UpdateVideoPlayback();
         }
