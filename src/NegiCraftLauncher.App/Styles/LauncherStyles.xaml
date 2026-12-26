@@ -2924,7 +2924,9 @@
         </neg:NegiStackPanel>
     </DataTemplate>
     <DataTemplate x:Key="BackgroundPosterTemplate">
-        <Grid Background="{DynamicResource ControlBgBrush}">
+        <Grid x:Name="PosterHost">
+            <!-- 圆角底色单独放一层 Border：普通 Grid 的 Background 是直角方块，会凸出到圆角弧线外。 -->
+            <Border Background="{DynamicResource ControlBgBrush}" CornerRadius="8" />
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
                         Visibility="{Binding HasThumbnail, ElementName=Poster, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
                 <materialIcons:MaterialIcon Kind="{Binding IconKind}" Width="22" Height="22" Foreground="{DynamicResource GlassTextSecondaryBrush}"
@@ -2946,7 +2948,7 @@
                     </TextBlock.Style>
                 </TextBlock>
             </StackPanel>
-            <controls:BackgroundThumbnail x:Name="Poster" Path="{Binding Path}" IsVideo="{Binding IsVideo}" Stretch="UniformToFill" />
+            <controls:BackgroundThumbnail x:Name="Poster" Path="{Binding Path}" IsVideo="{Binding IsVideo}" Stretch="UniformToFill" CornerRadius="8" />
             <Border Background="{DynamicResource InstPopGlassBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}" BorderThickness="1"
                     CornerRadius="6" Padding="6,2" Margin="6"
                     HorizontalAlignment="Left" VerticalAlignment="Bottom">
@@ -2957,33 +2959,70 @@
 
     <Style x:Key="BackgroundTileStyle" TargetType="{x:Type Button}">
         <Setter Property="Background" Value="{DynamicResource ControlBgBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
+        <Setter Property="BorderBrush" Value="#26FFFFFF" />
         <Setter Property="BorderThickness" Value="2" />
-        <Setter Property="Padding" Value="2" />
+        <Setter Property="Padding" Value="0" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Stretch" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type Button}">
+                    <Grid>
+                        <!-- 底层内容按描边厚度内缩，圆角取内沿半径（10 - 2 = 8）；
+                             不放在描边 Border 里当直接子元素，避免圆角段压住描边。 -->
+                        <Border Margin="{TemplateBinding BorderThickness}" CornerRadius="8" ClipToBounds="True"
+                                Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                        <!-- 顶层独立描边层最后渲染，画在图片之上，圆角描边绝不被内容穿过。 -->
+                        <Border x:Name="TileOutline" Background="Transparent"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="10" IsHitTestVisible="False" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="BorderBrush" Value="#4DFFFFFF" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter Property="BorderBrush" Value="{DynamicResource GlassTextPrimaryBrush}" />
+            </Trigger>
+            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                <Setter Property="BorderBrush" Value="#86EFAC" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="BackgroundRemoveBtnStyle" TargetType="{x:Type Button}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="#8CFFFFFF" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Button}">
                     <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10" Padding="{TemplateBinding Padding}" ClipToBounds="True">
-                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderHoverBrush}" />
+                <Setter Property="Background" Value="#26FFFFFF" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
             </Trigger>
-            <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter Property="BorderBrush" Value="{DynamicResource GlassTextPrimaryBrush}" />
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Background" Value="#40FFFFFF" />
             </Trigger>
-            <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                <Setter Property="BorderBrush" Value="#86efac" />
-            </DataTrigger>
         </Style.Triggers>
     </Style>
 
@@ -3592,15 +3631,15 @@
                                             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource BackgroundPosterTemplate}"
                                                             HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
                                         </Button>
-                                        <Grid Margin="0,6,0,0">
+                                        <Grid Margin="0,7,0,0">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="30" />
+                                                <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
-                                            <StackPanel VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="{Binding Path}">
-                                                <TextBlock Text="{Binding Name}" Foreground="{DynamicResource GlassTextPrimaryBrush}" FontSize="12" TextTrimming="CharacterEllipsis"
-                                                           TextWrapping="Wrap" Height="34" LineHeight="17" LineStackingStrategy="BlockLineHeight" />
-                                                <TextBlock FontSize="11" MinHeight="15" Margin="0,3,0,0">
+                                            <StackPanel VerticalAlignment="Center" Margin="0,0,4,0" ToolTip="{Binding Name}">
+                                                <TextBlock Text="{Binding Name}" Foreground="{DynamicResource GlassTextPrimaryBrush}" FontSize="12"
+                                                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Height="18" LineHeight="17" />
+                                                <TextBlock FontSize="11" Height="16" Margin="0,2,0,0" LineHeight="15">
                                                     <TextBlock.Style>
                                                         <Style TargetType="TextBlock">
                                                             <Setter Property="Text" Value="" />
@@ -3608,7 +3647,7 @@
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                                                     <Setter Property="Text" Value="{Binding [appearance.bg.current], Source={x:Static loc:Loc.Current}}" />
-                                                                    <Setter Property="Foreground" Value="#86efac" />
+                                                                    <Setter Property="Foreground" Value="#86EFAC" />
                                                                 </DataTrigger>
                                                                 <DataTrigger Binding="{Binding IsAvailable}" Value="False">
                                                                     <Setter Property="Text" Value="{Binding [appearance.bg.missing], Source={x:Static loc:Loc.Current}}" />
@@ -3619,11 +3658,12 @@
                                                     </TextBlock.Style>
                                                 </TextBlock>
                                             </StackPanel>
-                                            <Button x:Name="RemoveBackgroundTile" Grid.Column="1" Style="{StaticResource SetActionBtnStyle}" Width="28" Height="28" Padding="0"
-                                                    ToolTip="{Binding [appearance.bg.removeTooltip], Source={x:Static loc:Loc.Current}}" AutomationProperties.Name="{Binding [appearance.bg.removeTooltip], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center"
+                                            <Button x:Name="RemoveBackgroundTile" Grid.Column="1" Style="{StaticResource BackgroundRemoveBtnStyle}"
+                                                    Width="24" Height="24" VerticalAlignment="Top" Margin="0,-2,0,0"
+                                                    ToolTip="{Binding [appearance.bg.removeTooltip], Source={x:Static loc:Loc.Current}}" AutomationProperties.Name="{Binding [appearance.bg.removeTooltip], Source={x:Static loc:Loc.Current}}"
                                                     Command="{Binding DataContext.RemoveSavedBackgroundCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                     CommandParameter="{Binding}">
-                                                <materialIcons:MaterialIcon Kind="Close" Width="14" Height="14"
+                                                <materialIcons:MaterialIcon Kind="Close" Width="13" Height="13"
                                                                             Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                                             </Button>
                                         </Grid>

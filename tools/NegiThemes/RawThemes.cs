@@ -192,7 +192,9 @@ internal static class RawThemes
                                   HorizontalAlignment="Left"
                                   RowDefinitions="2,Auto,2"
                                   VerticalAlignment="Top">
-                                <Border Background="{DynamicResource MutedBrush}"
+                                <Border Background="#26FFFFFF"
+                                        BorderBrush="#1AFFFFFF"
+                                        BorderThickness="1"
                                         CornerRadius="999"
                                         Grid.Row="1"
                                         Height="20"
@@ -210,7 +212,7 @@ internal static class RawThemes
                                         Name="PART_SwitchKnob"
                                         VerticalAlignment="Center"
                                         Width="16">
-                                    <Border Background="{DynamicResource CardBackgroundBrush}"
+                                    <Border Background="#E4E4E7"
                                             Canvas.Left="2"
                                             Canvas.Top="0"
                                             ClipToBounds="True"
@@ -251,8 +253,10 @@ internal static class RawThemes
             <Style Selector="^:checked">
                 <Style Selector="^ /template/ Border#Track">
                     <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+                    <Setter Property="BorderBrush" Value="Transparent" />
                 </Style>
                 <Style Selector="^ /template/ Border#SwitchKnob">
+                    <Setter Property="Background" Value="#18181B" />
                     <Setter Property="Canvas.Left" Value="18" />
                 </Style>
                 <Style Selector="^ /template/ ContentPresenter#PART_OffContentPresenter">
