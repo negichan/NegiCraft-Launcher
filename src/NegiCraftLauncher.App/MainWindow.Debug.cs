@@ -2,8 +2,10 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
+using NegiCraftLauncher.Core.Localization;
 using NegiCraftLauncher.Theme;
 using NegiCraftLauncher.ViewModels;
 
@@ -61,7 +63,6 @@ public partial class MainWindow
     /// 按树收而不是逐个点名：以后加一层背景不用回来改这里。</summary>
     private readonly List<BlurEffect> _sidebarBlurs = [];
 
-    private BlurEffect? _dbgDockBlur;
     private BlurEffect? _dbgLaunchBlur;
 
     partial void OnDebugSectionAttach(MainWindowViewModel? vm)
@@ -99,15 +100,14 @@ public partial class MainWindow
         // 侧栏磨砂：背板里每一层各一份 BlurEffect，换成可写副本收上来。
         CollectSidebarBlurs(SidebarBackdrop);
 
-        // 浮卡投影：两张卡共用 FloatShadowStyle，setter 里的 Freezable 会被冻结，
-        // 所以各自 Clone 一份可写的挂回去。
-        _dbgDockBlur = WritableBlur(DockShadow);
+        // 启动进度卡投影：FloatShadowStyle 的 setter 里的 Freezable 会被冻结，
+        // 所以 Clone 一份可写的挂回去。
         _dbgLaunchBlur = WritableBlur(LaunchProgressShadow);
 
         _dbgNavButton = new Button
         {
-            Content = DebugTab,
             Style = (Style)FindResource("SetNavBtnStyle"),
+            Content = BuildDebugNavContent(),
         };
         _dbgNavButton.Click += (_, _) =>
         {
@@ -123,42 +123,40 @@ public partial class MainWindow
     {
         var stack = new NegiStackPanel();
 
-        stack.Children.Add(HintRow(
-            "Debug 调试项",
-            "仅在 Debug 模式可见；Release 打包时这段 UI 不会被编译进去。"));
+        stack.Children.Add(HintRow("debug.title", "debug.desc"));
 
         // ---- 窗口阴影 ----
         _dbgShadowToggle = new CheckBox { IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
         _dbgShadowToggle.Checked += (_, _) => ApplyShadowState();
         _dbgShadowToggle.Unchecked += (_, _) => ApplyShadowState();
-        stack.Children.Add(OptionRow("窗口阴影", "窗口外壳那圈投影（Tailwind shadow-lg，两层）。", _dbgShadowToggle));
+        stack.Children.Add(OptionRow("debug.shadow.title", "debug.shadow.desc", _dbgShadowToggle));
 
         _dbgShadowOpacity = new Slider { Minimum = 0, Maximum = 100, Value = 100, Width = 210 };
         _dbgShadowOpacityText = ValueText("100%");
         _dbgShadowOpacity.ValueChanged += (_, _) => ApplyShadowState();
-        stack.Children.Add(SliderRow("阴影浓度", _dbgShadowOpacity, _dbgShadowOpacityText));
+        stack.Children.Add(SliderRow("debug.shadowOpacity.title", _dbgShadowOpacity, _dbgShadowOpacityText));
 
         // ---- 模糊半径（两处，出厂值就是 XAML 里写死的那个）----
         _dbgSidebarBlur = BlurSlider(BaseSidebarBlur);
         _dbgSidebarBlurText = ValueText($"{BaseSidebarBlur:0} px");
         _dbgSidebarBlur.ValueChanged += (_, _) => ApplySidebarBlurState();
-        stack.Children.Add(SliderRow("侧栏磨砂模糊", _dbgSidebarBlur, _dbgSidebarBlurText));
+        stack.Children.Add(SliderRow("debug.sidebarBlur.title", _dbgSidebarBlur, _dbgSidebarBlurText));
 
         _dbgCardBlur = BlurSlider(BaseCardBlur);
         _dbgCardBlurText = ValueText($"{BaseCardBlur:0} px");
         _dbgCardBlur.ValueChanged += (_, _) => ApplyCardBlurState();
-        stack.Children.Add(SliderRow("浮卡投影模糊", _dbgCardBlur, _dbgCardBlurText, divider: false));
+        stack.Children.Add(SliderRow("debug.cardBlur.title", _dbgCardBlur, _dbgCardBlurText, divider: false));
 
         var card = new Border
         {
-            Background = Solid(0x11, 0x11, 0x14),
-            BorderBrush = Solid(0x26, 0x26, 0x2B),
+            CornerRadius = new CornerRadius(20),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(14),
-            Padding = new Thickness(18, 0, 18, 0),
+            Padding = new Thickness(20, 4, 20, 4),
             Visibility = Visibility.Collapsed,
             Child = stack,
         };
+        card.SetResourceReference(Border.BackgroundProperty, "InstCardBaseBrush");
+        card.SetResourceReference(Border.BorderBrushProperty, "InstSurfaceBorderBrush");
 
         ApplyShadowState();
         ApplySidebarBlurState();
@@ -184,8 +182,6 @@ public partial class MainWindow
         if (_dbgCardBlur is null || _dbgCardBlurText is null) return;
 
         _dbgCardBlurText.Text = $"{_dbgCardBlur.Value:0} px";
-        // 停靠条与启动进度卡共用一个值（两张卡本来就共用 FloatShadowStyle）。
-        if (_dbgDockBlur is not null) _dbgDockBlur.Radius = _dbgCardBlur.Value;
         if (_dbgLaunchBlur is not null) _dbgLaunchBlur.Radius = _dbgCardBlur.Value;
     }
 
@@ -260,15 +256,47 @@ public partial class MainWindow
         }
     }
 
+    private static NegiGrid BuildDebugNavContent()
+    {
+        var grid = new NegiGrid { Columns = "Auto *" };
+        var icon = new NegiCraftLauncher.Icons.MaterialIcon
+        {
+            Kind = NegiCraftLauncher.Icons.MaterialIconKind.Tune,
+            Width = 16,
+            Height = 16,
+            Opacity = 0.85,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        icon.SetBinding(
+            System.Windows.Controls.Control.ForegroundProperty,
+            new System.Windows.Data.Binding("Foreground")
+            {
+                RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(Button), 1),
+            });
+        var text = new TextBlock
+        {
+            Margin = new Thickness(10, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        BindLoc(text, TextBlock.TextProperty, "debug.tab");
+        Grid.SetColumn(text, 1);
+        grid.Children.Add(icon);
+        grid.Children.Add(text);
+        return grid;
+    }
+
     /// <summary>卡片顶部那条说明行：有底色提示 + 下分隔线，高度自适应（文字会折行）。</summary>
-    private static Border HintRow(string title, string desc) =>
-        new()
+    private static Border HintRow(string title, string desc)
+    {
+        var border = new Border
         {
             Padding = new Thickness(0, 14, 0, 14),
-            BorderBrush = Solid(0x26, 0x26, 0x2B),
             BorderThickness = new Thickness(0, 0, 0, 1),
             Child = Titled(title, desc),
         };
+        border.SetResourceReference(Border.BorderBrushProperty, "GlassRowDividerBrush");
+        return border;
+    }
 
     private static Border OptionRow(string title, string desc, UIElement control, bool divider = true)
     {
@@ -279,21 +307,21 @@ public partial class MainWindow
         return Row(grid, divider);
     }
 
-    private static Border SliderRow(string title, Slider slider, TextBlock value, bool divider = true)
+    private static Border SliderRow(string titleKey, Slider slider, TextBlock value, bool divider = true)
     {
         var label = new TextBlock
         {
-            Text = title,
+            FontSize = 13.5,
             FontWeight = FontWeights.Medium,
-            Foreground = Solid(0xFA, 0xFA, 0xFA),
             VerticalAlignment = VerticalAlignment.Center,
         };
+        BindLoc(label, TextBlock.TextProperty, titleKey);
+        label.SetResourceReference(TextBlock.ForegroundProperty, "GlassTextPrimaryBrush");
 
         var right = new NegiStackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = 12,
-            Width = 280,
             VerticalAlignment = VerticalAlignment.Center,
         };
         right.Children.Add(slider);
@@ -306,48 +334,58 @@ public partial class MainWindow
         return Row(grid, divider);
     }
 
-    private static Border Row(UIElement content, bool divider) =>
-        new()
+    private static Border Row(UIElement content, bool divider)
+    {
+        var border = new Border
         {
-            Height = 58,
-            BorderBrush = Solid(0x26, 0x26, 0x2B),
+            MinHeight = 64,
+            Padding = new Thickness(0, 14, 0, 14),
             BorderThickness = divider ? new Thickness(0, 0, 0, 1) : new Thickness(0),
             Child = content,
         };
+        if (divider) border.SetResourceReference(Border.BorderBrushProperty, "GlassRowDividerBrush");
+        return border;
+    }
 
-    private static NegiStackPanel Titled(string title, string desc)
+    private static NegiStackPanel Titled(string titleKey, string descKey)
     {
-        var panel = new NegiStackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        panel.Children.Add(new TextBlock
+        var panel = new NegiStackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0) };
+        var titleBlock = new TextBlock
         {
-            Text = title,
+            FontSize = 13.5,
             FontWeight = FontWeights.Medium,
-            Foreground = Solid(0xFA, 0xFA, 0xFA),
-        });
-        panel.Children.Add(new TextBlock
+        };
+        BindLoc(titleBlock, TextBlock.TextProperty, titleKey);
+        titleBlock.SetResourceReference(TextBlock.ForegroundProperty, "GlassTextPrimaryBrush");
+        var descBlock = new TextBlock
         {
-            Text = desc,
             FontSize = 12,
-            Foreground = Solid(0x71, 0x71, 0x7A),
+            LineHeight = 17,
             TextWrapping = TextWrapping.Wrap,
-        });
+        };
+        BindLoc(descBlock, TextBlock.TextProperty, descKey);
+        descBlock.SetResourceReference(TextBlock.ForegroundProperty, "GlassTextSecondaryBrush");
+        panel.Children.Add(titleBlock);
+        panel.Children.Add(descBlock);
         return panel;
     }
 
-    private static TextBlock ValueText(string text) => new()
-    {
-        Text = text,
-        Width = 48,
-        TextAlignment = TextAlignment.Right,
-        VerticalAlignment = VerticalAlignment.Center,
-        Foreground = Solid(0xFA, 0xFA, 0xFA),
-    };
+    private static void BindLoc(DependencyObject target, DependencyProperty property, string key) =>
+        BindingOperations.SetBinding(target, property, new Binding($"[{key}]") { Source = Loc.Current });
 
-    private static SolidColorBrush Solid(byte r, byte g, byte b)
+    private static TextBlock ValueText(string text)
     {
-        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
-        brush.Freeze();
-        return brush;
+        var block = new TextBlock
+        {
+            Text = text,
+            MinWidth = 48,
+            FontSize = 13,
+            FontWeight = FontWeights.SemiBold,
+            TextAlignment = TextAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        block.SetResourceReference(TextBlock.ForegroundProperty, "GlassTextPrimaryBrush");
+        return block;
     }
 }
 #endif

@@ -12,6 +12,11 @@ public partial class App : Application
         base.OnStartup(e);
 
         DispatcherUnhandledException += OnUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
+        TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+        Controls.DragScroll.Register();
+        Controls.ScrollBarEffects.Register();
+        Controls.ProgressBarEffects.Register();
 
         // --selftest：无头跑完风险探针就退出，结果写到 %TEMP%\ncl-wpf-selftest.txt。
         // 这是 P1 阶段的验证入口，等真正的主窗口接进来之后可以删掉。
@@ -77,13 +82,16 @@ public partial class App : Application
     // （见 ViewModels/IBitmapDecoder.cs）。必须赶在构造 VM 之前定好 —— 构造里就会去解背景图。
     var vm = new ViewModels.MainWindowViewModel(new Services.WpfBitmapDecoder());
 
-        var window = new MainWindow { DataContext = vm };
+    // 游戏窗口的默认大小要按主屏封顶，而问屏幕只能在这边问。
+    vm.PrimaryScreenProvider = Services.PrimaryScreenProbe.Read;
+
+    var window = new MainWindow { DataContext = vm };
         MainWindow = window;
-        window.Show();
 
         // 只在 --debug 启动时开本地控制通道（%TEMP%\ncl-debug）。
         // 必须在 Show 之后：桥要拿窗口的 HWND，也要能读到已经建好的可视树。
-        Services.DebugBridge.StartIfNeeded(window);
+        // 等首次背景解码与首帧布局全部完成后再真正显现，避免启动闪烁。
+        _ = window.RevealWhenReadyAsync(vm, () => Services.DebugBridge.StartIfNeeded(window));
     }
 
     /// <summary>
@@ -93,13 +101,42 @@ public partial class App : Application
     /// </summary>
     private static void OnUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
+        WriteCrashLog("DispatcherUnhandledException", e.Exception);
+    }
+
+    private static void OnDomainUnhandledException(object sender, UnhandledExceptionEventArgs e)
+    {
+        if (e.ExceptionObject is Exception ex)
+        {
+            WriteCrashLog("AppDomain.UnhandledException", ex);
+        }
+    }
+
+    private static void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
+    {
+        WriteCrashLog("TaskScheduler.UnobservedTaskException", e.Exception);
+        e.SetObserved();
+    }
+
+    private static void WriteCrashLog(string source, Exception ex)
+    {
+        var entry = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [{source}]\r\n{ex}\r\n\r\n";
         try
         {
-            File.WriteAllText("crash.log", e.Exception.ToString());
+            var appDataLog = Path.Combine(Core.NclPaths.AppDataRoot, "crash.log");
+            Directory.CreateDirectory(Core.NclPaths.AppDataRoot);
+            File.AppendAllText(appDataLog, entry);
         }
         catch
         {
-            // 写日志失败就算了，别在异常处理里再抛一次。
+        }
+
+        try
+        {
+            File.WriteAllText("crash.log", entry);
+        }
+        catch
+        {
         }
     }
 }

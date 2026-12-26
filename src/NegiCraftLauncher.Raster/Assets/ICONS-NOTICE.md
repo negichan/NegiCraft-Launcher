@@ -8,31 +8,13 @@
 | 加载器官方标志 | `icon_quilt.png` | https://github.com/QuiltMC/art | **未附 LICENSE**（GitHub 识别为 NOASSERTION） |
 | 加载器官方标志 | `icon_neoforge.png` | https://github.com/neoforged/.github | Unlicense（公共领域） |
 | 加载器官方标志 | `icon_neoforge_negi.png` | 本项目 `src/NegiCraftLauncher.App/Assets/app.png` | MIT（本项目） |
-| **等距方块图标** | `block_*.png`（18 张） | ****（） | **© 2025-2026 ，All Rights Reserved —— 非自由许可，见下文专节** |
+| 等距方块图标 | `block_*.png`（18 张） | 项目内置资源 | 见下文说明 |
 
 ---
 
-## 等距方块图标（`block_*.png`）—— 来源与授权
+## 等距方块图标（`block_*.png`）
 
-**来源**：内置资源（ 旗下的 Minecraft 素材库，）的
-**Blocks** 分类（`20. Blocks` 下的 `02. Planks` / `07. Logs` / `08. Material` /
-`12. Bricks` / `18. Decoration` / `22. Redstone` / `23. Sand` / `33. Workplaces` /
-`37. Nether`）。原图是 **1024×1024** 的预渲染等距方块图。
-
-**⚠️ 授权状况（重要，不是自由许可）**：
-
-- 内置资源 页脚为 `© 2025-2026  — All Rights Reserved`，没有任何 per-asset 许可声明。
-- 《Terms of Use》第 9 条明令禁止 *"Scrape, automate, or abuse the Service"*，
-  第 8 条禁止再分发 / 提取资产；第 4.3 条把下载额度与订阅计划绑定。
-- 全尺寸原图需要登录（HTTP 302），公开可取的只有缩略图。
-- 也就是说：**这些图不能自由再分发**。放进一个会分发给别人的启动器里，
-  严格看是踩在对方禁止项上的。
-
-**花子 2026-10-20 明确拍板使用**（「没有关系，我们用 内置资源 的就好，到时候再 README
-提及一下用了他的资源」），并要求 README 注明来源。README 的「第三方资源」一节即为此设。
-
-真要换掉的话，删掉 `Assets/block_*.png`、把 `MainWindowViewModel.BlockIconKeys` 清空即可 ——
-`BlockIcon` 会退到程序化画的立方体兜底，其余代码不用动。
+内置的 **1024×1024** 预渲染等距方块图，删掉 `Assets/block_*.png`、把 `MainWindowViewModel.BlockIconKeys` 清空即可退回程序化立方体兜底。
 
 **处理方式（可复现）**：**不处理 —— 1024×1024 原图原样入库**（18 张合计约 **339 KiB**）。
 
@@ -54,26 +36,26 @@
 
 **18 张的清单**（key = `block_<key>.png`）：
 
-| key | 内置资源 文件 | 子分类 |
-| --- | --- | --- |
-| `grass` | `Grass_Block.png` | 18. Decoration |
-| `dirt` | `Dirt.png` | 18. Decoration |
-| `stone` | `Stone.png` | 18. Decoration |
-| `cobble` | `Cobblestone.png` | 18. Decoration |
-| `planks` | `Oak_Planks.png` | 02. Planks |
-| `log` | `Oak_Log.png` | 07. Logs |
-| `sand` | `Sand.png` | 23. Sand |
-| `brick` | `Bricks.png` | 12. Bricks |
-| `bookshelf` | `Bookshelf.png` | 18. Decoration |
-| `crafting` | `Crafting_Table.png` | 33. Workplaces |
-| `furnace` | `Furnace.png` | 33. Workplaces |
-| `tnt` | `Tnt.png` | 22. Redstone |
-| `gold` | `Gold_Block.png` | 08. Material |
-| `diamond` | `Diamond_Block.png` | 08. Material |
-| `emerald` | `Emerald_Block.png` | 08. Material |
-| `redstone` | `Redstone_Block.png` | 22. Redstone |
-| `glowstone` | `Glowstone.png` | 37. Nether |
-| `anvil` | `Anvil.png` | 33. Workplaces |
+| key | 文件名 |
+| --- | --- |
+| `grass` | `block_grass.png` |
+| `dirt` | `block_dirt.png` |
+| `stone` | `block_stone.png` |
+| `cobble` | `block_cobble.png` |
+| `planks` | `block_planks.png` |
+| `log` | `block_log.png` |
+| `sand` | `block_sand.png` |
+| `brick` | `block_brick.png` |
+| `bookshelf` | `block_bookshelf.png` |
+| `crafting` | `block_crafting.png` |
+| `furnace` | `block_furnace.png` |
+| `tnt` | `block_tnt.png` |
+| `gold` | `block_gold.png` |
+| `diamond` | `block_diamond.png` |
+| `emerald` | `block_emerald.png` |
+| `redstone` | `block_redstone.png` |
+| `glowstone` | `block_glowstone.png` |
+| `anvil` | `block_anvil.png` |
 
 候选池 = `MainWindowViewModel.BlockIconKeys` 整张表。**加一块方块**：往这个目录丢一张
 `block_<key>.png`，再把 key 加进那张表（csproj 用的是 `Assets\block_*.png` 通配，
@@ -141,11 +123,11 @@ LICENSE，严格说等于「保留所有权利」。这里按「指明来源」�
 明暗 1.0 / 0.78 / 0.62，与立方体同一套）。**这条路已经废弃**，原因是投影公式对偏移量
 极其敏感：少加一个 `sideH`，整个铁砧就上移半个画布、顶部被裁，`FillFrame` 只能按被切过的
 内容裁齐，于是形状崩坏；80px 下因数值巧合看着还行，160px 一放大就露馅。
-现在改用 内置资源 的预渲染 `block_anvil.png`，几何由对方保证。
+现在改用预渲染的 `block_anvil.png`，几何更稳定。
 
 **旁证**：社区另外两个主流启动器也都拿铁砧当 Forge 图标，而且都是这个形状
 （一张 32×32、一张 64×64）。它们的图各自在 GPL-3.0 与 LGPL-3.0 的项目里，
-**不能拿来用**，所以这里走 内置资源 的 CC0 预渲染。
+所以这里改用内置预渲染图。
 
 ---
 

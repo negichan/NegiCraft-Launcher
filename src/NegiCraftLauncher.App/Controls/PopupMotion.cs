@@ -29,7 +29,7 @@ public static class PopupMotion
     public static readonly DependencyProperty EnableProperty = DependencyProperty.RegisterAttached(
         "Enable", typeof(bool), typeof(PopupMotion), new PropertyMetadata(false, OnEnableChanged));
 
-    /// <summary>缩放原点：<c>TopRight</c>（默认）/ <c>TopLeft</c> / <c>BottomRight</c> / <c>BottomLeft</c> / <c>Center</c>。</summary>
+    /// <summary>缩放原点：<c>TopRight</c>（默认）/ <c>TopLeft</c> / <c>TopCenter</c> / <c>BottomRight</c> / <c>BottomLeft</c> / <c>BottomCenter</c> / <c>Center</c>。</summary>
     public static readonly DependencyProperty OriginProperty = DependencyProperty.RegisterAttached(
         "Origin", typeof(string), typeof(PopupMotion), new PropertyMetadata("TopRight"));
 
@@ -48,8 +48,10 @@ public static class PopupMotion
     private static Point OriginFraction(string origin) => origin switch
     {
         "TopLeft" => new Point(0, 0),
+        "TopCenter" => new Point(0.5, 0),
         "BottomRight" => new Point(1, 1),
         "BottomLeft" => new Point(0, 1),
+        "BottomCenter" => new Point(0.5, 1),
         "Center" => new Point(0.5, 0.5),
         _ => new Point(1, 0),
     };

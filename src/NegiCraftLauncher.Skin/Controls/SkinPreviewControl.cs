@@ -779,45 +779,74 @@ public sealed class SkinPreviewControl : Grid
     // 渲染循环
     // ==========================================================
 
+    private bool _renderingSubscribed;
+
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        _viewDirty = true;
+        if (_bitmap is null) _viewDirty = true;
         AttachLoop();
         if (_loadedUser.Length == 0 && !string.IsNullOrWhiteSpace(PlayerName)) LoadFromUsername(PlayerName);
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e) => DetachLoop();
 
+    private void OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e) =>
+        SyncRenderingSubscription();
+
+    private void SyncRenderingSubscription()
+    {
+        var want = _loopAttached && IsVisible;
+        if (want == _renderingSubscribed) return;
+        _renderingSubscribed = want;
+        if (want)
+        {
+            _lastFrame = DateTime.UtcNow;
+            _nextDraw = _lastFrame;
+            if (_bitmap is null) _viewDirty = true;
+            CompositionTarget.Rendering += OnRendering;
+            if (_hostWindow is not null) _hostWindow.PreviewMouseMove += OnHostMouseMove;
+        }
+        else
+        {
+            CompositionTarget.Rendering -= OnRendering;
+            if (_hostWindow is not null) _hostWindow.PreviewMouseMove -= OnHostMouseMove;
+            _wasVisible = false;
+        }
+    }
+
     private void AttachLoop()
     {
         if (_loopAttached) return;
         _loopAttached = true;
-        _lastFrame = DateTime.UtcNow;
-        _nextDraw = _lastFrame;
-        CompositionTarget.Rendering += OnRendering;
+        IsVisibleChanged += OnIsVisibleChanged;
 
         if (Window.GetWindow(this) is { } window)
         {
             _hostWindow = window;
-            // 头跟着光标转：挂窗口级的 PreviewMouseMove，鼠标在任意子控件上都能收到。
-            window.PreviewMouseMove += OnHostMouseMove;
             // 窗口被拖到缩放率不同的显示器上时位图尺寸要跟着变 —— 静止时也得重画一次。
             window.DpiChanged += OnHostDpiChanged;
             // 桌宠换大小改的就是宿主窗口的尺寸（外层 Viewbox 把它转成缩放）。不补这一刀，
             // 静止时换了大小缓冲还是旧分辨率，要等下一次姿势变化才变清晰。
             window.SizeChanged += OnHostSizeChanged;
         }
+
+        SyncRenderingSubscription();
     }
 
     private void DetachLoop()
     {
         if (!_loopAttached) return;
         _loopAttached = false;
-        CompositionTarget.Rendering -= OnRendering;
+        IsVisibleChanged -= OnIsVisibleChanged;
+        if (_renderingSubscribed)
+        {
+            _renderingSubscribed = false;
+            CompositionTarget.Rendering -= OnRendering;
+            if (_hostWindow is not null) _hostWindow.PreviewMouseMove -= OnHostMouseMove;
+        }
 
         if (_hostWindow is not null)
         {
-            _hostWindow.PreviewMouseMove -= OnHostMouseMove;
             _hostWindow.DpiChanged -= OnHostDpiChanged;
             _hostWindow.SizeChanged -= OnHostSizeChanged;
             _hostWindow = null;
@@ -837,11 +866,11 @@ public sealed class SkinPreviewControl : Grid
             return;
         }
 
-        // 从"看不见"回到"看得见"要补一帧 —— 否则隐藏期间攒下的变化永远画不出来。
+        // 从"看不见"回到"看得见"时，仅在还没出过首帧时才补画，避免每次切回主页都白跑一遍软光栅化。
         if (!_wasVisible)
         {
             _wasVisible = true;
-            _viewDirty = true;
+            if (_bitmap is null) _viewDirty = true;
         }
 
         // ★ 静止时**不重画**：这是计划 §9 的性能预算那条"idle 占用：静止时 CPU ≈ 0（停渲染）"。

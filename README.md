@@ -1,48 +1,123 @@
 <div align="center">
-    <img src="src/NegiCraftLauncher.App.Avalonia/Assets/app.png" alt="NegiCraft Launcher" width="80" height="80"/>
+
+<img src="src/NegiCraftLauncher.App/Assets/app.png" alt="NegiCraft Launcher" width="84" />
 
 # NegiCraft Launcher
 
+**A modern, lightweight, open-source launcher for Minecraft: Java Edition.**
+
 ![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)
-![Platform](https://img.shields.io/badge/platform-Windows-blue?style=flat-square)
+![Version](https://img.shields.io/badge/version-0.9.0-informational?style=flat-square)
+![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20(x64)-blue?style=flat-square)
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4?style=flat-square&logo=dotnet&logoColor=white)
 
-[提交问题](https://github.com/negichan/NegiCraft-Launcher/issues/new)
+**English** · [简体中文](README.zh-CN.md)
+
 </div>
 
-NegiCraft Launcher（简称 NCL）是一个美观、优雅、又有点笨蛋的 Minecraft 启动器。
+> **Disclaimer:** NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.
 
-## 功能
+---
 
-- 🦊我只是一个Minecraft启动器
+## Overview
 
-## 支持平台
+NegiCraft Launcher (NCL) is an open-source Minecraft: Java Edition launcher built with **.NET 10** and **WPF** (with an experimental Avalonia cross-platform branch). It focuses on clean UI design, responsive frame pacing, isolated instance management, and strict compliance with Microsoft and Mojang authentication standards.
 
-| 操作系统 | 支持情况 |
-|---|---|
-| Windows 10 / 11 x64 | ✅ |
-| macOS / Linux | ⚠️ |
+## Features
 
-需要 [.NET 10 Desktop Runtime](https://get.dot.net/10)。Windows 7 和 8 用不了，.NET 10 本身就不支持它们；macOS 与 Linux 只是代码里有分支，从没在 Windows 之外跑通过一次，能编译不代表能启动。
+- **Official Version & Instance Management** — Browse and download official Minecraft: Java Edition releases and snapshots, organize multiple isolated game instances, customize game directories, icons, JVM arguments, memory allocation, GC strategies, and process priority.
+- **Mod Loaders & Resource Discovery** — Install Fabric, Quilt, Forge, and NeoForge. Search and install mods, modpacks, resource packs, shaders, and data packs from **Modrinth** and **CurseForge** (when an API key is configured), with unified list/card views, 8-row card pagination, disk image caching, and automatic dependency resolution.
+- **Java Runtime Management** — Automatically detect installed Java runtimes, select a compatible version per instance, and download missing runtimes when needed.
+- **Multi-Account Authentication** —
+  - **Microsoft Account (OAuth 2.0 Device Code Flow)** — Uses official Microsoft Entra ID (`XboxLive.signin offline_access`), Xbox Live, XSTS, and Minecraft Services endpoints, including game ownership entitlement verification (`/entitlements/mcstore`).
+  - **External Auth (Yggdrasil / Authlib-Injector)** — Supports user-configured community authentication servers.
+- **Bilingual UI (i18n)** — Built-in Simplified Chinese (`zh-CN`), English (`en-US`), and **Follow System** language modes with live hot-switching.
+- **Customization & Companion** — Image and video wallpapers with local library management, dynamic frosted glass UI tokens, smooth motion settings, and an optional in-app desktop companion preview.
 
-## 许可证
+## Microsoft Account Sign-In Status
 
-- 本项目源码使用 [MIT 许可证](LICENSE)。
-- `libs/` 下为内置的第三方代码，各自保留原始许可与声明，见对应目录内的 `LICENSE` 与 `VENDOR.md`。
+The standard Microsoft → Xbox Live → XSTS → Minecraft Services OAuth 2.0 authentication flow is implemented in full (`src/NegiCraftLauncher.Core/Auth/MicrosoftAuthClient.cs`).
 
-## 第三方资源
+> **Note (`v0.9.0`):** Application registration approval with Mojang / Microsoft is currently **in progress**. Release builds shipped without a pre-approved `NCL_MS_CLIENT_ID` display an application-in-progress notice when clicking Microsoft sign-in. Developers and reviewers may supply an approved Client ID via environment variable or local `.env` file (`NCL_MS_CLIENT_ID`).
 
-界面里的图标不全是本项目自己画的，逐项声明如下（完整版见
-`src/NegiCraftLauncher.Raster/Assets/ICONS-NOTICE.md`）：
+## Privacy & Security
 
-- **等距方块图标**（`block_*.png`，18 张，草方块 / 石头 / TNT / 铁砧等）来自
-  **[内置资源]()**（ 旗下的 Minecraft 素材库）。
-  原图 1024×1024，随程序打包（不压缩分辨率，显示时再缩）。
-  这些图**并非自由许可** ——  保留所有权利，其服务条款也禁止抓取与再分发；
-  此处按花子 2026-10-20 的决定使用，并在此注明来源。如需移除，删掉这些文件即可，
-  程序会自动退到自绘的兜底图标。
-- **加载器标志**：Fabric 的图标来自 FabricMC（MIT），NeoForge 的来自 NeoForged（Unlicense），
-  Quilt 的来自 QuiltMC 的 `art` 仓库（该仓库未附许可证，按「指明来源」的合理使用处理）。
-  商标权仍归各自所有。
-- 方块造型与贴图本身是 Minecraft 的美术资源，著作权归 Mojang / Microsoft。
+NegiCraft Launcher is designed with user privacy and account safety as first principles:
 
+- **No Telemetry or Tracking** — The launcher collects no analytics, usage metrics, or personal information.
+- **No Password Handling for Microsoft Accounts** — Microsoft authentication uses the official OAuth 2.0 Device Code Flow directly against Microsoft and Mojang endpoints. The launcher never sees, handles, or stores Microsoft passwords.
+- **Encrypted Token Storage** — Stored session tokens are protected at rest using **Windows DPAPI** (`ProtectedData`, scoped to the current user).
+- **Direct Official Endpoints** — Authentication requests go strictly to `login.microsoftonline.com`, `user.auth.xboxlive.com`, `xsts.auth.xboxlive.com`, and `api.minecraftservices.com`. No credentials are transmitted to any third-party server or proxy.
+- **Open Source & Auditable** — All source code is publicly available under the MIT License.
+
+## Release Scope & System Requirements
+
+The **`v0.9.0`** release targets **Windows WPF only** as a **framework-dependent single-file executable** (no standalone desktop pet package is released in `v0.9.0`).
+
+- **Requirement:** [.NET 10 Desktop Runtime (x64)](https://get.dot.net/10)
+
+| Platform | OS Versions | Architecture | Status |
+|----------|-------------|--------------|--------|
+| Windows | 10 / 11 | `x64` | ✅ Supported (`v0.9.0` WPF Release) |
+| macOS | Untested | `x64`, `arm64` | ⚠️ Experimental Avalonia source branch only |
+| Linux | Untested | `x64`, `arm64` | ⚠️ Experimental Avalonia source branch only |
+
+Windows 7 and 8 are not supported by .NET 10.
+
+## Building from Source
+
+Clone the repository and build with the **.NET 10 SDK** (a `global.json` is included):
+
+```bash
+git clone https://github.com/negichan/NegiCraft-Launcher.git
+cd NegiCraft-Launcher
+dotnet build NegiCraftLauncher.slnx
+```
+
+Run in development mode:
+
+```bash
+# Primary Windows WPF launcher
+dotnet run --project src/NegiCraftLauncher.App
+
+# Experimental Avalonia cross-platform branch
+dotnet run --project src/NegiCraftLauncher.App.Avalonia
+```
+
+### Local Environment Configuration (Optional)
+
+Copy `.env.example` to `.env` (already gitignored — **never commit `.env`**) or pass environment variables at build/runtime:
+
+```env
+# Optional: Microsoft Entra ID Client ID (approved for Minecraft authentication)
+NCL_MS_CLIENT_ID=
+
+# Optional: CurseForge API key for CurseForge browsing & search
+CURSEFORGE_API_KEY=
+```
+
+### Publish (Framework-Dependent Single-File, Windows x64)
+
+```bash
+dotnet publish src/NegiCraftLauncher.App/NegiCraftLauncher.App.csproj ^
+  -c Release -r win-x64 --no-self-contained -p:SelfContained=false ^
+  -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false
+```
+
+## Contributing
+
+Bug reports, suggestions, and pull requests are welcome via [GitHub Issues](https://github.com/negichan/NegiCraft-Launcher/issues) and [Pull Requests](https://github.com/negichan/NegiCraft-Launcher/pulls).
+
+## License
+
+This project's source code is distributed under the [MIT License](LICENSE).
+
+`libs/` contains a vendored copy of [MinecraftSkinRender](https://github.com/Coloryr/MinecraftSkinRender) (MIT License, with local modifications); see `libs/MinecraftSkinRender/LICENSE` and `VENDOR.md`.
+
+## Third-Party Resources & Trademarks
+
+- **Minecraft** is a trademark of Mojang Studios / Microsoft Corporation. Block shapes and textures referenced in the UI are Minecraft artwork © Mojang / Microsoft.
+- **Resource APIs:** [Modrinth](https://modrinth.com/) and [CurseForge](https://www.curseforge.com/) (when configured with an API key).
+- **Optional Download Mirror:** [BMCLAPI](https://bmclapi2.bangbang93.com/) by **bangbang93**, offered alongside official Mojang download sources.
+- **Loader Logos:** Fabric (FabricMC, MIT), NeoForge (NeoForged, Unlicense), Quilt (QuiltMC `art` repository, attributed). All trademarks belong to their respective owners.
+- Full icon attribution is listed in `src/NegiCraftLauncher.Raster/Assets/ICONS-NOTICE.md`.

@@ -7,11 +7,12 @@ public enum GameAccountType
 {
     Offline,
     Microsoft,
+    External,
 }
 
 /// <summary>
-/// A playable identity. Offline accounts are fully local; Microsoft accounts carry a real
-/// access token and an expiry so the UI can tell the user when to re-authenticate.
+/// A playable identity. Offline accounts are fully local; Microsoft and External (Yggdrasil)
+/// accounts carry real tokens encrypted at rest via DPAPI on Windows.
 /// </summary>
 public sealed class GameAccount
 {
@@ -19,15 +20,28 @@ public sealed class GameAccount
     public string Name { get; set; } = "";
     public GameAccountType Type { get; set; } = GameAccountType.Offline;
     public string AccessToken { get; set; } = "";
+    public string RefreshToken { get; set; } = "";
+    public string Xuid { get; set; } = "";
+    public string ClientId { get; set; } = "";
+    public string AuthServerUrl { get; set; } = "";
     public DateTime? ExpiresAt { get; set; }
+    public string? SkinUrl { get; set; }
+    public bool? IsSlimSkin { get; set; }
 
     public string TypeName => Type switch
     {
         GameAccountType.Microsoft => "微软账户",
+        GameAccountType.External => "外置账户",
         _ => "离线账户",
     };
 
     public bool IsExpired => ExpiresAt is { } expiry && expiry <= DateTime.UtcNow;
+
+    public bool ShouldRefresh(TimeSpan skew) =>
+        Type == GameAccountType.Microsoft &&
+        (string.IsNullOrWhiteSpace(AccessToken) ||
+         ExpiresAt is not { } expiry ||
+         expiry <= DateTime.UtcNow.Add(skew));
 
     /// <summary>Dashed form; Minecraft accepts either, but the official launcher emits dashes.</summary>
     public string Uuid => Id;

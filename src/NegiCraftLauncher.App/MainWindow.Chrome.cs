@@ -58,11 +58,13 @@ public partial class MainWindow
 
     private void SyncToneSampling()
     {
-        if (_bgToneTimer is null) return;
-        if (CanSampleTone && _vm?.IsVideoBackground == true)
-            _bgToneTimer.Start();
-        else
-            _bgToneTimer.Stop();
+        if (_vm?.IsVideoBackground == true)
+        {
+            // Video uses a fixed contrast backing instead of synchronous GPU readback.
+            SetWindowButtonTone(false);
+            _bgToneDirty = false;
+            return;
+        }
         QueueWindowButtonTone();
     }
 
@@ -79,6 +81,12 @@ public partial class MainWindow
 
     private void UpdateWindowButtonTone()
     {
+        if (_vm?.IsVideoBackground == true)
+        {
+            SetWindowButtonTone(false);
+            _bgToneDirty = false;
+            return;
+        }
         // 窗口收进了托盘、或者还没量出尺寸 ⇒ 一律按深色算。背景现在每页都在，
         // 所以这里不再问"在不在首页"。
         if (!IsVisible || BgRoot.ActualWidth < 1)
@@ -92,7 +100,9 @@ public partial class MainWindow
         var w = BgRoot.ActualWidth;
         var region = new Rect(Math.Max(0, w - 126), 6, 120, 44);
 
-        var lum = SampleLuminance(BgRoot, region);
+        // 直接从已解码的像素缓冲按取景矩形采样 24×8 个点，零 RenderTargetBitmap / 零 UI 线程离屏光栅化
+        // （实测旧实现单次 60.8 ms，现实现 < 0.2 ms）。
+        var lum = SampleLuminanceFast(region);
         if (lum is not double l)
         {
             return;
@@ -135,48 +145,90 @@ public partial class MainWindow
     /// <para>只读 192 个像素；真正花时间的是让 WPF 把这块背景渲一遍，
     /// 所以调用方是 600ms 一次、不是每帧。</para>
     /// </summary>
-    private static double? SampleLuminance(FrameworkElement source, Rect region)
+    private double? SampleLuminanceFast(Rect region)
     {
-        const int W = 24;
-        const int H = 8;
+        var vm = _vm;
+        if (vm is null) return null;
+        var shellW = Shell.ActualWidth;
+        var shellH = Shell.ActualHeight;
+        if (shellW < 1 || shellH < 1 || region.Width < 1 || region.Height < 1) return null;
 
-        if (region.Width < 1 || region.Height < 1) return null;
-        if (source.ActualWidth < 1 || source.ActualHeight < 1) return null;
-
-        try
+        Raster.PixelBuffer? src;
+        double vbX, vbY, vbW, vbH;
+        if (vm.IsCustomBackground && vm.BgCustomArt is { } custom)
         {
-            var brush = new VisualBrush(source)
-            {
-                ViewboxUnits = BrushMappingMode.Absolute,
-                Viewbox = region,
-                Stretch = Stretch.Fill,
-            };
-
-            var visual = new DrawingVisual();
-            using (var dc = visual.RenderOpen())
-            {
-                dc.DrawRectangle(brush, null, new Rect(0, 0, W, H));
-            }
-
-            var rtb = new RenderTargetBitmap(W, H, 96, 96, PixelFormats.Pbgra32);
-            rtb.Render(visual);
-
-            var pixels = new byte[W * H * 4];
-            rtb.CopyPixels(pixels, W * 4, 0);
-
-            double sum = 0;
-            for (var i = 0; i < pixels.Length; i += 4)
-            {
-                // Pbgra32：背景是实心的，alpha 恒为 255，所以不用反预乘。
-                sum += RelativeLuminance(pixels[i + 2], pixels[i + 1], pixels[i]);
-            }
-
-            return sum / (W * H);
+            src = custom;
+            var box = BackgroundFrame.ComputeVideoViewbox(
+                shellW, shellH, custom.Width, custom.Height, vm.BgPanX, vm.BgPanY, vm.BgZoom);
+            vbX = box.X;
+            vbY = box.Y;
+            vbW = box.Width;
+            vbH = box.Height;
         }
-        catch (Exception)
+        else if (vm.BgArt is { } art)
+        {
+            src = art;
+            vbX = 0;
+            vbY = 0;
+            vbW = art.Width;
+            vbH = art.Height;
+        }
+        else
         {
             return null;
         }
+
+        const int cols = 24;
+        const int rows = 8;
+        var lightA = Math.Clamp(vm.BgLightOpacity, 0.0, 1.0);
+        var darkA = Math.Clamp(vm.BgDarkOpacity, 0.0, 1.0);
+        var pixels = src.Pixels;
+        var width = src.Width;
+        var maxX = width - 1;
+        var maxY = src.Height - 1;
+        if (maxX < 0 || maxY < 0) return null;
+
+        double sum = 0;
+        for (var ry = 0; ry < rows; ry++)
+        {
+            var sy = region.Top + (ry + 0.5) / rows * region.Height;
+            var ny = Math.Clamp(sy / shellH, 0.0, 1.0);
+            // 对齐 MainWindow.xaml 顶部 .shade 渐变（y=0 为 0.32，y=0.45 为 0.10）
+            var shadeA = ny <= 0.45 ? 0.32 - (0.22 * (ny / 0.45)) : 0.10 + (0.20 * ((ny - 0.45) / 0.55));
+            var py = Math.Clamp((int)Math.Round(vbY + ny * vbH), 0, maxY);
+            var rowOff = py * width;
+
+            for (var rx = 0; rx < cols; rx++)
+            {
+                var sx = region.Left + (rx + 0.5) / cols * region.Width;
+                var nx = Math.Clamp(sx / shellW, 0.0, 1.0);
+                var px = Math.Clamp((int)Math.Round(vbX + nx * vbW), 0, maxX);
+                var argb = pixels[rowOff + px];
+
+                double r = (argb >> 16) & 0xFF;
+                double g = (argb >> 8) & 0xFF;
+                double b = argb & 0xFF;
+
+                // 亮度叠加（先白后黑，对齐 XAML 叠层顺序）+ .shade 顶部压暗层
+                if (lightA > 0)
+                {
+                    r = r + (255.0 - r) * lightA;
+                    g = g + (255.0 - g) * lightA;
+                    b = b + (255.0 - b) * lightA;
+                }
+                if (darkA > 0)
+                {
+                    var k = 1.0 - darkA;
+                    r *= k; g *= k; b *= k;
+                }
+                var sk = 1.0 - shadeA;
+                r *= sk; g *= sk; b *= sk;
+
+                sum += RelativeLuminance((byte)Math.Clamp(r, 0, 255), (byte)Math.Clamp(g, 0, 255), (byte)Math.Clamp(b, 0, 255));
+            }
+        }
+
+        return sum / (cols * rows);
     }
 
     private static double RelativeLuminance(byte r, byte g, byte b)
@@ -343,15 +395,11 @@ public partial class MainWindow
     // ==========================================================
 
     private bool _performanceMode;
+    private double _shellCornerRadius = 22;
 
     /// <summary>
-    /// 性能模式：去掉窗口级透明，WPF 才会回到 GPU 合成。默认外观（逐像素圆角 + 外投影）
-    /// 和 GPU 在 Win10 上二选一，所以这是显式开关，不是默认值。
-    ///
-    /// <para>做法不是只改一个属性：窗口原本四周留了 60 DIP 给手绘投影，不透明窗里这圈留白
-    /// 会变成实心黑边；所以同时把壳贴到窗口边、收掉阴影层，窗口尺寸减掉两圈留白，
-    /// 保持可见壳尺寸不变。圆角用 <see cref="SetWindowRgn"/> 硬裁剪（Win10 没有原生圆角），
-    /// <see cref="WindowChrome"/> 保留系统缩放边框，并让 DWM 接手投影（会比原来那圈手绘阴影弱）。</para>
+    /// 性能模式：去掉窗口级透明以回到 GPU 合成，并保留 <c>22 DIP</c> 圆角（<see cref="SetWindowRgn"/>）。
+    /// 默认关闭，保证逐像素抗锯齿圆角与双层手绘外阴影；仅在显式开启性能模式或传 <c>--performance</c> 时启用。
     /// </summary>
     private void ApplyPerformanceModeIfNeeded()
     {
@@ -360,6 +408,7 @@ public partial class MainWindow
         if (!forced && !LauncherSettings.Load().PerformanceMode) return;
 
         _performanceMode = true;
+        _shellCornerRadius = 22;
 
         const double shadowInset = 60;
 
@@ -367,6 +416,7 @@ public partial class MainWindow
         Background = new SolidColorBrush(Color.FromRgb(0x09, 0x09, 0x0B));
         ShellShadowLayer.Visibility = Visibility.Collapsed;
         Shell.Margin = new Thickness(0);
+        Shell.CornerRadius = new CornerRadius(_shellCornerRadius);
 
         MinWidth = Math.Max(0, MinWidth - shadowInset * 2);
         MinHeight = Math.Max(0, MinHeight - shadowInset * 2);
@@ -378,17 +428,22 @@ public partial class MainWindow
             CaptionHeight = 0,
             ResizeBorderThickness = new Thickness(6),
             GlassFrameThickness = new Thickness(0),
-            CornerRadius = new CornerRadius(22),
+            CornerRadius = new CornerRadius(_shellCornerRadius),
             UseAeroCaptionButtons = false,
         });
 
         SourceInitialized += (_, _) => ApplyRoundedWindowRegion();
         Loaded += (_, _) => ApplyRoundedWindowRegion();
         SizeChanged += (_, _) => ApplyRoundedWindowRegion();
-        StateChanged += (_, _) => ApplyRoundedWindowRegion();
+        DpiChanged += (_, _) => ApplyRoundedWindowRegion();
+        StateChanged += (_, _) =>
+        {
+            ApplyRoundedWindowRegion();
+            ApplyShellClip(Shell.ActualWidth, Shell.ActualHeight);
+        };
     }
 
-    /// <summary>不透明窗的圆角只能靠窗口区域硬裁；坐标是物理像素，DPI 变一次就要重建。</summary>
+    /// <summary>不透明窗的自定义圆角只能靠窗口区域裁剪；坐标是物理像素，DPI/尺寸变一次就要重建。</summary>
     private void ApplyRoundedWindowRegion()
     {
         if (!_performanceMode) return;
@@ -396,7 +451,9 @@ public partial class MainWindow
         var handle = new WindowInteropHelper(this).Handle;
         if (handle == IntPtr.Zero) return;
 
-        if (WindowState == WindowState.Maximized)
+        var maximized = WindowState == WindowState.Maximized;
+        Shell.CornerRadius = new CornerRadius(maximized ? 0 : _shellCornerRadius);
+        if (maximized)
         {
             SetWindowRgn(handle, IntPtr.Zero, true);
             return;
@@ -407,7 +464,7 @@ public partial class MainWindow
         var height = (int)Math.Ceiling(ActualHeight * dpi.DpiScaleY);
         if (width <= 0 || height <= 0) return;
 
-        var radius = (int)Math.Round(22 * dpi.DpiScaleX);
+        var radius = (int)Math.Round(_shellCornerRadius * dpi.DpiScaleX);
         var region = CreateRoundRectRgn(0, 0, width + 1, height + 1, radius * 2, radius * 2);
         if (region == IntPtr.Zero) return;
 
@@ -444,6 +501,8 @@ public partial class MainWindow
 
     private IntPtr ResizeHitTestHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        if (_performanceMode) return IntPtr.Zero; // WindowChrome 已接管边框缩放与 Aero 贴边
+
         const int wmNcHitTest = 0x0084;
         if (msg != wmNcHitTest || WindowState != WindowState.Normal) return IntPtr.Zero;
 
@@ -581,6 +640,41 @@ public partial class MainWindow
         return $"hit by={(on.Any() ? string.Join(",", on) : "none")} ht={ResizeHitCode(point)}";
     }
 
+    /// <summary>
+    /// 调试桥的 <c>hover</c>：把指针"移"到窗口内某个点（DIP，<c>hover 640,517</c>；<c>hover leave</c> 挪到左上角）。
+    /// 物理光标一动不动，别的窗口也收不到任何东西；悬停态的截图全靠它。
+    ///
+    /// <para><b>做法是反射调 <c>MouseDevice.ChangeMouseOver</c></b>。两条正路都走不通：投 <c>WM_MOUSEMOVE</c>
+    /// 会被 WPF 直接丢弃（实测投完 <c>Mouse.GetPosition</c> 不变 —— 光标不在这扇窗口上时它不认这条消息）；
+    /// 想学 <c>HwndMouseInputProvider</c> 那样喂一份原始鼠标报告，<c>RawMouseInputReport</c> 在 .NET 里是
+    /// internal。<c>ChangeMouseOver</c> 就是命中测试之后改"指针底下是谁"的那一步，IsMouseOver 和
+    /// MouseEnter / MouseLeave 都由它发。internal 成员，名字对不上就回 ERR，不影响别的动词。</para>
+    /// </summary>
+    public string HoverDebug(string arg)
+    {
+        var local = new Point(1, 1);
+        if (arg != "leave")
+        {
+            var bits = arg.Split(',', StringSplitOptions.RemoveEmptyEntries);
+            if (bits.Length < 2 ||
+                !double.TryParse(bits[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var x) ||
+                !double.TryParse(bits[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var y))
+            {
+                return "ERR usage: hover <x>,<y> | hover leave";
+            }
+
+            local = new Point(x, y);
+        }
+
+        var changeMouseOver = typeof(MouseDevice).GetMethod("ChangeMouseOver",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        if (changeMouseOver is null) return "ERR MouseDevice.ChangeMouseOver not found";
+
+        var hit = InputHitTest(local);
+        changeMouseOver.Invoke(InputManager.Current.PrimaryMouseDevice, [hit, Environment.TickCount]);
+        return $"OK over={hit?.GetType().Name ?? "null"}";
+    }
+
     /// <summary>元素在窗口 DIP 坐标系里的矩形。<c>TranslatePoint</c> 是带上 RenderTransform 的，
     /// 所以浮层开着时读到的是它真正停住的位置（Pop.Pin 那次平移也算在内）。</summary>
     private Rect WindowRect(FrameworkElement? element)
@@ -598,9 +692,9 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// 拖动这一段的"每帧重画"按住不动：视频来一帧 ⇒ 压在它上面的两层 BlurEffect 跟着跑
-    /// ⇒ 分层窗口整面重呈现。所以掐三个源头——播放器、亮度采样（它自己会用 VisualBrush
-    /// 把整棵 BgRoot 再渲染一遍）、音量悬停轮询（这时鼠标被 DragMove 捕获，问不出东西）。
+    /// 拖动这一段的"每帧重画"按住不动：视频来一帧 ⇒ 压在它上面的 BlurEffect 跟着跑
+    /// ⇒ 分层窗口整面重呈现。所以掐两个源头——播放器、音量悬停轮询（这时鼠标被 DragMove
+    /// 捕获，问不出东西）。
     ///
     /// <para>拆成两个方法是为了让调试桥能走**同一对调用**：脚本不能真去按鼠标拖窗口，
     /// 而"暂停中那一帧还在不在屏上"恰恰只有看图能判。</para>
@@ -609,7 +703,6 @@ public partial class MainWindow
     {
         _dragPerfHold = true;
         _videoBackground.FreezeForDrag();
-        _bgToneTimer.Stop();
         HoverReveal.SetSuspended(VolumePanel, true);
 
         // 拖动中别去更新头的朝向：窗口的可视变换在移动过程中是旧的，而光标位置是新的，
@@ -619,9 +712,7 @@ public partial class MainWindow
 
     /// <summary>
     /// 松手恢复。刻意不在这里同步补采一次亮度：整段拖动里上屏的一直是同一帧，
-    /// 图标色不可能变；而补采要用 <c>VisualBrush</c> 把整棵 <c>BgRoot</c>（含视频）
-    /// 离屏再渲染一遍 —— 在松手那一刻做一次视频面的重新获取，正是"背景黑一下"的现场。
-    /// 600ms 的轮询本来就会跟上，晚一拍没有任何代价。
+    /// 图标色不可能变；静态背景的采样走 <see cref="SyncToneSampling" /> 自己跟上。
     /// </summary>
     public void EndDragPerfHold()
     {

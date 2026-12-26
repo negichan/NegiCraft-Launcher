@@ -6,9 +6,12 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using NegiCraftLauncher.Pet;
 using NegiCraftLauncher.Raster;
@@ -45,12 +48,6 @@ public partial class MainWindow : Window
     /// </summary>
     private readonly Media.VideoBackgroundController _videoBackground = new();
 
-    /// <summary>
-    /// 右上角图标色的采样节拍。600ms 是权衡：视频会一直变，所以不能只在换背景时采一次；
-    /// 但每次采样都要让 WPF 把那块背景重渲一遍，所以也不能跟着每帧走。
-    /// 优先级压到 <c>Background</c>，永远不跟渲染抢。
-    /// </summary>
-    private readonly DispatcherTimer _bgToneTimer;
     private bool _bgToneDirty = true;
     private bool _bgToneQueued;
     private bool _dragPerfHold;
@@ -65,13 +62,20 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         ApplyPerformanceModeIfNeeded();
-        InitializeSettingsViews();
         SetupTrayIcon();
         DataContextChanged += OnDataContextChangedHandler;
 
+        // 图标浮层改挂在头部左侧的实例图标磁贴下方，左沿对齐图标、往下让 8。
+        IconPickerPopup.CustomPopupPlacementCallback = (popupSize, targetSize, _) => new[]
+        {
+            new CustomPopupPlacement(
+                new Point(0, targetSize.Height + 8),
+                PopupPrimaryAxis.Horizontal),
+        };
+
         // 自选壁纸与视频同构：一个 brush 挂两处元素，取景只改 brush（见 ApplyBackgroundFraming）。
         BgCustomImage.Fill = _customBackground;
-        SidebarCustomImage.Fill = _customBackground;
+        SidebarCustomImage.Fill = _sidebarCustomBackground;
 
         _videoBackground.Failed += OnVideoBackgroundFailed;
         // 视频的原生尺寸要等 MediaOpened 才可信，那一刻重算一次画中画（之前是 16:9 占位）。
@@ -81,6 +85,7 @@ public partial class MainWindow : Window
             InvalidateWindowButtonTone();
         };
         IsVisibleChanged += (_, _) => UpdateVideoPlayback();
+        StateChanged += (_, _) => UpdateVideoPlayback();
 
         // 音量浮层是"喇叭中心 − 浮层宽/2"算出来的，窗口一改尺寸那个中心就变了。
         // 只在鼠标进喇叭时算一次的话，改过窗口宽度后再悬停，箭头会指到别处去。
@@ -101,24 +106,15 @@ public partial class MainWindow : Window
         StateChanged += (_, _) => SyncBackgroundTuningVisibility();
         LocationChanged += (_, _) => FollowMainWindowIfNotPlaced();
 
-        // 只有视频壁纸才需要这个轮询（静态背景走 InvalidateWindowButtonTone 按需采）。
-        // 2s 一次而不是 600ms：单次采样实测 43ms（≈丢 2~3 帧），因为它要让 WPF 把整窗
-        // 背景重新栅格化一遍 —— VisualBrush 不会只渲染 Viewbox 那一小块，采样区写多小
-        // 都一样。视频壁纸的取色本来就是"看起来差不多就行"，没必要为此每秒抖两次。
-        _bgToneTimer = new DispatcherTimer(DispatcherPriority.Background)
-        {
-            Interval = TimeSpan.FromMilliseconds(2000),
-        };
-        _bgToneTimer.Tick += (_, _) => UpdateWindowButtonTone();
+        // Static backgrounds are sampled on changes; video uses a fixed contrast backing.
         IsVisibleChanged += (_, _) => SyncToneSampling();
         StateChanged += (_, _) => SyncToneSampling();
-        // 窗口在后台时没人看那几个图标，别让那 43ms 按时打断（视频还照样在放）。
-        // 切回来时先标脏再恢复轮询：在后台这段时间背景可能已经变了。
         Deactivated += (_, _) => SyncToneSampling();
         Activated += (_, _) =>
         {
             _bgToneDirty = true;
             SyncToneSampling();
+            _vm?.NotifyMicrosoftLoginWindowActivated();
         };
 
         // 悬停浮层的开合时序不在这里：见 Controls/HoverReveal.cs。
@@ -129,6 +125,68 @@ public partial class MainWindow : Window
         // 首页小人的落点要在排版彻底落定之后再摆一次：障碍是量出来的，量得太早会把人推歪，
         // 而推开之后没人再把它摆回来（Avalonia 侧实测踩过，见那边 Opened 里的注释）。
         ContentRendered += (_, _) => LayoutHomeSkinPreview();
+    }
+
+    /// <summary>
+    /// 等首次背景解码、布局、磨砂裁切和亮度采样全部落定后再显示窗口，避免首帧黑闪或壁纸/色板跳变。
+    /// 分层透明窗用 <c>Opacity=0</c> 在后台完成首帧渲染再显现；不透明性能模式则先等背景就绪再 <c>Show()</c>。
+    /// </summary>
+    internal async Task RevealWhenReadyAsync(MainWindowViewModel vm, Action? afterShow = null)
+    {
+        var timeout = TimeSpan.FromMilliseconds(2000);
+        await vm.WaitForInitialBackgroundAsync(timeout);
+
+        ApplyCustomBackgroundImage();
+        ApplyWallpaperSurfaceTokens(vm.WallpaperDominantRgb);
+
+        if (_performanceMode)
+        {
+            Show();
+            afterShow?.Invoke();
+            ApplyBackgroundFraming();
+            UpdateWindowButtonTone();
+            LayoutHomeSkinPreview();
+            return;
+        }
+
+        var rendered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnRendered(object? sender, EventArgs args) => rendered.TrySetResult(true);
+
+        Opacity = 0;
+        ContentRendered += OnRendered;
+        try
+        {
+            Show();
+            afterShow?.Invoke();
+
+            // 等首帧完成渲染 + 空闲布局轮次落定（侧栏 84x720 裁切、小人位置、标题栏图标明暗）。
+            await Task.WhenAny(rendered.Task, Task.Delay(timeout));
+            await Dispatcher.InvokeAsync(() =>
+            {
+                ApplyBackgroundFraming();
+                UpdateWindowButtonTone();
+                LayoutHomeSkinPreview();
+            }, DispatcherPriority.Loaded);
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
+        }
+        finally
+        {
+            ContentRendered -= OnRendered;
+            if (MotionEngine.Enabled)
+            {
+                var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(120))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                    FillBehavior = FillBehavior.Stop,
+                };
+                Opacity = 1;
+                BeginAnimation(OpacityProperty, fade);
+            }
+            else
+            {
+                Opacity = 1;
+            }
+        }
     }
 
     /// <summary>调试桥通过它拿桌宠窗口（可以关着，所以可空）。</summary>
@@ -143,10 +201,30 @@ public partial class MainWindow : Window
     /// </summary>
     private void OnShellSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        Shell.Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 22, 22);
+        ApplyShellClip(e.NewSize.Width, e.NewSize.Height);
 
         // 取景的余量是按壳尺寸算的，尺寸一变就要重算（视频的 Viewport 也绑在这个尺寸上）。
         ApplyBackgroundFraming();
+    }
+
+    private void ApplyShellClip(double width, double height)
+    {
+        var r = WindowState == WindowState.Maximized ? 0 : _shellCornerRadius;
+        if (r <= 0 || width <= 0 || height <= 0)
+        {
+            if (Shell.Clip is not null) Shell.Clip = null;
+            return;
+        }
+
+        if (Shell.Clip is not RectangleGeometry existing ||
+            Math.Abs(existing.Rect.Width - width) >= 0.1 ||
+            Math.Abs(existing.Rect.Height - height) >= 0.1 ||
+            Math.Abs(existing.RadiusX - r) >= 0.1)
+        {
+            var clip = new RectangleGeometry(new Rect(0, 0, width, height), r, r);
+            clip.Freeze();
+            Shell.Clip = clip;
+        }
     }
 
     /// <summary>
@@ -156,8 +234,217 @@ public partial class MainWindow : Window
     /// </summary>
     private void OnSidebarBackdropSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        SidebarBackdrop.Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 18, 18);
+        if (SidebarBackdrop.Clip is not RectangleGeometry existing ||
+            Math.Abs(existing.Rect.Width - e.NewSize.Width) >= 0.1 ||
+            Math.Abs(existing.Rect.Height - e.NewSize.Height) >= 0.1)
+        {
+            var clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 18, 18);
+            clip.Freeze();
+            SidebarBackdrop.Clip = clip;
+        }
         ApplyBackgroundFraming();
+    }
+
+    /// <summary>
+    /// 下载列表卡片同理：行的 hover 底色是满幅矩形，不裁圆角就会在卡片四角顶出直角。
+    /// 半径和 XAML 里的 <c>CornerRadius="20"</c> 一致。
+    /// </summary>
+    private void OnDlListCardSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is Border card && e.NewSize.Width > 0 && e.NewSize.Height > 0)
+        {
+            if (card.Clip is RectangleGeometry existing &&
+                Math.Abs(existing.Rect.Width - e.NewSize.Width) < 0.1 &&
+                Math.Abs(existing.Rect.Height - e.NewSize.Height) < 0.1)
+            {
+                return;
+            }
+            var clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 20, 20);
+            clip.Freeze();
+            card.Clip = clip;
+        }
+    }
+
+    // ==========================================================
+    // 下载页（版本 / 模组 / 整合包 / 资源包 / 光影）：卡片内部 6px 滚动条（闲置淡出，悬停/滚动显形）
+    // ==========================================================
+
+    private ScrollViewer? _dlListViewer;
+    private ScrollViewer? _dlResListViewer;
+    private ScrollViewer? _dlResGridViewer;
+    private bool _dlScrollSyncing;
+    private DispatcherTimer? _dlScrollIdleTimer;
+    private bool _dlResScrollSyncing;
+    private DispatcherTimer? _dlResScrollIdleTimer;
+
+    private ScrollViewer? ActiveResScrollViewer() =>
+        _vm?.IsResGridView == true ? _dlResGridViewer : _dlResListViewer;
+
+    /// <summary>
+    /// ListBox 自己的滚动条藏在卡片里，这里在卡片内右侧盖一根无箭头的 6px 细滑块。
+    /// 把内部 ScrollViewer 的四个数抄给它；闲置 800ms 自动收起。
+    /// </summary>
+    private void OnDlListScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (e.OriginalSource is ScrollViewer viewer) _dlListViewer = viewer;
+        if (DlListScrollBar is null) return;
+        SyncOverlayScrollBar(DlListScrollBar, ref _dlScrollSyncing, ref _dlScrollIdleTimer, e);
+    }
+
+    private void OnDlResScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (e.OriginalSource is ScrollViewer viewer)
+        {
+            if (ReferenceEquals(sender, DlResGridView)) _dlResGridViewer = viewer;
+            else if (ReferenceEquals(sender, DlResListView)) _dlResListViewer = viewer;
+        }
+        if (DlResScrollBar is null) return;
+        if (!ReferenceEquals(e.OriginalSource, ActiveResScrollViewer())) return;
+        SyncOverlayScrollBar(DlResScrollBar, ref _dlResScrollSyncing, ref _dlResScrollIdleTimer, e);
+    }
+
+    private static void SyncOverlayScrollBar(
+        ScrollBar bar,
+        ref bool syncing,
+        ref DispatcherTimer? idleTimer,
+        ScrollChangedEventArgs e)
+    {
+        var max = Math.Max(0, e.ExtentHeight - e.ViewportHeight);
+        var vis = e.ExtentHeight > e.ViewportHeight + 0.5 ? Visibility.Visible : Visibility.Collapsed;
+
+        syncing = true;
+        if (Math.Abs(bar.Maximum - max) > 0.1) bar.Maximum = max;
+        if (Math.Abs(bar.ViewportSize - e.ViewportHeight) > 0.1) bar.ViewportSize = e.ViewportHeight;
+        if (Math.Abs(bar.Value - e.VerticalOffset) > 0.1) bar.Value = e.VerticalOffset;
+        if (bar.Visibility != vis) bar.Visibility = vis;
+        syncing = false;
+
+        if (Math.Abs(e.VerticalChange) > 0.1)
+        {
+            if (!Negi.GetOn(bar)) Negi.SetOn(bar, true);
+            idleTimer ??= CreateScrollIdleTimer(bar);
+            idleTimer.Stop();
+            idleTimer.Start();
+        }
+    }
+
+    private static DispatcherTimer CreateScrollIdleTimer(ScrollBar bar)
+    {
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            Negi.SetOn(bar, false);
+        };
+        return timer;
+    }
+
+    private void OnDlListScrollBarValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_dlScrollSyncing) return;
+        _dlListViewer?.ScrollToVerticalOffset(e.NewValue);
+    }
+
+    private void OnDlResScrollBarValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_dlResScrollSyncing) return;
+        ActiveResScrollViewer()?.ScrollToVerticalOffset(e.NewValue);
+    }
+
+    private void OnDlResSearchKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        _vm?.SearchResourcesCommand.Execute(null);
+    }
+
+    private void OnDlResFilterBtnClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement btn || btn.Tag is not string slot) return;
+        if (DlResFilterPop is not null) Controls.Pop.SetTrigger(DlResFilterPop, btn);
+        _vm?.ToggleResFilterPopCommand.Execute(slot);
+    }
+
+    private void OnDlResPageBtnClick(object sender, RoutedEventArgs e)
+    {
+        ActiveResScrollViewer()?.ScrollToTop();
+    }
+
+    private static readonly RectangleGeometry DlModIconClip = CreateFrozenClip(44, 44, 10);
+    private static readonly Dictionary<(int W, int H), RectangleGeometry> DlCardClipCache = new();
+
+    private static RectangleGeometry CreateFrozenClip(double width, double height, double radius)
+    {
+        var geometry = new RectangleGeometry(new Rect(0, 0, width, height), radius, radius);
+        geometry.Freeze();
+        return geometry;
+    }
+
+    private void OnDlResIconSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is not Border tile || e.NewSize.Width <= 0 || e.NewSize.Height <= 0) return;
+        if (Math.Abs(e.NewSize.Width - 44) < 0.1 && Math.Abs(e.NewSize.Height - 44) < 0.1)
+        {
+            if (!ReferenceEquals(tile.Clip, DlModIconClip)) tile.Clip = DlModIconClip;
+            return;
+        }
+        if (tile.Clip is RectangleGeometry existing &&
+            Math.Abs(existing.Rect.Width - e.NewSize.Width) < 0.1 &&
+            Math.Abs(existing.Rect.Height - e.NewSize.Height) < 0.1)
+        {
+            return;
+        }
+        tile.Clip = CreateFrozenClip(e.NewSize.Width, e.NewSize.Height, 10);
+    }
+
+    private void OnDlResCardContentSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is not FrameworkElement el || e.NewSize.Width <= 0 || e.NewSize.Height <= 0) return;
+        var key = ((int)Math.Round(e.NewSize.Width * 2), (int)Math.Round(e.NewSize.Height * 2));
+        if (!DlCardClipCache.TryGetValue(key, out var clip))
+        {
+            if (DlCardClipCache.Count > 32) DlCardClipCache.Clear();
+            clip = CreateFrozenClip(e.NewSize.Width, e.NewSize.Height, 14);
+            DlCardClipCache[key] = clip;
+        }
+        if (!ReferenceEquals(el.Clip, clip)) el.Clip = clip;
+    }
+
+    /// <summary>绘制右下角下载圆钮外圈 3px 白色进度弧（50×50，中心 25,25，半径 23.5）。</summary>
+    private void UpdateDlTaskProgressRing(double percent)
+    {
+        if (DlTaskRingArc is null) return;
+
+        var clamped = Math.Clamp(percent, 0, 100);
+        if (clamped <= 0.1)
+        {
+            DlTaskRingArc.Data = null;
+            return;
+        }
+
+        const double cx = 25.0;
+        const double cy = 25.0;
+        const double r = 23.5;
+
+        if (clamped >= 99.9)
+        {
+            var full = new EllipseGeometry(new Point(cx, cy), r, r);
+            full.Freeze();
+            DlTaskRingArc.Data = full;
+            return;
+        }
+
+        var angle = clamped / 100.0 * Math.PI * 2.0;
+        var start = new Point(cx, cy - r);
+        var end = new Point(cx + r * Math.Sin(angle), cy - r * Math.Cos(angle));
+
+        var figure = new PathFigure { StartPoint = start, IsClosed = false, IsFilled = false };
+        figure.Segments.Add(new ArcSegment(end, new Size(r, r), 0, clamped > 50.0, SweepDirection.Clockwise, true));
+
+        var geometry = new PathGeometry();
+        geometry.Figures.Add(figure);
+        geometry.Freeze();
+        DlTaskRingArc.Data = geometry;
     }
 
     // ==========================================================
@@ -299,11 +586,15 @@ public partial class MainWindow : Window
     /// </summary>
     private void UpdateVideoPlayback()
     {
-        _videoBackground.SetActive(IsVisible);
+        _videoBackground.SetActive(IsVisible && WindowState != WindowState.Minimized);
     }
 
-    private void OnVideoBackgroundFailed(string message) =>
-        _vm?.ReportVideoBackgroundFailure(message);
+    private void OnVideoBackgroundFailed(string message)
+    {
+        if (_vm is not { } vm) return;
+        vm.HasBackgroundVideoError = true;
+        vm.BackgroundVideoStatus = message;
+    }
 
     /// <summary>
     /// 换 DataContext 时把上一份 VM 的事件全摘掉再挂新的。
@@ -320,17 +611,23 @@ public partial class MainWindow : Window
             _vm.OpenPetRequested -= OnOpenPetRequested;
             _vm.RecallPetRequested -= ClosePetWindow;
             _vm.PropertyChanged -= OnViewModelPropertyChanged;
+            _vm.BackgroundVideoRemoved -= OnBackgroundVideoRemoved;
             _vm.ThemeChanged -= OnThemeChanged;
             _vm.MotionPreferenceChanged -= ApplyMotionPreference;
             _vm.BackgroundFramingChanged -= ApplyBackgroundFraming;
             _vm.RequestAddModFile -= OnRequestAddModFile;
             _vm.RequestAddResourcePackFile -= OnRequestAddResourcePackFile;
             _vm.RequestExportInstance -= OnRequestExportInstance;
+            _vm.CopyTextRequested -= OnCopyTextRequested;
+            _vm.ResScrollToTopRequested -= OnResScrollToTopRequested;
         }
 
         _vm = DataContext as MainWindowViewModel;
         if (_vm is not null)
         {
+            Converters.RemoteImage.MaxDiskCacheMb = _vm.ImageCacheMaxMb;
+            _vm.OnImageCacheLimitChanged = maxMb => Converters.RemoteImage.MaxDiskCacheMb = maxMb;
+            _vm.OnImageCacheCleared = Converters.RemoteImage.ClearMemoryCache;
             _vm.HideWindowRequested += Hide;
             _vm.ShowWindowRequested += Restore;
             _vm.ExitApplicationRequested += ExitApplication;
@@ -338,6 +635,7 @@ public partial class MainWindow : Window
             _vm.OpenPetRequested += OnOpenPetRequested;
             _vm.RecallPetRequested += ClosePetWindow;
             _vm.PropertyChanged += OnViewModelPropertyChanged;
+            _vm.BackgroundVideoRemoved += OnBackgroundVideoRemoved;
             _vm.ThemeChanged += OnThemeChanged;
             _vm.MotionPreferenceChanged += ApplyMotionPreference;
 
@@ -346,6 +644,8 @@ public partial class MainWindow : Window
             _vm.RequestAddModFile += OnRequestAddModFile;
             _vm.RequestAddResourcePackFile += OnRequestAddResourcePackFile;
             _vm.RequestExportInstance += OnRequestExportInstance;
+            _vm.CopyTextRequested += OnCopyTextRequested;
+            _vm.ResScrollToTopRequested += OnResScrollToTopRequested;
 
             // 动画档位要在第一帧之前就定下来：DataContext 换完才定的话，
             // 首页那一下入场动画会按旧的（可能是"关"）跑。
@@ -357,10 +657,17 @@ public partial class MainWindow : Window
             // 解码可能在窗口订阅之前就完成了（VM 是先建好再挂 DataContext 的），
             // 所以这里主动取一次，不能只等 PropertyChanged。
             ApplyCustomBackgroundImage();
+            ApplyBackgroundBlur();
             ApplyBackgroundFraming();
+            ApplyWallpaperSurfaceTokens(_vm.WallpaperDominantRgb);
+            UpdateDlTaskProgressRing(_vm.ActiveDownloadProgress);
+            UpdateResDetailMarkdown(_vm.ResDetailBodyMarkdown);
         }
 
-        OnDebugSectionAttach(_vm);
+        if (_settingsViewsInitialized || _vm?.CurrentPage == "settings")
+        {
+            EnsureSettingsViews();
+        }
     }
 
     /// <summary>
@@ -388,6 +695,11 @@ public partial class MainWindow : Window
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(MainWindowViewModel.BgBlur)) ApplyBackgroundBlur();
+        if (e.PropertyName == nameof(MainWindowViewModel.CurrentPage) && _vm?.CurrentPage == "settings")
+        {
+            EnsureSettingsViews();
+        }
         if (e.PropertyName == nameof(MainWindowViewModel.CurrentSettingsTab))
         {
             PageSettingsScroll.ScrollToTop();
@@ -410,8 +722,33 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (e.PropertyName == nameof(MainWindowViewModel.WallpaperDominantRgb) && _vm is not null)
+        {
+            ApplyWallpaperSurfaceTokens(_vm.WallpaperDominantRgb);
+            return;
+        }
+
+        if (e.PropertyName == nameof(MainWindowViewModel.ActiveDownloadProgress) && _vm is not null)
+        {
+            UpdateDlTaskProgressRing(_vm.ActiveDownloadProgress);
+            return;
+        }
+
+        if (e.PropertyName == nameof(MainWindowViewModel.ResDetailBodyMarkdown) && _vm is not null)
+        {
+            UpdateResDetailMarkdown(_vm.ResDetailBodyMarkdown);
+            return;
+        }
+
+        if (e.PropertyName == nameof(MainWindowViewModel.SelectedResDetailVersion) && _vm is not null)
+        {
+            ScrollResVersionIntoView(_vm.SelectedResDetailVersion);
+            return;
+        }
+
         // 换片 / 清空视频：重建画刷并挂到两个元素上。
-        if (e.PropertyName == nameof(MainWindowViewModel.VideoBackgroundPath))
+        if (e.PropertyName is nameof(MainWindowViewModel.VideoBackgroundPath)
+            or nameof(MainWindowViewModel.BackgroundVideoQuality))
         {
             ApplyVideoBackground();
             return;
@@ -456,6 +793,25 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (e.PropertyName == nameof(MainWindowViewModel.IsExternalAuthDialogOpen) && _vm is not null && _vm.IsExternalAuthDialogOpen)
+        {
+            ExternalAuthPasswordBox.Clear();
+            return;
+        }
+
+        if (e.PropertyName == nameof(MainWindowViewModel.IsOfflineAccountDialogOpen) && _vm is not null && _vm.IsOfflineAccountDialogOpen)
+        {
+            Dispatcher.BeginInvoke(
+                System.Windows.Threading.DispatcherPriority.Input,
+                new Action(() =>
+                {
+                    if (_vm is null || !_vm.IsOfflineAccountDialogOpen) return;
+                    OfflineNameBox.Focus();
+                    OfflineNameBox.SelectAll();
+                }));
+            return;
+        }
+
         if (e.PropertyName != nameof(MainWindowViewModel.IsDialogOpen) || _vm is null || !_vm.IsDialogOpen) return;
 
         // 输入框才是这个对话框存在的理由，所以它拿焦点并全选。
@@ -467,6 +823,48 @@ public partial class MainWindow : Window
                 DialogInputBox.Focus();
                 DialogInputBox.SelectAll();
             }));
+    }
+
+    /// <summary>
+    /// 按当前壁纸主色调混合出统一深色玻璃 Token（24% 主色 + 76% #0C0C0E，84% 不透明度；侧栏 70%），
+    /// 选中态叠加 12% 白色均匀提亮。
+    /// </summary>
+    private void ApplyWallpaperSurfaceTokens(uint dominantRgb)
+    {
+        var domR = (byte)((dominantRgb >> 16) & 0xFF);
+        var domG = (byte)((dominantRgb >> 8) & 0xFF);
+        var domB = (byte)(dominantRgb & 0xFF);
+
+        // 24% dominant + 76% #0C0C0E (12, 12, 14)
+        var tintR = (byte)Math.Clamp((int)Math.Round(domR * 0.24 + 12 * 0.76), 0, 255);
+        var tintG = (byte)Math.Clamp((int)Math.Round(domG * 0.24 + 12 * 0.76), 0, 255);
+        var tintB = (byte)Math.Clamp((int)Math.Round(domB * 0.24 + 14 * 0.76), 0, 255);
+
+        // 选中卡：同色底座叠加 12% 纯白平铺提亮
+        var selR = (byte)Math.Clamp((int)Math.Round(tintR * 0.88 + 255 * 0.12), 0, 255);
+        var selG = (byte)Math.Clamp((int)Math.Round(tintG * 0.88 + 255 * 0.12), 0, 255);
+        var selB = (byte)Math.Clamp((int)Math.Round(tintB * 0.88 + 255 * 0.12), 0, 255);
+
+        var hoverR = (byte)Math.Clamp((int)Math.Round(tintR * 0.94 + 255 * 0.06), 0, 255);
+        var hoverG = (byte)Math.Clamp((int)Math.Round(tintG * 0.94 + 255 * 0.06), 0, 255);
+        var hoverB = (byte)Math.Clamp((int)Math.Round(tintB * 0.94 + 255 * 0.06), 0, 255);
+
+        Resources["InstCardBaseBrush"] = FreezeBrush(Color.FromArgb(0xD6, tintR, tintG, tintB));
+        Resources["InstCardSelectedBrush"] = FreezeBrush(Color.FromArgb(0xD6, selR, selG, selB));
+        Resources["InstCardHoverTintBrush"] = FreezeBrush(Color.FromArgb(0xE0, hoverR, hoverG, hoverB));
+        Resources["InstCardNewBrush"] = FreezeBrush(Color.FromArgb(0x73, tintR, tintG, tintB));
+        Resources["SidebarBgBrush"] = FreezeBrush(Color.FromArgb(0xB3, tintR, tintG, tintB));
+        Resources["InstPopGlassBrush"] = FreezeBrush(Color.FromArgb(0xDB, tintR, tintG, tintB));
+        Resources["InstMenuGlassBrush"] = FreezeBrush(Color.FromArgb(0xF5, tintR, tintG, tintB));
+        Resources["InstCurrentBgBrush"] = Resources["InstCardSelectedBrush"];
+        Resources["InstCurrentHoverBgBrush"] = FreezeBrush(Color.FromArgb(0xE0, selR, selG, selB));
+    }
+
+    private static SolidColorBrush FreezeBrush(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
     }
 
     private void OnDialogInputKeyDown(object sender, KeyEventArgs e)
@@ -482,6 +880,26 @@ public partial class MainWindow : Window
             e.Handled = true;
         }
     }
+
+    private void OnOfflineNameKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            if (_vm?.IsOfflineInputValid == true)
+            {
+                _vm.ConfirmOfflineAccountCommand.Execute(null);
+            }
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            _vm?.CancelOfflineAccountCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void OnOfflineNameLostFocus(object sender, RoutedEventArgs e) =>
+        _vm?.FetchOfflinePreviewNow();
 
     // ==========================================================
     // 提示胶囊与画中画的页面内拖动
@@ -546,6 +964,608 @@ public partial class MainWindow : Window
         // 点外面是取消而不是确认，对话框就不可能被误提交。
         _vm?.CancelDialogCommand.Execute(null);
 
+    private void OnOfflineBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
+        _vm?.CancelOfflineAccountCommand.Execute(null);
+
+    private void OnMicrosoftBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
+        _vm?.CancelMicrosoftLoginCommand.Execute(null);
+
+    private void OnExternalAuthBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
+        _vm?.CancelExternalAuthCommand.Execute(null);
+
+    private void OnExternalAuthPasswordChanged(object sender, RoutedEventArgs e)
+    {
+        if (_vm is not null && sender is PasswordBox box)
+        {
+            _vm.ExternalAuthPasswordInput = box.Password;
+        }
+    }
+
+    private void OnInstallBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
+        _vm?.CloseInstallSheetCommand.Execute(null);
+
+    private void OnInstallIconBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
+        _vm?.CloseInstallIconPickerCommand.Execute(null);
+
+    private void OnResDetailBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
+        _vm?.CloseResDetailCommand.Execute(null);
+
+    private void OnResGalleryBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
+        _vm?.CloseResGalleryPreviewCommand.Execute(null);
+
+    private void UpdateResDetailMarkdown(string? markdown)
+    {
+        if (ResDetailMarkdownViewer is null) return;
+        ResDetailMarkdownViewer.Document = BuildMarkdownDocument(markdown);
+    }
+
+    // 自动选中的版本常常在很靠下的位置（上千个版本里按实例挑出来的），列表不滚过去的话
+    // 用户只看到最上面几张、找不到高亮的那张。列表是虚拟化的，目标多半还没生成容器，
+    // 所以交给面板自己的 BringIndexIntoView（ListBox.ScrollIntoView 走的同一条路）。
+    private void ScrollResVersionIntoView(ResDetailVersionModel? version)
+    {
+        if (version is null || ResDetailVersionList is null) return;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+        {
+            if (_vm is not { IsResDetailOpen: true } || !ReferenceEquals(_vm.SelectedResDetailVersion, version)
+                || ResDetailVersionList is not { } list)
+            {
+                return;
+            }
+
+            // 列表绑定的是分组后的 ResDetailVersionGroups，不是平铺的 ResDetailVersions；
+            // 仅在目标组实际处于展开态时才滚动过去，切换筛选后不再把未展开的组强行滚出来。
+            var groupIndex = -1;
+            for (var i = 0; i < _vm.ResDetailVersionGroups.Count; i++)
+            {
+                var g = _vm.ResDetailVersionGroups[i];
+                if (g.IsExpanded && g.Versions.Contains(version))
+                {
+                    groupIndex = i;
+                    break;
+                }
+            }
+
+            if (groupIndex >= 0 && groupIndex < list.Items.Count
+                && FindVisual<NegiVirtualizingStackPanel>(list) is { } panel)
+            {
+                panel.BringIndexIntoViewPublic(groupIndex);
+            }
+        }));
+    }
+
+    private static T? FindVisual<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match) return match;
+            if (FindVisual<T>(child) is { } nested) return nested;
+        }
+        return null;
+    }
+
+    private FlowDocument BuildMarkdownDocument(string? markdown)
+    {
+        var doc = new FlowDocument
+        {
+            PagePadding = new Thickness(0),
+            FontSize = 13,
+            LineHeight = 21,
+            Foreground = new SolidColorBrush(Color.FromArgb(0xDC, 0xFF, 0xFF, 0xFF)),
+            FontFamily = FontFamily,
+        };
+        if (string.IsNullOrWhiteSpace(markdown)) return doc;
+
+        var normalized = System.Net.WebUtility.HtmlDecode(markdown.Replace("\r\n", "\n").Replace('\r', '\n'));
+        // Convert simple HTML tags frequently found in Modrinth READMEs into Markdown-friendly form.
+        normalized = System.Text.RegularExpressions.Regex.Replace(normalized, @"<\s*br\s*/?\s*>", "\n", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        normalized = System.Text.RegularExpressions.Regex.Replace(normalized, @"<\s*a[^>]*href\s*=\s*[""']([^""']+)[""'][^>]*>(.*?)<\s*/\s*a\s*>",
+            m =>
+            {
+                var inner = System.Text.RegularExpressions.Regex.Replace(m.Groups[2].Value, @"<[^>]+>", "").Trim();
+                return inner.Length > 0 ? $"[{inner}]({m.Groups[1].Value})" : "";
+            },
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Singleline);
+        normalized = System.Text.RegularExpressions.Regex.Replace(normalized, @"<\s*h1[^>]*>(.*?)<\s*/\s*h1\s*>", "\n# $1\n", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Singleline);
+        normalized = System.Text.RegularExpressions.Regex.Replace(normalized, @"<\s*h2[^>]*>(.*?)<\s*/\s*h2\s*>", "\n## $1\n", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Singleline);
+        normalized = System.Text.RegularExpressions.Regex.Replace(normalized, @"<\s*h3[^>]*>(.*?)<\s*/\s*h3\s*>", "\n### $1\n", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Singleline);
+        normalized = System.Text.RegularExpressions.Regex.Replace(normalized, @"<\s*(?:strong|b)[^>]*>(.*?)<\s*/\s*(?:strong|b)\s*>", "**$1**", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Singleline);
+        normalized = System.Text.RegularExpressions.Regex.Replace(normalized, @"<\s*(?:em|i)[^>]*>(.*?)<\s*/\s*(?:em|i)\s*>", "*$1*", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Singleline);
+        normalized = System.Text.RegularExpressions.Regex.Replace(normalized, @"<\s*code[^>]*>(.*?)<\s*/\s*code\s*>", "`$1`", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Singleline);
+        normalized = System.Text.RegularExpressions.Regex.Replace(normalized, @"<\s*/?\s*(?:p|div|center|section|summary|details|ul|ol|li|hr)[^>]*>", "\n", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        normalized = System.Text.RegularExpressions.Regex.Replace(normalized, @"<img[^>]*>", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        normalized = System.Text.RegularExpressions.Regex.Replace(normalized, @"<[^>]+>", "");
+
+        var lines = normalized.Split('\n');
+        var i = 0;
+        var inCode = false;
+        var codeLines = new List<string>();
+        var headingFg = new SolidColorBrush(Color.FromRgb(0xFA, 0xFA, 0xFA));
+        var mutedFg = new SolidColorBrush(Color.FromArgb(0xB8, 0xFF, 0xFF, 0xFF));
+        var quoteBorder = new SolidColorBrush(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF));
+        var codeBg = new SolidColorBrush(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
+        var hrBrush = new SolidColorBrush(Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF));
+
+        void FlushCodeBlock()
+        {
+            if (codeLines.Count == 0) return;
+            var p = new Paragraph(new Run(string.Join("\n", codeLines)))
+            {
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 12,
+                LineHeight = 18,
+                Foreground = new SolidColorBrush(Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF)),
+                Background = codeBg,
+                Padding = new Thickness(12, 9, 12, 9),
+                Margin = new Thickness(0, 4, 0, 10),
+            };
+            doc.Blocks.Add(p);
+            codeLines.Clear();
+        }
+
+        while (i < lines.Length)
+        {
+            var rawLine = lines[i];
+            var trimmed = rawLine.Trim();
+
+            if (trimmed.StartsWith("```", StringComparison.Ordinal))
+            {
+                if (inCode)
+                {
+                    inCode = false;
+                    FlushCodeBlock();
+                }
+                else
+                {
+                    inCode = true;
+                }
+                i++;
+                continue;
+            }
+
+            if (inCode)
+            {
+                codeLines.Add(rawLine);
+                i++;
+                continue;
+            }
+
+            if (trimmed.Length == 0)
+            {
+                i++;
+                continue;
+            }
+
+            // Skip image-only lines after cleanup
+            var strippedImgs = System.Text.RegularExpressions.Regex.Replace(trimmed, @"!\[[^\]]*\]\([^)]+\)", "").Trim();
+            if (strippedImgs.Length == 0)
+            {
+                i++;
+                continue;
+            }
+            trimmed = strippedImgs;
+
+            // Horizontal rule
+            if (trimmed is "---" or "***" or "___" ||
+                System.Text.RegularExpressions.Regex.IsMatch(trimmed, @"^([-*_]\s*){3,}$"))
+            {
+                doc.Blocks.Add(new BlockUIContainer(new Border
+                {
+                    Height = 1,
+                    Background = hrBrush,
+                    Margin = new Thickness(0, 8, 0, 8),
+                }));
+                i++;
+                continue;
+            }
+
+            // Heading
+            var hMatch = System.Text.RegularExpressions.Regex.Match(trimmed, @"^(#{1,6})\s+(.*)$");
+            if (hMatch.Success)
+            {
+                var level = hMatch.Groups[1].Value.Length;
+                var hp = new Paragraph
+                {
+                    Foreground = headingFg,
+                    FontWeight = FontWeights.SemiBold,
+                    FontSize = level switch { 1 => 18, 2 => 15.5, 3 => 14, _ => 13 },
+                    Margin = new Thickness(0, doc.Blocks.Count == 0 ? 0 : 12, 0, 5),
+                    LineHeight = level switch { 1 => 25, 2 => 22, _ => 20 },
+                };
+                AppendMarkdownInlines(hp.Inlines, hMatch.Groups[2].Value.Trim());
+                doc.Blocks.Add(hp);
+                i++;
+                continue;
+            }
+
+            // Blockquote
+            if (trimmed.StartsWith(">", StringComparison.Ordinal))
+            {
+                var quoteText = new List<string>();
+                while (i < lines.Length && lines[i].Trim().StartsWith(">", StringComparison.Ordinal))
+                {
+                    quoteText.Add(lines[i].Trim().TrimStart('>').Trim());
+                    i++;
+                }
+                var qp = new Paragraph
+                {
+                    Foreground = mutedFg,
+                    BorderBrush = quoteBorder,
+                    BorderThickness = new Thickness(3, 0, 0, 0),
+                    Padding = new Thickness(12, 2, 0, 2),
+                    Margin = new Thickness(2, 4, 0, 8),
+                };
+                AppendMarkdownInlines(qp.Inlines, string.Join("\n", quoteText));
+                doc.Blocks.Add(qp);
+                continue;
+            }
+
+            // Pipe table
+            if (trimmed.Contains('|') && i + 1 < lines.Length &&
+                System.Text.RegularExpressions.Regex.IsMatch(lines[i + 1].Trim(), @"^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?$"))
+            {
+                var tableRows = new List<string[]> { SplitTableRow(trimmed) };
+                i += 2;
+                while (i < lines.Length && lines[i].Trim().Contains('|') && lines[i].Trim().Length > 0)
+                {
+                    tableRows.Add(SplitTableRow(lines[i].Trim()));
+                    i++;
+                }
+                var colCount = tableRows.Max(r => r.Length);
+                var table = new Table { CellSpacing = 0, Margin = new Thickness(0, 4, 0, 10) };
+                for (var c = 0; c < colCount; c++) table.Columns.Add(new TableColumn());
+                var rowGroup = new TableRowGroup();
+                for (var r = 0; r < tableRows.Count; r++)
+                {
+                    var tr = new TableRow
+                    {
+                        Background = r == 0 ? new SolidColorBrush(Color.FromArgb(0x16, 0xFF, 0xFF, 0xFF)) : Brushes.Transparent,
+                    };
+                    for (var c = 0; c < colCount; c++)
+                    {
+                        var cellText = c < tableRows[r].Length ? tableRows[r][c] : "";
+                        var cp = new Paragraph { Margin = new Thickness(0), FontWeight = r == 0 ? FontWeights.SemiBold : FontWeights.Normal };
+                        AppendMarkdownInlines(cp.Inlines, cellText);
+                        tr.Cells.Add(new TableCell(cp)
+                        {
+                            Padding = new Thickness(8, 5, 8, 5),
+                            BorderBrush = hrBrush,
+                            BorderThickness = new Thickness(0, 0, 0, 1),
+                        });
+                    }
+                    rowGroup.Rows.Add(tr);
+                }
+                table.RowGroups.Add(rowGroup);
+                doc.Blocks.Add(table);
+                continue;
+            }
+
+            // Bullet or numbered list
+            var ulMatch = System.Text.RegularExpressions.Regex.Match(trimmed, @"^[-*+]\s+(.*)$");
+            var olMatch = System.Text.RegularExpressions.Regex.Match(trimmed, @"^(\d+)\.\s+(.*)$");
+            if (ulMatch.Success || olMatch.Success)
+            {
+                var lp = new Paragraph
+                {
+                    Margin = new Thickness(16, 1, 0, 3),
+                    TextIndent = -12,
+                };
+                var prefix = ulMatch.Success ? "•  " : $"{olMatch.Groups[1].Value}. ";
+                lp.Inlines.Add(new Run(prefix) { Foreground = mutedFg });
+                AppendMarkdownInlines(lp.Inlines, ulMatch.Success ? ulMatch.Groups[1].Value : olMatch.Groups[2].Value);
+                doc.Blocks.Add(lp);
+                i++;
+                continue;
+            }
+
+            // Normal paragraph
+            var para = new Paragraph { Margin = new Thickness(0, 0, 0, 8) };
+            AppendMarkdownInlines(para.Inlines, trimmed);
+            doc.Blocks.Add(para);
+            i++;
+        }
+
+        if (inCode) FlushCodeBlock();
+        return doc;
+    }
+
+    private static string[] SplitTableRow(string line) =>
+        line.Trim().Trim('|').Split('|').Select(c => c.Trim()).ToArray();
+
+    private void AppendMarkdownInlines(InlineCollection inlines, string text)
+    {
+        if (string.IsNullOrEmpty(text)) return;
+        const string pattern =
+            @"(\[([^\]]+)\]\((https?://[^\s)]+)\))" +
+            @"|(`([^`]+)`)" +
+            @"|(\*\*([^*]+)\*\*|__([^_]+)__)" +
+            @"|(~~([^~]+)~~)" +
+            @"|(\*([^*\s][^*]*)\*)" +
+            @"|(https?://[^\s<>]+)";
+
+        var linkFg = new SolidColorBrush(Color.FromRgb(0x93, 0xC5, 0xFD));
+        var inlineCodeBg = new SolidColorBrush(Color.FromArgb(0x20, 0xFF, 0xFF, 0xFF));
+        var last = 0;
+
+        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(text, pattern))
+        {
+            if (m.Index > last)
+                inlines.Add(new Run(text[last..m.Index]));
+
+            if (m.Groups[1].Success)
+            {
+                var url = m.Groups[3].Value;
+                var link = new Hyperlink(new Run(m.Groups[2].Value))
+                {
+                    Foreground = linkFg,
+                    TextDecorations = null,
+                    Cursor = Cursors.Hand,
+                };
+                link.Click += (_, _) => _vm?.OpenResDetailLinkCommand.Execute(url);
+                inlines.Add(link);
+            }
+            else if (m.Groups[4].Success)
+            {
+                inlines.Add(new Run(m.Groups[5].Value)
+                {
+                    FontFamily = new FontFamily("Consolas"),
+                    FontSize = 12,
+                    Background = inlineCodeBg,
+                });
+            }
+            else if (m.Groups[6].Success)
+            {
+                var val = m.Groups[7].Success ? m.Groups[7].Value : m.Groups[8].Value;
+                inlines.Add(new Bold(new Run(val)));
+            }
+            else if (m.Groups[9].Success)
+            {
+                inlines.Add(new Run(m.Groups[10].Value) { TextDecorations = TextDecorations.Strikethrough });
+            }
+            else if (m.Groups[11].Success)
+            {
+                inlines.Add(new Italic(new Run(m.Groups[12].Value)));
+            }
+            else if (m.Groups[13].Success)
+            {
+                var url = m.Groups[13].Value;
+                var link = new Hyperlink(new Run(url))
+                {
+                    Foreground = linkFg,
+                    TextDecorations = null,
+                    Cursor = Cursors.Hand,
+                };
+                link.Click += (_, _) => _vm?.OpenResDetailLinkCommand.Execute(url);
+                inlines.Add(link);
+            }
+
+            last = m.Index + m.Length;
+        }
+
+        if (last < text.Length)
+            inlines.Add(new Run(text[last..]));
+    }
+
+    private void OnResScrollToTopRequested()
+    {
+        _dlResListViewer?.ScrollToTop();
+        _dlResGridViewer?.ScrollToTop();
+    }
+
+    private void OnCopyTextRequested(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return;
+        try { Clipboard.SetText(text); } catch { }
+    }
+
+    private void OnPickInstallIconClick(object sender, RoutedEventArgs e)
+    {
+        var vm = _vm;
+        if (vm is null) return;
+
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.iconTitle"),
+            Filter = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.iconFilter"),
+            Multiselect = false,
+        };
+
+        if (dialog.ShowDialog(this) != true) return;
+
+        try
+        {
+            var path = dialog.FileName;
+            byte[] pngBytes;
+            if (Path.GetExtension(path).Equals(".png", StringComparison.OrdinalIgnoreCase) &&
+                new FileInfo(path).Length <= 512 * 1024)
+            {
+                pngBytes = File.ReadAllBytes(path);
+            }
+            else
+            {
+                using var stream = File.OpenRead(path);
+                var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+                BitmapSource frame = decoder.Frames[0];
+                var maxDim = Math.Max(frame.PixelWidth, frame.PixelHeight);
+                if (maxDim > 256)
+                {
+                    var scale = 256.0 / maxDim;
+                    frame = new TransformedBitmap(frame, new ScaleTransform(scale, scale));
+                }
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(frame));
+                using var ms = new MemoryStream();
+                encoder.Save(ms);
+                pngBytes = ms.ToArray();
+            }
+
+            vm.SetInstallCustomIconPngCommand.Execute(pngBytes);
+        }
+        catch (Exception ex)
+        {
+            vm.ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.readImageFailed"), ex.Message));
+        }
+    }
+
+    private void OnTileSubTextLoaded(object sender, RoutedEventArgs e) =>
+        ScheduleTileSubMarquee(sender as TextBlock);
+
+    private void OnTileSubTextSizeChanged(object sender, SizeChangedEventArgs e) =>
+        ScheduleTileSubMarquee(sender as TextBlock);
+
+    private void OnTileSubTextUpdated(object? sender, System.Windows.Data.DataTransferEventArgs e) =>
+        ScheduleTileSubMarquee(sender as TextBlock);
+
+    private void OnTileSubClipSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is Grid clip && VisualTreeHelper.GetChildrenCount(clip) > 0 &&
+            VisualTreeHelper.GetChild(clip, 0) is TextBlock tb)
+        {
+            ScheduleTileSubMarquee(tb);
+        }
+    }
+
+    private void ScheduleTileSubMarquee(TextBlock? tb)
+    {
+        if (tb is null || !tb.IsLoaded) return;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => UpdateTileSubMarquee(tb));
+    }
+
+    private static void UpdateTileSubMarquee(TextBlock tb)
+    {
+        if (!tb.IsLoaded || VisualTreeHelper.GetParent(tb) is not FrameworkElement clip)
+        {
+            return;
+        }
+
+        if (clip.ActualWidth <= 0 || tb.ActualWidth <= 0) return;
+
+        var overflow = tb.ActualWidth - clip.ActualWidth;
+        if (overflow <= 1.0)
+        {
+            tb.HorizontalAlignment = HorizontalAlignment.Center;
+            tb.Tag = null;
+            if (tb.RenderTransform is TranslateTransform existing && !existing.IsFrozen)
+            {
+                existing.BeginAnimation(TranslateTransform.XProperty, null);
+                existing.X = 0;
+            }
+            return;
+        }
+
+        var rounded = Math.Ceiling(overflow + 4.0);
+        tb.HorizontalAlignment = HorizontalAlignment.Left;
+        if (tb.Tag is double prev && Math.Abs(prev - rounded) < 0.5 &&
+            tb.RenderTransform is TranslateTransform current && !current.IsFrozen)
+        {
+            return;
+        }
+
+        tb.Tag = rounded;
+        if (tb.RenderTransform is not TranslateTransform transform || transform.IsFrozen)
+        {
+            transform = new TranslateTransform(0, 0);
+            tb.RenderTransform = transform;
+        }
+
+        var travelSeconds = Math.Clamp(rounded / 26.0, 1.4, 3.2);
+        const double holdSeconds = 0.85;
+        var t1 = TimeSpan.FromSeconds(holdSeconds);
+        var t2 = t1 + TimeSpan.FromSeconds(travelSeconds);
+        var t3 = t2 + TimeSpan.FromSeconds(holdSeconds);
+        var t4 = t3 + TimeSpan.FromSeconds(travelSeconds);
+
+        var anim = new DoubleAnimationUsingKeyFrames { RepeatBehavior = RepeatBehavior.Forever };
+        anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+        anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(t1)));
+        anim.KeyFrames.Add(new SplineDoubleKeyFrame(-rounded, KeyTime.FromTimeSpan(t2), new KeySpline(0.42, 0, 0.58, 1)));
+        anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(-rounded, KeyTime.FromTimeSpan(t3)));
+        anim.KeyFrames.Add(new SplineDoubleKeyFrame(0, KeyTime.FromTimeSpan(t4), new KeySpline(0.42, 0, 0.58, 1)));
+        transform.BeginAnimation(TranslateTransform.XProperty, anim);
+    }
+
+    private void OnModRowMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_vm is null || sender is not FrameworkElement { DataContext: ModItemModel item }) return;
+        for (var cur = e.OriginalSource as DependencyObject; cur is not null && !ReferenceEquals(cur, sender); cur = VisualTreeHelper.GetParent(cur))
+        {
+            if (cur is System.Windows.Controls.Primitives.ButtonBase) return;
+        }
+        _vm.ToggleModSelection(item, (Keyboard.Modifiers & ModifierKeys.Shift) != 0);
+        e.Handled = true;
+    }
+
+    private void OnModDetailBackdropMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_vm is not null) _vm.IsModDetailOpen = false;
+    }
+
+    private void OnCopyModPathClick(object sender, RoutedEventArgs e)
+    {
+        var path = _vm?.SelectedModDetail?.FilePath;
+        if (string.IsNullOrEmpty(path)) return;
+        try { Clipboard.SetText(path); } catch { }
+    }
+
+    private void OnInstRenameVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is true && sender is System.Windows.Controls.TextBox tb)
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                tb.Focus();
+                tb.SelectAll();
+            });
+        }
+    }
+
+    private void OnInstRenameLostFocus(object sender, KeyboardFocusChangedEventArgs e) =>
+        _vm?.CommitRenameInstanceCommand.Execute(null);
+
+    private void OnInstRenameKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            _vm?.CommitRenameInstanceCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            _vm?.CancelRenameInstanceCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void OnInstallNameVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is true && sender is System.Windows.Controls.TextBox tb)
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                tb.Focus();
+                tb.SelectAll();
+            });
+        }
+    }
+
+    private void OnInstallNameLostFocus(object sender, KeyboardFocusChangedEventArgs e) =>
+        _vm?.CommitEditInstallNameCommand.Execute(null);
+
+    private void OnInstallNameKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            _vm?.CommitEditInstallNameCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            _vm?.CancelEditInstallNameCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
     private void OnInstConfigBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
         _vm?.CloseInstanceConfigCommand.Execute(null);
 
@@ -573,7 +1593,69 @@ public partial class MainWindow : Window
         // 对话框开着时不动 —— 它有自己的 Esc（取消），这里抢了反而把确认流程打断。
         if (e.Key == Key.Escape && _vm is { IsDialogOpen: false } vm)
         {
-            if (vm.IsIconPickerOpen || vm.IsInstJavaChooserOpen)
+            if (vm.IsExternalAuthDialogOpen)
+            {
+                vm.CancelExternalAuthCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsMicrosoftLoginDialogOpen)
+            {
+                vm.CancelMicrosoftLoginCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsOfflineAccountDialogOpen)
+            {
+                vm.CancelOfflineAccountCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsInstallIconPickerOpen)
+            {
+                vm.IsInstallIconPickerOpen = false;
+                e.Handled = true;
+            }
+            else if (vm.IsResGalleryPreviewOpen)
+            {
+                vm.CloseResGalleryPreviewCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsResTargetMenuOpen || vm.IsResWorldMenuOpen || vm.IsResPackTargetMenuOpen)
+            {
+                vm.IsResTargetMenuOpen = false;
+                vm.IsResWorldMenuOpen = false;
+                vm.IsResPackTargetMenuOpen = false;
+                e.Handled = true;
+            }
+            else if (vm.IsResDetailOpen)
+            {
+                vm.CloseResDetailCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsModDetailOpen)
+            {
+                vm.IsModDetailOpen = false;
+                e.Handled = true;
+            }
+            else if (vm.HasSelectedMods && vm.CurrentPage == "instance_manage" && vm.ConfigTab == "模组")
+            {
+                vm.ClearModSelectionCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsRenamingInstance)
+            {
+                vm.CancelRenameInstanceCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsEditingInstallName)
+            {
+                vm.CancelEditInstallNameCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsInstallSheetOpen)
+            {
+                vm.CloseInstallSheetCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsIconPickerOpen || vm.IsInstJavaChooserOpen)
             {
                 vm.IsIconPickerOpen = false;
                 vm.IsInstJavaChooserOpen = false;
