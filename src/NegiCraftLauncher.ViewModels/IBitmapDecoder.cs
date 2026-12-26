@@ -29,4 +29,10 @@ public interface IBitmapDecoder
     /// </remarks>
     /// <exception cref="System.IO.FileNotFoundException">文件不存在。</exception>
     PixelBuffer Decode(string path);
+
+    /// <summary>
+    /// 从内存字节解码图片（内置默认壁纸等嵌入资源用，不落临时文件）。
+    /// 默认实现抛 <see cref="NotSupportedException"/>，方便测试桩按需实现。
+    /// </summary>
+    PixelBuffer DecodeBytes(byte[] bytes) => throw new NotSupportedException();
 }

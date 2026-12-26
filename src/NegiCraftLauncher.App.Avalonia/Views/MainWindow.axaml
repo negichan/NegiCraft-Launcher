@@ -268,8 +268,8 @@
                         <BlurEffect Radius="{Binding BgBlur}"/>
                     </Panel.Effect>
                     <Image Source="{Binding BgArt, Converter={StaticResource PixelsToBitmap}}"
-                           Stretch="Fill"
-                           RenderOptions.BitmapInterpolationMode="None"
+                           Stretch="UniformToFill"
+                           RenderOptions.BitmapInterpolationMode="HighQuality"
                            IsVisible="{Binding !HasCustomBackground}"/>
                     <!-- Picked wallpaper: same shape as the WPF side — a Rectangle filled with one
                          shared ImageBrush whose SourceRect/DestinationRect are absolute, so the
@@ -355,12 +355,12 @@
                     <!-- the shell art again, offset back to the shell origin so it
                          registers with what the glass sits on top of -->
                     <Image Source="{Binding BgArt, Converter={StaticResource PixelsToBitmap}}"
-                           Stretch="Fill"
+                           Stretch="UniformToFill"
                            HorizontalAlignment="Left" VerticalAlignment="Top"
                            Margin="-12,-12,0,0"
                            Width="{Binding #Shell.Bounds.Width}"
                            Height="{Binding #Shell.Bounds.Height}"
-                           RenderOptions.BitmapInterpolationMode="None"
+                           RenderOptions.BitmapInterpolationMode="HighQuality"
                            IsVisible="{Binding !HasCustomBackground}">
                         <Image.Effect>
                             <BlurEffect Radius="18"/>

@@ -36,7 +36,25 @@ public sealed class WpfBitmapDecoder : IBitmapDecoder
         bmp.UriSource = new Uri(path, UriKind.Absolute);
         bmp.EndInit();
         bmp.Freeze();
+        return ToPixelBuffer(bmp);
+    }
 
+    public PixelBuffer DecodeBytes(byte[] bytes)
+    {
+        if (bytes is null || bytes.Length == 0) throw new ArgumentException("字节为空", nameof(bytes));
+        var ms = new MemoryStream(bytes);
+        var bmp = new BitmapImage();
+        bmp.BeginInit();
+        bmp.CacheOption = BitmapCacheOption.OnLoad;
+        bmp.StreamSource = ms;
+        bmp.EndInit();
+        bmp.Freeze();
+        ms.Dispose();
+        return ToPixelBuffer(bmp);
+    }
+
+    private static PixelBuffer ToPixelBuffer(BitmapSource bmp)
+    {
         var converted = new FormatConvertedBitmap(bmp, PixelFormats.Bgra32, null, 0);
         var width = converted.PixelWidth;
         var height = converted.PixelHeight;
