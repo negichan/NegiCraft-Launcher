@@ -657,6 +657,7 @@
   "video.preparing": "Preparing video…",
   "video.optimizing": "Optimizing video · {0}%",
   "video.playing.original": "Original quality",
+  "video.playing.originalFallback": "Original quality (ffmpeg not found, uncompressed)",
   "video.playing.clear": "1080p · max 30 FPS",
   "video.playing.efficient": "720p · max 30 FPS",
   "video.prepareFailed": "Failed to prepare video: {0}",
