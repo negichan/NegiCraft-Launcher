@@ -149,16 +149,16 @@
                         </Style.Triggers>
                     </Style>
                 </Grid.Style>
-                <!-- 生成的 240x146 场景拉伸铺满并保持硬边；用户选的图片则按比例裁切、允许插值。
-                     RenderOptions 不能绑，所以两条路拆成两个元素。 -->
+                <!-- 内置默认壁纸按 1180:720 左对齐裁好内嵌，按比例铺满 + 高质量缩放；
+                     用户自选图片则按比例裁切、允许插值。RenderOptions 不能绑，两条路拆成两个元素。 -->
                 <Grid x:Name="BgLayer">
                     <!-- 模糊为 0 时**整个不挂 Effect**：WPF 只要挂了 Effect 就要走一张全窗离屏面，
                          Radius=0 省下的只是模糊运算，省不掉那张面。而视频每来一帧都会脏化这一层
                          ⇒ 面每帧重跑，同批的其它 Effect（手绘阴影块）就有机会呈上未模糊的版本 ——
                          就是"拖完一下黑闪一下"和"右下角固定位置冒出一块黑"的现场。 -->
                     <Image Source="{Binding BgArt, Converter={StaticResource PixelsToBitmap}}"
-                           Stretch="Fill"
-                           RenderOptions.BitmapScalingMode="NearestNeighbor"
+                           Stretch="UniformToFill"
+                           RenderOptions.BitmapScalingMode="HighQuality"
                            Visibility="{Binding HasCustomBackground, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
                     <!-- 自选壁纸：像素由共享层解码 + 调色（一张图只解一次，几处绘制点共用）。
                          取景与视频走同一条路 —— Rectangle 的 Fill 挂一个绝对 Viewbox 的 ImageBrush
@@ -333,12 +333,12 @@
                 <Grid>
                     <!-- 把壳的背景图再画一遍，位置退回壳的原点，玻璃才对得上它盖住的东西 -->
                     <Image Source="{Binding BgArt, Converter={StaticResource PixelsToBitmap}}"
-                           Stretch="Fill"
+                           Stretch="UniformToFill"
                            HorizontalAlignment="Left" VerticalAlignment="Top"
                            Margin="-12,-12,0,0"
                            Width="{Binding ActualWidth, ElementName=Shell}"
                            Height="{Binding ActualHeight, ElementName=Shell}"
-                           RenderOptions.BitmapScalingMode="NearestNeighbor"
+                           RenderOptions.BitmapScalingMode="HighQuality"
                            Visibility="{Binding HasCustomBackground, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
                         <Image.Effect>
                             <BlurEffect Radius="18" />

@@ -129,7 +129,8 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// 等首次背景解码、布局、磨砂裁切和亮度采样全部落定后再显示窗口，避免首帧黑闪或壁纸/色板跳变。
-    /// 分层透明窗用 <c>Opacity=0</c> 在后台完成首帧渲染再显现；不透明性能模式则先等背景就绪再 <c>Show()</c>。
+    /// 分层透明窗用 <c>Opacity=0</c> 在后台完成首帧渲染，再按 <c>Motion.Reveal</c> 淡入显现；
+    /// 不透明性能模式则先等背景就绪再直接 <c>Show()</c>（避免非分层窗切透明度闪烁）。
     /// </summary>
     internal async Task RevealWhenReadyAsync(MainWindowViewModel vm, Action? afterShow = null)
     {
@@ -172,20 +173,9 @@ public partial class MainWindow : Window
         finally
         {
             ContentRendered -= OnRendered;
-            if (MotionEngine.Enabled)
-            {
-                var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(120))
-                {
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-                    FillBehavior = FillBehavior.Stop,
-                };
-                Opacity = 1;
-                BeginAnimation(OpacityProperty, fade);
-            }
-            else
-            {
-                Opacity = 1;
-            }
+            // 首帧就绪后用项目统一的 Enter 曲线做柔和纯淡入（Motion.Reveal）；
+            // MotionTween 内部已处理 MotionEngine.Enabled=false 直接落地，且不会留下时钟。
+            MotionTween.Start(this, OpacityProperty, 1, Motion.Reveal, Motion.Enter, from: 0);
         }
     }
 

@@ -203,7 +203,7 @@ public partial class MainWindowViewModel : ViewModelBase
                            File.Exists(_launcher.Settings.CustomBackgroundPath)) ||
                           (!string.IsNullOrEmpty(_launcher.Settings.VideoBackgroundPath) &&
                            File.Exists(_launcher.Settings.VideoBackgroundPath));
-        _bgArt = hasCustomBg ? null : PixelArt.CreateBackground(dark: true);
+        _bgArt = hasCustomBg ? null : DefaultWallpaper.Load(Decoder);
 
         ApplySettingsToUi(_launcher.Settings);
         Downloads.CollectionChanged += OnDownloadsCollectionChanged;
@@ -679,7 +679,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 _bgOut = null;   // 尺寸可能变了，输出缓冲重建
                 if (decoded is null && !IsVideoBackground && BgArt is null)
                 {
-                    BgArt = PixelArt.CreateBackground(dark: true);
+                    BgArt = DefaultWallpaper.Load(Decoder);
                 }
                 Regrade();
             });
@@ -947,7 +947,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void ResetBackground()
     {
-        BgArt = PixelArt.CreateBackground(dark: true);
+        BgArt = DefaultWallpaper.Load(Decoder);
         VideoBackgroundPath = null;
         // 复位到"静音"就是音量 0；顺手把"上一次非 0"记回 100，免得点喇叭又回到某个陈年刻度。
         _lastAudibleVolume = 100;
