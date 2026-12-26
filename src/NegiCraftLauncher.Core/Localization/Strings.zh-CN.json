@@ -657,6 +657,7 @@
   "video.preparing": "正在准备视频…",
   "video.optimizing": "正在优化视频 · {0}%",
   "video.playing.original": "原画播放",
+  "video.playing.originalFallback": "原画播放（未检测到 ffmpeg，未压缩）",
   "video.playing.clear": "清晰播放 · 最高 1080p / 30 帧",
   "video.playing.efficient": "省资源播放 · 最高 720p / 30 帧",
   "video.prepareFailed": "视频准备失败：{0}",

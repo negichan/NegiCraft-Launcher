@@ -18,8 +18,6 @@ using NegiCraftLauncher.App.Services;
 using NegiCraftLauncher.Core;
 using NegiCraftLauncher.Core.Settings;
 using NegiCraftLauncher.ViewModels;
-using Windows.Media.MediaProperties;
-using Windows.Storage;
 
 internal static class Program
 {
@@ -82,20 +80,27 @@ internal static class Program
                 new FileInfo(source).Length == originalSize && File.GetLastWriteTimeUtc(source) == originalTime);
             if (quality != "original")
             {
-                var file = await StorageFile.GetFileFromPathAsync(prepared);
-                var profile = await MediaEncodingProfile.CreateFromFileAsync(file);
-                var inputProfile = await MediaEncodingProfile.CreateFromFileAsync(
-                    await StorageFile.GetFileFromPathAsync(source));
-                Check("playback copies preserve the presence of source audio",
-                    (profile.Audio is null) == (inputProfile.Audio is null));
-                Check("playback copy bounds resolution and frame rate",
-                    Math.Max(profile.Video.Width, profile.Video.Height) <= (quality == "clear" ? 1920 : 1280) &&
-                    profile.Video.FrameRate.Numerator / (double)profile.Video.FrameRate.Denominator <= 30.01);
-                Check("encoding keeps aspect ratio without upscaling",
-                    profile.Video.Width <= inputProfile.Video.Width &&
-                    profile.Video.Height <= inputProfile.Video.Height &&
-                    Math.Abs(profile.Video.Width / (double)profile.Video.Height -
-                        inputProfile.Video.Width / (double)inputProfile.Video.Height) < 0.02);
+                var transcoded = !string.Equals(Path.GetFullPath(prepared), Path.GetFullPath(source),
+                    StringComparison.OrdinalIgnoreCase);
+                if (BackgroundVideoCache.FindFfmpeg() is not null)
+                    Check("with ffmpeg installed, non-original quality produces a compressed copy", transcoded);
+                else
+                    Check("without ffmpeg, non-original quality falls back to playing the original", !transcoded);
+                if (transcoded)
+                {
+                    var outputInfo = await BackgroundVideoCache.ProbeAsync(prepared);
+                    var inputInfo = await BackgroundVideoCache.ProbeAsync(source);
+                    Check("playback copies preserve the presence of source audio",
+                        outputInfo.HasAudio == inputInfo.HasAudio);
+                    Check("playback copy bounds resolution and frame rate",
+                        Math.Max(outputInfo.Width, outputInfo.Height) <= (quality == "clear" ? 1920 : 1280) &&
+                        outputInfo.FrameRate <= 30.01);
+                    Check("encoding keeps aspect ratio without upscaling",
+                        outputInfo.Width <= inputInfo.Width &&
+                        outputInfo.Height <= inputInfo.Height &&
+                        Math.Abs(outputInfo.Width / (double)outputInfo.Height -
+                            inputInfo.Width / (double)inputInfo.Height) < 0.02);
+                }
                 var lastWrite = File.GetLastWriteTimeUtc(prepared);
                 var reused = await cache.PrepareAsync(source, quality, null, CancellationToken.None);
                 Check("a second import reuses the same completed copy", reused == prepared);
@@ -109,7 +114,7 @@ internal static class Program
                 catch (OperationCanceledException) { Check("cancelled preparations stop", true); }
                 Check("cancelled preparations leave no partial output",
                     !Directory.EnumerateFiles(Path.Combine(output, "cache"), "*.partial.mp4").Any());
-                if (args.Contains("--cancel-during-encoding"))
+                if (args.Contains("--cancel-during-encoding") && BackgroundVideoCache.FindFfmpeg() is not null)
                 {
                     var cancelCacheDirectory = Path.Combine(output, "cancel-cache");
                     var cancelCache = new BackgroundVideoCache(cancelCacheDirectory);

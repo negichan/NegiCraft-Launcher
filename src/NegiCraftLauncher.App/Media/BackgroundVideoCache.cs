@@ -1,14 +1,20 @@
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
-using Windows.Media.MediaProperties;
-using Windows.Media.Transcoding;
-using Windows.Storage;
+using System.Text.RegularExpressions;
 using NegiCraftLauncher.Core;
 
 namespace NegiCraftLauncher.App.Media;
 
-/// <summary>Builds bounded playback copies with the Windows codecs; originals are never modified.</summary>
+public sealed record VideoStreamInfo(uint Width, uint Height, double FrameRate, bool HasAudio, double DurationSeconds);
+
+/// <summary>
+/// Builds bounded playback copies with ffmpeg (when present); originals are never modified.
+/// 不打包 ffmpeg：只探测本机 PATH / 程序目录里已有的 ffmpeg.exe。
+/// 没有 ffmpeg 时省资源 / 清晰档回退为直放原视频（与 original 档一致）。
+/// </summary>
 public sealed class BackgroundVideoCache
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);
@@ -16,6 +22,110 @@ public sealed class BackgroundVideoCache
 
     public BackgroundVideoCache(string? directory = null) =>
         _directory = directory ?? Path.Combine(NclPaths.CacheDirectory, "background-video");
+
+    public static string? FindFfmpeg()
+    {
+        var pathEnv = Environment.GetEnvironmentVariable("PATH");
+        var directories = (pathEnv ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
+        foreach (var raw in directories.Append(AppContext.BaseDirectory))
+        {
+            var dir = raw.Trim().Trim('"');
+            if (dir.Length == 0) continue;
+            try
+            {
+                var candidate = Path.Combine(dir, "ffmpeg.exe");
+                if (File.Exists(candidate)) return Path.GetFullPath(candidate);
+            }
+            catch (Exception) { }
+        }
+        return null;
+    }
+
+    /// <summary>Reads stream metadata via ffmpeg's input banner (no ffprobe dependency).</summary>
+    public static async Task<VideoStreamInfo> ProbeAsync(string source, CancellationToken cancellationToken = default)
+    {
+        var ffmpeg = FindFfmpeg() ?? throw new InvalidOperationException("未检测到 ffmpeg。");
+        var psi = new ProcessStartInfo(ffmpeg)
+        {
+            UseShellExecute = false,
+            RedirectStandardError = true,
+            RedirectStandardOutput = true,
+            CreateNoWindow = true,
+        };
+        psi.ArgumentList.Add("-hide_banner");
+        psi.ArgumentList.Add("-i");
+        psi.ArgumentList.Add(Path.GetFullPath(source));
+
+        using var process = new Process { StartInfo = psi };
+        process.Start();
+        using var registration = cancellationToken.Register(() =>
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch { }
+        });
+        // 无输出参数时 ffmpeg 打印完输入信息即退出；stdout 同时消费避免管道缓冲问题。
+        var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
+        var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
+        try
+        {
+            await Task.WhenAll(stdoutTask, stderrTask, process.WaitForExitAsync(cancellationToken)).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch { }
+            throw;
+        }
+        return ParseProbe(stderrTask.Result);
+    }
+
+    private static VideoStreamInfo ParseProbe(string banner)
+    {
+        string? videoLine = null;
+        var hasAudio = false;
+        foreach (var line in banner.Split('\n'))
+        {
+            if (!line.Contains("Stream", StringComparison.Ordinal)) continue;
+            if (videoLine is null && line.Contains("Video:", StringComparison.Ordinal)) videoLine = line;
+            if (line.Contains("Audio:", StringComparison.Ordinal)) hasAudio = true;
+        }
+        if (videoLine is null)
+            throw new InvalidDataException("文件中没有可用的视频画面。");
+
+        var sizeMatch = Regex.Match(videoLine, @"\b(\d{2,5})x(\d{2,5})\b");
+        if (!sizeMatch.Success)
+            throw new InvalidDataException("无法读取视频分辨率。");
+        var width = uint.Parse(sizeMatch.Groups[1].Value, CultureInfo.InvariantCulture);
+        var height = uint.Parse(sizeMatch.Groups[2].Value, CultureInfo.InvariantCulture);
+
+        double fps = 0;
+        var fpsMatch = Regex.Match(videoLine, @"([\d.]+)\s*fps");
+        if (!fpsMatch.Success) fpsMatch = Regex.Match(videoLine, @"([\d.]+)\s*tbr");
+        if (fpsMatch.Success) double.TryParse(fpsMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out fps);
+
+        // 手机竖拍常带 90° 旋转元数据，ffmpeg 解码时会先旋转再缩放，宽高要按旋转后算。
+        var rotateMatch = Regex.Match(banner, @"rotate\s*:\s*(-?\d+)");
+        double rotation = 0;
+        if (rotateMatch.Success)
+            double.TryParse(rotateMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out rotation);
+        else
+        {
+            var matrixMatch = Regex.Match(banner, @"rotation of\s+(-?[\d.]+)\s+degrees");
+            if (matrixMatch.Success)
+                double.TryParse(matrixMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out rotation);
+        }
+        if (Math.Abs(Math.Abs(rotation % 180) - 90) < 1) (width, height) = (height, width);
+
+        double duration = 0;
+        var durationMatch = Regex.Match(banner, @"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)");
+        if (durationMatch.Success)
+        {
+            var hours = double.Parse(durationMatch.Groups[1].Value, CultureInfo.InvariantCulture);
+            var minutes = double.Parse(durationMatch.Groups[2].Value, CultureInfo.InvariantCulture);
+            var seconds = double.Parse(durationMatch.Groups[3].Value, CultureInfo.InvariantCulture);
+            duration = hours * 3600 + minutes * 60 + seconds;
+        }
+
+        return new VideoStreamInfo(width, height, fps > 0 ? fps : 30, hasAudio, duration);
+    }
 
     public string CachePath(string source, string quality)
     {
@@ -30,6 +140,9 @@ public sealed class BackgroundVideoCache
         cancellationToken.ThrowIfCancellationRequested();
         if (quality == "original") return source;
 
+        var ffmpeg = FindFfmpeg();
+        if (ffmpeg is null) return source; // 本机无 ffmpeg：回退直放原视频，不伪报压缩档位。
+
         var destination = CachePath(source, quality);
         await Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         string? temporary = null;
@@ -41,38 +154,84 @@ public sealed class BackgroundVideoCache
                 return destination;
             }
 
-            Directory.CreateDirectory(_directory);
-            var input = await StorageFile.GetFileFromPathAsync(Path.GetFullPath(source)).AsTask(cancellationToken);
-            var profile = await MediaEncodingProfile.CreateFromFileAsync(input).AsTask(cancellationToken);
-            if (profile.Video is not { Width: > 0, Height: > 0 } video)
-                throw new InvalidDataException("文件中没有可用的视频画面。");
-
+            var info = await ProbeAsync(source, cancellationToken).ConfigureAwait(false);
             var limit = quality == "clear" ? 1920.0 : 1280.0;
-            var scale = Math.Min(1, limit / Math.Max(video.Width, video.Height));
-            var width = Math.Max(2, (uint)(video.Width * scale) / 2 * 2);
-            var height = Math.Max(2, (uint)(video.Height * scale) / 2 * 2);
-            var outputProfile = MediaEncodingProfile.CreateMp4(VideoEncodingQuality.HD720p);
-            outputProfile.Video.Width = width;
-            outputProfile.Video.Height = height;
-            outputProfile.Video.Bitrate = quality == "clear" ? 5_000_000u : 2_500_000u;
-            // Keep slower sources at their original rate, and bound high-frame-rate wallpapers.
-            var fps = video.FrameRate.Denominator == 0 ? 30 :
-                video.FrameRate.Numerator / (double)video.FrameRate.Denominator;
-            outputProfile.Video.FrameRate.Numerator = fps > 0 && fps <= 30 ? video.FrameRate.Numerator : 30;
-            outputProfile.Video.FrameRate.Denominator = fps > 0 && fps <= 30 ? video.FrameRate.Denominator : 1;
-            if (profile.Audio is null) outputProfile.Audio = null;
+            var scale = Math.Min(1, limit / Math.Max(info.Width, info.Height));
+            var width = Math.Max(2, (uint)(info.Width * scale) / 2 * 2);
+            var height = Math.Max(2, (uint)(info.Height * scale) / 2 * 2);
+            var bitrate = quality == "clear" ? "5000k" : "2500k";
+            var fps = info.FrameRate > 0 && info.FrameRate <= 30
+                ? info.FrameRate.ToString("0.###", CultureInfo.InvariantCulture) : "30";
 
+            Directory.CreateDirectory(_directory);
             temporary = Path.Combine(_directory, $"{Guid.NewGuid():N}.partial.mp4");
-            var output = await StorageFile.GetFileFromPathAsync(
-                CreateEmptyFile(temporary)).AsTask(cancellationToken);
-            var transcoder = new MediaTranscoder { HardwareAccelerationEnabled = true };
-            var prepared = await transcoder.PrepareFileTranscodeAsync(input, output, outputProfile)
-                .AsTask(cancellationToken);
-            if (!prepared.CanTranscode)
-                throw new InvalidOperationException($"Windows 无法优化这段视频（{prepared.FailureReason}）。");
+            var psi = new ProcessStartInfo(ffmpeg)
+            {
+                UseShellExecute = false,
+                RedirectStandardError = true,
+                RedirectStandardOutput = true,
+                CreateNoWindow = true,
+            };
+            foreach (var arg in new[]
+            {
+                "-y", "-hide_banner", "-i", Path.GetFullPath(source),
+                "-map", "0:v:0", "-map", "0:a:0?",
+                "-vf", $"scale={width}:{height}", "-r", fps,
+                "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-b:v", bitrate,
+            })
+                psi.ArgumentList.Add(arg);
+            foreach (var arg in info.HasAudio
+                         ? new[] { "-c:a", "aac", "-b:a", "128k" }
+                         : new[] { "-an" })
+                psi.ArgumentList.Add(arg);
+            psi.ArgumentList.Add("-movflags");
+            psi.ArgumentList.Add("+faststart");
+            psi.ArgumentList.Add("-progress");
+            psi.ArgumentList.Add("pipe:1");
+            psi.ArgumentList.Add("-nostats");
+            psi.ArgumentList.Add(temporary);
 
-            await prepared.TranscodeAsync().AsTask(cancellationToken, progress);
-            cancellationToken.ThrowIfCancellationRequested();
+            using (var process = new Process { StartInfo = psi })
+            {
+                process.Start();
+                using var registration = cancellationToken.Register(() =>
+                {
+                    try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch { }
+                });
+                var stderrTask = process.StandardError.ReadToEndAsync();
+                try
+                {
+                    string? line;
+                    var lastReported = -1.0;
+                    while ((line = await process.StandardOutput.ReadLineAsync().ConfigureAwait(false)) is not null)
+                    {
+                        if (!line.StartsWith("out_time_us=", StringComparison.Ordinal) &&
+                            !line.StartsWith("out_time_ms=", StringComparison.Ordinal)) continue;
+                        var sep = line.IndexOf('=');
+                        if (sep < 0 || !long.TryParse(line[(sep + 1)..], out var microseconds) || info.DurationSeconds <= 0)
+                            continue;
+                        var percent = Math.Clamp(microseconds / 1_000_000.0 / info.DurationSeconds * 100.0, 0, 99.5);
+                        if (percent - lastReported >= 0.5)
+                        {
+                            lastReported = percent;
+                            progress?.Report(percent);
+                        }
+                    }
+                    await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
+                    var stderr = await stderrTask.ConfigureAwait(false);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (process.ExitCode != 0)
+                        throw new InvalidOperationException($"ffmpeg 优化失败：{Tail(stderr)}");
+                    progress?.Report(100);
+                }
+                catch
+                {
+                    try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch { }
+                    try { process.WaitForExit(5000); } catch { }
+                    throw;
+                }
+            }
+
             File.Move(temporary, destination, overwrite: true);
             temporary = null;
             Trim(destination);
@@ -82,7 +241,6 @@ public sealed class BackgroundVideoCache
         {
             if (temporary is not null)
             {
-                // Cancellation may finish before the Windows encoder releases its output handle.
                 for (var attempt = 0; attempt < 20 && File.Exists(temporary); attempt++)
                 {
                     TryDelete(temporary);
@@ -92,6 +250,12 @@ public sealed class BackgroundVideoCache
             Gate.Release();
         }
     }, cancellationToken);
+
+    private static string Tail(string stderr)
+    {
+        var lines = stderr.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).TakeLast(3).ToArray();
+        return string.Join(" | ", lines);
+    }
 
     public async Task RemoveAsync(string source)
     {
@@ -103,12 +267,6 @@ public sealed class BackgroundVideoCache
                 TryDelete(path);
         }
         finally { Gate.Release(); }
-    }
-
-    private static string CreateEmptyFile(string path)
-    {
-        using (File.Create(path)) { }
-        return path;
     }
 
     private void Trim(string keep)
