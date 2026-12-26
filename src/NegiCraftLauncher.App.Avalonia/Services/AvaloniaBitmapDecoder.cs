@@ -33,6 +33,19 @@ public sealed class AvaloniaBitmapDecoder : IBitmapDecoder
         if (!File.Exists(path)) throw new FileNotFoundException($"找不到文件 [{path}] len={path.Length}", path);
 
         using var bmp = new Bitmap(path);
+        return ToPixelBuffer(bmp);
+    }
+
+    public PixelBuffer DecodeBytes(byte[] bytes)
+    {
+        if (bytes is null || bytes.Length == 0) throw new ArgumentException("字节为空", nameof(bytes));
+        using var ms = new MemoryStream(bytes);
+        using var bmp = new Bitmap(ms);
+        return ToPixelBuffer(bmp);
+    }
+
+    private static PixelBuffer ToPixelBuffer(Bitmap bmp)
+    {
         var width = bmp.PixelSize.Width;
         var height = bmp.PixelSize.Height;
         if (width <= 0 || height <= 0) throw new InvalidDataException($"解出来是 {width}x{height}");

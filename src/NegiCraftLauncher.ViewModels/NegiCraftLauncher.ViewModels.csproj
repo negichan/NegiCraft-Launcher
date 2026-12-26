@@ -15,6 +15,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- 内置默认壁纸（取景已按 1180:720 左对齐裁好，逻辑名固定方便跨端按名读取）。
+         用 EmbeddedResource 而不是各端 Resource，避免 avares:// 与 pack:// 两套差异。 -->
+    <EmbeddedResource Include="Assets\default_wallpaper.jpg">
+      <LogicalName>default_wallpaper.jpg</LogicalName>
+    </EmbeddedResource>
     <ProjectReference Include="..\NegiCraftLauncher.Core\NegiCraftLauncher.Core.csproj" />
     <ProjectReference Include="..\NegiCraftLauncher.Raster\NegiCraftLauncher.Raster.csproj" />
   </ItemGroup>
