@@ -94,7 +94,11 @@ public partial class App : Application
         // 只在 --debug 启动时开本地控制通道（%TEMP%\ncl-debug）。
         // 必须在 Show 之后：桥要拿窗口的 HWND，也要能读到已经建好的可视树。
         // 等首次背景解码与首帧布局全部完成后再平滑关闭启动卡并显现主窗口。
-        _ = window.RevealWhenReadyAsync(vm, () => Services.DebugBridge.StartIfNeeded(window), splash);
+        _ = window.RevealWhenReadyAsync(vm, () =>
+        {
+            Services.DebugBridge.StartIfNeeded(window);
+            _ = vm.CheckLauncherUpdateOnStartupAsync();
+        }, splash);
     }
 
     /// <summary>

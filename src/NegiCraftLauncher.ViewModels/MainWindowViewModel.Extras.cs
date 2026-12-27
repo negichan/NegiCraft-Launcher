@@ -86,21 +86,39 @@ public partial class MainWindowViewModel
     partial void OnIsUpdatingLauncherChanged(bool value) =>
         OnPropertyChanged(nameof(CanCheckUpdate));
 
+    private bool _startupUpdateChecked;
+
+    /// <summary>启动后延迟静默检查更新：仅在发现新版本时弹窗，无更新或网络失败不打扰用户。</summary>
+    public async Task CheckLauncherUpdateOnStartupAsync()
+    {
+        if (_startupUpdateChecked) return;
+        _startupUpdateChecked = true;
+
+        await Task.Delay(1200);
+        await CheckLauncherUpdateCoreAsync(silent: true);
+    }
+
     [RelayCommand]
-    private async Task CheckLauncherUpdateAsync()
+    private Task CheckLauncherUpdateAsync() => CheckLauncherUpdateCoreAsync(silent: false);
+
+    private async Task CheckLauncherUpdateCoreAsync(bool silent)
     {
         if (IsCheckingUpdate || IsUpdatingLauncher) return;
         IsCheckingUpdate = true;
-        UpdateStatusText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("update.checking");
+        var l = NegiCraftLauncher.Core.Localization.Loc.Current;
+        if (!silent)
+            UpdateStatusText = l.Get("update.checking");
 
         try
         {
             var checker = new UpdateChecker();
             var info = await checker.CheckAsync(_launcher.Version);
-            var l = NegiCraftLauncher.Core.Localization.Loc.Current;
             if (info.HasUpdate)
             {
                 UpdateStatusText = string.Format(l.Get("update.foundShort"), info.LatestVersion);
+
+                // 启动时如果用户正在操作其它对话框，仅更新状态文本，不强行顶掉当前弹窗
+                if (silent && _dialogTcs is not null) return;
 
                 var canAuto = LauncherUpdater.CanSelfUpdate() &&
                               !string.IsNullOrWhiteSpace(info.DownloadUrl) &&
@@ -122,14 +140,17 @@ public partial class MainWindowViewModel
             else
             {
                 UpdateStatusText = l.Get("update.latestShort");
-                ShowBanner(string.Format(l.Get("update.latestBanner"), _launcher.Version));
+                if (!silent)
+                    ShowBanner(string.Format(l.Get("update.latestBanner"), _launcher.Version));
             }
         }
         catch (Exception ex)
         {
-            var l = NegiCraftLauncher.Core.Localization.Loc.Current;
-            UpdateStatusText = l.Get("update.checkFailedShort");
-            ShowBanner(string.Format(l.Get("update.checkFailedBanner"), ex.Message));
+            if (!silent)
+            {
+                UpdateStatusText = l.Get("update.checkFailedShort");
+                ShowBanner(string.Format(l.Get("update.checkFailedBanner"), ex.Message));
+            }
         }
         finally
         {

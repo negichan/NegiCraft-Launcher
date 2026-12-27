@@ -11,7 +11,7 @@
          （avares 的主机名就是**程序集名**，不是工程名）。 -->
     <AssemblyName>NegiCraftLauncher.Avalonia</AssemblyName>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
-    <Version>0.9.1</Version>
+    <Version>0.9.2</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 

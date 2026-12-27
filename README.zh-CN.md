@@ -7,7 +7,7 @@
 **现代、轻量、开源的 Minecraft: Java Edition 启动器。**
 
 ![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)
-![Version](https://img.shields.io/badge/version-0.9.1-informational?style=flat-square)
+![Version](https://img.shields.io/badge/version-0.9.2-informational?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20(x64)-blue?style=flat-square)
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4?style=flat-square&logo=dotnet&logoColor=white)
 
@@ -42,7 +42,7 @@ NegiCraft Launcher（简称 NCL）是一款基于 **.NET 10** 与 **WPF**（另�
 
 标准的 Microsoft → Xbox Live → XSTS → Minecraft Services OAuth 2.0 登录流程已完整实现（见 `src/NegiCraftLauncher.Core/Auth/MicrosoftAuthClient.cs`）。
 
-> **`v0.9.1` 说明：** 当前 Microsoft Entra ID / Mojang 应用资格仍在**申请审核中**，未内置 Client ID 的正式版在点击微软登录时会提示正在申请。开发者与审核人员可通过环境变量或本地 `.env` 文件传入已获批的 `NCL_MS_CLIENT_ID` 启用完整登录流程。
+> **`v0.9.2` 说明：** 当前 Microsoft Entra ID / Mojang 应用资格仍在**申请审核中**，未内置 Client ID 的正式版在点击微软登录时会提示正在申请。开发者与审核人员可通过环境变量或本地 `.env` 文件传入已获批的 `NCL_MS_CLIENT_ID` 启用完整登录流程。
 
 ## 隐私与安全
 
@@ -54,13 +54,13 @@ NegiCraft Launcher（简称 NCL）是一款基于 **.NET 10** 与 **WPF**（另�
 
 ## 发布范围与环境要求
 
-**`v0.9.1`** 版本仅发布 **Windows WPF 启动器**，提供**非自包含单文件**版本（暂不单独发布独立桌宠程序）。
+**`v0.9.2`** 版本仅发布 **Windows WPF 启动器**，提供**非自包含单文件**版本（暂不单独发布独立桌宠程序）。
 
 - **运行环境要求：** [.NET 10 Desktop Runtime (x64)](https://get.dot.net/10)
 
 | 平台 | 系统版本 | 架构 | 支持情况 |
 |------|----------|------|----------|
-| Windows | 10 / 11 | `x64` | ✅ 支持（`v0.9.1` WPF 正式发布） |
+| Windows | 10 / 11 | `x64` | ✅ 支持（`v0.9.2` WPF 正式发布） |
 | macOS | 未验证 | `x64`、`arm64` | ⚠️ 仅有 Avalonia 实验源码分支 |
 | Linux | 未验证 | `x64`、`arm64` | ⚠️ 仅有 Avalonia 实验源码分支 |
 
