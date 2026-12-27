@@ -4,15 +4,43 @@ using System.IO;
 namespace NegiCraftLauncher.Core;
 
 /// <summary>
-/// Launcher-owned locations. Everything the launcher writes lives under <see cref="AppDataRoot"/>;
-/// the Minecraft tree it manages lives under a separate, user-movable game root.
+/// Launcher-owned locations. Launcher state (settings, accounts, instance index, logs, caches,
+/// managed tools/java) lives under <c>&lt;exe&gt;\.negicl</c> when writable, falling back to
+/// <c>%APPDATA%\NCL</c> on read-only locations. Game data (<see cref="DefaultGameRoot"/>) stays
+/// independent under <c>%APPDATA%\NCL\minecraft</c> so <c>.negicl</c> stays compact.
 /// </summary>
 public static class NclPaths
 {
-    public static readonly string AppDataRoot =
+    public const string PortableFolderName = ".negicl";
+
+    private const string MigrationMarkerFile = ".migrated";
+
+    private static readonly string[] MigratedFiles =
+    {
+        "settings.json",
+        "accounts.json",
+        "instances.json",
+        "crash.log",
+    };
+
+    private static readonly string[] MigratedDirectories =
+    {
+        "logs",
+        "cache",
+        "tools",
+        "java",
+        "imported",
+    };
+
+    public static readonly string LegacyAppDataRoot =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NCL");
 
-    public static readonly string DefaultGameRoot = Path.Combine(AppDataRoot, "minecraft");
+    public static readonly string DefaultGameRoot = Path.Combine(LegacyAppDataRoot, "minecraft");
+
+    public static readonly string LocalMinecraftDirectory =
+        NormaliseGameRoot(Path.Combine(AppContext.BaseDirectory, ".minecraft"));
+
+    public static readonly string AppDataRoot = ResolveAppDataRoot();
 
     public static readonly string SettingsFile = Path.Combine(AppDataRoot, "settings.json");
     public static readonly string AccountsFile = Path.Combine(AppDataRoot, "accounts.json");
@@ -23,6 +51,124 @@ public static class NclPaths
 
     public static readonly string VersionManifestCache =
         Path.Combine(CacheDirectory, "version_manifest_v2.json");
+
+    private static string ResolveAppDataRoot()
+    {
+        try
+        {
+            var baseDir = AppContext.BaseDirectory;
+            if (!string.IsNullOrWhiteSpace(baseDir))
+            {
+                var localRoot = Path.Combine(baseDir, PortableFolderName);
+                if (!string.Equals(NormaliseGameRoot(localRoot), NormaliseGameRoot(LegacyAppDataRoot), StringComparison.OrdinalIgnoreCase)
+                    && CanWriteToDirectory(localRoot))
+                {
+                    MigrateFromLegacyIfNeeded(LegacyAppDataRoot, localRoot);
+                    return localRoot;
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // Fall back to %APPDATA%\NCL if probing fails for any reason.
+        }
+
+        return LegacyAppDataRoot;
+    }
+
+    private static bool CanWriteToDirectory(string dir)
+    {
+        var existed = Directory.Exists(dir);
+        string? probe = null;
+        try
+        {
+            if (!existed) Directory.CreateDirectory(dir);
+            probe = Path.Combine(dir, $".probe-{Guid.NewGuid():N}");
+            using (File.Create(probe, 1, FileOptions.DeleteOnClose)) { }
+            return true;
+        }
+        catch (Exception)
+        {
+            if (!existed)
+            {
+                try { Directory.Delete(dir, recursive: false); } catch { }
+            }
+            return false;
+        }
+        finally
+        {
+            if (probe is not null && File.Exists(probe))
+            {
+                try { File.Delete(probe); } catch { }
+            }
+        }
+    }
+
+    private static void MigrateFromLegacyIfNeeded(string legacyRoot, string localRoot)
+    {
+        if (!Directory.Exists(legacyRoot)) return;
+
+        var marker = Path.Combine(localRoot, MigrationMarkerFile);
+        if (File.Exists(marker)) return;
+
+        // If the user already has state files in .negicl, just mark migrated and leave them untouched.
+        var hasExistingState = false;
+        foreach (var file in MigratedFiles)
+        {
+            if (File.Exists(Path.Combine(localRoot, file)))
+            {
+                hasExistingState = true;
+                break;
+            }
+        }
+
+        if (!hasExistingState)
+        {
+            foreach (var file in MigratedFiles)
+            {
+                var src = Path.Combine(legacyRoot, file);
+                var dst = Path.Combine(localRoot, file);
+                try
+                {
+                    if (File.Exists(src) && !File.Exists(dst))
+                        File.Copy(src, dst, overwrite: false);
+                }
+                catch { }
+            }
+
+            foreach (var subDir in MigratedDirectories)
+            {
+                var srcDir = Path.Combine(legacyRoot, subDir);
+                var dstDir = Path.Combine(localRoot, subDir);
+                if (Directory.Exists(srcDir))
+                    CopyDirectoryNonDestructive(srcDir, dstDir);
+            }
+        }
+
+        try { File.WriteAllText(marker, DateTime.UtcNow.ToString("O")); } catch { }
+    }
+
+    private static void CopyDirectoryNonDestructive(string sourceDir, string targetDir)
+    {
+        try
+        {
+            Directory.CreateDirectory(targetDir);
+            foreach (var file in Directory.EnumerateFiles(sourceDir))
+            {
+                var dst = Path.Combine(targetDir, Path.GetFileName(file));
+                if (!File.Exists(dst))
+                {
+                    try { File.Copy(file, dst, overwrite: false); } catch { }
+                }
+            }
+            foreach (var dir in Directory.EnumerateDirectories(sourceDir))
+            {
+                var dst = Path.Combine(targetDir, Path.GetFileName(dir));
+                CopyDirectoryNonDestructive(dir, dst);
+            }
+        }
+        catch { }
+    }
 
     /// <summary>
     ///     游戏目录路径的规范形：绝对路径、去掉尾部分隔符。<b>路径就是目录的身份</b>（重命名只改显示名），

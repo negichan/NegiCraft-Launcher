@@ -27,6 +27,9 @@ AGENTS.md
 /NegiCraftLauncher.exe
 /NegiCraftLauncher-*.zip
 
+# 启动器本地便携数据目录（含账号、设置、缓存、日志）
+.negicl/
+
 # 本地环境变量文件（如 CURSEFORGE_API_KEY / NCL_MS_CLIENT_ID）
 .env
 .env.*

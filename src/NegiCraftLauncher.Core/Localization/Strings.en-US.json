@@ -253,6 +253,7 @@
   "folder.missing": "Folder not found",
   "folder.settingsTip": "Folder settings",
   "folder.add": "Add game folder",
+  "folder.localDefault": "Local folder",
 
   "dl.task.title": "Tasks",
   "dl.task.openLogTip": "Open logs",

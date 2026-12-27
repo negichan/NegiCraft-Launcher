@@ -58,6 +58,7 @@ public sealed class Launcher
         // 官方目录的接管要排在最前：它可能换掉默认与当前目录，后面挂旧元数据、
         // 建实例管理器都得跟着新默认走。
         AdoptOfficialLauncherFolders();
+        AdoptLocalMinecraftFolder();
 
         // 老那份不分目录的元数据先挂到默认目录下，之后每个目录只读自己那段。
         InstanceManager.AdoptLegacyMetadata(Settings.DefaultFolder.Path);
@@ -102,6 +103,32 @@ public sealed class Launcher
             Settings.TrySetDefaultFolder(official.Path);
             Settings.ActiveGameFolder = official.Path;
             if (!placeholder.IsOfficial) Settings.GameFolders.Remove(placeholder);
+        }
+
+        Settings.Save();
+    }
+
+    /// <summary>
+    /// 如果启动器同级目录存在 <c>.minecraft</c>，自动加入目录列表并优先设为默认/当前目录
+    /// （若该目录此前已在列表中，则保留用户手动切换的选择，不强制覆盖）。
+    /// </summary>
+    private void AdoptLocalMinecraftFolder()
+    {
+        var local = NclPaths.LocalMinecraftDirectory;
+        if (string.IsNullOrWhiteSpace(local) || !Directory.Exists(local)) return;
+        if (Settings.FindFolder(local) is not null) return;
+
+        var previousDefault = Settings.DefaultFolder;
+        var name = Localization.Loc.Current.Get("folder.localDefault");
+        if (!Settings.TryAddFolder(local, name, out _, out _)) return;
+
+        Settings.TrySetDefaultFolder(local);
+        Settings.ActiveGameFolder = local;
+        if (string.Equals(previousDefault.Path, NclPaths.DefaultGameRoot, StringComparison.OrdinalIgnoreCase) &&
+            !Directory.Exists(previousDefault.Path) &&
+            !previousDefault.IsOfficial)
+        {
+            Settings.GameFolders.Remove(previousDefault);
         }
 
         Settings.Save();

@@ -253,6 +253,7 @@
   "folder.missing": "这个目录已经不在了",
   "folder.settingsTip": "目录设置",
   "folder.add": "添加游戏文件夹",
+  "folder.localDefault": "当前目录",
 
   "dl.task.title": "下载任务",
   "dl.task.openLogTip": "打开日志",
