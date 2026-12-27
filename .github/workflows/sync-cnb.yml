@@ -12,9 +12,13 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: '可选：手动同步指定 GitHub Release 标签（留空则同步 latest）'
+        description: 'Optional: specific GitHub Release tag to sync (empty = latest)'
         required: false
         default: ''
+
+concurrency:
+  group: sync-cnb
+  cancel-in-progress: true
 
 jobs:
   sync-git:
@@ -56,7 +60,7 @@ jobs:
           CNB_API="https://api.cnb.cool/${CNB_REPO}/-/releases"
 
           if [ "${{ github.event_name }}" = "release" ]; then
-            cat "$GITHUB_EVENT_PATH" | jq '.release' > /tmp/gh_release.json
+            jq '.release' "$GITHUB_EVENT_PATH" > /tmp/gh_release.json
           else
             if [ -n "${INPUT_TAG}" ]; then
               gh api "repos/${{ github.repository }}/releases/tags/${INPUT_TAG}" > /tmp/gh_release.json
