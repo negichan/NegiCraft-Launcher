@@ -722,8 +722,8 @@ internal static class Program
     }
 
     /// <summary>
-    /// 实例图标认两处盘上文件：我们和 HMCL 约定的 icon.png 优先，其次 PCL 的 PCL\Logo.png。
-    /// PCL 那份只读 ——「恢复默认」删不得，只能记指纹；PCL 之后换了图，新图标要重新出现。
+    /// 实例图标认两处盘上文件：实例目录下的 icon.png 优先，其次是外部只读图标文件。
+    /// 外部那份只读 ——「恢复默认」删不得，只能记指纹；外部文件之后被换图，新图标要重新出现。
     /// 这里只断言 Core 认哪个文件；解码在 VM 那头（要平台解码器），不在此列。
     /// </summary>
     private static void CheckInstanceIcons()
@@ -777,7 +777,7 @@ internal static class Program
             Check("icon: reset never deletes PCL's Logo.png",
                 File.Exists(pclLogo) && File.ReadAllText(pclLogo) == "pcl logo");
 
-            // PCL 换了图（文件变了）→ 指纹对不上，新图标重新出现。
+            // 外部图标文件变了 → 指纹对不上，新图标重新出现。
             File.WriteAllText(pclLogo, "pcl logo, replaced");
             manager.Load();
             Check("icon: a replaced PCL logo shows up again",
@@ -1098,7 +1098,7 @@ internal static class Program
             wpf.Contains("LoaderVersionText") && ava.Contains("LoaderVersionText"));
 
         var vmSource = File.ReadAllText(Path.Combine(root, "src", "NegiCraftLauncher.ViewModels", "MainWindowViewModel.cs"));
-        Check("install sheet supports HMCL stacking tiles, inline version/API selectors, and borderless clear/reset buttons",
+        Check("install sheet supports stacking tiles, inline version/API selectors, and borderless clear/reset buttons",
             wpf.Contains("InstallVersionRows") &&
             !wpf.Contains("IsVersionPickerOpen") &&
             wpf.Contains("ResetInstallLoadersCommand") &&

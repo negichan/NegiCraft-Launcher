@@ -253,7 +253,7 @@ public sealed class InstanceManager
         instance.Isolated ? _repository.DirectoryOf(instance.Id) : _gameRoot;
 
     /// <summary>
-    /// 我们自己的图标位置 —— 实例自己目录下的 <c>icon.png</c>，也是 HMCL 认的那个（不是游戏数据目录：
+    /// 我们自己的图标位置 —— 实例自己目录下的 <c>icon.png</c>（不是游戏数据目录：
     /// 没开隔离时后者是整个根目录，把图标放那儿就成了所有实例共用一张）。
     ///
     /// <para>显示时它压过 <see cref="PclLogoPathFor"/>；删得掉的也只有它，所以「恢复默认」
@@ -263,8 +263,8 @@ public sealed class InstanceManager
         Path.Combine(_repository.DirectoryOf(instance.Id), "icon.png");
 
     /// <summary>
-    /// PCL 存的实例图标：<c>PCL\Logo.png</c>，整合包安装或用户在 PCL 里选图时写下的。
-    /// <b>只读</b> —— 那个目录归 PCL 管，我们不写不删，所以 <c>icon.png</c> 不在时才轮到它。
+    /// 外部启动器存的实例图标（只读兜底）。
+    /// <b>只读</b> —— 我们不写不删，所以 <c>icon.png</c> 不在时才轮到它。
     /// </summary>
     public string PclLogoPathFor(Instance instance) =>
         Path.Combine(_repository.DirectoryOf(instance.Id), "PCL", "Logo.png");
@@ -317,7 +317,7 @@ public sealed class InstanceManager
 
     /// <summary>
     /// 把用户自选的图片以标准 <c>icon.png</c> 写入实例目录（<c>versions/&lt;id&gt;/icon.png</c>），
-    /// 与 HMCL 等启动器通用。写盘采用临时文件原子替换，并清掉预设与屏蔽指纹。
+    /// 与其他启动器通用。写盘采用临时文件原子替换，并清掉预设与屏蔽指纹。
     /// </summary>
     public bool SetCustomIconBytes(Instance instance, byte[] pngBytes)
     {
@@ -344,7 +344,7 @@ public sealed class InstanceManager
     }
 
     /// <summary>
-    /// 清掉实例图标，回落到加载器标志 / 方块。<c>icon.png</c> 删掉；PCL 的 <c>Logo.png</c> 删不得，
+    /// 清掉实例图标，回落到加载器标志 / 方块。<c>icon.png</c> 删掉；外部只读图标删不得，
     /// 改成记下它现在的指纹（见 <see cref="Instance.DismissedIcon"/>）。本来就没有也算成功。
     /// </summary>
     public bool ClearIcon(Instance instance)
@@ -458,7 +458,7 @@ public sealed class InstanceManager
     private void AttachIconPath(Instance instance) => instance.IconPath = ResolveIconPath(instance);
 
     /// <summary>
-    ///     盘上该当图标的那个文件：<c>icon.png</c> 优先，没有才是 PCL 的 <c>Logo.png</c>。
+    ///     盘上该当图标的那个文件：<c>icon.png</c> 优先，没有才是外部只读图标。
     ///     都没有、或者找到的那一份已被「恢复默认」掉，返回 <c>null</c>。
     /// </summary>
     private string? ResolveIconPath(Instance instance)
@@ -467,7 +467,7 @@ public sealed class InstanceManager
         if (!File.Exists(icon)) icon = PclLogoPathFor(instance);
         if (!File.Exists(icon)) return null;
 
-        // 指纹只会是 PCL 那份的（见 ClearIcon）；icon.png 恢复默认就被删了，重生的是新文件。
+        // 指纹只会是外部只读图标那份的（见 ClearIcon）；icon.png 恢复默认就被删了，重生的是新文件。
         var current = IconStamp(icon);
         return current is not null && current == instance.DismissedIcon ? null : icon;
     }

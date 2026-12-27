@@ -32,6 +32,18 @@ public static class PageTransition
     public static bool GetEnabled(DependencyObject target) => (bool)target.GetValue(EnabledProperty);
     public static void SetEnabled(DependencyObject target, bool value) => target.SetValue(EnabledProperty, value);
 
+    internal static bool IsActiveOnAncestor(DependencyObject target)
+    {
+        for (var parent = VisualTreeHelper.GetParent(target); parent is not null;
+             parent = VisualTreeHelper.GetParent(parent))
+        {
+            if (parent is FrameworkElement element &&
+                Runners.TryGetValue(element, out var runner) && runner.Active)
+                return true;
+        }
+        return false;
+    }
+
     private static void Changed(DependencyObject target, DependencyPropertyChangedEventArgs args)
     {
         if (target is not FrameworkElement element) return;
@@ -48,6 +60,7 @@ public static class PageTransition
         private readonly BitmapCache _cache = new();
         private CacheMode? _priorCache;
         private bool _active;
+        public bool Active => _active;
         private MotionTween? _tweenFade, _tweenMove;
 
         public Runner(FrameworkElement target)

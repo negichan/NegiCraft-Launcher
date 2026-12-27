@@ -28,6 +28,12 @@ public partial class MainWindowViewModel
     [ObservableProperty]
     private bool _hasBackgroundVideoError;
 
+    [ObservableProperty]
+    private bool _needsFfmpegDownload;
+
+    [ObservableProperty]
+    private bool _isDownloadingFfmpeg;
+
     partial void OnBackgroundVideoQualityChanged(string value)
     {
         OnPropertyChanged(nameof(SelectedVideoQualityChoice));

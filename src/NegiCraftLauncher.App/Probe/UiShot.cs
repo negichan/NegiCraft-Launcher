@@ -43,9 +43,9 @@ internal static class UiShot
     /// 基准整体错位（实测整页 13% 差异，看着像回归，其实是探针自己缩了）。
     /// 改窗口留白宽度时这里要跟着改（两端 <c>MainWindow.xaml</c> 的 Width/Height 是唯一真相）。</para>
     /// </summary>
-    private const int CanvasWidth = 1300;
+    private const int CanvasWidth = 1180;
 
-    private const int CanvasHeight = 840;
+    private const int CanvasHeight = 720;
 
     private static readonly string[] SettingsTabs =
     [

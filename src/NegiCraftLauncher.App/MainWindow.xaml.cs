@@ -78,9 +78,17 @@ public partial class MainWindow : Window
         SidebarCustomImage.Fill = _sidebarCustomBackground;
 
         _videoBackground.Failed += OnVideoBackgroundFailed;
+        _videoBackground.BrushesChanged += SyncVideoBrushes;
+        _videoBackground.BackendChanged += _ => UpdateVideoStatusWithBackend();
         // 视频的原生尺寸要等 MediaOpened 才可信，那一刻重算一次画中画（之前是 16:9 占位）。
         _videoBackground.Opened += () =>
         {
+            if (_vm is { } openVm)
+            {
+                openVm.HasBackgroundVideoError = false;
+                openVm.NeedsFfmpegDownload = false;
+            }
+            UpdateVideoStatusWithBackend();
             UpdateBackgroundShot();
             InvalidateWindowButtonTone();
         };
@@ -135,30 +143,63 @@ public partial class MainWindow : Window
     internal async Task RevealWhenReadyAsync(MainWindowViewModel vm, Action? afterShow = null)
     {
         var timeout = TimeSpan.FromMilliseconds(2000);
-        await vm.WaitForInitialBackgroundAsync(timeout);
-
-        ApplyCustomBackgroundImage();
-        ApplyWallpaperSurfaceTokens(vm.WallpaperDominantRgb);
+        var minSplash = MotionEngine.Enabled ? Task.Delay(500) : Task.CompletedTask;
 
         if (_performanceMode)
         {
+            StartupOverlay.Visibility = Visibility.Visible;
             Show();
             afterShow?.Invoke();
+            await vm.WaitForInitialBackgroundAsync(timeout);
+            ApplyCustomBackgroundImage();
+            ApplyWallpaperSurfaceTokens(vm.WallpaperDominantRgb);
             ApplyBackgroundFraming();
             UpdateWindowButtonTone();
             LayoutHomeSkinPreview();
+            await minSplash;
+            StartupOverlay.Visibility = Visibility.Collapsed;
             return;
         }
 
         var rendered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         void OnRendered(object? sender, EventArgs args) => rendered.TrySetResult(true);
 
+        StartupOverlay.Opacity = 1;
+        StartupOverlay.Visibility = Visibility.Visible;
+        StartupBrand.Opacity = MotionEngine.Enabled ? 0 : 1;
         Opacity = 0;
         ContentRendered += OnRendered;
         try
         {
             Show();
             afterShow?.Invoke();
+
+            if (MotionEngine.Enabled)
+            {
+                // Stage 1 (pop-in): window fades in smoothly while brand gently lifts into place.
+                MotionTween.Start(this, OpacityProperty, 1, Motion.Base, Motion.Enter, from: 0);
+
+                var brandScale = new ScaleTransform(0.90, 0.90);
+                var brandMove = new TranslateTransform(0, 14);
+                var brandGroup = new TransformGroup();
+                brandGroup.Children.Add(brandScale);
+                brandGroup.Children.Add(brandMove);
+                StartupBrand.RenderTransformOrigin = new Point(0.5, 0.5);
+                StartupBrand.RenderTransform = brandGroup;
+
+                MotionTween.Start(brandScale, ScaleTransform.ScaleXProperty, 1, Motion.TabMove, Motion.Enter);
+                MotionTween.Start(brandScale, ScaleTransform.ScaleYProperty, 1, Motion.TabMove, Motion.Enter);
+                MotionTween.Start(brandMove, TranslateTransform.YProperty, 0, Motion.TabMove, Motion.Enter);
+                MotionTween.Start(StartupBrand, OpacityProperty, 1, Motion.TabFade, Motion.Enter, from: 0);
+            }
+            else
+            {
+                Opacity = 1;
+            }
+
+            await vm.WaitForInitialBackgroundAsync(timeout);
+            ApplyCustomBackgroundImage();
+            ApplyWallpaperSurfaceTokens(vm.WallpaperDominantRgb);
 
             // 等首帧完成渲染 + 空闲布局轮次落定（侧栏 84x720 裁切、小人位置、标题栏图标明暗）。
             await Task.WhenAny(rendered.Task, Task.Delay(timeout));
@@ -169,13 +210,49 @@ public partial class MainWindow : Window
                 LayoutHomeSkinPreview();
             }, DispatcherPriority.Loaded);
             await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
+            await minSplash;
         }
         finally
         {
             ContentRendered -= OnRendered;
-            // 首帧就绪后用项目统一的 Enter 曲线做柔和纯淡入（Motion.Reveal）；
-            // MotionTween 内部已处理 MotionEngine.Enabled=false 直接落地，且不会留下时钟。
-            MotionTween.Start(this, OpacityProperty, 1, Motion.Reveal, Motion.Enter, from: 0);
+            if (!MotionEngine.Enabled)
+            {
+                Opacity = 1;
+                StartupOverlay.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                // Stage 2 (reveal): brand lifts & fades out, veil melts away, scene gently zooms in to settle.
+                StartupOverlay.IsHitTestVisible = false;
+
+                var exitScale = new ScaleTransform(1, 1);
+                var exitMove = new TranslateTransform(0, 0);
+                var exitGroup = new TransformGroup();
+                exitGroup.Children.Add(exitScale);
+                exitGroup.Children.Add(exitMove);
+                StartupBrand.RenderTransformOrigin = new Point(0.5, 0.5);
+                StartupBrand.RenderTransform = exitGroup;
+
+                MotionTween.Start(exitScale, ScaleTransform.ScaleXProperty, 0.94, Motion.ModalExit, Motion.Exit);
+                MotionTween.Start(exitScale, ScaleTransform.ScaleYProperty, 0.94, Motion.ModalExit, Motion.Exit);
+                MotionTween.Start(exitMove, TranslateTransform.YProperty, -14, Motion.ModalExit, Motion.Exit);
+                MotionTween.Start(StartupBrand, OpacityProperty, 0, Motion.ModalExit, Motion.Exit);
+
+                var sceneScale = new ScaleTransform(1.03, 1.03);
+                LauncherScene.RenderTransformOrigin = new Point(0.5, 0.5);
+                LauncherScene.RenderTransform = sceneScale;
+                MotionTween.Start(sceneScale, ScaleTransform.ScaleXProperty, 1, Motion.Reveal, Motion.Enter);
+                MotionTween.Start(sceneScale, ScaleTransform.ScaleYProperty, 1, Motion.Reveal, Motion.Enter, () =>
+                {
+                    LauncherScene.RenderTransform = null;
+                });
+
+                MotionTween.Start(StartupOverlay, OpacityProperty, 0, Motion.Reveal, Motion.Enter, () =>
+                {
+                    StartupOverlay.Visibility = Visibility.Collapsed;
+                    StartupBrand.RenderTransform = null;
+                });
+            }
         }
     }
 
@@ -579,11 +656,14 @@ public partial class MainWindow : Window
         _videoBackground.SetActive(IsVisible && WindowState != WindowState.Minimized);
     }
 
-    private void OnVideoBackgroundFailed(string message)
+    private void OnVideoBackgroundFailed(string message, bool needsFfmpeg)
     {
         if (_vm is not { } vm) return;
         vm.HasBackgroundVideoError = true;
+        vm.NeedsFfmpegDownload = needsFfmpeg;
         vm.BackgroundVideoStatus = message;
+        vm.ShowBanner(message);
+        ApplyVideoFallbackPosterAsync(vm.VideoBackgroundPath);
     }
 
     /// <summary>

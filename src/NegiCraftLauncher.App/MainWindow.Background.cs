@@ -38,8 +38,14 @@ public partial class MainWindow
     /// </summary>
     private readonly Media.BackgroundVideoCache _backgroundVideoCache = new();
     private CancellationTokenSource? _backgroundVideoPreparation;
+    private CancellationTokenSource? _ffmpegDownload;
+    private string _backgroundVideoBaseStatus = "";
+    private readonly ImageBrush _videoFallbackBrush = new()
+    {
+        Stretch = Stretch.UniformToFill,
+    };
 
-    private async void ApplyVideoBackground()
+    private async void ApplyVideoBackground(bool forceReload = false)
     {
         _backgroundVideoPreparation?.Cancel();
         var request = new CancellationTokenSource();
@@ -58,7 +64,9 @@ public partial class MainWindow
         vm.IsPreparingBackgroundVideo = path is not null;
         vm.BackgroundVideoProgress = 0;
         vm.HasBackgroundVideoError = false;
-        vm.BackgroundVideoStatus = path is null ? "" : NegiCraftLauncher.Core.Localization.Loc.Current.Get("video.preparing");
+        vm.NeedsFfmpegDownload = false;
+        _backgroundVideoBaseStatus = path is null ? "" : NegiCraftLauncher.Core.Localization.Loc.Current.Get("video.preparing");
+        vm.BackgroundVideoStatus = _backgroundVideoBaseStatus;
         SyncToneSampling();
         try
         {
@@ -74,19 +82,19 @@ public partial class MainWindow
             if (request.IsCancellationRequested || !ReferenceEquals(vm, _vm)) return;
 
             _videoBackground.Volume = vm.VideoBackgroundVolume;
-            _videoBackground.Load(prepared);
+            _videoBackground.Load(prepared, forceReload);
             if (!_videoBackground.HasVideo) return;
-            BgVideo.Fill = _videoBackground.HasVideo ? _videoBackground.Brush : null;
-            SidebarVideo.Fill = _videoBackground.HasVideo ? _videoBackground.SidebarBrush : null;
+            SyncVideoBrushes();
             var directOriginalFallback = quality != "original" &&
                 string.Equals(Path.GetFullPath(prepared), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase);
-            vm.BackgroundVideoStatus = NegiCraftLauncher.Core.Localization.Loc.Current.Get(
+            _backgroundVideoBaseStatus = NegiCraftLauncher.Core.Localization.Loc.Current.Get(
                 directOriginalFallback ? "video.playing.originalFallback" : quality switch
                 {
                     "original" => "video.playing.original",
                     "clear" => "video.playing.clear",
                     _ => "video.playing.efficient",
                 });
+            UpdateVideoStatusWithBackend();
             ApplyBackgroundFraming();
             UpdateVideoPlayback();
         }
@@ -108,6 +116,109 @@ public partial class MainWindow
         }
     }
 
+    private void SyncVideoBrushes()
+    {
+        if (!_videoBackground.HasVideo) return;
+        BgVideo.Fill = _videoBackground.Brush;
+        SidebarVideo.Fill = _videoBackground.SidebarBrush;
+        if (_vm?.IsFramingVisible == true && _vm.BgCustomArt is null)
+            BgShotImage.Fill = _videoBackground.PipBrush;
+    }
+
+    private void UpdateVideoStatusWithBackend()
+    {
+        var vm = _vm;
+        if (vm is null || vm.HasBackgroundVideoError || string.IsNullOrEmpty(_backgroundVideoBaseStatus)) return;
+        var suffix = _videoBackground.ActiveBackend switch
+        {
+            Media.VideoBackend.MediaFoundation => NegiCraftLauncher.Core.Localization.Loc.Current.Get("video.backend.mf"),
+            Media.VideoBackend.Ffmpeg => NegiCraftLauncher.Core.Localization.Loc.Current.Get("video.backend.ffmpeg"),
+            _ => "",
+        };
+        vm.BackgroundVideoStatus = _backgroundVideoBaseStatus + suffix;
+    }
+
+    private async void ApplyVideoFallbackPosterAsync(string? videoPath)
+    {
+        ImageSource? fallback = null;
+        if (!string.IsNullOrEmpty(videoPath))
+            fallback = await Media.BackgroundThumbnailCache.GetAsync(videoPath, video: true);
+        if (_videoBackground.HasVideo) return; // A retry/reload succeeded while fetching thumbnail.
+        if (fallback is null)
+        {
+            var art = DefaultWallpaper.Load(FallbackBitmapDecoder);
+            fallback = (ImageSource?)ToBitmap.Convert(art, typeof(ImageSource), null, CultureInfo.CurrentCulture);
+        }
+        _videoFallbackBrush.ImageSource = fallback;
+        BgVideo.Fill = _videoFallbackBrush;
+        SidebarVideo.Fill = _videoFallbackBrush;
+        InvalidateWindowButtonTone();
+    }
+
+    private static readonly IBitmapDecoder FallbackBitmapDecoder = new Services.WpfBitmapDecoder();
+
+    internal async void DownloadFfmpeg()
+    {
+        var vm = _vm;
+        if (vm is null || vm.IsDownloadingFfmpeg) return;
+
+        _ffmpegDownload?.Cancel();
+        var request = new CancellationTokenSource();
+        _ffmpegDownload = request;
+        vm.IsDownloadingFfmpeg = true;
+        vm.BackgroundVideoProgress = 0;
+        vm.BackgroundVideoStatus = string.Format(
+            NegiCraftLauncher.Core.Localization.Loc.Current.Get("video.downloadingFfmpeg"), "0");
+        try
+        {
+            var progress = new Progress<(double Percent, bool Extracting)>(p =>
+            {
+                if (request.IsCancellationRequested || !ReferenceEquals(request, _ffmpegDownload)) return;
+                vm.BackgroundVideoProgress = p.Percent;
+                vm.BackgroundVideoStatus = p.Extracting
+                    ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("video.extractingFfmpeg")
+                    : string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("video.downloadingFfmpeg"), $"{p.Percent:0}");
+            });
+            await Media.FfmpegManager.DownloadAsync(progress, request.Token);
+            if (request.IsCancellationRequested || !ReferenceEquals(vm, _vm)) return;
+
+            vm.NeedsFfmpegDownload = false;
+            vm.HasBackgroundVideoError = false;
+            vm.BackgroundVideoProgress = 100;
+            vm.BackgroundVideoStatus = NegiCraftLauncher.Core.Localization.Loc.Current.Get("video.downloadFfmpegDone");
+            if (vm.VideoBackgroundPath is not null)
+                ApplyVideoBackground(forceReload: true);
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+            if (ReferenceEquals(vm, _vm))
+            {
+                vm.NeedsFfmpegDownload = Media.FfmpegManager.FindFfmpeg() is null;
+                vm.BackgroundVideoStatus = NegiCraftLauncher.Core.Localization.Loc.Current.Get("video.missingBackendNeedFfmpeg");
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!ReferenceEquals(request, _ffmpegDownload) || !ReferenceEquals(vm, _vm)) return;
+            vm.HasBackgroundVideoError = true;
+            vm.NeedsFfmpegDownload = Media.FfmpegManager.FindFfmpeg() is null;
+            var msg = string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("video.downloadFfmpegFailed"), ex.Message);
+            vm.BackgroundVideoStatus = msg;
+            vm.ShowBanner(msg);
+        }
+        finally
+        {
+            if (ReferenceEquals(request, _ffmpegDownload))
+            {
+                _ffmpegDownload = null;
+                vm.IsDownloadingFfmpeg = false;
+            }
+            request.Dispose();
+        }
+    }
+
+    internal void CancelFfmpegDownload() => _ffmpegDownload?.Cancel();
+
     private async void OnBackgroundVideoRemoved(string path)
     {
         try { await _backgroundVideoCache.RemoveAsync(path); }
@@ -115,7 +226,7 @@ public partial class MainWindow
         catch (UnauthorizedAccessException) { }
     }
 
-    internal void RetryBackgroundVideo() => ApplyVideoBackground();
+    internal void RetryBackgroundVideo() => ApplyVideoBackground(forceReload: true);
     // ==========================================================
     // 背景取景（平移 + 缩放）
     // ==========================================================
@@ -409,8 +520,8 @@ public partial class MainWindow
 
     private Views.BackgroundTuningWindow? _bgTuning;
 
-    /// <summary>壳外那圈投影留白的宽度 —— 摆调节窗时要按可见的壳边对齐，不是按窗口矩形。</summary>
-    private double ShellInset => _performanceMode ? 0 : 60;
+    /// <summary>壳外已无透明投影留白，贴位直接对齐窗口矩形。</summary>
+    private double ShellInset => 0;
 
     /// <summary>
     /// Closing destroys the owned HWND so Windows cannot reshow a hidden tuning window on activation.
@@ -434,6 +545,9 @@ public partial class MainWindow
             win.PickBackgroundRequested += PickBackground;
             win.PickVideoRequested += PickVideo;
             win.SyncWallpaperEngineRequested += SyncWallpaperEngineFromTuning;
+            win.RetryVideoRequested += RetryBackgroundVideo;
+            win.DownloadFfmpegRequested += DownloadFfmpeg;
+            win.CancelFfmpegDownloadRequested += CancelFfmpegDownload;
             win.Moved += (x, y) =>
             {
                 vm.BgTuningX = x;

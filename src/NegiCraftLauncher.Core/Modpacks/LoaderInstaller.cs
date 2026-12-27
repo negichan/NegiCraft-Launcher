@@ -192,7 +192,7 @@ public static class LoaderInstaller
         IReadOnlyList<string> Args,
         IReadOnlyList<string>? Sides);
 
-    /// <summary>依次试可能的下载地址 —— 优先 BMCLAPI 专用端点与 Maven 镜像（参考 PCL2/HMCL），保留官方源与旧路径回退。</summary>
+    /// <summary>依次试可能的下载地址 —— 优先 BMCLAPI 专用端点与 Maven 镜像，保留官方源与旧路径回退。</summary>
     private static async Task FetchInstallerAsync(
         string target, string minecraftVersion, string version, string kind,
         IDownloadSource source, HttpClient http, IProgress<InstallProgress>? progress, CancellationToken ct)

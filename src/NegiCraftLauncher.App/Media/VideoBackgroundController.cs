@@ -2,83 +2,153 @@ using System;
 using System.IO;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using NegiCraftLauncher.Core.Localization;
 using NegiCraftLauncher.Raster;
 
 namespace NegiCraftLauncher.App.Media;
 
+internal enum VideoBackend
+{
+    None,
+    Wmp,
+    MediaFoundation,
+    Ffmpeg,
+}
+
 /// <summary>
-/// 视频背景在 WPF 侧的实现。
+/// 视频背景在 WPF 侧的实现，带自动后端回退链：
+/// <list type="number">
+///   <item>WPF <see cref="MediaPlayer"/>（依赖旧版 Windows Media Player / <c>wmp.dll</c>，性能最佳）。</item>
+///   <item>Media Foundation（<c>IMFSourceReader</c> → <see cref="WriteableBitmap"/>，无 WMP 也能播，0 体积）。</item>
+///   <item>外部 <c>ffmpeg.exe</c> 管道解码（Windows N / 精简版系统缺 MF 时的终极兜底）。</item>
+/// </list>
 ///
-/// One decoder and one drawing serve the main view, a cropped sidebar and the framing preview.
-/// Playback copies are prepared separately by <see cref="BackgroundVideoCache"/>.
+/// One decoder and one shared brush family serve the main view, cropped sidebar and framing preview.
 /// </summary>
 internal sealed class VideoBackgroundController : IDisposable
 {
+    private const string WmpClsidPath = @"SOFTWARE\Classes\CLSID\{6BF52A52-394A-11d3-B153-00C04F79FAA6}\InprocServer32";
+
     private readonly MediaPlayer _player = new()
     {
-        // 默认静音。WPF 在 Open 之前还是之后设都认 —— 实测（design/_audioprobe + _audiometer）
-        // 设备峰值：静音 0.00000（静态）vs 不静音 0.12522（59 个不同值，活跃），
-        // 且"只在 Open 前设"与"Open 后再断言"结果一致。所以下面 ApplySound() 的重复断言
-        // 是防御性的，不是在补某个已知的丢失问题。
         IsMuted = true,
         Volume = 0,
-        // 暂停时也要能出画面（切页面会暂停，回来得立刻有帧）。
         ScrubbingEnabled = true,
     };
 
     private readonly VideoDrawing _drawing;
+    private readonly DrawingBrush _wmpBrush;
+    private readonly DrawingBrush _wmpSidebarBrush;
+    private readonly DrawingBrush _wmpPipBrush;
+
+    private readonly ImageBrush _bitmapBrush;
+    private readonly ImageBrush _bitmapSidebarBrush;
+    private readonly ImageBrush _bitmapPipBrush;
+
+    private MediaFoundationVideoPlayer? _mfPlayer;
+    private FfmpegVideoPlayer? _ffmpegPlayer;
+
+    private VideoBackend _backend = VideoBackend.None;
+    private bool _triedWmp;
+    private bool _triedMf;
+    private bool _triedFfmpeg;
+    private string? _lastError;
 
     private string? _path;
     private int _volume;
     private bool _disposed;
+    private bool _wanted = true;
+    private bool _frozen;
+    private Size _naturalSize = new(16, 9);
+    private double _frameWidth, _frameHeight, _panX, _panY, _zoom = 100;
+    private double _sidebarWidth, _sidebarHeight;
+    private Rect _pipViewport;
 
     public VideoBackgroundController()
     {
-        // Rect 只是占位；真正的大小要等 MediaOpened 才知道（见 OnMediaOpened）。
         _drawing = new VideoDrawing { Player = _player, Rect = new Rect(0, 0, 16, 9) };
 
-        _brush = new DrawingBrush(_drawing)
-        {
-            // 取景全在 brush 上算（见 <see cref="SetFrame" />）：Viewbox = "从视频里取哪一块"，
-            // Viewport = "画到元素矩形的哪一块"。以前这里是 Stretch=UniformToFill + 居中，
-            // 等价于"取最大能放进矩形的那块"，没有平移的余地。
-            //
-            // ⚠️ 两个 Units 必须显式写成 Absolute —— TileBrush 默认是 RelativeToBoundingBox，
-            //    喂像素数进去会被当成比例（这条在 Skin/Rendering/SkinGpuViewport.cs:139-166 踩过）。
-            Stretch = Stretch.Fill,
-            ViewboxUnits = BrushMappingMode.Absolute,
-            ViewportUnits = BrushMappingMode.Absolute,
-        };
+        _wmpBrush = CreateDrawingBrush(_drawing);
+        _wmpSidebarBrush = CreateDrawingBrush(_drawing);
+        _wmpPipBrush = CreateDrawingBrush(_drawing);
+        _wmpPipBrush.Viewbox = _drawing.Rect;
+
+        _bitmapBrush = CreateImageBrush();
+        _bitmapSidebarBrush = CreateImageBrush();
+        _bitmapPipBrush = CreateImageBrush();
 
         _player.MediaOpened += OnMediaOpened;
         _player.MediaFailed += OnMediaFailed;
         _player.MediaEnded += OnMediaEnded;
-
-        // 画中画那格的第二支画刷：主层那支的 Viewbox 是"窗口看得见的那块"，而画中画要的是
-        // <b>整帧</b> —— 一个 brush 只有一套几何，没法两处共用，所以再建一支。
-        //
-        // ⚠️ 两支画刷必须共用<b>同一个 VideoDrawing 实例</b>。另建一个 VideoDrawing 挂同一个
-        //    MediaPlayer 是画不出来的（实测小窗只剩描边）：WPF 的视频渲染只认那一个绘制目标。
-        //    共用 Drawing 则各自按自己的 Viewbox 光栅化，解码仍然只有一次。
-        _pipBrush = new DrawingBrush(_drawing)
-        {
-            Stretch = Stretch.Fill,
-            ViewboxUnits = BrushMappingMode.Absolute,
-            ViewportUnits = BrushMappingMode.Absolute,
-            Viewbox = _drawing.Rect,
-        };
-        _sidebarBrush = new DrawingBrush(_drawing)
-        {
-            Stretch = Stretch.Fill,
-            ViewboxUnits = BrushMappingMode.Absolute,
-            ViewportUnits = BrushMappingMode.Absolute,
-        };
     }
 
-    private readonly DrawingBrush _pipBrush;
-    private readonly DrawingBrush _sidebarBrush;
-    public Brush SidebarBrush => _sidebarBrush;
-    private double _sidebarWidth, _sidebarHeight;
+    private static DrawingBrush CreateDrawingBrush(Drawing drawing) => new(drawing)
+    {
+        Stretch = Stretch.Fill,
+        ViewboxUnits = BrushMappingMode.Absolute,
+        ViewportUnits = BrushMappingMode.Absolute,
+    };
+
+    private static ImageBrush CreateImageBrush()
+    {
+        var brush = new ImageBrush
+        {
+            Stretch = Stretch.Fill,
+            ViewboxUnits = BrushMappingMode.Absolute,
+            ViewportUnits = BrushMappingMode.Absolute,
+            TileMode = TileMode.None,
+        };
+        RenderOptions.SetBitmapScalingMode(brush, BitmapScalingMode.Linear);
+        return brush;
+    }
+
+    public VideoBackend ActiveBackend => _backend;
+    public Brush Brush => IsBitmapBackend ? _bitmapBrush : _wmpBrush;
+    public Brush SidebarBrush => IsBitmapBackend ? _bitmapSidebarBrush : _wmpSidebarBrush;
+    public Brush PipBrush => IsBitmapBackend ? _bitmapPipBrush : _wmpPipBrush;
+
+    private bool IsBitmapBackend => _backend is VideoBackend.MediaFoundation or VideoBackend.Ffmpeg;
+    private TileBrush ActiveBrush => IsBitmapBackend ? _bitmapBrush : _wmpBrush;
+    private TileBrush ActiveSidebarBrush => IsBitmapBackend ? _bitmapSidebarBrush : _wmpSidebarBrush;
+    private TileBrush ActivePipBrush => IsBitmapBackend ? _bitmapPipBrush : _wmpPipBrush;
+
+    public bool HasVideo => _path is not null;
+    public Size NaturalSize => _naturalSize;
+
+    /// <summary>播放失败且所有可用后端都已尝试过。第二个参数指示是否需要引导下载 ffmpeg。</summary>
+    public event Action<string, bool>? Failed;
+
+    /// <summary>媒体已打开、原生尺寸已可信。</summary>
+    public event Action? Opened;
+
+    /// <summary>后端切换导致主层/侧栏/画中画应重新绑定画刷。</summary>
+    public event Action? BrushesChanged;
+
+    /// <summary>当前生效的播放后端变化时触发。</summary>
+    public event Action<VideoBackend>? BackendChanged;
+
+    /// <summary>检测本机是否安装了旧版 Windows Media Player（WPF MediaPlayer 强依赖 wmp.dll）。</summary>
+    public static bool IsWindowsMediaPlayerAvailable()
+    {
+        try
+        {
+            var sysWmp = Path.Combine(Environment.SystemDirectory, "wmp.dll");
+            if (!File.Exists(sysWmp)) return false;
+
+            using var key = Registry.LocalMachine.OpenSubKey(WmpClsidPath);
+            var server = key?.GetValue(null) as string;
+            if (string.IsNullOrWhiteSpace(server)) return false;
+            var expanded = Environment.ExpandEnvironmentVariables(server.Trim('"'));
+            return File.Exists(expanded);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
 
     public void SetSidebarViewport(double width, double height)
     {
@@ -87,34 +157,12 @@ internal sealed class VideoBackgroundController : IDisposable
         ApplyFrame();
     }
 
-    /// <summary>
-    /// 画中画用的画刷。调用方把 <see cref="SetPipViewport" /> 设成格子里那块图片矩形即可，
-    /// Viewbox 跟着 MediaOpened 换成真实帧尺寸。
-    /// </summary>
-    public Brush PipBrush => _pipBrush;
+    public void SetPipViewport(Rect viewport)
+    {
+        _pipViewport = viewport;
+        ActivePipBrush.Viewport = viewport;
+    }
 
-    /// <summary>画中画：把整帧画进这个矩形（chip 里算好的那块图片区域）。</summary>
-    public void SetPipViewport(Rect viewport) => _pipBrush.Viewport = viewport;
-
-    /// <summary>
-    /// 主背景层与侧栏背板共用的画刷。对外只给 <see cref="Brush"/> 这个基类型
-    /// （两处元素只需要 Fill），取景要写的 Viewport/Viewbox 在 <see cref="_brush"/> 上。
-    /// </summary>
-    public Brush Brush => _brush;
-
-    private readonly DrawingBrush _brush;
-
-    private double _frameWidth, _frameHeight, _panX, _panY = 0, _zoom = 100;
-
-    /// <summary>
-    /// 换取景（平移 + 缩放），参数与图片那条路完全同一套（数学在
-    /// <c>Raster/BackgroundFrame.cs</c>，所以图片和视频不会各摆各的）。
-    ///
-    /// <para>几何只落在这一个 brush 上，而主背景层与侧栏背板共用它 ⇒ 改一处两处同步。
-    /// ⚠️ 前提是两个元素的矩形都等于壳矩形（<c>MainWindow.ApplyVideoBackground</c> 把同一个
-    /// brush 挂给两处）。用 UniformToFill 时这个前提被掩盖着 —— 换成绝对 Viewport 之后
-    /// 一旦哪天侧栏不再是壳尺寸，两处就会分叉。</para>
-    /// </summary>
     public void SetFrame(double width, double height, double panX, double panY, double zoom)
     {
         _frameWidth = width;
@@ -127,19 +175,21 @@ internal sealed class VideoBackgroundController : IDisposable
 
     private void ApplyFrame()
     {
-        var nat = _drawing.Rect.Size;
+        var nat = _naturalSize;
         if (_frameWidth <= 0 || _frameHeight <= 0 || nat.Width <= 0 || nat.Height <= 0) return;
 
         var box = BackgroundFrame.ComputeVideoViewbox(
             _frameWidth, _frameHeight, nat.Width, nat.Height, _panX, _panY, _zoom);
 
-        // 取景框与元素同宽高比 ⇒ Stretch=Fill 拉过去也不会变形；Viewport 就是壳矩形。
-        _brush.Viewport = new Rect(0, 0, _frameWidth, _frameHeight);
-        _brush.Viewbox = new Rect(box.X, box.Y, box.Width, box.Height);
+        var main = ActiveBrush;
+        main.Viewport = new Rect(0, 0, _frameWidth, _frameHeight);
+        main.Viewbox = new Rect(box.X, box.Y, box.Width, box.Height);
+
         if (_sidebarWidth > 0 && _sidebarHeight > 0)
         {
-            _sidebarBrush.Viewport = new Rect(0, 0, _sidebarWidth, _sidebarHeight);
-            _sidebarBrush.Viewbox = new Rect(
+            var side = ActiveSidebarBrush;
+            side.Viewport = new Rect(0, 0, _sidebarWidth, _sidebarHeight);
+            side.Viewbox = new Rect(
                 box.X + 12 / _frameWidth * box.Width,
                 box.Y + 12 / _frameHeight * box.Height,
                 _sidebarWidth / _frameWidth * box.Width,
@@ -147,13 +197,6 @@ internal sealed class VideoBackgroundController : IDisposable
         }
     }
 
-    /// <summary>
-    /// 音量，<c>0</c>–<c>100</c>；<b><c>0</c> 就是静音</b>。值没变时不做任何事，所以可以随便重复设。
-    ///
-    /// <para>⚠️ 静音<b>没有第二个开关</b>。以前这里另有一个 <c>Sound</c> 布尔，和音量各管各的：
-    /// 音量条拖到 0 会顺手把它关掉，可把音量条拖回去时没人把它打开 —— 结果就是"音量 40 了还是没声，
-    /// 得去点一下喇叭"。一个状态两份记录，就一定会分叉。</para>
-    /// </summary>
     public int Volume
     {
         get => _volume;
@@ -166,13 +209,14 @@ internal sealed class VideoBackgroundController : IDisposable
         }
     }
 
-    /// <summary>
-    /// 把 <see cref="Volume"/> 落到播放器上。<c>IsMuted</c> 和 <c>Volume</c> 一起设：
-    /// 光靠 <c>IsMuted</c> 在某些驱动/音频会话上不够干净，<c>Volume=0</c> 是第二道保险。
-    /// </summary>
     private void ApplySound()
     {
         if (_disposed) return;
+
+        if (_backend == VideoBackend.MediaFoundation && _mfPlayer is not null)
+            _mfPlayer.Volume = _volume;
+        else if (_backend == VideoBackend.Ffmpeg && _ffmpegPlayer is not null)
+            _ffmpegPlayer.Volume = _volume;
 
         try
         {
@@ -184,16 +228,19 @@ internal sealed class VideoBackgroundController : IDisposable
         }
     }
 
-    /// <summary>诊断用：播放器此刻的状态（调试桥拿它确认开关有没有落到播放器上）。</summary>
     public string DebugState
     {
         get
         {
             try
             {
-                return $"muted={_player.IsMuted} volume={_player.Volume:0.##} want={_volume} " +
-                       $"hasAudio={_player.HasAudio} pos={_player.Position.TotalSeconds:0.0}s " +
-                       $"source={(string.IsNullOrEmpty(_path) ? "n/a" : Path.GetFileName(_path))}";
+                var src = string.IsNullOrEmpty(_path) ? "n/a" : Path.GetFileName(_path);
+                if (_backend == VideoBackend.MediaFoundation && _mfPlayer is not null)
+                    return $"backend=mf muted={_volume == 0} want={_volume} hasAudio={_mfPlayer.HasAudio} pos={_mfPlayer.Position.TotalSeconds:0.0}s source={src}";
+                if (_backend == VideoBackend.Ffmpeg && _ffmpegPlayer is not null)
+                    return $"backend=ffmpeg muted={_volume == 0} want={_volume} hasAudio={_ffmpegPlayer.HasAudio} pos={_ffmpegPlayer.Position.TotalSeconds:0.0}s source={src}";
+                return $"backend=wmp muted={_player.IsMuted} volume={_player.Volume:0.##} want={_volume} " +
+                       $"hasAudio={_player.HasAudio} pos={_player.Position.TotalSeconds:0.0}s source={src}";
             }
             catch (Exception ex)
             {
@@ -202,169 +249,241 @@ internal sealed class VideoBackgroundController : IDisposable
         }
     }
 
-    /// <summary>当前是否挂着一个视频（打开失败后会被清掉）。</summary>
-    public bool HasVideo => _path is not null;
-
-    /// <summary>
-    /// 视频的原生分辨率。<c>MediaOpened</c> 之前是构造里那个 16:9 占位 —— 拖动平移要按它算余量，
-    /// 所以拿到真实尺寸前拖出来的量会略偏，属于可接受的短暂状态。
-    /// </summary>
-    public Size NaturalSize => _drawing.Rect.Size;
-
-    /// <summary>播放失败时抛出给视图，由它转成 <c>ShowBanner</c>。</summary>
-    public event Action<string>? Failed;
-
-    /// <summary>
-    /// 媒体已打开、原生尺寸已可信。<b>只在这一刻</b>取景和画中画的余量才算得对
-    /// （在那之前 _drawing.Rect 是 16:9 占位），所以视图要借这个时机重算一遍。
-    /// </summary>
-    public event Action? Opened;
-
-    /// <summary>
-    /// 换片。传 <c>null</c> 或空串就是卸掉视频（回到生成图）。
-    /// 路径没变就什么都不做 —— VM 的 <c>PropertyChanged</c> 会重复触发。
-    /// </summary>
-    public void Load(string? path)
+    /// <summary>换片。传 null 或空串就是卸掉视频。传 forceReload=true 允许在下载完 ffmpeg 后重载同一路径。</summary>
+    public void Load(string? path, bool forceReload = false)
     {
         if (_disposed) return;
-        if (string.Equals(_path, path, StringComparison.OrdinalIgnoreCase)) return;
+        if (!forceReload && string.Equals(_path, path, StringComparison.OrdinalIgnoreCase)) return;
 
+        StopAllBackends();
         _path = path;
-
-        try
-        {
-            _player.Stop();
-            _player.Close();
-        }
-        catch (Exception)
-        {
-            // Close 在没有片源时会抛；这不是错误。
-        }
+        _triedWmp = false;
+        _triedMf = false;
+        _triedFfmpeg = false;
+        _lastError = null;
+        _naturalSize = new Size(16, 9);
 
         if (string.IsNullOrEmpty(path)) return;
 
-        try
-        {
-            _player.Open(new Uri(Path.GetFullPath(path!)));
-            // Open 会重开一条音频会话，音量得照着当前值再落一遍（含"0 = 静音"那道 IsMuted）。
-            ApplySound();
-        }
-        catch (Exception ex)
-        {
-            _path = null;
-            Failed?.Invoke($"视频打不开：{ex.Message}");
-        }
+        TryNextBackend();
     }
 
-    /// <summary>
-    /// 播放器该不该在跑。窗口收进托盘时停，摆回屏幕就恢复 —— 不再跟"在哪一页"有关，
-    /// 背景现在每一页都在。
-    /// </summary>
+    private void TryNextBackend()
+    {
+        if (_disposed || string.IsNullOrEmpty(_path)) return;
+        var fullPath = Path.GetFullPath(_path);
+
+        // 1. 优先尝试 WPF MediaPlayer（若检测到旧版 WMP 可用）。
+        if (!_triedWmp)
+        {
+            _triedWmp = true;
+            if (IsWindowsMediaPlayerAvailable())
+            {
+                SetBackend(VideoBackend.Wmp);
+                try
+                {
+                    _player.Open(new Uri(fullPath));
+                    ApplySound();
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    _lastError = ex.Message;
+                }
+            }
+            else
+            {
+                _lastError = "Windows Media Player Legacy (wmp.dll) is not installed.";
+            }
+        }
+
+        // 2. 回退到 Media Foundation（无旧版 WMP 的普通 Win10/11 均支持，0 体积）。
+        if (!_triedMf)
+        {
+            _triedMf = true;
+            if (MediaFoundationVideoPlayer.IsAvailable())
+            {
+                StopWmp();
+                var mf = new MediaFoundationVideoPlayer(fullPath, Dispatcher.CurrentDispatcher, _volume);
+                mf.Opened += OnBitmapPlayerOpened;
+                mf.Failed += OnFallbackPlayerFailed;
+                _mfPlayer = mf;
+                SetBackend(VideoBackend.MediaFoundation);
+                mf.SetActive(_wanted && !_frozen);
+                mf.Start();
+                return;
+            }
+            _lastError = "Media Foundation is not available.";
+        }
+
+        // 3. 回退到外部 ffmpeg 管道解码（Windows N / 精简版系统终极兜底）。
+        if (!_triedFfmpeg)
+        {
+            _triedFfmpeg = true;
+            var ffmpeg = FfmpegManager.FindFfmpeg();
+            if (ffmpeg is not null)
+            {
+                StopFallbackPlayers();
+                var ff = new FfmpegVideoPlayer(fullPath, ffmpeg, Dispatcher.CurrentDispatcher, _volume);
+                ff.Opened += OnBitmapPlayerOpened;
+                ff.Failed += OnFallbackPlayerFailed;
+                _ffmpegPlayer = ff;
+                SetBackend(VideoBackend.Ffmpeg);
+                ff.SetActive(_wanted && !_frozen);
+                ff.Start();
+                return;
+            }
+        }
+
+        // 所有可用后端都失败了。
+        var needsFfmpeg = FfmpegManager.FindFfmpeg() is null;
+        StopAllBackends();
+        _path = null;
+        var message = needsFfmpeg
+            ? Loc.Current.Get("video.missingBackendNeedFfmpeg")
+            : string.Format(Loc.Current.Get("video.playFailed"), _lastError ?? "未知原因");
+        Failed?.Invoke(message, needsFfmpeg);
+    }
+
+    private void SetBackend(VideoBackend backend)
+    {
+        if (_backend == backend) return;
+        _backend = backend;
+        BrushesChanged?.Invoke();
+        BackendChanged?.Invoke(backend);
+    }
+
+    private void OnBitmapPlayerOpened(WriteableBitmap bitmap, int width, int height)
+    {
+        if (_disposed || _path is null) return;
+        _bitmapBrush.ImageSource = bitmap;
+        _bitmapSidebarBrush.ImageSource = bitmap;
+        _bitmapPipBrush.ImageSource = bitmap;
+
+        _naturalSize = new Size(width, height);
+        _bitmapPipBrush.Viewbox = new Rect(0, 0, width, height);
+        if (_pipViewport.Width > 0 && _pipViewport.Height > 0)
+            _bitmapPipBrush.Viewport = _pipViewport;
+        ApplyFrame();
+        BrushesChanged?.Invoke();
+        Opened?.Invoke();
+    }
+
+    private void OnFallbackPlayerFailed(string message)
+    {
+        if (_disposed || _path is null) return;
+        _lastError = message;
+        StopFallbackPlayers();
+        TryNextBackend();
+    }
+
     public void SetActive(bool active)
     {
-        // 意图先记下来，再判"有没有片"：不然收进托盘时才 Load 完的视频会因为
-        // _wanted 还停在初值而偷偷开播。
         _wanted = active;
         if (_disposed || _path is null) return;
 
-        try
+        var shouldRun = active && !_frozen;
+        if (_backend == VideoBackend.MediaFoundation && _mfPlayer is not null)
+            _mfPlayer.SetActive(shouldRun);
+        else if (_backend == VideoBackend.Ffmpeg && _ffmpegPlayer is not null)
+            _ffmpegPlayer.SetActive(shouldRun);
+        else if (_backend == VideoBackend.Wmp)
         {
-            // 拖动期间（<see cref="_frozen" />）任何"该播"的指令都只记下意图，不真去 Play：
-            // 不然一个 600ms 的属性变化就能把刚按停的画面又放开。
-            if (active && !_frozen) _player.Play();
-            else _player.Pause();
-        }
-        catch (Exception)
-        {
+            try
+            {
+                if (shouldRun) _player.Play();
+                else _player.Pause();
+            }
+            catch (Exception) { }
         }
     }
 
-    private bool _wanted = true;
-    private bool _frozen;
-
-    /// <summary>
-    /// 拖动窗口时把播放器按停。移动窗口不脏化可视树，所以"没有新帧"就等于"这块不再重画"——
-    /// 连带压在它上面的两层 <c>BlurEffect</c> 也不再每帧跑。
-    ///
-    /// <para>没有做"当前帧快照"那一步：那要重新对齐几何（<c>Viewbox</c> 是按帧原生尺寸算的）
-    /// 还要一次性分配整幅 RTB，而按停已经让 WPF 根本不重绘这块。<c>ScrubbingEnabled=true</c>
-    /// 保证暂停时最后那一帧仍然在屏上。</para>
-    /// </summary>
     public void FreezeForDrag()
     {
         if (_frozen || _disposed || _path is null) return;
-
         _frozen = true;
-        try
-        {
-            _player.Pause();
-        }
-        catch (Exception)
-        {
-        }
+        SetActive(_wanted);
     }
 
-    /// <summary>松手恢复。只有按停前"该播"才真播回去。</summary>
     public void ResumeAfterDrag()
     {
         if (!_frozen) return;
-
         _frozen = false;
-        if (_disposed || _path is null) return;
-
-        try
-        {
-            if (_wanted) _player.Play();
-        }
-        catch (Exception)
-        {
-        }
+        SetActive(_wanted);
     }
 
     private void OnMediaOpened(object? sender, EventArgs e)
     {
-        // 必须等 MediaOpened 才知道真实分辨率；不设的话 VideoDrawing 会按占位的 16:9 拉伸，
-        // UniformToFill 就跟着按错的宽高比裁切。
+        if (_backend != VideoBackend.Wmp) return;
         if (_player.NaturalVideoWidth > 0)
         {
             _drawing.Rect = new Rect(0, 0, _player.NaturalVideoWidth, _player.NaturalVideoHeight);
-            // 画中画那支跟着换成真实帧尺寸（它的 Viewbox 一直是"整帧"）。
-            _pipBrush.Viewbox = _drawing.Rect;
-            // 原生尺寸现在才可信，取景按它重算一遍（之前是按 16:9 占位算的）。
+            _naturalSize = _drawing.Rect.Size;
+            _wmpPipBrush.Viewbox = _drawing.Rect;
+            if (_pipViewport.Width > 0 && _pipViewport.Height > 0)
+                _wmpPipBrush.Viewport = _pipViewport;
             ApplyFrame();
             Opened?.Invoke();
         }
-
-        // 防御性再落一遍：成本为零，且不依赖"DP 值一定全程有效"这种假设。
         ApplySound();
-
-        // Respect visibility even if the asynchronous open completes after minimizing.
         SetActive(_wanted);
     }
 
     private void OnMediaFailed(object? sender, ExceptionEventArgs e)
     {
-        var message = e.ErrorException?.Message ?? "未知原因";
-        _path = null;
-        try { _player.Close(); }
-        catch (Exception) { }
-        Failed?.Invoke($"视频播放失败：{message}");
+        if (_backend != VideoBackend.Wmp) return;
+        _lastError = e.ErrorException?.Message ?? "未知原因";
+        StopWmp();
+        TryNextBackend();
     }
 
-    /// <summary>MediaPlayer 没有内建循环，自己接上。</summary>
     private void OnMediaEnded(object? sender, EventArgs e)
     {
-        if (_path is null) return;
-
+        if (_backend != VideoBackend.Wmp || _path is null) return;
         try
         {
             _player.Position = TimeSpan.Zero;
-            // 循环重启也不能绕过那两道门（收进托盘 / 正在拖动）。松手时 ResumeAfterDrag 会从 0 接着播。
             if (_wanted && !_frozen) _player.Play();
         }
-        catch (Exception)
+        catch (Exception) { }
+    }
+
+    private void StopWmp()
+    {
+        try
         {
+            _player.Stop();
+            _player.Close();
         }
+        catch (Exception) { }
+    }
+
+    private void StopFallbackPlayers()
+    {
+        if (_mfPlayer is { } mf)
+        {
+            _mfPlayer = null;
+            mf.Opened -= OnBitmapPlayerOpened;
+            mf.Failed -= OnFallbackPlayerFailed;
+            mf.Dispose();
+        }
+        if (_ffmpegPlayer is { } ff)
+        {
+            _ffmpegPlayer = null;
+            ff.Opened -= OnBitmapPlayerOpened;
+            ff.Failed -= OnFallbackPlayerFailed;
+            ff.Dispose();
+        }
+        _bitmapBrush.ImageSource = null;
+        _bitmapSidebarBrush.ImageSource = null;
+        _bitmapPipBrush.ImageSource = null;
+    }
+
+    private void StopAllBackends()
+    {
+        StopFallbackPlayers();
+        StopWmp();
+        SetBackend(VideoBackend.None);
     }
 
     public void Dispose()
@@ -376,13 +495,6 @@ internal sealed class VideoBackgroundController : IDisposable
         _player.MediaFailed -= OnMediaFailed;
         _player.MediaEnded -= OnMediaEnded;
 
-        try
-        {
-            _player.Stop();
-            _player.Close();
-        }
-        catch (Exception)
-        {
-        }
+        StopAllBackends();
     }
 }

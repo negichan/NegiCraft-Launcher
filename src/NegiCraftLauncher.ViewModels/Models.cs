@@ -205,11 +205,29 @@ public partial class GameFolderModel : ObservableObject
     [ObservableProperty]
     private bool _isResPackTarget;
 
+    [ObservableProperty]
+    private bool _isDetailsOpen;
+
+    [ObservableProperty]
+    private string _detailsInstancesText = "—";
+
+    [ObservableProperty]
+    private string _detailsSizeText = "—";
+
+    [ObservableProperty]
+    private string _detailsStatusText = "";
+
+    [ObservableProperty]
+    private bool _detailsIsWarning;
+
+    public bool IsMissing => !Exists;
+
     public void Refresh()
     {
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(IsDefault));
         OnPropertyChanged(nameof(Exists));
+        OnPropertyChanged(nameof(IsMissing));
     }
 }
 
@@ -587,7 +605,7 @@ public partial class ResTargetWorldModel : ObservableObject
     private bool _isSelected;
 }
 
-/// <summary>下载任务里的单个步骤记录，仿 PCL 风格展示独立进度条与状态徽章。</summary>
+/// <summary>下载任务里的单个步骤记录，展示独立进度条与状态徽章。</summary>
 public partial class DownloadStepModel : ObservableObject
 {
     public string Title { get; init; } = "";

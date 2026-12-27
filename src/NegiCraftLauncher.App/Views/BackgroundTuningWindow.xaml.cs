@@ -26,6 +26,15 @@ public sealed partial class BackgroundTuningWindow : Window
     /// <summary>请求从 Wallpaper Engine 同步一张过来。</summary>
     public event Action? SyncWallpaperEngineRequested;
 
+    /// <summary>请求重试当前视频壁纸。</summary>
+    public event Action? RetryVideoRequested;
+
+    /// <summary>请求下载 ffmpeg 视频播放组件。</summary>
+    public event Action? DownloadFfmpegRequested;
+
+    /// <summary>请求取消下载 ffmpeg。</summary>
+    public event Action? CancelFfmpegDownloadRequested;
+
     /// <summary>用户把这扇窗拖完了，上报新的屏幕位置（DIP）让主窗口存下来。</summary>
     public event Action<double, double>? Moved;
 
@@ -61,4 +70,10 @@ public sealed partial class BackgroundTuningWindow : Window
     private void OnPickVideoClick(object sender, RoutedEventArgs e) => PickVideoRequested?.Invoke();
 
     private void OnSyncWallpaperEngineClick(object sender, RoutedEventArgs e) => SyncWallpaperEngineRequested?.Invoke();
+
+    private void OnRetryVideoClick(object sender, RoutedEventArgs e) => RetryVideoRequested?.Invoke();
+
+    private void OnDownloadFfmpegClick(object sender, RoutedEventArgs e) => DownloadFfmpegRequested?.Invoke();
+
+    private void OnCancelFfmpegDownloadClick(object sender, RoutedEventArgs e) => CancelFfmpegDownloadRequested?.Invoke();
 }

@@ -56,7 +56,7 @@ public static partial class JavaRuntimeLocator
         }
     }
 
-    /// <summary>官方启动器与 PCL 共用的 Java 运行时根目录（Windows: <c>%APPDATA%\.minecraft\runtime</c>）。</summary>
+    /// <summary>官方启动器共用的 Java 运行时根目录（Windows: <c>%APPDATA%\.minecraft\runtime</c>）。</summary>
     public static string OfficialRuntimeRoot
     {
         get
@@ -163,7 +163,7 @@ public static partial class JavaRuntimeLocator
         {
             if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root)) return;
 
-            // 官方与 PCL 布局：<root>\<component>\<platform>\<component>\bin\javaw.exe
+            // 官方运行时布局：<root>\<component>\<platform>\<component>\bin\javaw.exe
             foreach (var componentDir in SafeDirectories(root!))
             {
                 var componentName = Path.GetFileName(componentDir);
@@ -425,7 +425,7 @@ public static partial class JavaRuntimeLocator
 
             consider(directExe, folderName);
 
-            // JDK 目录下常内置独立的 jre\bin\javaw.exe（与 PCL2 一致也一并识别）。
+            // JDK 目录下常内置独立的 jre\bin\javaw.exe，一并识别。
             var nestedJreExe = Path.Combine(root, "jre", "bin", exeName);
             if (File.Exists(nestedJreExe))
             {

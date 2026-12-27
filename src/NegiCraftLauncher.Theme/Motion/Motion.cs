@@ -28,17 +28,25 @@ public static class Motion
     /// <summary>常规过渡：淡入、6~8px 位移。</summary>
     public static readonly TimeSpan Base = TimeSpan.FromMilliseconds(160);
 
-    /// <summary>明显位移：页面入场、浮层回弹。</summary>
+    /// <summary>明显位移：页面入场、弹窗入场。</summary>
     public static readonly TimeSpan Slow = TimeSpan.FromMilliseconds(240);
+
+    /// <summary>弹窗退场：比常规快一点但保持肉眼可感知，避免 100ms 一闪而过。</summary>
+    public static readonly TimeSpan ModalExit = TimeSpan.FromMilliseconds(200);
+
+    /// <summary>Tab 切换淡入与位移：比页面切换更柔和，避免前几帧闪一下。</summary>
+    public static readonly TimeSpan TabFade = TimeSpan.FromMilliseconds(260);
+
+    public static readonly TimeSpan TabMove = TimeSpan.FromMilliseconds(320);
 
     /// <summary>主窗口首次显现：比页面过渡慢一档，配合 Enter 曲线柔和落定（只做纯淡入，不晃 3D 小人）。</summary>
     public static readonly TimeSpan Reveal = TimeSpan.FromMilliseconds(500);
 
-    /// <summary>元素进入：快出慢停（decelerate）。</summary>
-    public static KeySpline Enter { get; } = new(0.2, 0.75, 0.25, 1);
+    /// <summary>元素进入：柔和减速（ease-out-cubic，避免前几帧过冲闪烁）。</summary>
+    public static KeySpline Enter { get; } = new(0.22, 0.61, 0.36, 1);
 
-    /// <summary>元素退出：慢起快走（accelerate）。</summary>
-    public static KeySpline Exit { get; } = new(0.22, 0.7, 0.32, 1);
+    /// <summary>元素退出：平稳加速离场（ease-in）。</summary>
+    public static KeySpline Exit { get; } = new(0.32, 0, 0.67, 0);
 
     /// <summary>
     /// 缓动函数的等价物。只有非关键帧动画（<see cref="DoubleAnimation"/>）需要它；

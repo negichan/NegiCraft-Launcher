@@ -120,6 +120,42 @@
                                      Foreground="{DynamicResource PrimaryBrush}"
                                      Value="{Binding BackgroundVideoProgress}" IsIndeterminate="False" />
                     </StackPanel>
+                    <neg:NegiStackPanel Spacing="8" Visibility="{Binding HasBackgroundVideoError, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="{Binding BackgroundVideoStatus}" FontSize="12" Foreground="{DynamicResource GlassTextSecondaryBrush}" TextWrapping="Wrap" />
+                        <ProgressBar Height="3" Minimum="0" Maximum="100"
+                                     neg:Negi.CornerRadius="2"
+                                     Background="{DynamicResource GlassSegActiveBrush}"
+                                     Foreground="{DynamicResource PrimaryBrush}"
+                                     Value="{Binding BackgroundVideoProgress}" IsIndeterminate="False"
+                                     Visibility="{Binding IsDownloadingFfmpeg, Converter={StaticResource BoolToVis}}" />
+                        <neg:NegiStackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Style="{StaticResource BtnSmOutlineStyle}" Height="30" neg:Negi.CornerRadius="8"
+                                    Padding="10,0" Click="OnRetryVideoClick">
+                                <neg:NegiStackPanel Orientation="Horizontal" Spacing="5">
+                                    <materialIcons:MaterialIcon Kind="Refresh" Width="13" Height="13" />
+                                    <TextBlock Text="重试视频" VerticalAlignment="Center" />
+                                </neg:NegiStackPanel>
+                            </Button>
+                            <Border Visibility="{Binding NeedsFfmpegDownload, Converter={StaticResource BoolToVis}}">
+                                <Button Style="{StaticResource BtnSmPrimaryStyle}" Height="30" neg:Negi.CornerRadius="8"
+                                        Padding="10,0" Click="OnDownloadFfmpegClick"
+                                        Visibility="{Binding IsDownloadingFfmpeg, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="5">
+                                        <materialIcons:MaterialIcon Kind="Download" Width="13" Height="13" />
+                                        <TextBlock Text="下载播放组件" VerticalAlignment="Center" />
+                                    </neg:NegiStackPanel>
+                                </Button>
+                            </Border>
+                            <Button Style="{StaticResource BtnSmOutlineStyle}" Height="30" neg:Negi.CornerRadius="8"
+                                    Padding="10,0" Click="OnCancelFfmpegDownloadClick"
+                                    Visibility="{Binding IsDownloadingFfmpeg, Converter={StaticResource BoolToVis}}">
+                                <neg:NegiStackPanel Orientation="Horizontal" Spacing="5">
+                                    <materialIcons:MaterialIcon Kind="Close" Width="13" Height="13" />
+                                    <TextBlock Text="取消" VerticalAlignment="Center" />
+                                </neg:NegiStackPanel>
+                            </Button>
+                        </neg:NegiStackPanel>
+                    </neg:NegiStackPanel>
 
                     <neg:NegiStackPanel Spacing="0">
                         <neg:NegiGrid Columns="* Auto">

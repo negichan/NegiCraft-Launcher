@@ -165,6 +165,9 @@ public partial class MainWindow
     private void OnAddFolderBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
         _vm?.CloseAddFolderCommand.Execute(null);
 
+    private void OnFolderDetailBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
+        _vm?.CloseFolderDetailCommand.Execute(null);
+
     private void OnPickPackFileClick(object sender, MouseButtonEventArgs e) => PickPackFile();
 
     private void OnPickPackFileButtonClick(object sender, RoutedEventArgs e) => PickPackFile();

@@ -1485,7 +1485,7 @@
                                 </StackPanel>
                             </ScrollViewer>
 
-                            <!-- 1b. 设置：PCL 风格分组玻璃卡片（游戏与环境 / 内存分配 / 高级选项默认折叠） -->
+                            <!-- 1b. 设置：分组玻璃卡片（游戏与环境 / 内存分配 / 高级选项默认折叠） -->
                             <ScrollViewer VerticalScrollBarVisibility="Auto"
                                           IsVisible="{Binding ConfigTab, Converter={x:Static ObjectConverters.Equal}, ConverterParameter='设置'}">
                                 <StackPanel Spacing="14" Margin="0,0,0,12">

@@ -23,23 +23,7 @@ public sealed class BackgroundVideoCache
     public BackgroundVideoCache(string? directory = null) =>
         _directory = directory ?? Path.Combine(NclPaths.CacheDirectory, "background-video");
 
-    public static string? FindFfmpeg()
-    {
-        var pathEnv = Environment.GetEnvironmentVariable("PATH");
-        var directories = (pathEnv ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
-        foreach (var raw in directories.Append(AppContext.BaseDirectory))
-        {
-            var dir = raw.Trim().Trim('"');
-            if (dir.Length == 0) continue;
-            try
-            {
-                var candidate = Path.Combine(dir, "ffmpeg.exe");
-                if (File.Exists(candidate)) return Path.GetFullPath(candidate);
-            }
-            catch (Exception) { }
-        }
-        return null;
-    }
+    public static string? FindFfmpeg() => FfmpegManager.FindFfmpeg();
 
     /// <summary>Reads stream metadata via ffmpeg's input banner (no ffprobe dependency).</summary>
     public static async Task<VideoStreamInfo> ProbeAsync(string source, CancellationToken cancellationToken = default)

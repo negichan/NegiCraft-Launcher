@@ -78,7 +78,7 @@ public static class NclHttp
             Proxy = DynamicProxy,
             UseProxy = true,
             // Windows SChannel TLS 1.3 在部分国内镜像/CDN（如 BMCLAPI 入口）上会直接 RST，
-            // 显式使用 TLS 1.2 与 Java/HMCL/PCL2 行为保持一致，兼顾 Mojang、BMCLAPI、Fabric 与 Modrinth。
+            // 显式使用 TLS 1.2，兼顾 Mojang、BMCLAPI、Fabric 与 Modrinth。
             SslOptions =
             {
                 EnabledSslProtocols = SslProtocols.Tls12,

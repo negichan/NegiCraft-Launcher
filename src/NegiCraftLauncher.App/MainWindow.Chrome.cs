@@ -410,18 +410,11 @@ public partial class MainWindow
         _performanceMode = true;
         _shellCornerRadius = 22;
 
-        const double shadowInset = 60;
-
         AllowsTransparency = false;
         Background = new SolidColorBrush(Color.FromRgb(0x09, 0x09, 0x0B));
         ShellShadowLayer.Visibility = Visibility.Collapsed;
         Shell.Margin = new Thickness(0);
         Shell.CornerRadius = new CornerRadius(_shellCornerRadius);
-
-        MinWidth = Math.Max(0, MinWidth - shadowInset * 2);
-        MinHeight = Math.Max(0, MinHeight - shadowInset * 2);
-        Width = Math.Max(MinWidth, Width - shadowInset * 2);
-        Height = Math.Max(MinHeight, Height - shadowInset * 2);
 
         WindowChrome.SetWindowChrome(this, new WindowChrome
         {

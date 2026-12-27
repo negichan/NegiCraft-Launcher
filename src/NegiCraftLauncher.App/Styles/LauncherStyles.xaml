@@ -3031,6 +3031,7 @@
 
             <!-- 常规（语言 / 窗口行为 / 图片缓存） -->
             <neg:NegiStackPanel Spacing="14"
+                                controls:TabTransition.Enabled="True"
                                 Visibility="{Binding CurrentSettingsTab, Converter={StaticResource Equals}, ConverterParameter=常规}">
                 <Border Style="{StaticResource SetCardStyle}">
                     <neg:NegiStackPanel>
@@ -3110,6 +3111,7 @@
             </neg:NegiStackPanel>
             <!-- 游戏 -->
             <neg:NegiStackPanel Spacing="12"
+                                controls:TabTransition.Enabled="True"
                                 Visibility="{Binding CurrentSettingsTab, Converter={StaticResource Equals}, ConverterParameter=游戏}">
                 <!-- 启动选项 -->
                 <Border Style="{StaticResource SetCardStyle}">
@@ -3124,7 +3126,7 @@
                             </neg:NegiGrid>
                         </Border>
 
-                        <Border Style="{StaticResource SetRowStyle}">
+                        <Border Style="{StaticResource SetRowLastStyle}">
                             <neg:NegiGrid Columns="* Auto">
                                 <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
                                     <TextBlock Text="{Binding [game.priority.title], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetTitleStyle}" />
@@ -3136,24 +3138,172 @@
                                           VerticalAlignment="Center" />
                             </neg:NegiGrid>
                         </Border>
+                    </neg:NegiStackPanel>
+                </Border>
 
-                        <Border Style="{StaticResource SetRowLastStyle}">
-                            <neg:NegiGrid Columns="* Auto">
-                                <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
-                                    <TextBlock Text="{Binding [game.dir.title], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetTitleStyle}" />
-                                    <TextBlock Text="{Binding GameRoot}" Style="{StaticResource SetDescStyle}"
-                                               FontFamily="Consolas" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                               ToolTip="{Binding GameRoot}" />
-                                </neg:NegiStackPanel>
-                                <Button Grid.Column="1" Style="{StaticResource SetActionBtnStyle}"
-                                        Command="{Binding OpenGameRootCommand}">
-                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="6">
-                                        <materialIcons:MaterialIcon Kind="FolderOpenOutline" Width="14" Height="14"
-                                                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                                        <TextBlock Text="{Binding [game.dir.open], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
+                <!-- 游戏目录列表（可折叠；禁用按压弹跳；存在不可用目录时卡片外框高亮警告色） -->
+                <Border Padding="20,14,20,14" neg:ButtonMotion.PressScale="False">
+                    <Border.Style>
+                        <Style TargetType="{x:Type Border}" BasedOn="{StaticResource SetCardStyle}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasMissingGameFolder}" Value="True">
+                                    <Setter Property="BorderBrush" Value="#B3EF4444" />
+                                    <Setter Property="Background" Value="#1CEF4444" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <neg:NegiStackPanel Spacing="12">
+                        <neg:NegiGrid Columns="* Auto Auto">
+                            <Border Background="Transparent" Cursor="Hand" Margin="0,0,12,0"
+                                    MouseLeftButtonDown="OnToggleGameFoldersClick">
+                                <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2">
+                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding [game.dir.title], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetTitleStyle}" VerticalAlignment="Center" />
+                                        <materialIcons:MaterialIcon Kind="AlertCircleOutline" Width="14" Height="14"
+                                                                    Foreground="#FCA5A5" VerticalAlignment="Center"
+                                                                    Visibility="{Binding HasMissingGameFolder, Converter={StaticResource BoolToVis}}" />
                                     </neg:NegiStackPanel>
-                                </Button>
-                            </neg:NegiGrid>
+                                    <TextBlock Text="{Binding GameFoldersSummaryText}" FontSize="12" TextTrimming="CharacterEllipsis">
+                                        <TextBlock.Style>
+                                            <Style TargetType="{x:Type TextBlock}">
+                                                <Setter Property="Foreground" Value="{DynamicResource GlassTextSecondaryBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasMissingGameFolder}" Value="True">
+                                                        <Setter Property="Foreground" Value="#FCA5A5" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </neg:NegiStackPanel>
+                            </Border>
+                            <Button Grid.Column="1" Style="{StaticResource SetActionBtnStyle}" VerticalAlignment="Center"
+                                    Command="{Binding BeginAddFolderCommand}">
+                                <neg:NegiStackPanel Orientation="Horizontal" Spacing="6">
+                                    <materialIcons:MaterialIcon Kind="FolderPlusOutline" Width="14" Height="14"
+                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                    <TextBlock Text="{Binding [folder.add], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
+                                </neg:NegiStackPanel>
+                            </Button>
+                            <Border Grid.Column="2" Width="30" Height="30" CornerRadius="8" Margin="6,0,0,0"
+                                    Cursor="Hand" VerticalAlignment="Center"
+                                    MouseLeftButtonDown="OnToggleGameFoldersClick">
+                                <Border.Style>
+                                    <Style TargetType="{x:Type Border}">
+                                        <Setter Property="Background" Value="Transparent" />
+                                        <Style.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter Property="Background" Value="#1AFFFFFF" />
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <materialIcons:MaterialIcon Kind="ChevronDown" Width="16" Height="16"
+                                                            Foreground="{DynamicResource GlassTextSecondaryBrush}"
+                                                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                            controls:CollapseMotion.RotateOpen="{Binding IsGameFoldersOpen}" />
+                            </Border>
+                        </neg:NegiGrid>
+
+                        <Border Background="{DynamicResource GlassIconTileBrush}"
+                                BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
+                                BorderThickness="1" CornerRadius="12" Padding="8"
+                                Visibility="Collapsed"
+                                controls:CollapseMotion.IsOpen="{Binding IsGameFoldersOpen}">
+                            <ItemsControl ItemsSource="{Binding Folders}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border x:Name="FolderRowBorder" CornerRadius="10" BorderThickness="1" Margin="0,2" Padding="12,9"
+                                                Cursor="Hand" MouseLeftButtonDown="OnActivateGameFolderClick">
+                                            <Border.Style>
+                                                <Style TargetType="{x:Type Border}">
+                                                    <Setter Property="Background" Value="Transparent" />
+                                                    <Setter Property="BorderBrush" Value="Transparent" />
+                                                    <Style.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter Property="Background" Value="#14FFFFFF" />
+                                                        </Trigger>
+                                                        <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                                            <Setter Property="Background" Value="#24FFFFFF" />
+                                                            <Setter Property="BorderBrush" Value="#47FFFFFF" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsMissing}" Value="True">
+                                                            <Setter Property="Background" Value="#24EF4444" />
+                                                            <Setter Property="BorderBrush" Value="#99EF4444" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <neg:NegiGrid Columns="* Auto">
+                                                <neg:NegiStackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,12,0">
+                                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Medium"
+                                                                   Foreground="{DynamicResource GlassTextPrimaryBrush}"
+                                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                        <Border Background="{DynamicResource QuietTagBgBrush}" CornerRadius="6"
+                                                                Padding="7,1.5" VerticalAlignment="Center"
+                                                                Visibility="{Binding IsOfficial, Converter={StaticResource BoolToVis}}">
+                                                            <TextBlock Text="{Binding [game.dir.official], Source={x:Static loc:Loc.Current}}" FontSize="10.5" FontWeight="Medium"
+                                                                       Foreground="{DynamicResource GlassTextSecondaryBrush}" />
+                                                        </Border>
+                                                        <Border Background="#40EF4444" CornerRadius="6"
+                                                                Padding="7,1.5" VerticalAlignment="Center"
+                                                                Visibility="{Binding IsMissing, Converter={StaticResource BoolToVis}}">
+                                                            <neg:NegiStackPanel Orientation="Horizontal" Spacing="3">
+                                                                <materialIcons:MaterialIcon Kind="AlertCircleOutline" Width="11" Height="11"
+                                                                                            Foreground="#FCA5A5" VerticalAlignment="Center" />
+                                                                <TextBlock Text="{Binding [folder.missing], Source={x:Static loc:Loc.Current}}" FontSize="10.5" FontWeight="Medium"
+                                                                           Foreground="#FECACA" VerticalAlignment="Center" />
+                                                            </neg:NegiStackPanel>
+                                                        </Border>
+                                                    </neg:NegiStackPanel>
+                                                    <TextBlock Text="{Binding Path}" FontSize="11" FontFamily="Consolas, Microsoft YaHei UI"
+                                                               Foreground="{DynamicResource GlassTextSecondaryBrush}"
+                                                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                                               ToolTip="{Binding Path}" />
+                                                </neg:NegiStackPanel>
+                                                <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                                    <neg:NegiStackPanel.Style>
+                                                        <Style TargetType="{x:Type neg:NegiStackPanel}">
+                                                            <Setter Property="Opacity" Value="0" />
+                                                            <Setter Property="IsHitTestVisible" Value="False" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsMouseOver, ElementName=FolderRowBorder}" Value="True">
+                                                                    <Setter Property="Opacity" Value="1" />
+                                                                    <Setter Property="IsHitTestVisible" Value="True" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </neg:NegiStackPanel.Style>
+                                                    <Button Style="{StaticResource SetActionBtnStyle}" Width="28" Height="28" Padding="0"
+                                                            ToolTip="{Binding [game.dir.details], Source={x:Static loc:Loc.Current}}"
+                                                            Command="{Binding DataContext.ToggleFolderDetailsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding .}">
+                                                        <materialIcons:MaterialIcon Kind="InformationOutline" Width="14" Height="14"
+                                                                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                                    </Button>
+                                                    <Button Style="{StaticResource SetActionBtnStyle}" Width="28" Height="28" Padding="0"
+                                                            ToolTip="{Binding [game.dir.open], Source={x:Static loc:Loc.Current}}"
+                                                            Command="{Binding DataContext.OpenGameFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding Path}">
+                                                        <materialIcons:MaterialIcon Kind="FolderOpenOutline" Width="13" Height="13"
+                                                                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                                    </Button>
+                                                    <Button Style="{StaticResource SetActionBtnStyle}" Width="28" Height="28" Padding="0"
+                                                            ToolTip="{Binding [folder.remove], Source={x:Static loc:Loc.Current}}"
+                                                            Visibility="{Binding IsOfficial, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                                                            Command="{Binding DataContext.RemoveFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding Path}">
+                                                        <materialIcons:MaterialIcon Kind="DeleteOutline" Width="14" Height="14"
+                                                                                    Foreground="#FCA5A5" />
+                                                    </Button>
+                                                </neg:NegiStackPanel>
+                                            </neg:NegiGrid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </Border>
                     </neg:NegiStackPanel>
                 </Border>
@@ -3261,6 +3411,7 @@
 
             <!-- Java（上方选择 + 下方纯展示列表，无点击动画） -->
             <neg:NegiStackPanel Spacing="12"
+                                controls:TabTransition.Enabled="True"
                                 Visibility="{Binding CurrentSettingsTab, Converter={StaticResource Equals}, ConverterParameter=Java}">
                 <!-- 选择卡片 -->
                 <Border Style="{StaticResource SetCardStyle}" Padding="20,16,20,16">
@@ -3349,6 +3500,7 @@
 
             <!-- 下载 -->
             <neg:NegiStackPanel Spacing="14"
+                                controls:TabTransition.Enabled="True"
                                 Visibility="{Binding CurrentSettingsTab, Converter={StaticResource Equals}, ConverterParameter=下载}">
                 <Border Style="{StaticResource SetCardStyle}">
                     <neg:NegiStackPanel>
@@ -3467,6 +3619,7 @@
 
             <!-- 外观 -->
             <neg:NegiStackPanel Spacing="14"
+                                controls:TabTransition.Enabled="True"
                                 Visibility="{Binding CurrentSettingsTab, Converter={StaticResource Equals}, ConverterParameter=外观}">
                 <Border Style="{StaticResource SetCardStyle}">
                     <neg:NegiStackPanel>
@@ -3587,6 +3740,29 @@
                             </neg:NegiGrid>
                             <ProgressBar Minimum="0" Maximum="100" Height="3" Value="{Binding BackgroundVideoProgress}"
                                          Visibility="{Binding IsPreparingBackgroundVideo, Converter={StaticResource BoolToVis}}" />
+                            <ProgressBar Minimum="0" Maximum="100" Height="3" Value="{Binding BackgroundVideoProgress}"
+                                         Visibility="{Binding IsDownloadingFfmpeg, Converter={StaticResource BoolToVis}}" />
+                            <neg:NegiStackPanel Orientation="Horizontal" Spacing="8"
+                                                Visibility="{Binding NeedsFfmpegDownload, Converter={StaticResource BoolToVis}}">
+                                <Button Style="{StaticResource SetActionBtnStyle}" Click="OnDownloadFfmpegClick">
+                                    <Button.Visibility>
+                                        <Binding Path="IsDownloadingFfmpeg" Converter="{StaticResource BoolToVis}" ConverterParameter="invert" />
+                                    </Button.Visibility>
+                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="6">
+                                        <materialIcons:MaterialIcon Kind="Download" Width="14" Height="14"
+                                                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                        <TextBlock Text="{Binding [appearance.bg.downloadFfmpeg], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
+                                    </neg:NegiStackPanel>
+                                </Button>
+                                <Button Style="{StaticResource SetActionBtnStyle}" Click="OnCancelFfmpegDownloadClick"
+                                        Visibility="{Binding IsDownloadingFfmpeg, Converter={StaticResource BoolToVis}}">
+                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="6">
+                                        <materialIcons:MaterialIcon Kind="Close" Width="14" Height="14"
+                                                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                        <TextBlock Text="{Binding [appearance.bg.cancelDownload], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
+                                    </neg:NegiStackPanel>
+                                </Button>
+                            </neg:NegiStackPanel>
                         </neg:NegiStackPanel>
                         <Border Height="1" Background="{DynamicResource GlassRowDividerBrush}" />
                         <TextBlock Text="{Binding [appearance.bg.library], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetTitleStyle}" />
@@ -3677,6 +3853,7 @@
 
             <!-- 桌宠 -->
             <neg:NegiStackPanel Spacing="12"
+                                controls:TabTransition.Enabled="True"
                                 Visibility="{Binding CurrentSettingsTab, Converter={StaticResource Equals}, ConverterParameter=桌宠}">
                 <Border Style="{StaticResource SetCardStyle}">
                     <neg:NegiStackPanel>
@@ -3704,6 +3881,7 @@
 
             <!-- 关于 -->
             <neg:NegiStackPanel Spacing="12"
+                                controls:TabTransition.Enabled="True"
                                 Visibility="{Binding CurrentSettingsTab, Converter={StaticResource Equals}, ConverterParameter=关于}">
                 <Border Style="{StaticResource SetCardStyle}" Padding="22,20">
                     <neg:NegiStackPanel Spacing="16">

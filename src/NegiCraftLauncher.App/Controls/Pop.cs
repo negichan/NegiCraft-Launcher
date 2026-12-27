@@ -8,9 +8,12 @@ namespace NegiCraftLauncher.App.Controls;
 public static class Pop
 {
     private static readonly ConditionalWeakTable<FrameworkElement, Runner> Runners = new();
+    private static readonly ConditionalWeakTable<FrameworkElement, ScrimRunner> ScrimRunners = new();
 
     public static readonly DependencyProperty IsOpenProperty = DependencyProperty.RegisterAttached(
         "IsOpen", typeof(bool), typeof(Pop), new PropertyMetadata(false, OnIsOpenChanged));
+    public static readonly DependencyProperty ScrimIsOpenProperty = DependencyProperty.RegisterAttached(
+        "ScrimIsOpen", typeof(bool), typeof(Pop), new PropertyMetadata(false, OnScrimIsOpenChanged));
     public static readonly DependencyProperty TriggerProperty = DependencyProperty.RegisterAttached(
         "Trigger", typeof(FrameworkElement), typeof(Pop), new PropertyMetadata(null));
     public static readonly DependencyProperty AnchorProperty = DependencyProperty.RegisterAttached(
@@ -26,6 +29,8 @@ public static class Pop
 
     public static bool GetIsOpen(DependencyObject target) => (bool)target.GetValue(IsOpenProperty);
     public static void SetIsOpen(DependencyObject target, bool value) => target.SetValue(IsOpenProperty, value);
+    public static bool GetScrimIsOpen(DependencyObject target) => (bool)target.GetValue(ScrimIsOpenProperty);
+    public static void SetScrimIsOpen(DependencyObject target, bool value) => target.SetValue(ScrimIsOpenProperty, value);
     public static FrameworkElement? GetTrigger(DependencyObject target) => (FrameworkElement?)target.GetValue(TriggerProperty);
     public static void SetTrigger(DependencyObject target, FrameworkElement? value) => target.SetValue(TriggerProperty, value);
     public static string GetAnchor(DependencyObject target) => (string)target.GetValue(AnchorProperty);
@@ -45,6 +50,64 @@ public static class Pop
         var runner = Runners.GetValue(element, static item => new Runner(item));
         if (args.NewValue is true) runner.Open();
         else runner.Close();
+    }
+
+    private static void OnScrimIsOpenChanged(DependencyObject target, DependencyPropertyChangedEventArgs args)
+    {
+        if (target is not FrameworkElement element) return;
+        var runner = ScrimRunners.GetValue(element, static item => new ScrimRunner(item));
+        if (args.NewValue is true) runner.Open();
+        else runner.Close();
+    }
+
+    private sealed class ScrimRunner
+    {
+        private readonly FrameworkElement _target;
+        private MotionTween? _fade;
+
+        public ScrimRunner(FrameworkElement target)
+        {
+            _target = target;
+            _target.Unloaded += (_, _) =>
+            {
+                _fade?.Cancel();
+                _fade = null;
+            };
+        }
+
+        public void Open()
+        {
+            _fade?.Cancel();
+            if (_target.Visibility != Visibility.Visible)
+            {
+                _target.Opacity = 0;
+                _target.Visibility = Visibility.Visible;
+            }
+            _target.IsHitTestVisible = true;
+            if (!MotionEngine.Enabled || !_target.IsLoaded)
+            {
+                _target.Opacity = 1;
+                return;
+            }
+            _fade = MotionTween.Start(_target, UIElement.OpacityProperty, 1, Motion.Slow, Motion.Enter);
+        }
+
+        public void Close()
+        {
+            _fade?.Cancel();
+            _target.IsHitTestVisible = false;
+            if (_target.Visibility != Visibility.Visible || !MotionEngine.Enabled || !_target.IsLoaded)
+            {
+                _target.Opacity = 0;
+                _target.Visibility = Visibility.Collapsed;
+                return;
+            }
+            _fade = MotionTween.Start(_target, UIElement.OpacityProperty, 0, Motion.ModalExit, Motion.Exit, () =>
+            {
+                if (!GetScrimIsOpen(_target))
+                    _target.Visibility = Visibility.Collapsed;
+            });
+        }
     }
 
     private sealed class Runner
@@ -94,11 +157,12 @@ public static class Pop
                 _target.Visibility = Visibility.Visible;
             Measure();
             var tip = GetTip(_target);
+            var isModal = IsCenteredModal;
             if (!_visible)
             {
-                _scale.ScaleX = _scale.ScaleY = tip ? 1 : 0.94;
+                _scale.ScaleX = _scale.ScaleY = tip ? 1 : (isModal ? 0.96 : 0.96);
                 _position.X = _pinX + _enterX;
-                _position.Y = _pinY + _enterY;
+                _position.Y = _pinY + (isModal ? 12 : _enterY);
                 _target.Opacity = 0;
             }
             _visible = true;
@@ -112,8 +176,6 @@ public static class Pop
             }
             if (tip)
             {
-                // 提示条只做"淡入 + 6px 归位"：它挂在鼠标边上的时间很短，
-                // 加缩放或缓存只会让它显脏。
                 _tweenX = MotionTween.Start(
                     _position, TranslateTransform.XProperty, _pinX, Motion.Hover, Motion.Enter);
                 _tweenY = MotionTween.Start(
@@ -122,21 +184,15 @@ public static class Pop
                     _target, UIElement.OpacityProperty, 1, Motion.Hover, Motion.Enter, Settle);
                 return;
             }
-            CacheForAnimation();
+            // Centered glass modals animate directly without 1.1x BitmapCache to keep text and edges razor sharp.
+            if (!isModal) CacheForAnimation();
             var curve = Motion.Enter;
-            // 缩放的轻微过冲（0.94 → 1.014 → 1）是浮层"弹出来"的关键，去掉就变生硬。
-            _tweenScaleX = MotionTween.Keyframes(
-                _scale, ScaleTransform.ScaleXProperty,
-                [(Motion.Base, 1.014), (Motion.Slow, 1)], curve);
-            _tweenScaleY = MotionTween.Keyframes(
-                _scale, ScaleTransform.ScaleYProperty,
-                [(Motion.Base, 1.014), (Motion.Slow, 1)], curve);
-            _tweenX = MotionTween.Start(_position, TranslateTransform.XProperty, _pinX, Motion.Slow, curve);
-            _tweenY = MotionTween.Start(_position, TranslateTransform.YProperty, _pinY, Motion.Slow, curve);
-            // 点开就要立刻见字，所以淡入用最短档；靠第二帧把时长撑到和位移同刻结束，
-            // Settle 只在这一刻跑一次。
-            _tweenOpacity = MotionTween.Keyframes(
-                _target, UIElement.OpacityProperty, [(Motion.Fast, 1), (Motion.Slow, 1)], curve, Settle);
+            var duration = isModal ? Motion.Slow : Motion.Base;
+            _tweenScaleX = MotionTween.Start(_scale, ScaleTransform.ScaleXProperty, 1, duration, curve);
+            _tweenScaleY = MotionTween.Start(_scale, ScaleTransform.ScaleYProperty, 1, duration, curve);
+            _tweenX = MotionTween.Start(_position, TranslateTransform.XProperty, _pinX, duration, curve);
+            _tweenY = MotionTween.Start(_position, TranslateTransform.YProperty, _pinY, duration, curve);
+            _tweenOpacity = MotionTween.Start(_target, UIElement.OpacityProperty, 1, duration, curve, Settle);
         }
 
         public void Close()
@@ -158,13 +214,14 @@ public static class Pop
                     _target, UIElement.OpacityProperty, 0, Motion.Fast, Motion.Exit, Rest);
                 return;
             }
-            CacheForAnimation();
+            var isModal = IsCenteredModal;
+            if (!isModal) CacheForAnimation();
             var curve = Motion.Exit;
-            var duration = Motion.Fast;
+            var duration = isModal ? Motion.ModalExit : Motion.Base;
+            var exitY = isModal ? 8 : _enterY * 0.75;
             _tweenX = MotionTween.Start(_position, TranslateTransform.XProperty, _pinX, duration, curve);
-            _tweenScaleX = MotionTween.Start(_scale, ScaleTransform.ScaleXProperty, 0.96, duration, curve);
-            _tweenScaleY = MotionTween.Start(_scale, ScaleTransform.ScaleYProperty, 0.96, duration, curve);
-            var exitY = _enterY * 0.75;
+            _tweenScaleX = MotionTween.Start(_scale, ScaleTransform.ScaleXProperty, 0.97, duration, curve);
+            _tweenScaleY = MotionTween.Start(_scale, ScaleTransform.ScaleYProperty, 0.97, duration, curve);
             _tweenY = MotionTween.Start(_position, TranslateTransform.YProperty, _pinY + exitY, duration, curve);
             _tweenOpacity = MotionTween.Start(_target, UIElement.OpacityProperty, 0, duration, curve, Rest);
         }

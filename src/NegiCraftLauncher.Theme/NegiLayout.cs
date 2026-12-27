@@ -216,5 +216,5 @@ public class NegiStackPanel : Panel
 /// </summary>
 public class NegiVirtualizingStackPanel : VirtualizingStackPanel
 {
-    public void BringIndexIntoViewPublic(int index) => BringIndexIntoView(index);
+    public new void BringIndexIntoViewPublic(int index) => BringIndexIntoView(index);
 }

@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using NegiCraftLauncher.ViewModels;
 
 namespace NegiCraftLauncher.App.Styles;
 
@@ -25,9 +27,28 @@ public partial class LauncherStyles : ResourceDictionary
 
     private void OnRetryBackgroundVideoClick(object sender, RoutedEventArgs e) => ShellOf(sender)?.RetryBackgroundVideo();
 
+    private void OnDownloadFfmpegClick(object sender, RoutedEventArgs e) => ShellOf(sender)?.DownloadFfmpeg();
+
+    private void OnCancelFfmpegDownloadClick(object sender, RoutedEventArgs e) => ShellOf(sender)?.CancelFfmpegDownload();
+
     private void OnSyncWallpaperEngineClick(object sender, RoutedEventArgs e) => ShellOf(sender)?.SyncWallpaperEngineFromTuning();
 
     private void OnPickJavaClick(object sender, RoutedEventArgs e) => ShellOf(sender)?.PickJava();
+
+    private void OnToggleGameFoldersClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: MainWindowViewModel vm })
+            vm.ToggleGameFoldersCommand.Execute(null);
+    }
+
+    private void OnActivateGameFolderClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: GameFolderModel folder } &&
+            ShellOf(sender)?.DataContext is MainWindowViewModel vm)
+        {
+            vm.ActivateFolderCommand.Execute(folder.Path);
+        }
+    }
 
     /// <summary>按钮所在的窗口。模板被别处复用时可能拿不到主窗口，那就什么也不做。</summary>
     private static MainWindow? ShellOf(object sender) =>

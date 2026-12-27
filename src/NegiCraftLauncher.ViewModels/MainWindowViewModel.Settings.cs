@@ -520,7 +520,7 @@ public partial class MainWindowViewModel
     private bool _refreshingInstJavaOptions;
 
     // ==========================================================
-    // 实例设置：PCL 风格模式下拉（Java / 窗口大小 / 折叠高级选项）
+    // 实例设置：模式下拉（Java / 窗口大小 / 折叠高级选项）
     // ==========================================================
 
     public sealed record ChoiceOption(string Value, string Label)

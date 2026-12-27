@@ -94,8 +94,8 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly ModrinthClient _modrinth = new();
     private ModrinthInstaller _modrinthInstaller = new();
     /// <summary>
-    /// 盘上图标（<c>icon.png</c> / PCL 的 <c>Logo.png</c>）的解码缓存：键是路径，值带文件指纹。
-    /// 同一个路径上换了图（HMCL / PCL 改图标），指纹对不上就重解 —— 盘上文件才是唯一的状态。
+    /// 盘上图标（<c>icon.png</c> / 外部只读图标）的解码缓存：键是路径，值带文件指纹。
+    /// 同一个路径上换了图，指纹对不上就重解 —— 盘上文件才是唯一的状态。
     /// </summary>
     private readonly Dictionary<string, (string Stamp, PixelBuffer Bitmap)> _iconCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (string Stamp, ModMeta? Meta)> _modMetaCache = new(StringComparer.OrdinalIgnoreCase);
@@ -2032,6 +2032,171 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool HasMultipleFolders => Folders.Count > 1;
 
+    public string GameFolderCountText =>
+        string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("game.dir.count"), Folders.Count);
+
+    [ObservableProperty]
+    private bool _isGameFoldersOpen;
+
+    public string GameFoldersChevronKind => IsGameFoldersOpen ? "ChevronUp" : "ChevronDown";
+
+    partial void OnIsGameFoldersOpenChanged(bool value) =>
+        OnPropertyChanged(nameof(GameFoldersChevronKind));
+
+    public int MissingGameFolderCount => Folders.Count(f => !f.Exists);
+
+    public bool HasMissingGameFolder => MissingGameFolderCount > 0;
+
+    public string GameFoldersSummaryText
+    {
+        get
+        {
+            var loc = NegiCraftLauncher.Core.Localization.Loc.Current;
+            var missing = MissingGameFolderCount;
+            if (missing > 0)
+                return $"{GameFolderCountText} · {string.Format(loc.Get("game.dir.missingWarn"), missing)}";
+            return $"{GameFolderCountText} · {ActiveFolderName}";
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleGameFolders() => IsGameFoldersOpen = !IsGameFoldersOpen;
+
+    private CancellationTokenSource? _folderDetailScanCts;
+
+    [ObservableProperty]
+    private bool _isFolderDetailOpen;
+
+    [ObservableProperty]
+    private GameFolderModel? _selectedFolderDetail;
+
+    [RelayCommand]
+    private void CloseFolderDetail()
+    {
+        _folderDetailScanCts?.Cancel();
+        _folderDetailScanCts?.Dispose();
+        _folderDetailScanCts = null;
+        if (SelectedFolderDetail is { } prev) prev.IsDetailsOpen = false;
+        IsFolderDetailOpen = false;
+    }
+
+    [RelayCommand]
+    private async Task ToggleFolderDetailsAsync(GameFolderModel? target)
+    {
+        if (target is null) return;
+
+        _folderDetailScanCts?.Cancel();
+        _folderDetailScanCts?.Dispose();
+        _folderDetailScanCts = null;
+
+        foreach (var f in Folders)
+            f.IsDetailsOpen = false;
+
+        target.Refresh();
+        target.IsDetailsOpen = true;
+        SelectedFolderDetail = target;
+        IsFolderDetailOpen = true;
+        var loc = NegiCraftLauncher.Core.Localization.Loc.Current;
+
+        if (!target.Exists)
+        {
+            target.DetailsIsWarning = true;
+            target.DetailsInstancesText = loc.Get("game.dir.unavailable");
+            target.DetailsSizeText = loc.Get("game.dir.unavailable");
+            target.DetailsStatusText = loc.Get("game.dir.statusMissing");
+            OnPropertyChanged(nameof(MissingGameFolderCount));
+            OnPropertyChanged(nameof(HasMissingGameFolder));
+            OnPropertyChanged(nameof(GameFoldersSummaryText));
+            return;
+        }
+
+        target.DetailsIsWarning = false;
+        target.DetailsStatusText = target.IsOfficial
+            ? loc.Get("game.dir.statusOfficial")
+            : target.IsDefault
+                ? loc.Get("game.dir.statusDefault")
+                : loc.Get("game.dir.statusOk");
+        target.DetailsInstancesText = loc.Get("game.dir.calculating");
+        target.DetailsSizeText = loc.Get("game.dir.calculating");
+
+        var cts = new CancellationTokenSource();
+        _folderDetailScanCts = cts;
+        var path = target.Path;
+        try
+        {
+            var (instances, bytes) = await Task.Run(() =>
+            {
+                var count = _launcher.CountInstancesIn(path);
+                var totalBytes = ComputeDirectorySizeBytes(path, cts.Token);
+                return (count, totalBytes);
+            }, cts.Token).ConfigureAwait(true);
+
+            if (cts.IsCancellationRequested || !ReferenceEquals(SelectedFolderDetail, target)) return;
+            target.DetailsInstancesText = string.Format(loc.Get("game.dir.instancesCount"), instances);
+            target.DetailsSizeText = FormatBytesCompact(bytes);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception)
+        {
+            if (cts.IsCancellationRequested || !ReferenceEquals(SelectedFolderDetail, target)) return;
+            target.DetailsInstancesText = loc.Get("game.dir.unavailable");
+            target.DetailsSizeText = loc.Get("game.dir.unavailable");
+        }
+        finally
+        {
+            if (ReferenceEquals(_folderDetailScanCts, cts))
+                _folderDetailScanCts = null;
+            cts.Dispose();
+        }
+    }
+
+    private static long ComputeDirectorySizeBytes(string root, CancellationToken ct)
+    {
+        long total = 0;
+        var pending = new Stack<string>();
+        pending.Push(root);
+        var opts = new EnumerationOptions
+        {
+            IgnoreInaccessible = true,
+            RecurseSubdirectories = false,
+            AttributesToSkip = FileAttributes.ReparsePoint,
+        };
+        while (pending.Count > 0)
+        {
+            ct.ThrowIfCancellationRequested();
+            var dir = pending.Pop();
+            try
+            {
+                foreach (var file in Directory.EnumerateFiles(dir, "*", opts))
+                {
+                    ct.ThrowIfCancellationRequested();
+                    try { total += new FileInfo(file).Length; } catch { }
+                }
+                foreach (var sub in Directory.EnumerateDirectories(dir, "*", opts))
+                {
+                    ct.ThrowIfCancellationRequested();
+                    pending.Push(sub);
+                }
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+        return total;
+    }
+
+    private static string FormatBytesCompact(long bytes)
+    {
+        string[] units = ["B", "KB", "MB", "GB", "TB"];
+        double value = Math.Max(0, bytes);
+        var index = 0;
+        while (value >= 1024 && index < units.Length - 1)
+        {
+            value /= 1024;
+            index++;
+        }
+        return index == 0 ? $"{value:0} {units[index]}" : $"{value:0.##} {units[index]}";
+    }
+
     [RelayCommand]
     private void ToggleFolderPop()
     {
@@ -2053,6 +2218,25 @@ public partial class MainWindowViewModel : ViewModelBase
         _launcher.SelectFolder(path);
         IsFolderPopOpen = false;
         RefreshInstances();
+    }
+
+    /// <summary>设置页里点击目录行：合并「设为当前」与「设为默认」。</summary>
+    [RelayCommand]
+    private void ActivateFolder(string path)
+    {
+        if (string.IsNullOrEmpty(path)) return;
+        var changed = false;
+        if (!string.Equals(_launcher.ActiveFolder.Path, path, StringComparison.OrdinalIgnoreCase))
+        {
+            _launcher.SelectFolder(path);
+            changed = true;
+        }
+        if (_launcher.Settings.FindFolder(path) is { IsDefault: false })
+        {
+            _launcher.TrySetDefaultFolder(path);
+            changed = true;
+        }
+        if (changed) RefreshInstances();
     }
 
     [RelayCommand]
@@ -2531,6 +2715,10 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(ActiveFolderName));
         OnPropertyChanged(nameof(ActiveFolderPath));
         OnPropertyChanged(nameof(HasMultipleFolders));
+        OnPropertyChanged(nameof(GameFolderCountText));
+        OnPropertyChanged(nameof(MissingGameFolderCount));
+        OnPropertyChanged(nameof(HasMissingGameFolder));
+        OnPropertyChanged(nameof(GameFoldersSummaryText));
         OnPropertyChanged(nameof(GameRoot));
         MarkPackTargetSelected();
     }
@@ -3242,7 +3430,7 @@ public partial class MainWindowViewModel : ViewModelBase
         SyncIconPresetSelection();
     }
 
-    /// <summary>把用户选择的自定义图片保存为实例目录下的 <c>icon.png</c>（与 HMCL 等启动器通用）。</summary>
+    /// <summary>把用户选择的自定义图片保存为实例目录下的 <c>icon.png</c>（与其他启动器通用）。</summary>
     [RelayCommand]
     private void SetInstanceCustomIconPng(byte[]? pngBytes)
     {
@@ -4858,7 +5046,7 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>
     /// 解一张盘上的图标并缩到 <see cref="IconFileMaxEdge"/>。
     ///
-    /// <para><b>扩展名不作数</b>：PCL 存的 <c>Logo.png</c> 实测有 JPEG 内容，所以能交给视图层解码器
+    /// <para><b>扩展名不作数</b>：外部图标文件实测可能有 JPEG 内容，所以能交给视图层解码器
     /// （按内容认格式，JPEG / GIF / WebP / 隔行 PNG 都读得了）就交给它。没注入解码器时
     /// （离屏探针、单测）退回共享层的 PNG 解码器 —— 它只认 PNG，别的格式在这里抛出去，
     /// 由 <see cref="IconFor"/> 接住、回落到默认链。</para>
@@ -10362,6 +10550,13 @@ public partial class MainWindowViewModel : ViewModelBase
 
     [RelayCommand]
     private void OpenGameRoot() => OpenFolder(GameRoot);
+
+    [RelayCommand]
+    private void OpenGameFolder(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return;
+        OpenFolder(path);
+    }
 
     // ---- Java ----
 

@@ -19,6 +19,7 @@ public static class NclPaths
     public static readonly string InstancesFile = Path.Combine(AppDataRoot, "instances.json");
     public static readonly string LogDirectory = Path.Combine(AppDataRoot, "logs");
     public static readonly string CacheDirectory = Path.Combine(AppDataRoot, "cache");
+    public static readonly string ToolsDirectory = Path.Combine(AppDataRoot, "tools");
 
     public static readonly string VersionManifestCache =
         Path.Combine(CacheDirectory, "version_manifest_v2.json");

@@ -32,7 +32,7 @@ public sealed record AvailableJavaRuntime(
 
 /// <summary>
 /// 从 Mojang 官方 <c>java-runtime/all.json</c> 清单下载完整的 JRE 运行时（经过
-/// <see cref="IDownloadSource"/> 镜像加速与回退），安装到与官方启动器及 PCL 相同的
+/// <see cref="IDownloadSource"/> 镜像加速与回退），安装到与官方启动器相同的
 /// <c>.minecraft\runtime\&lt;component&gt;\&lt;platform&gt;\&lt;component&gt;</c> 目录。
 /// </summary>
 public sealed class JavaRuntimeInstaller

@@ -22,19 +22,19 @@ public sealed class Instance
     public bool Isolated { get; set; } = true;
 
     /// <summary>
-    ///     盘上拿来当图标的那个文件：实例目录下的 <c>icon.png</c>（我们和 HMCL 的约定），没有才是
-    ///     PCL 存的 <c>PCL\Logo.png</c>。<b>不落盘</b>，每次 <c>Load()</c> 按盘上的情况重算
+    ///     盘上拿来当图标的那个文件：实例目录下的 <c>icon.png</c> 优先，没有才是外部启动器
+    ///     只读图标文件。<b>不落盘</b>，每次 <c>Load()</c> 按盘上的情况重算
     ///     （见 <c>InstanceManager.AttachIconPath</c>）。
     /// </summary>
     public string? IconPath { get; set; }
 
     /// <summary>
-    ///     用户对 PCL 存的图标点过「恢复默认」时，记下那个文件当时的指纹
+    ///     用户对外部只读图标点过「恢复默认」时，记下那个文件当时的指纹
     ///     （<c>InstanceManager.IconStamp</c>：长度 + 修改时间）。
     ///
     ///     <para>为什么要记：<c>icon.png</c> 恢复默认就是删掉，文件没了状态就干净了；
-    ///     <c>PCL\Logo.png</c> 不是我们的文件，删不得（PCL 那边跟着丢图标），只能在自己这边
-    ///     记一笔「这一份不要了」。之后 PCL 换了图，指纹对不上，新图标自然重新出现。</para>
+    ///     外部只读图标不是我们的文件，删不得，只能在自己这边
+    ///     记一笔「这一份不要了」。之后外部文件被换图，指纹对不上，新图标自然重新出现。</para>
     /// </summary>
     public string? DismissedIcon { get; set; }
 
