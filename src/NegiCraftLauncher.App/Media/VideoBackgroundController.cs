@@ -341,7 +341,7 @@ internal sealed class VideoBackgroundController : IDisposable
         _path = null;
         var message = needsFfmpeg
             ? Loc.Current.Get("video.missingBackendNeedFfmpeg")
-            : string.Format(Loc.Current.Get("video.playFailed"), _lastError ?? "未知原因");
+            : string.Format(Loc.Current.Get("video.playFailed"), _lastError ?? Loc.Current.Get("common.unknownError"));
         Failed?.Invoke(message, needsFfmpeg);
     }
 
@@ -432,7 +432,7 @@ internal sealed class VideoBackgroundController : IDisposable
     private void OnMediaFailed(object? sender, ExceptionEventArgs e)
     {
         if (_backend != VideoBackend.Wmp) return;
-        _lastError = e.ErrorException?.Message ?? "未知原因";
+        _lastError = e.ErrorException?.Message ?? Loc.Current.Get("common.unknownError");
         StopWmp();
         TryNextBackend();
     }

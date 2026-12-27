@@ -7,6 +7,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:neg="clr-namespace:NegiCraftLauncher.Theme;assembly=NegiCraftLauncher.Theme"
+        xmlns:loc="clr-namespace:NegiCraftLauncher.Core.Localization;assembly=NegiCraftLauncher.Core"
         xmlns:materialIcons="clr-namespace:NegiCraftLauncher.Icons;assembly=NegiCraftLauncher.Icons"
         Title="背景调节"
         Width="320" SizeToContent="Height"
@@ -133,7 +134,7 @@
                                     Padding="10,0" Click="OnRetryVideoClick">
                                 <neg:NegiStackPanel Orientation="Horizontal" Spacing="5">
                                     <materialIcons:MaterialIcon Kind="Refresh" Width="13" Height="13" />
-                                    <TextBlock Text="重试视频" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding [appearance.bg.retryVideo], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
                                 </neg:NegiStackPanel>
                             </Button>
                             <Border Visibility="{Binding NeedsFfmpegDownload, Converter={StaticResource BoolToVis}}">
@@ -142,7 +143,7 @@
                                         Visibility="{Binding IsDownloadingFfmpeg, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
                                     <neg:NegiStackPanel Orientation="Horizontal" Spacing="5">
                                         <materialIcons:MaterialIcon Kind="Download" Width="13" Height="13" />
-                                        <TextBlock Text="下载播放组件" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding [appearance.bg.downloadFfmpeg], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
                                     </neg:NegiStackPanel>
                                 </Button>
                             </Border>
@@ -151,7 +152,7 @@
                                     Visibility="{Binding IsDownloadingFfmpeg, Converter={StaticResource BoolToVis}}">
                                 <neg:NegiStackPanel Orientation="Horizontal" Spacing="5">
                                     <materialIcons:MaterialIcon Kind="Close" Width="13" Height="13" />
-                                    <TextBlock Text="取消" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding [common.cancel], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
                                 </neg:NegiStackPanel>
                             </Button>
                         </neg:NegiStackPanel>

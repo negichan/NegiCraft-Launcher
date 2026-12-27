@@ -451,6 +451,7 @@
                             BorderThickness="0"
                             Margin="0,6,0,0"
                             Cursor="Hand"
+                            ToolTip="{Binding CurrentAccount.Name}"
                             Command="{Binding ToggleAccPopCommand}"
                             HorizontalAlignment="Center"
                             HorizontalContentAlignment="Center"
@@ -3274,31 +3275,6 @@
                         </neg:NegiGrid>
                     </neg:NegiGrid>
 
-                    <!-- 下载任务：40px 深色玻璃圆钮 + 3px 白色进度弧（12% 白轨道）+ 16px 白底深字计数徽标。 -->
-                    <Grid Width="50" Height="50" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                          Margin="0,0,0,12" Panel.ZIndex="55">
-                        <!-- 外圈进度环（仅在有进行中任务时显示） -->
-                        <Grid Width="50" Height="50" IsHitTestVisible="False"
-                              Visibility="{Binding HasActiveDownloads, Converter={StaticResource BoolToVis}}">
-                            <Ellipse Width="50" Height="50" Stroke="#1FFFFFFF" StrokeThickness="3" />
-                            <Path x:Name="DlTaskRingArc" Stroke="#FFFFFF" StrokeThickness="3"
-                                  StrokeStartLineCap="Flat" StrokeEndLineCap="Flat" />
-                        </Grid>
-                        <Button x:Name="DlTaskFab" Style="{StaticResource DlFabStyle}"
-                                HorizontalAlignment="Center" VerticalAlignment="Center"
-                                Command="{Binding ToggleDlPopCommand}" ToolTip="{Binding [dl.task.title], Source={x:Static loc:Loc.Current}}">
-                            <materialIcons:MaterialIcon Kind="Download" Width="17" Height="17"
-                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                        </Button>
-                        <Border MinWidth="16" Height="16" Padding="3,0" CornerRadius="8"
-                                Background="#FAFAFA"
-                                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,1,1,0"
-                                IsHitTestVisible="False"
-                                Visibility="{Binding HasActiveDownloads, Converter={StaticResource BoolToVis}}">
-                            <TextBlock Text="{Binding ActiveDownloadBadgeText}" FontSize="10" FontWeight="Bold"
-                                       Foreground="#141418" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                    </Grid>
                 </Grid>
 
                 <!-- 设置页：整页模式，与实例页 / 下载页统一毛玻璃卡片与侧轨材质。 -->
@@ -3323,6 +3299,42 @@
 
         </Grid>
 
+            <!-- 下载任务全局圆钮：所有页面可见；首页时挪到启动卡片左侧避免遮挡 -->
+            <Grid Width="50" Height="50" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                  Panel.ZIndex="40">
+                <Grid.Style>
+                    <Style TargetType="{x:Type Grid}">
+                        <Setter Property="Margin" Value="0,0,28,24" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsOnHome}" Value="True">
+                                <Setter Property="Margin" Value="0,0,414,28" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <!-- 外圈进度环（仅在有进行中任务时显示） -->
+                <Grid Width="50" Height="50" IsHitTestVisible="False"
+                      Visibility="{Binding HasActiveDownloads, Converter={StaticResource BoolToVis}}">
+                    <Ellipse Width="50" Height="50" Stroke="#1FFFFFFF" StrokeThickness="3" />
+                    <Path x:Name="DlTaskRingArc" Stroke="#FFFFFF" StrokeThickness="3"
+                          StrokeStartLineCap="Flat" StrokeEndLineCap="Flat" />
+                </Grid>
+                <Button x:Name="DlTaskFab" Style="{StaticResource DlFabStyle}"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Command="{Binding ToggleDlPopCommand}" ToolTip="{Binding [dl.task.title], Source={x:Static loc:Loc.Current}}">
+                    <materialIcons:MaterialIcon Kind="Download" Width="17" Height="17"
+                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                </Button>
+                <Border MinWidth="16" Height="16" Padding="3,0" CornerRadius="8"
+                        Background="#FAFAFA"
+                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,1,1,0"
+                        IsHitTestVisible="False"
+                        Visibility="{Binding HasActiveDownloads, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding ActiveDownloadBadgeText}" FontSize="10" FontWeight="Bold"
+                               Foreground="#141418" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+            </Grid>
+
             <!-- ========================================== -->
             <!-- 6. 弹层外的点击遮罩（点外面就关）             -->
             <!-- ========================================== -->
@@ -3334,21 +3346,16 @@
             <!-- ========================================== -->
             <!-- 7. 弹层                                      -->
             <!-- ========================================== -->
-            <!-- #accPop：悬停侧栏底部头像即展开账户管理（左侧 21px 透明桥接覆盖头像与卡片间距，避免鼠标横移途中误收起） -->
+            <!-- #accPop：点击侧栏底部头像弹出账户管理 -->
             <Grid HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                    Margin="63,0,0,12" Width="293"
-                    Background="Transparent"
+                    Margin="84,0,0,12" Width="272"
                     Style="{StaticResource PopoverStyle}"
                     pop:Pop.Anchor="BottomLeft"
                     pop:Pop.Trigger="{Binding ElementName=AccountAvatar}"
                     pop:Pop.IsOpen="{Binding IsAccPopOpen}"
-                    controls:HoverReveal.IsOpen="{Binding IsAccPopOpen}"
-                    controls:HoverReveal.Targets="{Binding ElementName=AccountAvatar}"
-                    controls:HoverReveal.Delay="110"
-                    controls:HoverReveal.PollInterval="140"
                     Panel.ZIndex="50">
                 <Border Background="{DynamicResource InstPopGlassBrush}" BorderBrush="{DynamicResource InstPopBorderBrush}" BorderThickness="1"
-                        Margin="21,0,0,0" CornerRadius="16" Padding="6" Effect="{StaticResource ShadowLg}">
+                        CornerRadius="16" Padding="6" Effect="{StaticResource ShadowLg}">
                 <neg:NegiStackPanel Spacing="1">
                     <TextBlock Text="{Binding [acc.empty], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#8CFFFFFF"
                                HorizontalAlignment="Center" Margin="0,10"

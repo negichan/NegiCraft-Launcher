@@ -68,11 +68,14 @@ public partial class MainWindowViewModel
     [ObservableProperty]
     private string _updateStatusText = "";
 
-    public bool CanCheckUpdate => !IsCheckingUpdate;
+    public bool CanCheckUpdate => !IsCheckingUpdate && !IsUpdatingLauncher;
 
     public string CheckUpdateButtonText => IsCheckingUpdate
         ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("about.checkingUpdate")
         : NegiCraftLauncher.Core.Localization.Loc.Current.Get("about.checkUpdate");
+
+    [ObservableProperty]
+    private bool _isUpdatingLauncher;
 
     partial void OnIsCheckingUpdateChanged(bool value)
     {
@@ -80,10 +83,13 @@ public partial class MainWindowViewModel
         OnPropertyChanged(nameof(CheckUpdateButtonText));
     }
 
+    partial void OnIsUpdatingLauncherChanged(bool value) =>
+        OnPropertyChanged(nameof(CanCheckUpdate));
+
     [RelayCommand]
     private async Task CheckLauncherUpdateAsync()
     {
-        if (IsCheckingUpdate) return;
+        if (IsCheckingUpdate || IsUpdatingLauncher) return;
         IsCheckingUpdate = true;
         UpdateStatusText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("update.checking");
 
@@ -91,22 +97,30 @@ public partial class MainWindowViewModel
         {
             var checker = new UpdateChecker();
             var info = await checker.CheckAsync(_launcher.Version);
+            var l = NegiCraftLauncher.Core.Localization.Loc.Current;
             if (info.HasUpdate)
             {
-                var l = NegiCraftLauncher.Core.Localization.Loc.Current;
                 UpdateStatusText = string.Format(l.Get("update.foundShort"), info.LatestVersion);
+
+                var canAuto = LauncherUpdater.CanSelfUpdate() &&
+                              !string.IsNullOrWhiteSpace(info.DownloadUrl) &&
+                              info.DownloadUrl.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
+
                 var go = await ShowDialogAsync(
                     l.Get("update.foundTitle"),
-                    string.Format(l.Get("update.foundMessage"), _launcher.Version, info.LatestVersion),
-                    null, null, l.Get("update.foundBtn"));
-                if (go is not null && !string.IsNullOrWhiteSpace(info.ReleaseUrl))
-                {
+                    string.Format(l.Get(canAuto ? "update.foundMessageAuto" : "update.foundMessage"),
+                        _launcher.Version, info.LatestVersion),
+                    null, null,
+                    l.Get(canAuto ? "update.installNowBtn" : "update.foundBtn"));
+                if (go is null) return;
+
+                if (canAuto)
+                    await StartLauncherUpdateTaskAsync(info);
+                else if (!string.IsNullOrWhiteSpace(info.ReleaseUrl))
                     OpenResDetailLink(info.ReleaseUrl);
-                }
             }
             else
             {
-                var l = NegiCraftLauncher.Core.Localization.Loc.Current;
                 UpdateStatusText = l.Get("update.latestShort");
                 ShowBanner(string.Format(l.Get("update.latestBanner"), _launcher.Version));
             }
@@ -120,6 +134,80 @@ public partial class MainWindowViewModel
         finally
         {
             IsCheckingUpdate = false;
+        }
+    }
+
+    private async Task StartLauncherUpdateTaskAsync(LauncherUpdateInfo info)
+    {
+        if (IsUpdatingLauncher) return;
+        var l = NegiCraftLauncher.Core.Localization.Loc.Current;
+
+        var task = BeginTask(string.Format(l.Get("update.taskName"), info.LatestVersion));
+        task.Retry = ct => RunLauncherUpdateTaskAsync(info, task, ct);
+
+        AppDispatcher.Current.Post(() => IsDlPopOpen = true);
+        ShowBanner(string.Format(l.Get("update.queuedBanner"), info.LatestVersion));
+
+        await RunLauncherUpdateTaskAsync(info, task, task.Cts!.Token);
+    }
+
+    private async Task RunLauncherUpdateTaskAsync(LauncherUpdateInfo info, DownloadTaskModel task, CancellationToken ct)
+    {
+        if (IsUpdatingLauncher) return;
+        var l = NegiCraftLauncher.Core.Localization.Loc.Current;
+
+        IsUpdatingLauncher = true;
+        task.Outcome = null;
+        task.Progress = 0;
+        task.PercentText = "0%";
+        task.Status = string.Format(l.Get("update.downloading"), "0");
+        UpdateStatusText = string.Format(l.Get("update.downloading"), "0");
+
+        try
+        {
+            var targetPath = LauncherUpdater.GetDownloadTargetPath(info.AssetName);
+            var checker = new UpdateChecker();
+            var progress = new Progress<double>(percent => AppDispatcher.Current.Post(() =>
+            {
+                if (ct.IsCancellationRequested || task.IsFinished) return;
+                task.Progress = percent;
+                task.PercentText = $"{percent:0}%";
+                var status = percent >= 100
+                    ? l.Get("update.verifying")
+                    : string.Format(l.Get("update.downloading"), $"{percent:0}");
+                task.Status = status;
+                UpdateStatusText = status;
+            }));
+
+            await checker.DownloadAsync(info, targetPath, progress, ct);
+            if (ct.IsCancellationRequested)
+                throw new OperationCanceledException(ct);
+
+            var restarting = l.Get("update.restarting");
+            FinishTask(task, restarting);
+            UpdateStatusText = restarting;
+
+            if (!LauncherUpdater.TryScheduleReplaceAndRestart(targetPath, out var error))
+                throw new InvalidOperationException(error);
+
+            ExitApplicationRequested?.Invoke();
+        }
+        catch (OperationCanceledException ex) when (ct.IsCancellationRequested)
+        {
+            EndTask(task, ex);
+            UpdateStatusText = l.Get("update.canceled");
+        }
+        catch (Exception ex)
+        {
+            FailTask(task, ex);
+            UpdateStatusText = l.Get("update.checkFailedShort");
+            ShowBanner(string.Format(l.Get("update.failedBanner"), ex.Message));
+            if (!string.IsNullOrWhiteSpace(info.ReleaseUrl))
+                OpenResDetailLink(info.ReleaseUrl);
+        }
+        finally
+        {
+            IsUpdatingLauncher = false;
         }
     }
 

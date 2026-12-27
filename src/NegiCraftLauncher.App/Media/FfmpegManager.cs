@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Net.Http;
 using System.Runtime.InteropServices;
 using NegiCraftLauncher.Core;
+using NegiCraftLauncher.Core.Localization;
 using NegiCraftLauncher.Core.Net;
 
 namespace NegiCraftLauncher.App.Media;
@@ -129,7 +130,7 @@ public static class FfmpegManager
             }
 
             if (chosen is null || tempArchive is null)
-                throw lastError ?? new InvalidOperationException("All ffmpeg download sources failed.");
+                throw lastError ?? new InvalidOperationException(Loc.Current.Get("video.ffmpegSourcesFailed"));
 
             progress?.Report((95, true));
             await Task.Run(() =>
@@ -167,7 +168,7 @@ public static class FfmpegManager
         using var archive = ZipFile.OpenRead(zipPath);
         var entry = archive.Entries.FirstOrDefault(e =>
             e.Name.Equals("ffmpeg.exe", StringComparison.OrdinalIgnoreCase) && e.Length > 0)
-            ?? throw new InvalidDataException("Archive does not contain ffmpeg.exe.");
+            ?? throw new InvalidDataException(Loc.Current.Get("video.ffmpegArchiveInvalid"));
         using var input = entry.Open();
         using var output = new FileStream(exePath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, false);
         CopyWithCancel(input, output, ct);

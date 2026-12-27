@@ -1,0 +1,137 @@
+name: Sync to CNB
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+    tags:
+      - 'v*'
+  release:
+    types: [published, edited]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '可选：手动同步指定 GitHub Release 标签（留空则同步 latest）'
+        required: false
+        default: ''
+
+jobs:
+  sync-git:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Sync repository and tags to CNB
+        uses: docker://tencentcom/git-sync
+        env:
+          PLUGIN_TARGET_URL: "https://cnb.cool/negi_chan/NegiCraft-Launcher"
+          PLUGIN_AUTH_TYPE: "https"
+          PLUGIN_USERNAME: "cnb"
+          PLUGIN_PASSWORD: ${{ secrets.CNB_TOKEN }}
+          PLUGIN_FORCE: "true"
+          PLUGIN_PUSH_TAGS: "true"
+
+  sync-release:
+    needs: sync-git
+    if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Sync release metadata to CNB
+        id: meta
+        env:
+          CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+
+          CNB_REPO="negi_chan/NegiCraft-Launcher"
+          CNB_API="https://api.cnb.cool/${CNB_REPO}/-/releases"
+
+          if [ "${{ github.event_name }}" = "release" ]; then
+            cat "$GITHUB_EVENT_PATH" | jq '.release' > /tmp/gh_release.json
+          else
+            if [ -n "${INPUT_TAG}" ]; then
+              gh api "repos/${{ github.repository }}/releases/tags/${INPUT_TAG}" > /tmp/gh_release.json
+            else
+              gh api "repos/${{ github.repository }}/releases/latest" > /tmp/gh_release.json
+            fi
+          fi
+
+          TAG=$(jq -r '.tag_name' /tmp/gh_release.json)
+          TAG_ENC=$(jq -rn --arg v "$TAG" '$v|@uri')
+          NAME=$(jq -r '.name // .tag_name' /tmp/gh_release.json)
+          BODY=$(jq -r '.body // ""' /tmp/gh_release.json)
+          BODY=$(printf '%s\n' "$BODY" \
+            | sed 's#https://github\.com/negichan/NegiCraft-Launcher/releases/download/#https://cnb.cool/negi_chan/NegiCraft-Launcher/-/releases/download/#g')
+          DRAFT=$(jq -r '.draft' /tmp/gh_release.json)
+          PRERELEASE=$(jq -r '.prerelease' /tmp/gh_release.json)
+          LATEST=$(jq -r 'if .draft == false and .prerelease == false then "true" else "false" end' /tmp/gh_release.json)
+
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "==> Checking CNB release for tag: ${TAG}"
+
+          HTTP_CODE=$(curl -s -o /tmp/cnb_release.json -w "%{http_code}" \
+            -H "Authorization: Bearer ${CNB_TOKEN}" \
+            -H 'Accept: application/vnd.cnb.api+json' \
+            "${CNB_API}/tags/${TAG_ENC}")
+
+          if [ "$HTTP_CODE" = "200" ]; then
+            RELEASE_ID=$(jq -r '.id' /tmp/cnb_release.json)
+            echo "==> Release exists (id=${RELEASE_ID}), updating info"
+            PAYLOAD=$(jq -n \
+              --arg name "$NAME" --arg body "$BODY" \
+              --argjson draft "$DRAFT" --argjson prerelease "$PRERELEASE" \
+              --arg make_latest "$LATEST" \
+              '{name:$name, body:$body, draft:$draft, prerelease:$prerelease, make_latest:$make_latest}')
+            curl -sS -f -X PATCH \
+              -H "Authorization: Bearer ${CNB_TOKEN}" \
+              -H "Content-Type: application/json" \
+              -H 'Accept: application/vnd.cnb.api+json' \
+              -d "$PAYLOAD" \
+              "${CNB_API}/${RELEASE_ID}"
+            echo
+          else
+            echo "==> Release not found, creating"
+            PAYLOAD=$(jq -n \
+              --arg tag "$TAG" --arg name "$NAME" --arg body "$BODY" \
+              --argjson draft "$DRAFT" --argjson prerelease "$PRERELEASE" \
+              --arg make_latest "$LATEST" \
+              '{tag_name:$tag, name:$name, body:$body, draft:$draft, prerelease:$prerelease, make_latest:$make_latest}')
+            curl -sS -f -X POST \
+              -H "Authorization: Bearer ${CNB_TOKEN}" \
+              -H "Content-Type: application/json" \
+              -H 'Accept: application/vnd.cnb.api+json' \
+              -d "$PAYLOAD" \
+              "${CNB_API}"
+            echo
+          fi
+
+      - name: Download GitHub release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          mkdir -p release-assets
+          gh release download "${TAG}" \
+            --dir release-assets --clobber \
+            || echo "No assets found for this release"
+
+      - name: Upload release assets to CNB
+        if: hashFiles('release-assets/**') != ''
+        uses: docker://cnbcool/attachments:latest
+        env:
+          TZ: Asia/Shanghai
+          CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
+          CNB_API_ENDPOINT: "https://api.cnb.cool"
+          CNB_WEB_ENDPOINT: "https://cnb.cool"
+          CNB_REPO_SLUG: "negi_chan/NegiCraft-Launcher"
+          PLUGIN_TAG: ${{ steps.meta.outputs.tag }}
+          PLUGIN_ATTACHMENTS: "./release-assets/*"
