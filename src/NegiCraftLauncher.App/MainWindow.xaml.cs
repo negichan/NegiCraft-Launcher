@@ -1009,9 +1009,6 @@ public partial class MainWindow : Window
     private void OnOfflineBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
         _vm?.CancelOfflineAccountCommand.Execute(null);
 
-    private void OnMicrosoftBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
-        _vm?.CancelMicrosoftLoginCommand.Execute(null);
-
     private void OnExternalAuthBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
         _vm?.CancelExternalAuthCommand.Execute(null);
 

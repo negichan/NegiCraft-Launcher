@@ -15,7 +15,7 @@
   </ItemGroup>
 
   <Target Name="LoadLocalSecretsFromDotEnv" BeforeTargets="GetAssemblyAttributes"
-          Condition="('$(CURSEFORGE_API_KEY)' == '' Or '$(NCL_MS_CLIENT_ID)' == '') And Exists('$(MSBuildThisFileDirectory)..\..\.env')">
+          Condition="'$(SkipDotEnv)' != 'true' And ('$(CURSEFORGE_API_KEY)' == '' Or '$(NCL_MS_CLIENT_ID)' == '') And Exists('$(MSBuildThisFileDirectory)..\..\.env')">
     <PropertyGroup>
       <_DotEnvContent>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\..\.env'))</_DotEnvContent>
       <_RawCfKey Condition="'$(CURSEFORGE_API_KEY)' == ''">$([System.Text.RegularExpressions.Regex]::Match($(_DotEnvContent), '(?m)^\s*CURSEFORGE_API_KEY\s*=\s*(.+?)\s*$').Groups[1].Value.Trim().Trim('&quot;').Trim(&quot;'&quot;))</_RawCfKey>

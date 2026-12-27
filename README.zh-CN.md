@@ -35,6 +35,7 @@ NegiCraft Launcher（简称 NCL）是一款基于 **.NET 10** 与 **WPF**（另�
 - **多账户认证体系**：
   - **Microsoft 账户登录（OAuth 2.0 设备代码流）**：直连官方 Microsoft Entra ID（`XboxLive.signin offline_access`）、Xbox Live、XSTS 与 Minecraft Services 接口，并执行正版所有权校验（`/entitlements/mcstore`）。
   - **外置登录（Yggdrasil / Authlib-Injector）**：支持用户自行配置社区认证服务器。
+  - **离线模式（仅限测试）**：仅用于本地单机、离线与开发测试，无法加入正版验证服务器，界面内提供正版购买引导。
 - **多语言界面（i18n）**：内置简体中文（`zh-CN`）、English（`en-US`）与 **跟随系统** 模式，支持运行时实时切换。
 - **外观定制与桌宠**：支持图片/视频壁纸与本地壁纸库、动态磨砂玻璃配色、动画档位设置，以及应用内桌宠预览。
 
@@ -50,7 +51,7 @@ NegiCraft Launcher（简称 NCL）是一款基于 **.NET 10** 与 **WPF**（另�
 - **不接触微软账户密码**：微软登录采用官方 OAuth 2.0 设备代码流，直接与 Microsoft 和 Mojang 官方服务器通信，启动器绝不读取、经手或存储用户密码。
 - **令牌本地加密存储**：登录会话令牌使用 **Windows DPAPI**（`ProtectedData`，绑定当前系统用户）加密存储。
 - **直连官方认证接口**：认证请求仅发往 `login.microsoftonline.com`、`user.auth.xboxlive.com`、`xsts.auth.xboxlive.com` 与 `api.minecraftservices.com`，不会向任何第三方发送凭据。
-- **完全开源可审计**：全部源代码基于 MIT 许可证公开发布。
+- **完全开源可审计**：全部源代码基于 MIT 许可证公开发布。完整声明见 [隐私政策（PRIVACY.md）](PRIVACY.md)。
 
 ## 发布范围与环境要求
 
@@ -118,7 +119,7 @@ dotnet publish src/NegiCraftLauncher.App/NegiCraftLauncher.App.csproj ^
 
 ## 第三方资源与商标声明
 
-- **Minecraft** 是 Mojang Studios / Microsoft Corporation 的注册商标；界面中的方块造型与贴图版权归 Mojang / Microsoft 所有。
+- **Minecraft** 是 Mojang Studios / Microsoft Corporation 的注册商标。实例图标采用自绘等距方块插画，不分发官方 `client.jar` 原始贴图文件。
 - **资源平台接口**：[Modrinth](https://modrinth.com/) 与 [CurseForge](https://www.curseforge.com/)（需配置 API Key）。
 - **可选下载镜像**：由 **bangbang93** 提供的 [BMCLAPI](https://bmclapi2.bangbang93.com/)，与 Mojang 官方下载源并列可选。
 - **加载器标志**：Fabric（FabricMC，MIT）、NeoForge（NeoForged，Unlicense）、Quilt（QuiltMC `art` 仓库，已注明来源）。各商标归其各自所有者所有。

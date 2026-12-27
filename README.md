@@ -35,6 +35,7 @@ NegiCraft Launcher (NCL) is an open-source Minecraft: Java Edition launcher buil
 - **Multi-Account Authentication** —
   - **Microsoft Account (OAuth 2.0 Device Code Flow)** — Uses official Microsoft Entra ID (`XboxLive.signin offline_access`), Xbox Live, XSTS, and Minecraft Services endpoints, including game ownership entitlement verification (`/entitlements/mcstore`).
   - **External Auth (Yggdrasil / Authlib-Injector)** — Supports user-configured community authentication servers.
+  - **Offline Mode (Testing Only)** — Provided strictly for local single-player, offline, and development testing. It cannot be used to join online-mode official servers, and the UI encourages purchasing Minecraft.
 - **Bilingual UI (i18n)** — Built-in Simplified Chinese (`zh-CN`), English (`en-US`), and **Follow System** language modes with live hot-switching.
 - **Customization & Companion** — Image and video wallpapers with local library management, dynamic frosted glass UI tokens, smooth motion settings, and an optional in-app desktop companion preview.
 
@@ -52,7 +53,7 @@ NegiCraft Launcher is designed with user privacy and account safety as first pri
 - **No Password Handling for Microsoft Accounts** — Microsoft authentication uses the official OAuth 2.0 Device Code Flow directly against Microsoft and Mojang endpoints. The launcher never sees, handles, or stores Microsoft passwords.
 - **Encrypted Token Storage** — Stored session tokens are protected at rest using **Windows DPAPI** (`ProtectedData`, scoped to the current user).
 - **Direct Official Endpoints** — Authentication requests go strictly to `login.microsoftonline.com`, `user.auth.xboxlive.com`, `xsts.auth.xboxlive.com`, and `api.minecraftservices.com`. No credentials are transmitted to any third-party server or proxy.
-- **Open Source & Auditable** — All source code is publicly available under the MIT License.
+- **Open Source & Auditable** — All source code is publicly available under the MIT License. See our full [Privacy Policy](PRIVACY.md).
 
 ## Release Scope & System Requirements
 
@@ -120,7 +121,7 @@ This project's source code is distributed under the [MIT License](LICENSE).
 
 ## Third-Party Resources & Trademarks
 
-- **Minecraft** is a trademark of Mojang Studios / Microsoft Corporation. Block shapes and textures referenced in the UI are Minecraft artwork © Mojang / Microsoft.
+- **Minecraft** is a trademark of Mojang Studios / Microsoft Corporation. Launcher icons for instances are custom isometric block illustrations rather than redistributed official `client.jar` textures.
 - **Resource APIs:** [Modrinth](https://modrinth.com/) and [CurseForge](https://www.curseforge.com/) (when configured with an API key).
 - **Optional Download Mirror:** [BMCLAPI](https://bmclapi2.bangbang93.com/) by **bangbang93**, offered alongside official Mojang download sources.
 - **Loader Logos:** Fabric (FabricMC, MIT), NeoForge (NeoForged, Unlicense), Quilt (QuiltMC `art` repository, attributed). All trademarks belong to their respective owners.

@@ -411,9 +411,6 @@ public partial class MainWindow : Window
     private void OnOfflineNameLostFocus(object? sender, RoutedEventArgs e) =>
         _vm?.FetchOfflinePreviewNow();
 
-    private void OnMicrosoftBackdropPointerPressed(object? sender, PointerPressedEventArgs e) =>
-        _vm?.CancelMicrosoftLoginCommand.Execute(null);
-
     private void OnExternalAuthBackdropPointerPressed(object? sender, PointerPressedEventArgs e) =>
         _vm?.CancelExternalAuthCommand.Execute(null);
 

@@ -4235,8 +4235,7 @@
             <!-- ========================================== -->
             <Panel ZIndex="71">
                 <Border Background="{DynamicResource ModalScrimBrush}"
-                        IsVisible="{Binding IsMicrosoftLoginDialogOpen}"
-                        PointerPressed="OnMicrosoftBackdropPointerPressed"/>
+                        IsVisible="{Binding IsMicrosoftLoginDialogOpen}"/>
 
                 <Border HorizontalAlignment="Center" VerticalAlignment="Center" Width="380"
                         Background="{DynamicResource InstPopGlassBrush}" BorderBrush="#26FFFFFF" BorderThickness="1"

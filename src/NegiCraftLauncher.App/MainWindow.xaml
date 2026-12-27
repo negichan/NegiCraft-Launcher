@@ -4248,8 +4248,7 @@
             <Grid Panel.ZIndex="71">
                 <Border Background="{DynamicResource ModalScrimBrush}"
                         Visibility="Collapsed"
-                        pop:Pop.ScrimIsOpen="{Binding IsMicrosoftLoginDialogOpen}"
-                        MouseLeftButtonDown="OnMicrosoftBackdropMouseDown" />
+                        pop:Pop.ScrimIsOpen="{Binding IsMicrosoftLoginDialogOpen}" />
 
                 <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Width="380"
                         Style="{StaticResource PopoverStyle}"
