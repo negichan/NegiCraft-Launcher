@@ -1,0 +1,117 @@
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to build and publish (e.g. v0.9.3)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: windows-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Resolve tag
+        id: meta
+        shell: pwsh
+        run: |
+          $tag = if ("${{ inputs.tag }}") { "${{ inputs.tag }}" } else { "${{ github.ref_name }}" }
+          Write-Output "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Building release for tag: $tag"
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish single-file Windows x64 executable
+        id: build
+        shell: pwsh
+        env:
+          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+          NCL_MS_CLIENT_ID: ${{ secrets.NCL_MS_CLIENT_ID }}
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $out = "dist"
+          if (Test-Path $out) { Remove-Item $out -Recurse -Force }
+
+          dotnet publish src/NegiCraftLauncher.App/NegiCraftLauncher.App.csproj `
+            -c Release -r win-x64 --no-self-contained `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:DebugType=none -p:DebugSymbols=false `
+            -p:SkipDotEnv=true `
+            -o $out --nologo
+
+          $src = Join-Path $out "NegiCraftLauncher.exe"
+          $assetName = "NegiCraftLauncher-$tag-win-x64.exe"
+          $dst = Join-Path $out $assetName
+          Move-Item $src $dst -Force
+
+          $size = (Get-Item $dst).Length
+          $sha = (Get-FileHash $dst -Algorithm SHA256).Hash.ToLowerInvariant()
+
+          Write-Output "asset=$dst" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Output "asset_name=$assetName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Output "size=$size" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Output "sha256=$sha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+          Write-Host "Built $assetName ($size bytes), SHA-256: $sha"
+
+      - name: Create or update GitHub Release (English)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $asset = "${{ steps.build.outputs.asset }}"
+          $assetName = "${{ steps.build.outputs.asset_name }}"
+          $size = "${{ steps.build.outputs.size }}"
+          $sha = "${{ steps.build.outputs.sha256 }}"
+
+          $checksumSection = @"
+
+          ### Checksum
+          | File | Size | SHA-256 |
+          | :--- | :--- | :--- |
+          | ``$assetName`` | $size bytes | ``$sha`` |
+          "@
+
+          $exists = $false
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) { $exists = $true }
+
+          if ($exists) {
+            gh release upload $tag $asset --clobber
+          } else {
+            gh release create $tag $asset `
+              --title "NegiCraft Launcher $tag" `
+              --generate-notes `
+              --latest
+            $notes = gh release view $tag --json body --jq '.body'
+            $fullNotes = $notes + "`n" + $checksumSection
+            $notesFile = Join-Path $env:RUNNER_TEMP "release-notes.md"
+            [System.IO.File]::WriteAllText($notesFile, $fullNotes, (New-Object System.Text.UTF8Encoding($false)))
+            gh release edit $tag --notes-file $notesFile
+          }
+
+  sync-cnb:
+    needs: build-release
+    uses: ./.github/workflows/sync-cnb.yml
+    with:
+      tag: ${{ needs.build-release.outputs.tag }}
+    secrets: inherit
