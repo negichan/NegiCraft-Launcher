@@ -86,6 +86,9 @@ jobs:
             -H "Authorization: Bearer ${CNB_TOKEN}" \
             -H 'Accept: application/vnd.cnb.api+json' \
             "${CNB_API}/tags/${TAG_ENC}")
+          echo "==> GET /tags/${TAG_ENC} -> HTTP ${HTTP_CODE}"
+          cat /tmp/cnb_release.json || true
+          echo
 
           if [ "$HTTP_CODE" = "200" ]; then
             RELEASE_ID=$(jq -r '.id' /tmp/cnb_release.json)
@@ -95,13 +98,16 @@ jobs:
               --argjson draft "$DRAFT" --argjson prerelease "$PRERELEASE" \
               --arg make_latest "$LATEST" \
               '{name:$name, body:$body, draft:$draft, prerelease:$prerelease, make_latest:$make_latest}')
-            curl -sS -f -X PATCH \
+            RES_CODE=$(curl -sS -o /tmp/cnb_res.json -w "%{http_code}" -X PATCH \
               -H "Authorization: Bearer ${CNB_TOKEN}" \
               -H "Content-Type: application/json" \
               -H 'Accept: application/vnd.cnb.api+json' \
               -d "$PAYLOAD" \
-              "${CNB_API}/${RELEASE_ID}"
+              "${CNB_API}/${RELEASE_ID}")
+            echo "==> PATCH -> HTTP ${RES_CODE}"
+            cat /tmp/cnb_res.json || true
             echo
+            [ "$RES_CODE" -ge 200 ] && [ "$RES_CODE" -lt 300 ]
           else
             echo "==> Release not found, creating"
             PAYLOAD=$(jq -n \
@@ -109,13 +115,16 @@ jobs:
               --argjson draft "$DRAFT" --argjson prerelease "$PRERELEASE" \
               --arg make_latest "$LATEST" \
               '{tag_name:$tag, name:$name, body:$body, draft:$draft, prerelease:$prerelease, make_latest:$make_latest}')
-            curl -sS -f -X POST \
+            RES_CODE=$(curl -sS -o /tmp/cnb_res.json -w "%{http_code}" -X POST \
               -H "Authorization: Bearer ${CNB_TOKEN}" \
               -H "Content-Type: application/json" \
               -H 'Accept: application/vnd.cnb.api+json' \
               -d "$PAYLOAD" \
-              "${CNB_API}"
+              "${CNB_API}")
+            echo "==> POST -> HTTP ${RES_CODE}"
+            cat /tmp/cnb_res.json || true
             echo
+            [ "$RES_CODE" -ge 200 ] && [ "$RES_CODE" -lt 300 ]
           fi
 
       - name: Download GitHub release assets
