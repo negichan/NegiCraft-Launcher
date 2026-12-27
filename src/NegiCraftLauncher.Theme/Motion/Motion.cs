@@ -39,8 +39,8 @@ public static class Motion
 
     public static readonly TimeSpan TabMove = TimeSpan.FromMilliseconds(320);
 
-    /// <summary>主窗口首次显现：比页面过渡慢一档，配合 Enter 曲线柔和落定（只做纯淡入，不晃 3D 小人）。</summary>
-    public static readonly TimeSpan Reveal = TimeSpan.FromMilliseconds(500);
+    /// <summary>主窗口首次显现：200ms 干脆落定（配合 EaseInOut 放大淡入）。</summary>
+    public static readonly TimeSpan Reveal = TimeSpan.FromMilliseconds(200);
 
     /// <summary>元素进入：柔和减速（ease-out-cubic，避免前几帧过冲闪烁）。</summary>
     public static KeySpline Enter { get; } = new(0.22, 0.61, 0.36, 1);

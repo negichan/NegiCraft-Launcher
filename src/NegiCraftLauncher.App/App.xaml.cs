@@ -78,20 +78,23 @@ public partial class App : Application
             return;
         }
 
+        // 启动独立 STA 线程的轻量启动卡：20ms 内即呈现跳动狐狸，主线程加载 VM 与 XAML 时动画依然流畅不卡顿。
+        var splash = Views.SplashHandle.ShowOnDedicatedThread();
+
         // 壁纸的解码器也在这里注入：VM 只能持有平台中立的像素，调色才有唯一一份实现
-    // （见 ViewModels/IBitmapDecoder.cs）。必须赶在构造 VM 之前定好 —— 构造里就会去解背景图。
-    var vm = new ViewModels.MainWindowViewModel(new Services.WpfBitmapDecoder());
+        // （见 ViewModels/IBitmapDecoder.cs）。必须赶在构造 VM 之前定好 —— 构造里就会去解背景图。
+        var vm = new ViewModels.MainWindowViewModel(new Services.WpfBitmapDecoder());
 
-    // 游戏窗口的默认大小要按主屏封顶，而问屏幕只能在这边问。
-    vm.PrimaryScreenProvider = Services.PrimaryScreenProbe.Read;
+        // 游戏窗口的默认大小要按主屏封顶，而问屏幕只能在这边问。
+        vm.PrimaryScreenProvider = Services.PrimaryScreenProbe.Read;
 
-    var window = new MainWindow { DataContext = vm };
+        var window = new MainWindow { DataContext = vm };
         MainWindow = window;
 
         // 只在 --debug 启动时开本地控制通道（%TEMP%\ncl-debug）。
         // 必须在 Show 之后：桥要拿窗口的 HWND，也要能读到已经建好的可视树。
-        // 等首次背景解码与首帧布局全部完成后再真正显现，避免启动闪烁。
-        _ = window.RevealWhenReadyAsync(vm, () => Services.DebugBridge.StartIfNeeded(window));
+        // 等首次背景解码与首帧布局全部完成后再平滑关闭启动卡并显现主窗口。
+        _ = window.RevealWhenReadyAsync(vm, () => Services.DebugBridge.StartIfNeeded(window), splash);
     }
 
     /// <summary>

@@ -122,23 +122,6 @@
             SizeChanged="OnShellSizeChanged">
 
         <Grid>
-        <!-- 启动准备覆盖层：分两段过渡（Logo + 品牌名浮入轻跳，就绪后品牌上浮淡出、主界面微缩落定） -->
-        <Grid x:Name="StartupOverlay"
-              Background="{DynamicResource AppBackgroundBrush}"
-              Panel.ZIndex="95">
-            <neg:NegiStackPanel x:Name="StartupBrand"
-                                HorizontalAlignment="Center" VerticalAlignment="Center"
-                                Spacing="14">
-                <controls:LogoLoader LogoSize="76" HorizontalAlignment="Center" />
-                <neg:NegiStackPanel Spacing="4" HorizontalAlignment="Center">
-                    <TextBlock Text="NegiCraft Launcher" FontSize="17" FontWeight="SemiBold"
-                               Foreground="#F2FFFFFF" HorizontalAlignment="Center" />
-                    <TextBlock Text="正在准备启动器…" FontSize="12"
-                               Foreground="#80FFFFFF" HorizontalAlignment="Center" />
-                </neg:NegiStackPanel>
-            </neg:NegiStackPanel>
-        </Grid>
-
         <Grid x:Name="LauncherScene">
             <!-- ========================================== -->
             <!-- 1. 像素背景与压暗（每一页都在）              -->
@@ -3351,69 +3334,21 @@
             <!-- ========================================== -->
             <!-- 7. 弹层                                      -->
             <!-- ========================================== -->
-            <!-- 7.5 账户信息卡：悬停侧栏底部头像弹出，只报信息（名称 + 登录方式）；
-                   点头像照旧开账户列表，两件事互斥（见 MainWindowViewModel.ToggleAccPop）。
-                   ⚠️ 外层这块透明矩形从 x=64 起（头像右缘在 63）：头像与卡片之间那 17px
-                     缝隙必须算进命中区 —— 指针横移途中两边都不算"悬停"，140ms 的轮询
-                     正好会在这段路里把卡关掉，和音量浮层当初那个"鼠标放不过去"是同一个坑。
-                     内层 Margin="16" 把卡片本体推到 x=80，于是卡片净宽 240。
-                   ⚠️ ZIndex 44 压在弹层遮罩（45）之下：点开账户列表时这张卡自然被遮住，
-                     不用再单独写一套互斥动画。
-                   ⚠️ 开合同音量浮层，走 `Pop` 的 Tip 模式，只是位移方向改成 X
-                     （它从侧栏右边飞出来，横向滑更像"从头像那儿展开"）。 -->
-            <Border x:Name="AccountInfoPanel"
-                    HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                    Margin="64,0,0,18" Width="272"
-                    Background="Transparent"
-                    Opacity="0" IsHitTestVisible="False"
-                    pop:Pop.Tip="True" pop:Pop.TipAxis="X"
-                    pop:Pop.IsOpen="{Binding IsAccountInfoOpen}"
-                    controls:HoverReveal.IsOpen="{Binding IsAccountInfoOpen}"
-                    controls:HoverReveal.Targets="{Binding ElementName=AccountAvatar}"
-                    controls:HoverReveal.Delay="130"
-                    controls:HoverReveal.PollInterval="140"
-                    Panel.ZIndex="44">
-                <Border Background="{DynamicResource InstPopGlassBrush}" BorderBrush="#24FFFFFF" BorderThickness="1"
-                        CornerRadius="16" Padding="12,11" Margin="16,0,0,0"
-                        Effect="{StaticResource ShadowLg}">
-                    <neg:NegiGrid Columns="Auto *">
-                        <Border Grid.Column="0" Width="40" Height="40" CornerRadius="10"
-                                BorderBrush="#2BFFFFFF" BorderThickness="1" Background="#220A0D10"
-                                Padding="1" VerticalAlignment="Center">
-                            <Rectangle RadiusX="8" RadiusY="8" RenderOptions.BitmapScalingMode="NearestNeighbor">
-                                <Rectangle.Fill>
-                                    <ImageBrush ImageSource="{Binding AvatarBitmap, Converter={StaticResource PixelsToBitmap}}"
-                                                Stretch="UniformToFill" />
-                                </Rectangle.Fill>
-                            </Rectangle>
-                        </Border>
-                        <neg:NegiStackPanel Grid.Column="1" Margin="11,0,0,0" VerticalAlignment="Center" Spacing="3">
-                            <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding AccountInfoName}" FontWeight="SemiBold" FontSize="13.5"
-                                           Foreground="{DynamicResource GlassTextPrimaryBrush}" TextTrimming="CharacterEllipsis"
-                                           MaxWidth="128" VerticalAlignment="Center" />
-                                <Border CornerRadius="5" Padding="5,1" Background="#1AFFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="1"
-                                        VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding AccountInfoTypeShort}" FontSize="10.5" Foreground="#C4FFFFFF" />
-                                </Border>
-                            </neg:NegiStackPanel>
-                            <TextBlock Text="{Binding AccountInfoHint}" FontSize="11.5" Foreground="#8CFFFFFF"
-                                       TextTrimming="CharacterEllipsis" />
-                        </neg:NegiStackPanel>
-                    </neg:NegiGrid>
-                </Border>
-            </Border>
-
-            <!-- #accPop：left 84 / bottom 12 / 宽 272；当前账户整行高亮，右侧常驻删除按钮 -->
+            <!-- #accPop：悬停侧栏底部头像即展开账户管理（左侧 21px 透明桥接覆盖头像与卡片间距，避免鼠标横移途中误收起） -->
             <Grid HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                    Margin="84,0,0,12" Width="272"
+                    Margin="63,0,0,12" Width="293"
+                    Background="Transparent"
                     Style="{StaticResource PopoverStyle}"
                     pop:Pop.Anchor="BottomLeft"
                     pop:Pop.Trigger="{Binding ElementName=AccountAvatar}"
                     pop:Pop.IsOpen="{Binding IsAccPopOpen}"
+                    controls:HoverReveal.IsOpen="{Binding IsAccPopOpen}"
+                    controls:HoverReveal.Targets="{Binding ElementName=AccountAvatar}"
+                    controls:HoverReveal.Delay="110"
+                    controls:HoverReveal.PollInterval="140"
                     Panel.ZIndex="50">
                 <Border Background="{DynamicResource InstPopGlassBrush}" BorderBrush="{DynamicResource InstPopBorderBrush}" BorderThickness="1"
-                        CornerRadius="16" Padding="6" Effect="{StaticResource ShadowLg}">
+                        Margin="21,0,0,0" CornerRadius="16" Padding="6" Effect="{StaticResource ShadowLg}">
                 <neg:NegiStackPanel Spacing="1">
                     <TextBlock Text="{Binding [acc.empty], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#8CFFFFFF"
                                HorizontalAlignment="Center" Margin="0,10"

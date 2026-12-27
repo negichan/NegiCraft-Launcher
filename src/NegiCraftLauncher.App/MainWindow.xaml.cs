@@ -140,66 +140,43 @@ public partial class MainWindow : Window
     /// 分层透明窗用 <c>Opacity=0</c> 在后台完成首帧渲染，再按 <c>Motion.Reveal</c> 淡入显现；
     /// 不透明性能模式则先等背景就绪再直接 <c>Show()</c>（避免非分层窗切透明度闪烁）。
     /// </summary>
-    internal async Task RevealWhenReadyAsync(MainWindowViewModel vm, Action? afterShow = null)
+    internal async Task RevealWhenReadyAsync(
+        MainWindowViewModel vm,
+        Action? afterShow = null,
+        Views.SplashHandle? splash = null)
     {
         var timeout = TimeSpan.FromMilliseconds(2000);
-        var minSplash = MotionEngine.Enabled ? Task.Delay(500) : Task.CompletedTask;
+        var minSplash = Task.CompletedTask;
 
         if (_performanceMode)
         {
-            StartupOverlay.Visibility = Visibility.Visible;
-            Show();
-            afterShow?.Invoke();
             await vm.WaitForInitialBackgroundAsync(timeout);
             ApplyCustomBackgroundImage();
             ApplyWallpaperSurfaceTokens(vm.WallpaperDominantRgb);
+            Show();
+            afterShow?.Invoke();
             ApplyBackgroundFraming();
             UpdateWindowButtonTone();
             LayoutHomeSkinPreview();
             await minSplash;
-            StartupOverlay.Visibility = Visibility.Collapsed;
+            if (splash is not null) await splash.DismissAsync();
+            BringToFront();
             return;
         }
 
         var rendered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         void OnRendered(object? sender, EventArgs args) => rendered.TrySetResult(true);
 
-        StartupOverlay.Opacity = 1;
-        StartupOverlay.Visibility = Visibility.Visible;
-        StartupBrand.Opacity = MotionEngine.Enabled ? 0 : 1;
         Opacity = 0;
         ContentRendered += OnRendered;
         try
         {
-            Show();
-            afterShow?.Invoke();
-
-            if (MotionEngine.Enabled)
-            {
-                // Stage 1 (pop-in): window fades in smoothly while brand gently lifts into place.
-                MotionTween.Start(this, OpacityProperty, 1, Motion.Base, Motion.Enter, from: 0);
-
-                var brandScale = new ScaleTransform(0.90, 0.90);
-                var brandMove = new TranslateTransform(0, 14);
-                var brandGroup = new TransformGroup();
-                brandGroup.Children.Add(brandScale);
-                brandGroup.Children.Add(brandMove);
-                StartupBrand.RenderTransformOrigin = new Point(0.5, 0.5);
-                StartupBrand.RenderTransform = brandGroup;
-
-                MotionTween.Start(brandScale, ScaleTransform.ScaleXProperty, 1, Motion.TabMove, Motion.Enter);
-                MotionTween.Start(brandScale, ScaleTransform.ScaleYProperty, 1, Motion.TabMove, Motion.Enter);
-                MotionTween.Start(brandMove, TranslateTransform.YProperty, 0, Motion.TabMove, Motion.Enter);
-                MotionTween.Start(StartupBrand, OpacityProperty, 1, Motion.TabFade, Motion.Enter, from: 0);
-            }
-            else
-            {
-                Opacity = 1;
-            }
-
             await vm.WaitForInitialBackgroundAsync(timeout);
             ApplyCustomBackgroundImage();
             ApplyWallpaperSurfaceTokens(vm.WallpaperDominantRgb);
+
+            Show();
+            afterShow?.Invoke();
 
             // 等首帧完成渲染 + 空闲布局轮次落定（侧栏 84x720 裁切、小人位置、标题栏图标明暗）。
             await Task.WhenAny(rendered.Task, Task.Delay(timeout));
@@ -215,45 +192,40 @@ public partial class MainWindow : Window
         finally
         {
             ContentRendered -= OnRendered;
+            if (splash is not null) _ = splash.DismissAsync();
+
+            // Bring MainWindow explicitly to the foreground after dismissing the cross-thread splash.
+            BringToFront();
+
             if (!MotionEngine.Enabled)
             {
                 Opacity = 1;
-                StartupOverlay.Visibility = Visibility.Collapsed;
             }
             else
             {
-                // Stage 2 (reveal): brand lifts & fades out, veil melts away, scene gently zooms in to settle.
-                StartupOverlay.IsHitTestVisible = false;
-
-                var exitScale = new ScaleTransform(1, 1);
-                var exitMove = new TranslateTransform(0, 0);
-                var exitGroup = new TransformGroup();
-                exitGroup.Children.Add(exitScale);
-                exitGroup.Children.Add(exitMove);
-                StartupBrand.RenderTransformOrigin = new Point(0.5, 0.5);
-                StartupBrand.RenderTransform = exitGroup;
-
-                MotionTween.Start(exitScale, ScaleTransform.ScaleXProperty, 0.94, Motion.ModalExit, Motion.Exit);
-                MotionTween.Start(exitScale, ScaleTransform.ScaleYProperty, 0.94, Motion.ModalExit, Motion.Exit);
-                MotionTween.Start(exitMove, TranslateTransform.YProperty, -14, Motion.ModalExit, Motion.Exit);
-                MotionTween.Start(StartupBrand, OpacityProperty, 0, Motion.ModalExit, Motion.Exit);
-
-                var sceneScale = new ScaleTransform(1.03, 1.03);
-                LauncherScene.RenderTransformOrigin = new Point(0.5, 0.5);
-                LauncherScene.RenderTransform = sceneScale;
-                MotionTween.Start(sceneScale, ScaleTransform.ScaleXProperty, 1, Motion.Reveal, Motion.Enter);
-                MotionTween.Start(sceneScale, ScaleTransform.ScaleYProperty, 1, Motion.Reveal, Motion.Enter, () =>
+                // Smooth EaseInOut grow-in (CSS ease-in-out: 0.42, 0, 0.58, 1).
+                var easeInOut = new System.Windows.Media.Animation.KeySpline(0.42, 0, 0.58, 1);
+                var shellScale = new ScaleTransform(0.88, 0.88);
+                Shell.RenderTransformOrigin = new Point(0.5, 0.5);
+                Shell.RenderTransform = shellScale;
+                MotionTween.Start(shellScale, ScaleTransform.ScaleXProperty, 1.0, Motion.Reveal, easeInOut);
+                MotionTween.Start(shellScale, ScaleTransform.ScaleYProperty, 1.0, Motion.Reveal, easeInOut, () =>
                 {
-                    LauncherScene.RenderTransform = null;
+                    Shell.RenderTransform = null;
                 });
-
-                MotionTween.Start(StartupOverlay, OpacityProperty, 0, Motion.Reveal, Motion.Enter, () =>
-                {
-                    StartupOverlay.Visibility = Visibility.Collapsed;
-                    StartupBrand.RenderTransform = null;
-                });
+                MotionTween.Start(this, OpacityProperty, 1.0, Motion.Reveal, easeInOut, from: 0);
             }
         }
+    }
+
+    private void BringToFront()
+    {
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
+        Activate();
+        Topmost = true;
+        Topmost = false;
+        Focus();
     }
 
     /// <summary>调试桥通过它拿桌宠窗口（可以关着，所以可空）。</summary>
