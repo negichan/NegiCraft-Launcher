@@ -7,7 +7,7 @@
 **A modern, lightweight, open-source launcher for Minecraft: Java Edition.**
 
 ![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)
-![Version](https://img.shields.io/badge/version-0.9.2-informational?style=flat-square)
+![Version](https://img.shields.io/badge/version-0.9.3-informational?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20(x64)-blue?style=flat-square)
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4?style=flat-square&logo=dotnet&logoColor=white)
 
@@ -43,7 +43,7 @@ NegiCraft Launcher (NCL) is an open-source Minecraft: Java Edition launcher buil
 
 The standard Microsoft → Xbox Live → XSTS → Minecraft Services OAuth 2.0 authentication flow is implemented in full (`src/NegiCraftLauncher.Core/Auth/MicrosoftAuthClient.cs`).
 
-> **Note (`v0.9.2`):** Application registration approval with Mojang / Microsoft is currently **in progress**. Release builds shipped without a pre-approved `NCL_MS_CLIENT_ID` display an application-in-progress notice when clicking Microsoft sign-in. Developers and reviewers may supply an approved Client ID via environment variable or local `.env` file (`NCL_MS_CLIENT_ID`).
+> **Note (`v0.9.3`):** Application registration approval with Mojang / Microsoft is currently **in progress**. Release builds shipped without a pre-approved `NCL_MS_CLIENT_ID` display an application-in-progress notice when clicking Microsoft sign-in. Developers and reviewers may supply an approved Client ID via environment variable or local `.env` file (`NCL_MS_CLIENT_ID`).
 
 ## Privacy & Security
 
@@ -57,13 +57,13 @@ NegiCraft Launcher is designed with user privacy and account safety as first pri
 
 ## Release Scope & System Requirements
 
-The **`v0.9.2`** release targets **Windows WPF only** as a **framework-dependent single-file executable** (no standalone desktop pet package is released in `v0.9.2`).
+The **`v0.9.3`** release targets **Windows WPF only** as a **framework-dependent single-file executable** (no standalone desktop pet package is released in `v0.9.3`).
 
 - **Requirement:** [.NET 10 Desktop Runtime (x64)](https://get.dot.net/10)
 
 | Platform | OS Versions | Architecture | Status |
 |----------|-------------|--------------|--------|
-| Windows | 10 / 11 | `x64` | ✅ Supported (`v0.9.2` WPF Release) |
+| Windows | 10 / 11 | `x64` | ✅ Supported (`v0.9.3` WPF Release) |
 | macOS | Untested | `x64`, `arm64` | ⚠️ Experimental Avalonia source branch only |
 | Linux | Untested | `x64`, `arm64` | ⚠️ Experimental Avalonia source branch only |
 
