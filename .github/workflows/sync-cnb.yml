@@ -45,7 +45,7 @@ jobs:
 
   sync-release:
     needs: sync-git
-    if: github.event_name == 'release' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call'
+    if: github.event_name == 'release' || github.event_name == 'workflow_dispatch' || inputs.tag != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
