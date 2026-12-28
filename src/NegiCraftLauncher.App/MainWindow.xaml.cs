@@ -246,23 +246,66 @@ public partial class MainWindow : Window
         ApplyBackgroundFraming();
     }
 
+    private double _lastMaskWidth;
+    private double _lastMaskHeight;
+    private double _lastMaskRadius;
+
     private void ApplyShellClip(double width, double height)
     {
         var r = WindowState == WindowState.Maximized ? 0 : _shellCornerRadius;
         if (r <= 0 || width <= 0 || height <= 0)
         {
             if (Shell.Clip is not null) Shell.Clip = null;
+            if (Shell.OpacityMask is not null) Shell.OpacityMask = null;
+            _lastMaskWidth = 0;
+            _lastMaskHeight = 0;
+            _lastMaskRadius = 0;
             return;
         }
 
-        if (Shell.Clip is not RectangleGeometry existing ||
-            Math.Abs(existing.Rect.Width - width) >= 0.1 ||
-            Math.Abs(existing.Rect.Height - height) >= 0.1 ||
-            Math.Abs(existing.RadiusX - r) >= 0.1)
+        if (_performanceMode)
         {
-            var clip = new RectangleGeometry(new Rect(0, 0, width, height), r, r);
-            clip.Freeze();
-            Shell.Clip = clip;
+            if (Shell.OpacityMask is not null) Shell.OpacityMask = null;
+            if (Shell.Clip is not RectangleGeometry existing ||
+                Math.Abs(existing.Rect.Width - width) >= 0.1 ||
+                Math.Abs(existing.Rect.Height - height) >= 0.1 ||
+                Math.Abs(existing.RadiusX - r) >= 0.1)
+            {
+                var clip = new RectangleGeometry(new Rect(0, 0, width, height), r, r);
+                clip.Freeze();
+                Shell.Clip = clip;
+            }
+            return;
+        }
+
+        // 透明窗模式下改用 8-bit alpha OpacityMask 而非 UIElement.Clip：
+        // MILCore 的 RectangleGeometry 几何裁剪在分层透明窗（AllowsTransparency）上常退化为硬边锯齿，
+        // DrawingBrush + GeometryDrawing 会走完整抗锯齿光栅化，圆角弧度与 Skia/Avalonia 一样顺滑。
+        if (Shell.Clip is not null) Shell.Clip = null;
+        if (Math.Abs(_lastMaskWidth - width) >= 0.1 ||
+            Math.Abs(_lastMaskHeight - height) >= 0.1 ||
+            Math.Abs(_lastMaskRadius - r) >= 0.1)
+        {
+            var rect = new Rect(0, 0, width, height);
+            var geom = new RectangleGeometry(rect, r, r);
+            geom.Freeze();
+            var drawing = new GeometryDrawing(Brushes.Black, null, geom);
+            drawing.Freeze();
+            var mask = new DrawingBrush(drawing)
+            {
+                Stretch = Stretch.None,
+                ViewportUnits = BrushMappingMode.Absolute,
+                Viewport = rect,
+                ViewboxUnits = BrushMappingMode.Absolute,
+                Viewbox = rect,
+                AlignmentX = AlignmentX.Left,
+                AlignmentY = AlignmentY.Top,
+            };
+            mask.Freeze();
+            Shell.OpacityMask = mask;
+            _lastMaskWidth = width;
+            _lastMaskHeight = height;
+            _lastMaskRadius = r;
         }
     }
 

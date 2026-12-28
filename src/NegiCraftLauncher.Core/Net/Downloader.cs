@@ -233,6 +233,17 @@ public sealed class Downloader
                         failure = new DownloadFailure(item.TargetPath, url, Describe(ex));
                         break;
                     }
+                    catch (RedirectNodeException ex)
+                    {
+                        // BMCLAPI 的 302 边缘节点断连/超时只冷却该边缘节点，避免误伤中心入口域名。
+                        RecordHostFailure(ex.NodeUrl, ex.InnerException ?? ex);
+                        failure = new DownloadFailure(item.TargetPath, url, Describe(ex.InnerException ?? ex));
+                        if (attempt < _maxAttemptsPerUrl)
+                        {
+                            var delay = GetRetryDelay(ex.InnerException ?? ex, attempt);
+                            await Task.Delay(delay, token).ConfigureAwait(false);
+                        }
+                    }
                     catch (Exception ex)
                     {
                         RecordHostFailure(url, ex);
@@ -533,7 +544,7 @@ public sealed class Downloader
             headerCts.CancelAfter(HeaderTimeout);
             try
             {
-                response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, headerCts.Token)
+                response = await SendWithEdgeIsolationAsync(request, url, resumeFrom, headerCts.Token, ct)
                     .ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
@@ -746,6 +757,74 @@ public sealed class Downloader
         }
         host = "";
         return false;
+    }
+
+    private async Task<HttpResponseMessage> SendWithEdgeIsolationAsync(
+        HttpRequestMessage request, string originalUrl, long resumeFrom, CancellationToken headerCt, CancellationToken outerCt)
+    {
+        var isBmclapiCenter = ReferenceEquals(_http, NclHttp.Shared) &&
+                              TryGetHost(originalUrl, out var host) &&
+                              string.Equals(host, BmclapiDownloadSource.Host, StringComparison.OrdinalIgnoreCase);
+        if (!isBmclapiCenter)
+        {
+            return await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, headerCt)
+                .ConfigureAwait(false);
+        }
+
+        var centerResponse = await NclHttp.SharedNoRedirect
+            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, headerCt)
+            .ConfigureAwait(false);
+
+        if (centerResponse.StatusCode is not (HttpStatusCode.Found or HttpStatusCode.MovedPermanently
+                or HttpStatusCode.TemporaryRedirect or HttpStatusCode.PermanentRedirect) ||
+            centerResponse.Headers.Location is not { } location)
+        {
+            return centerResponse;
+        }
+
+        var targetUri = location.IsAbsoluteUri ? location : new Uri(new Uri(originalUrl), location);
+        centerResponse.Dispose();
+
+        // 若该边缘节点正处于冷却期，直接快速跳过并触发重试换节点，不再白等一次握手超时。
+        if (HostCooldowns.TryGetValue(targetUri.Host, out var until) && until > DateTimeOffset.UtcNow)
+        {
+            throw new RedirectNodeException(targetUri.AbsoluteUri,
+                new IOException($"镜像节点 {targetUri.Host} 暂时不可达，正在切换节点"));
+        }
+
+        using var edgeRequest = new HttpRequestMessage(HttpMethod.Get, targetUri);
+        if (resumeFrom > 0)
+        {
+            edgeRequest.Headers.Range = new RangeHeaderValue(resumeFrom, null);
+        }
+
+        try
+        {
+            return await _http.SendAsync(edgeRequest, HttpCompletionOption.ResponseHeadersRead, headerCt)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (outerCt.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            var inner = ex is OperationCanceledException
+                ? new IOException($"镜像节点响应超时（超过 {(int)HeaderTimeout.TotalSeconds} 秒）", ex)
+                : ex;
+            throw new RedirectNodeException(targetUri.AbsoluteUri, inner);
+        }
+    }
+
+    private sealed class RedirectNodeException : Exception
+    {
+        public string NodeUrl { get; }
+
+        public RedirectNodeException(string nodeUrl, Exception inner)
+            : base(inner.Message, inner)
+        {
+            NodeUrl = nodeUrl;
+        }
     }
 
     private sealed class RateLimitedException : HttpRequestException

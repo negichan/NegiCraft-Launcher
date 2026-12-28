@@ -9,9 +9,17 @@ namespace NegiCraftLauncher.Core.Net;
 public static class NclHttp
 {
     private static readonly ConfigurableWebProxy DynamicProxy = new();
-    private static readonly Lazy<HttpClient> LazyClient = new(CreateClient);
+    private static readonly Lazy<HttpClient> LazyClient = new(() => CreateClient(allowAutoRedirect: true));
+    private static readonly Lazy<HttpClient> LazyNoRedirectClient = new(() => CreateClient(allowAutoRedirect: false));
 
     public static HttpClient Shared => LazyClient.Value;
+
+    /// <summary>
+    /// Shares the same proxy, TLS 1.2, and headers as <see cref="Shared"/>, but does not auto-follow
+    /// redirects so callers (e.g. BMCLAPI probing/downloading) can distinguish a healthy center from
+    /// a dead 302 edge node.
+    /// </summary>
+    public static HttpClient SharedNoRedirect => LazyNoRedirectClient.Value;
 
     public static IWebProxy Proxy => DynamicProxy;
 
@@ -66,10 +74,11 @@ public static class NclHttp
         DynamicProxy.SetInner(proxy);
     }
 
-    public static HttpClient CreateClient()
+    public static HttpClient CreateClient(bool allowAutoRedirect = true)
     {
         var handler = new SocketsHttpHandler
         {
+            AllowAutoRedirect = allowAutoRedirect,
             AutomaticDecompression = DecompressionMethods.All,
             PooledConnectionLifetime = TimeSpan.FromMinutes(10),
             PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),

@@ -119,6 +119,7 @@
             Background="{DynamicResource AppBackgroundBrush}"
             CornerRadius="22"
             ClipToBounds="True"
+            SnapsToDevicePixels="False"
             SizeChanged="OnShellSizeChanged">
 
         <Grid>
@@ -3299,13 +3300,20 @@
 
         </Grid>
 
-            <!-- 下载任务全局圆钮：所有页面可见；首页时挪到启动卡片左侧避免遮挡 -->
+            <!-- 下载任务全局圆钮：下载页常驻，其余页面仅在有进行中的下载任务时显示；首页时挪到启动卡片左侧避免遮挡 -->
             <Grid Width="50" Height="50" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                   Panel.ZIndex="40">
                 <Grid.Style>
                     <Style TargetType="{x:Type Grid}">
                         <Setter Property="Margin" Value="0,0,28,24" />
+                        <Setter Property="Visibility" Value="Collapsed" />
                         <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasActiveDownloads}" Value="True">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding CurrentPage}" Value="download">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
                             <DataTrigger Binding="{Binding IsOnHome}" Value="True">
                                 <Setter Property="Margin" Value="0,0,414,28" />
                             </DataTrigger>
@@ -3734,7 +3742,7 @@
                     pop:Pop.IsOpen="{Binding IsDlPopOpen}"
                     Panel.ZIndex="60">
                 <Border Background="{DynamicResource InstMenuGlassBrush}" BorderBrush="#24FFFFFF" BorderThickness="1"
-                        CornerRadius="18" Effect="{StaticResource ShadowLg}">
+                        CornerRadius="18">
                 <neg:NegiGrid Rows="Auto *">
                     <Border Grid.Row="0" BorderBrush="#14FFFFFF" BorderThickness="0,0,0,1" Margin="6,0" Padding="10,12,6,11">
                         <neg:NegiGrid Columns="* Auto">

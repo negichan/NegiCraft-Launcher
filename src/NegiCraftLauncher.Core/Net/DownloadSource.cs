@@ -160,9 +160,18 @@ public sealed class AutoDownloadSource : IDownloadSource
             var started = Stopwatch.GetTimestamp();
             try
             {
-                using var response = await http.GetAsync(source.VersionManifestUrl,
+                // BMCLAPI 的中心入口会 302 到随机社区节点；测速时只探测中心响应，避免单个坏节点
+                // TLS RST 就误判整个 BMCLAPI 不可达。
+                var isBmclapi = source is BmclapiDownloadSource && ReferenceEquals(http, NclHttp.Shared);
+                var client = isBmclapi ? NclHttp.SharedNoRedirect : http;
+                using var response = await client.GetAsync(source.VersionManifestUrl,
                     HttpCompletionOption.ResponseHeadersRead, probeCts.Token).ConfigureAwait(false);
                 if (response.IsSuccessStatusCode)
+                    return Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+                if (isBmclapi &&
+                    response.StatusCode is System.Net.HttpStatusCode.Found or System.Net.HttpStatusCode.MovedPermanently
+                        or System.Net.HttpStatusCode.TemporaryRedirect or System.Net.HttpStatusCode.PermanentRedirect &&
+                    response.Headers.Location is not null)
                     return Stopwatch.GetElapsedTime(started).TotalMilliseconds;
                 // 429 说明节点可达但短时限流，不应据此把整次会话永久切去国内可能不通的官源。
                 if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests)

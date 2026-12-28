@@ -1,7 +1,11 @@
 using System.IO;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Threading;
 using NegiCraftLauncher.App.Probe;
+using NegiCraftLauncher.Core;
+using NegiCraftLauncher.Theme;
+using NegiCraftLauncher.ViewModels;
 
 namespace NegiCraftLauncher.App;
 
@@ -78,6 +82,10 @@ public partial class App : Application
             return;
         }
 
+        // 必须在启动独立启动卡之前读取已保存的「界面动画」偏好：
+        // 否则当系统关闭了「显示动画」而应用内选了「总是开」时，启动卡会误判为关闭动画并保持静止。
+        ApplySavedMotionPreference();
+
         // 启动独立 STA 线程的轻量启动卡：20ms 内即呈现跳动狐狸，主线程加载 VM 与 XAML 时动画依然流畅不卡顿。
         var splash = Views.SplashHandle.ShowOnDedicatedThread();
 
@@ -123,6 +131,33 @@ public partial class App : Application
     {
         WriteCrashLog("TaskScheduler.UnobservedTaskException", e.Exception);
         e.SetObserved();
+    }
+
+    private static void ApplySavedMotionPreference()
+    {
+        try
+        {
+            var path = NclPaths.SettingsFile;
+            if (!File.Exists(path)) return;
+
+            using var stream = File.OpenRead(path);
+            using var doc = JsonDocument.Parse(stream);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return;
+
+            foreach (var prop in doc.RootElement.EnumerateObject())
+            {
+                if (string.Equals(prop.Name, "motionPreference", StringComparison.OrdinalIgnoreCase) &&
+                    prop.Value.ValueKind == JsonValueKind.String)
+                {
+                    MotionEngine.Override = MotionPreferenceExtensions.Parse(prop.Value.GetString()).Override();
+                    return;
+                }
+            }
+        }
+        catch
+        {
+            // Ignore unreadable/corrupt settings here; LauncherSettings.Load will fall back to defaults.
+        }
     }
 
     private static void WriteCrashLog(string source, Exception ex)

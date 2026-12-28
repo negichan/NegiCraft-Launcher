@@ -436,7 +436,7 @@ public partial class MainWindow
         };
     }
 
-    /// <summary>不透明窗的自定义圆角只能靠窗口区域裁剪；坐标是物理像素，DPI/尺寸变一次就要重建。</summary>
+    /// <summary>不透明窗的自定义圆角：Win11 优先走 DWM 原生抗锯齿圆角（半径 8 DIP），仅 Win10 等旧系统退回 1-bit 区域裁剪。</summary>
     private void ApplyRoundedWindowRegion()
     {
         if (!_performanceMode) return;
@@ -445,6 +445,21 @@ public partial class MainWindow
         if (handle == IntPtr.Zero) return;
 
         var maximized = WindowState == WindowState.Maximized;
+
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+        {
+            var preference = maximized ? DWMCP_DONOTROUND : DWMCP_ROUND;
+            if (DwmSetWindowAttribute(handle, DWMWA_WINDOW_CORNER_PREFERENCE, ref preference, sizeof(int)) == 0)
+            {
+                _shellCornerRadius = 8;
+                Shell.CornerRadius = new CornerRadius(maximized ? 0 : _shellCornerRadius);
+                SetWindowRgn(handle, IntPtr.Zero, true);
+                ApplyShellClip(Shell.ActualWidth, Shell.ActualHeight);
+                return;
+            }
+        }
+
+        _shellCornerRadius = 22;
         Shell.CornerRadius = new CornerRadius(maximized ? 0 : _shellCornerRadius);
         if (maximized)
         {
@@ -464,6 +479,13 @@ public partial class MainWindow
         // SetWindowRgn 成功后区域归系统所有，不能再 DeleteObject。
         SetWindowRgn(handle, region, true);
     }
+
+    private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+    private const int DWMCP_DONOTROUND = 1;
+    private const int DWMCP_ROUND = 2;
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int dwAttribute, ref int pvAttribute, int cbAttribute);
 
     [DllImport("user32.dll")]
     private static extern int SetWindowRgn(IntPtr hWnd, IntPtr hRgn, bool bRedraw);

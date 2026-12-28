@@ -17,8 +17,8 @@
         mc:Ignorable="d" d:DesignWidth="1180" d:DesignHeight="720"
         x:Class="NegiCraftLauncher.App.Avalonia.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
-        Width="1300" Height="840"
-        MinWidth="1080" MinHeight="740"
+        Width="1180" Height="720"
+        MinWidth="960" MinHeight="620"
         WindowStartupLocation="CenterScreen"
         WindowDecorations="None"
         Background="Transparent"
@@ -241,17 +241,19 @@
          this is a 1:1 port; the WPF side has to fake it with two casters.
          Margin 60 = exactly the Shell's rect: the insetting is the spread's job. -->
     <Border x:Name="ShellShadowCaster"
-            Margin="60"
+            Margin="0"
+            IsVisible="False"
             Background="{DynamicResource AppBackgroundBrush}"
             CornerRadius="22"
             IsHitTestVisible="False"
             BoxShadow="0 10 15 -3 #1A000000, 0 4 6 -4 #1A000000"/>
-    <!-- Margin 60 = room for the shadow, which is painted outside this Border's rect. -->
+    <!-- 可见窗口（Shell）与 HWND 一致：1180x720，与 WPF 端对齐，不再预留 60px 透明外阴影留白。 -->
     <Border x:Name="Shell"
-            Margin="60"
+            Margin="0"
             Background="{DynamicResource AppBackgroundBrush}"
             CornerRadius="22"
-            ClipToBounds="True">
+            ClipToBounds="True"
+            RenderOptions.EdgeMode="Antialias">
 
         <Panel>
             <!-- ========================================== -->
@@ -3865,7 +3867,6 @@
                     Margin="0,0,28,0" Width="460"
                     Background="{DynamicResource InstMenuGlassBrush}" BorderBrush="#24FFFFFF" BorderThickness="1"
                     CornerRadius="18"
-                    BoxShadow="0 30 80 -20 #EE000000"
                     Classes="Popover"
                     pop:Pop.Anchor="BottomRight"
                     pop:Pop.Pin="AboveRight"
@@ -5596,13 +5597,10 @@
                                             <!-- 版本选择器：点一下跳到「版本」页去挑。前面不写「版本」二字，内容本身就是版本号 -->
                                             <Button Classes="ResPicker" MaxWidth="190" ToolTip.Tip="前往「版本」页选择版本"
                                                     Command="{Binding SelectResDetailTabCommand}" CommandParameter="versions">
-                                                <Grid ColumnDefinitions="* Auto Auto">
-                                                    <TextBlock Grid.Column="0" Text="{Binding SelectedResDetailVersionName}" FontSize="12.5" FontWeight="Medium"
+                                                <Grid ColumnDefinitions="* Auto">
+                                                    <TextBlock Grid.Column="0" Text="{Binding SelectedResDetailVersionLabel}" FontSize="12.5" FontWeight="Medium"
                                                                Foreground="#F5FFFFFF" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                                    <TextBlock Grid.Column="1" Text="{Binding SelectedResDetailVersionLoaders}" FontSize="12" FontWeight="Normal"
-                                                               Foreground="#6BFFFFFF" Margin="6,0,0,0" VerticalAlignment="Center"
-                                                               IsVisible="{Binding HasSelectedResDetailVersionLoaders}"/>
-                                                    <materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronDown" Width="14" Height="14"
+                                                    <materialIcons:MaterialIcon Grid.Column="1" Kind="ChevronDown" Width="14" Height="14"
                                                                                 Foreground="#6BFFFFFF" Margin="8,0,0,0" VerticalAlignment="Center"/>
                                                 </Grid>
                                             </Button>
@@ -5682,7 +5680,7 @@
                                             <Button Classes="ResPicker" MaxWidth="190" ToolTip.Tip="前往「版本」页选择版本"
                                                     Command="{Binding SelectResDetailTabCommand}" CommandParameter="versions">
                                                 <Grid ColumnDefinitions="* Auto">
-                                                    <TextBlock Grid.Column="0" Text="{Binding SelectedResDetailVersionName}" FontSize="12.5" FontWeight="Medium"
+                                                    <TextBlock Grid.Column="0" Text="{Binding SelectedResDetailVersionLabel}" FontSize="12.5" FontWeight="Medium"
                                                                Foreground="#F5FFFFFF" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                                                     <materialIcons:MaterialIcon Grid.Column="1" Kind="ChevronDown" Width="14" Height="14"
                                                                                 Foreground="#6BFFFFFF" Margin="8,0,0,0" VerticalAlignment="Center"/>
