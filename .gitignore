@@ -29,7 +29,7 @@ AGENTS.md
 /dist/
 
 # 启动器本地便携数据目录（含账号、设置、缓存、日志）
-.negicl/
+/NCL/
 
 # 本地环境变量文件（如 CURSEFORGE_API_KEY / NCL_MS_CLIENT_ID）
 .env

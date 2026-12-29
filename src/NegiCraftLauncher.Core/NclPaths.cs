@@ -5,13 +5,13 @@ namespace NegiCraftLauncher.Core;
 
 /// <summary>
 /// Launcher-owned locations. Launcher state (settings, accounts, instance index, logs, caches,
-/// managed tools/java) lives under <c>&lt;exe&gt;\.negicl</c> when writable, falling back to
+/// managed tools/java) lives under <c>&lt;exe&gt;\NCL</c> when writable, falling back to
 /// <c>%APPDATA%\NCL</c> on read-only locations. Game data (<see cref="DefaultGameRoot"/>) stays
-/// independent under <c>%APPDATA%\NCL\minecraft</c> so <c>.negicl</c> stays compact.
+/// independent under <c>%APPDATA%\NCL\minecraft</c> so <c>NCL</c> stays compact.
 /// </summary>
 public static class NclPaths
 {
-    public const string PortableFolderName = ".negicl";
+    public const string PortableFolderName = "NCL";
 
     private const string MigrationMarkerFile = ".migrated";
 
@@ -111,7 +111,7 @@ public static class NclPaths
         var marker = Path.Combine(localRoot, MigrationMarkerFile);
         if (File.Exists(marker)) return;
 
-        // If the user already has state files in .negicl, just mark migrated and leave them untouched.
+        // If the user already has state files in local NCL folder, just mark migrated and leave them untouched.
         var hasExistingState = false;
         foreach (var file in MigratedFiles)
         {
