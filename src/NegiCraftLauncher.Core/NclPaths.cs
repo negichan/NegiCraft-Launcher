@@ -4,55 +4,55 @@ using System.IO;
 namespace NegiCraftLauncher.Core;
 
 /// <summary>
-/// Launcher-owned locations. Launcher state (settings, accounts, instance index, logs, caches,
-/// managed tools/java) lives under <c>&lt;exe&gt;\NCL</c> when writable, falling back to
-/// <c>%APPDATA%\NCL</c> on read-only locations. Game data (<see cref="DefaultGameRoot"/>) stays
-/// independent under <c>%APPDATA%\NCL\minecraft</c> so <c>NCL</c> stays compact.
+/// Launcher-owned locations split cleanly into two tiers:
+/// <list type="bullet">
+///   <item><b>Global tier (<see cref="GlobalAppDataRoot"/>, <c>%APPDATA%\NCL</c>)</b>: user-scoped
+///     state shared across every copy of the launcher — <c>accounts.json</c>, <c>settings.json</c>,
+///     <c>instances.json</c>, <c>tools/</c> (ffmpeg, Terracotta), and <c>java/</c>.</item>
+///   <item><b>Local tier (<see cref="AppDataRoot"/>, <c>&lt;exe&gt;\NCL</c> when writable, else
+///     <c>%APPDATA%\NCL</c>)</b>: ephemeral per-location <c>logs/</c> and <c>cache/</c>.</item>
+/// </list>
+/// Game data (<see cref="DefaultGameRoot"/>) stays independent under <c>%APPDATA%\NCL\minecraft</c>.
 /// </summary>
 public static class NclPaths
 {
     public const string PortableFolderName = "NCL";
 
-    private const string MigrationMarkerFile = ".migrated";
-
-    private static readonly string[] MigratedFiles =
+    private static readonly string[] GlobalStateFiles =
     {
         "settings.json",
         "accounts.json",
         "instances.json",
-        "crash.log",
-    };
-
-    private static readonly string[] MigratedDirectories =
-    {
-        "logs",
-        "cache",
-        "tools",
-        "java",
-        "imported",
     };
 
     public static readonly string LegacyAppDataRoot =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NCL");
 
-    public static readonly string DefaultGameRoot = Path.Combine(LegacyAppDataRoot, "minecraft");
+    /// <summary>User-scoped global launcher root (<c>%APPDATA%\NCL</c>).</summary>
+    public static readonly string GlobalAppDataRoot = LegacyAppDataRoot;
+
+    public static readonly string DefaultGameRoot = Path.Combine(GlobalAppDataRoot, "minecraft");
 
     public static readonly string LocalMinecraftDirectory =
         NormaliseGameRoot(Path.Combine(AppContext.BaseDirectory, ".minecraft"));
 
-    public static readonly string AppDataRoot = ResolveAppDataRoot();
+    /// <summary>Local root for logs and caches (<c>&lt;exe&gt;\NCL</c> when writable, else <c>%APPDATA%\NCL</c>).</summary>
+    public static readonly string AppDataRoot = ResolveLocalRoot();
 
-    public static readonly string SettingsFile = Path.Combine(AppDataRoot, "settings.json");
-    public static readonly string AccountsFile = Path.Combine(AppDataRoot, "accounts.json");
-    public static readonly string InstancesFile = Path.Combine(AppDataRoot, "instances.json");
+    // Global tier: shared across launcher locations (DPAPI tokens are user-scoped anyway).
+    public static readonly string SettingsFile = Path.Combine(GlobalAppDataRoot, "settings.json");
+    public static readonly string AccountsFile = Path.Combine(GlobalAppDataRoot, "accounts.json");
+    public static readonly string InstancesFile = Path.Combine(GlobalAppDataRoot, "instances.json");
+    public static readonly string ToolsDirectory = Path.Combine(GlobalAppDataRoot, "tools");
+
+    // Local tier: logs & caches.
     public static readonly string LogDirectory = Path.Combine(AppDataRoot, "logs");
     public static readonly string CacheDirectory = Path.Combine(AppDataRoot, "cache");
-    public static readonly string ToolsDirectory = Path.Combine(AppDataRoot, "tools");
 
     public static readonly string VersionManifestCache =
         Path.Combine(CacheDirectory, "version_manifest_v2.json");
 
-    private static string ResolveAppDataRoot()
+    private static string ResolveLocalRoot()
     {
         try
         {
@@ -60,10 +60,10 @@ public static class NclPaths
             if (!string.IsNullOrWhiteSpace(baseDir))
             {
                 var localRoot = Path.Combine(baseDir, PortableFolderName);
-                if (!string.Equals(NormaliseGameRoot(localRoot), NormaliseGameRoot(LegacyAppDataRoot), StringComparison.OrdinalIgnoreCase)
+                if (!string.Equals(NormaliseGameRoot(localRoot), NormaliseGameRoot(GlobalAppDataRoot), StringComparison.OrdinalIgnoreCase)
                     && CanWriteToDirectory(localRoot))
                 {
-                    MigrateFromLegacyIfNeeded(LegacyAppDataRoot, localRoot);
+                    MigrateLocalStateToGlobalIfMissing(localRoot, GlobalAppDataRoot);
                     return localRoot;
                 }
             }
@@ -73,7 +73,7 @@ public static class NclPaths
             // Fall back to %APPDATA%\NCL if probing fails for any reason.
         }
 
-        return LegacyAppDataRoot;
+        return GlobalAppDataRoot;
     }
 
     private static bool CanWriteToDirectory(string dir)
@@ -104,67 +104,26 @@ public static class NclPaths
         }
     }
 
-    private static void MigrateFromLegacyIfNeeded(string legacyRoot, string localRoot)
+    /// <summary>
+    /// Non-destructively restores global state files (<c>settings.json</c>, <c>accounts.json</c>,
+    /// <c>instances.json</c>) from a previous portable <c>&lt;exe&gt;\NCL</c> folder when the
+    /// global <c>%APPDATA%\NCL</c> copy does not exist yet.
+    /// </summary>
+    private static void MigrateLocalStateToGlobalIfMissing(string localRoot, string globalRoot)
     {
-        if (!Directory.Exists(legacyRoot)) return;
+        if (!Directory.Exists(localRoot)) return;
 
-        var marker = Path.Combine(localRoot, MigrationMarkerFile);
-        if (File.Exists(marker)) return;
-
-        // If the user already has state files in local NCL folder, just mark migrated and leave them untouched.
-        var hasExistingState = false;
-        foreach (var file in MigratedFiles)
-        {
-            if (File.Exists(Path.Combine(localRoot, file)))
-            {
-                hasExistingState = true;
-                break;
-            }
-        }
-
-        if (!hasExistingState)
-        {
-            foreach (var file in MigratedFiles)
-            {
-                var src = Path.Combine(legacyRoot, file);
-                var dst = Path.Combine(localRoot, file);
-                try
-                {
-                    if (File.Exists(src) && !File.Exists(dst))
-                        File.Copy(src, dst, overwrite: false);
-                }
-                catch { }
-            }
-
-            foreach (var subDir in MigratedDirectories)
-            {
-                var srcDir = Path.Combine(legacyRoot, subDir);
-                var dstDir = Path.Combine(localRoot, subDir);
-                if (Directory.Exists(srcDir))
-                    CopyDirectoryNonDestructive(srcDir, dstDir);
-            }
-        }
-
-        try { File.WriteAllText(marker, DateTime.UtcNow.ToString("O")); } catch { }
-    }
-
-    private static void CopyDirectoryNonDestructive(string sourceDir, string targetDir)
-    {
         try
         {
-            Directory.CreateDirectory(targetDir);
-            foreach (var file in Directory.EnumerateFiles(sourceDir))
+            Directory.CreateDirectory(globalRoot);
+            foreach (var file in GlobalStateFiles)
             {
-                var dst = Path.Combine(targetDir, Path.GetFileName(file));
-                if (!File.Exists(dst))
+                var src = Path.Combine(localRoot, file);
+                var dst = Path.Combine(globalRoot, file);
+                if (File.Exists(src) && !File.Exists(dst))
                 {
-                    try { File.Copy(file, dst, overwrite: false); } catch { }
+                    try { File.Copy(src, dst, overwrite: false); } catch { }
                 }
-            }
-            foreach (var dir in Directory.EnumerateDirectories(sourceDir))
-            {
-                var dst = Path.Combine(targetDir, Path.GetFileName(dir));
-                CopyDirectoryNonDestructive(dir, dst);
             }
         }
         catch { }
@@ -222,6 +181,7 @@ public static class NclPaths
 
     public static void EnsureLauncherDirectories()
     {
+        EnsureDirectory(GlobalAppDataRoot);
         EnsureDirectory(AppDataRoot);
         EnsureDirectory(LogDirectory);
     }

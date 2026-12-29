@@ -189,6 +189,12 @@ public sealed class LauncherSettings
     /// </summary>
     public bool HomeSkinModelVisible { get; set; } = true;
 
+    /// <summary>常规 → 测试功能：是否在侧边栏启用实验性联机入口（默认关闭）。</summary>
+    public bool ExperimentalMultiplayerEnabled { get; set; }
+
+    /// <summary>联机自定义 EasyTier 公共节点。</summary>
+    public string MultiplayerCustomNodes { get; set; } = "";
+
     /// <summary>
     ///     用户把主页的 3D 模型拖到了哪儿。<b>单位是首页可用区宽高的比例</b>（0..1），不是像素 ——
     ///     主窗口可缩放（<c>MinWidth=1080</c>），存绝对坐标的话换个窗口大小或换个系统缩放，

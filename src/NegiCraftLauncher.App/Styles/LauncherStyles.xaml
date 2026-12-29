@@ -3108,6 +3108,33 @@
                         </Border>
                     </neg:NegiStackPanel>
                 </Border>
+
+                <!-- 测试功能（默认折叠） -->
+                <Border Style="{StaticResource SetCardStyle}" Padding="20,14,20,14">
+                    <neg:NegiStackPanel>
+                        <Button Background="Transparent" BorderThickness="0" Padding="0,2" Cursor="Hand"
+                                HorizontalContentAlignment="Stretch" FocusVisualStyle="{x:Null}"
+                                Command="{Binding ToggleAdvancedGeneralSettingsCommand}">
+                            <neg:NegiGrid Columns="* Auto">
+                                <TextBlock Text="{Binding [general.advanced.experimental], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetTitleStyle}" VerticalAlignment="Center" />
+                                <materialIcons:MaterialIcon Grid.Column="1" Kind="{Binding AdvancedGeneralChevronKind}" Width="16" Height="16"
+                                                            Foreground="{DynamicResource GlassTextSecondaryBrush}" VerticalAlignment="Center" />
+                            </neg:NegiGrid>
+                        </Button>
+
+                        <Border BorderBrush="{DynamicResource GlassRowDividerBrush}" BorderThickness="0,1,0,0"
+                                Margin="0,12,0,0" Padding="0,14,0,2"
+                                Visibility="{Binding IsAdvancedGeneralSettingsOpen, Converter={StaticResource BoolToVis}}">
+                            <neg:NegiGrid Columns="* Auto">
+                                <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
+                                    <TextBlock Text="{Binding [general.advanced.multiplayer.title], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetTitleStyle}" />
+                                    <TextBlock Text="{Binding [general.advanced.multiplayer.desc], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetDescStyle}" />
+                                </neg:NegiStackPanel>
+                                <CheckBox Grid.Column="1" IsChecked="{Binding ExperimentalMultiplayerEnabled}" VerticalAlignment="Center" />
+                            </neg:NegiGrid>
+                        </Border>
+                    </neg:NegiStackPanel>
+                </Border>
             </neg:NegiStackPanel>
             <!-- 游戏 -->
             <neg:NegiStackPanel Spacing="12"

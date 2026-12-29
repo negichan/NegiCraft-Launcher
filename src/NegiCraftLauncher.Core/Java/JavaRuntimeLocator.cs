@@ -98,7 +98,7 @@ public static partial class JavaRuntimeLocator
                 "LocalCache", "Local", "runtime")
             : null;
 
-    public static string ManagedJavaRoot => Path.Combine(NclPaths.AppDataRoot, "java");
+    public static string ManagedJavaRoot => Path.Combine(NclPaths.GlobalAppDataRoot, "java");
 
     public static void InvalidateCache()
     {

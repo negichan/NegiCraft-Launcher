@@ -51,7 +51,8 @@ public static class PageOrder
         "instances" => 1,
         "instance_manage" => 2,
         "download" => 3,
-        "settings" => 4,
+        "multiplayer" => 4,
+        "settings" => 5,
         _ => -1,
     };
 

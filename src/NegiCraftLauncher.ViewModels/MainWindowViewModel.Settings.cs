@@ -40,6 +40,18 @@ public partial class MainWindowViewModel
     private void ToggleAdvancedGameSettings() =>
         IsAdvancedGameSettingsOpen = !IsAdvancedGameSettingsOpen;
 
+    [ObservableProperty]
+    private bool _isAdvancedGeneralSettingsOpen;
+
+    public string AdvancedGeneralChevronKind => IsAdvancedGeneralSettingsOpen ? "ChevronUp" : "ChevronDown";
+
+    partial void OnIsAdvancedGeneralSettingsOpenChanged(bool value) =>
+        OnPropertyChanged(nameof(AdvancedGeneralChevronKind));
+
+    [RelayCommand]
+    private void ToggleAdvancedGeneralSettings() =>
+        IsAdvancedGeneralSettingsOpen = !IsAdvancedGeneralSettingsOpen;
+
     /// <summary>自定义内存上限严格不超过当前剩余物理内存（至少 1 GB）。</summary>
     public int SystemMemoryMaxSliderGb =>
         Math.Max(1, (int)Math.Floor(Math.Max(1.0, SystemMemoryTotalGb - SystemMemoryUsedGb)));

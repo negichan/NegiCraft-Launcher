@@ -102,6 +102,7 @@ public partial class MainWindow
         if (_isExplicitExit) return;
         _isExplicitExit = true;
 
+        _vm?.Multiplayer.StopService();
         _petWindow?.Close();
         _petWindow = null;
 

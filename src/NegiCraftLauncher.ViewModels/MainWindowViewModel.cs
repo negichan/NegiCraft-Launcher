@@ -185,6 +185,8 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void RecallPet() => RecallPetRequested?.Invoke();
 
+    public MultiplayerViewModel Multiplayer { get; }
+
     public MainWindowViewModel(IBitmapDecoder? decoder = null)
     {
         // ⚠️ 必须是构造参数，不能是 init 属性：对象初始化器跑在构造函数**之后**，
@@ -194,6 +196,17 @@ public partial class MainWindowViewModel : ViewModelBase
 
         _launcher = new Launcher();
         _launcher.Initialize();
+
+        Multiplayer = new MultiplayerViewModel(
+            () => CurrentAccount?.Name,
+            text => CopyTextRequested?.Invoke(text),
+            ShowBanner,
+            OpenFolder);
+        Multiplayer.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MultiplayerViewModel.CustomNodesText))
+                PersistSettings();
+        };
 
         // 加载器目录先从磁盘缓存装进内存（同步、几毫秒）：安装弹窗一打开就有数据，不用等网络。
         // 新不新由下面 LoadGameVersionsAsync 里那次后台条件刷新去确认。
@@ -977,6 +990,20 @@ public partial class MainWindowViewModel : ViewModelBase
     /// </summary>
     [ObservableProperty]
     private bool _homeSkinModelVisible = true;
+
+    [ObservableProperty]
+    private bool _experimentalMultiplayerEnabled;
+
+    partial void OnExperimentalMultiplayerEnabledChanged(bool value)
+    {
+        if (!value && !_applyingSettings)
+        {
+            if (CurrentPage == "multiplayer") CurrentPage = "home";
+            Multiplayer.StopService();
+        }
+
+        PersistSettings();
+    }
 
     partial void OnHomeSkinModelVisibleChanged(bool value)
     {
@@ -5262,7 +5289,6 @@ public partial class MainWindowViewModel : ViewModelBase
         LaunchStepText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("home.launch.preparing");
         LaunchBtnText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("home.launch.launching");
 
-        var task = BeginTask($"启动 {instance.Name}");
         var hidden = false;
         MissingJavaException? missingJava = null;
 
@@ -5271,7 +5297,7 @@ public partial class MainWindowViewModel : ViewModelBase
             // 趁还在 UI 线程先把主屏大小问好：LaunchAsync 过了第一个 await 就在线程池上跑，那边问不了屏幕。
             _launcher.PrimaryScreen = PrimaryScreenProvider?.Invoke();
 
-            var session = await _launcher.LaunchAsync(instance.Source, account.Source, TrackLaunch(task));
+            var session = await _launcher.LaunchAsync(instance.Source, account.Source, TrackLaunchOnly());
             if (_launcher.Accounts.Current is { } refreshedAccount &&
                 !ReferenceEquals(refreshedAccount, account.Source))
             {
@@ -5283,9 +5309,6 @@ public partial class MainWindowViewModel : ViewModelBase
             LaunchProgress = 100;
             LaunchPctText = "";
             LaunchBtnText = NegiCraftLauncher.Core.Localization.Loc.Current.Get("home.launch.waitingBtn");
-            task.Status = "等待游戏窗口出现";
-            task.Progress = 100;
-            task.PercentText = "";
 
             var windowAppeared = await session.WaitForWindowAsync(TimeSpan.FromMinutes(5));
             IsWaitingForWindow = false;
@@ -5299,19 +5322,13 @@ public partial class MainWindowViewModel : ViewModelBase
                 var diagnosis = session.Diagnose();
                 if (crashedCode != 0)
                 {
-                    FailTask(task, new LaunchException(diagnosis ?? string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.gameCrashedShort"), crashedCode)));
                     ShowBanner(diagnosis is null
                         ? string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.gameCrashedShort"), crashedCode)
                         : string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.gameCrashed"), crashedCode, diagnosis));
                 }
-                else
-                {
-                    FinishTask(task, NegiCraftLauncher.Core.Localization.Loc.Current.Get("task.state.exited"));
-                }
                 return;
             }
 
-            FinishTask(task, NegiCraftLauncher.Core.Localization.Loc.Current.Get("task.state.launched"));
             IsLaunching = false;
             IsGameRunning = true;
 
@@ -5330,12 +5347,9 @@ public partial class MainWindowViewModel : ViewModelBase
         catch (MissingJavaException missing) when (allowAutoJavaDownload)
         {
             missingJava = missing;
-            Downloads.Remove(task);
-            RefreshHasDownloads();
         }
         catch (Exception ex)
         {
-            FailTask(task, ex);
             ShowBanner(ex is LaunchException ? ex.Message : string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.launchFailed"), ex.Message));
         }
         finally
@@ -7008,6 +7022,16 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>Progress reports arrive on downloader threads, so they are posted to the UI thread.</summary>
     private static IProgress<InstallProgress> Track(DownloadTaskModel task) =>
         new CallbackProgress<InstallProgress>(p => AppDispatcher.Current.Post(() => Apply(task, p)));
+
+    /// <summary>Updates only the home launch progress bar without creating a download task entry.</summary>
+    private IProgress<InstallProgress> TrackLaunchOnly() =>
+        new CallbackProgress<InstallProgress>(p => AppDispatcher.Current.Post(() =>
+        {
+            if (IsWaitingForWindow) return;
+            LaunchStepText = p.Stage;
+            LaunchProgress = Math.Clamp(p.Fraction * 100, 0, 100);
+            LaunchPctText = $"{(int)LaunchProgress}%";
+        }));
 
     /// <summary>The launch button's progress card mirrors the same reports the download page shows.</summary>
     private IProgress<InstallProgress> TrackLaunch(DownloadTaskModel task) =>
@@ -10583,6 +10607,18 @@ public partial class MainWindowViewModel : ViewModelBase
             return false;
         }
 
+        if (mirrorToLaunch)
+        {
+            try
+            {
+                return await RunJavaDownloadAsync(null, major, preferredComponent, showBannerOnSuccess, mirrorToLaunch: true, CancellationToken.None);
+            }
+            finally
+            {
+                _downloadingJavaMajors.Remove(major);
+            }
+        }
+
         var task = BeginTask($"下载 Java {major}");
         task.Retry = ct => RunJavaDownloadAsync(task, major, preferredComponent, showBannerOnSuccess: true, mirrorToLaunch: false, ct);
 
@@ -10597,16 +10633,17 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     private async Task<bool> RunJavaDownloadAsync(
-        DownloadTaskModel task, int major, string? preferredComponent, bool showBannerOnSuccess, bool mirrorToLaunch, CancellationToken ct)
+        DownloadTaskModel? task, int major, string? preferredComponent, bool showBannerOnSuccess, bool mirrorToLaunch, CancellationToken ct)
     {
         try
         {
             var source = await ResolveSourceWithHintAsync(ct);
             var installer = new JavaRuntimeInstaller(NclHttp.Shared, _launcher.Settings.DownloadThreads);
-            var progress = mirrorToLaunch ? TrackLaunch(task) : Track(task);
+            var progress = mirrorToLaunch || task is null ? TrackLaunchOnly() : Track(task);
             var runtime = await installer.InstallForMajorAsync(major, preferredComponent, source, progress, ct);
 
-            FinishTask(task, NegiCraftLauncher.Core.Localization.Loc.Current.Get("task.state.done"));
+            if (task is not null)
+                FinishTask(task, NegiCraftLauncher.Core.Localization.Loc.Current.Get("task.state.done"));
             StartJavaScan(refresh: true, updateGlobal: true, updateInst: true);
             if (showBannerOnSuccess)
             {
@@ -10616,8 +10653,8 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            EndTask(task, ex);
-            if (task.TaskState != "paused")
+            if (task is not null) EndTask(task, ex);
+            if (task?.TaskState != "paused")
             {
                 AppendInstallLog($"下载 Java {major}", ex);
                 ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.javaDownloadFailed"), major, ex.Message));
@@ -10820,6 +10857,8 @@ public partial class MainWindowViewModel : ViewModelBase
             BgTuningX = settings.BackgroundTuningX;
             BgTuningY = settings.BackgroundTuningY;
             HomeSkinModelVisible = settings.HomeSkinModelVisible;
+            ExperimentalMultiplayerEnabled = settings.ExperimentalMultiplayerEnabled;
+            Multiplayer.CustomNodesText = settings.MultiplayerCustomNodes;
             HomeSkinModelX = settings.HomeSkinModelX;
             HomeSkinModelY = settings.HomeSkinModelY;
             // 老配置里"静音"是一个独立布尔（默认 false）。第一次读进来要照它的意思把音量压成 0，
@@ -10887,6 +10926,8 @@ public partial class MainWindowViewModel : ViewModelBase
         settings.BackgroundTuningX = BgTuningX;
         settings.BackgroundTuningY = BgTuningY;
         settings.HomeSkinModelVisible = HomeSkinModelVisible;
+        settings.ExperimentalMultiplayerEnabled = ExperimentalMultiplayerEnabled;
+        settings.MultiplayerCustomNodes = Multiplayer.CustomNodesText?.Trim() ?? "";
         settings.HomeSkinModelX = HomeSkinModelX;
         settings.HomeSkinModelY = HomeSkinModelY;
         // 这个布尔现在只是"音量 > 0"的别名：留着写是为了让旧版本读到的还是对的意思，

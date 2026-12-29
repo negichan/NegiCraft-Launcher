@@ -9,7 +9,7 @@
 
 NegiCraft Launcher **does not** collect, transmit, or sell any telemetry, analytics, crash reports, usage metrics, or personal information to the developer or any third party.
 
-All launcher data—including settings, account sessions, instance metadata, logs, and caches—is stored **exclusively on your local device** (under `NCL/` next to the executable, or `%APPDATA%\NCL\` on read-only locations).
+All launcher data—including settings, account sessions, instance metadata, logs, and caches—is stored **exclusively on your local device** (`settings.json`, `accounts.json`, `instances.json`, downloaded tools, and managed Java under `%APPDATA%\NCL\`; logs and caches under `NCL/` next to the executable, or `%APPDATA%\NCL\` on read-only locations).
 
 ## 2. Microsoft Account Authentication
 
@@ -24,7 +24,7 @@ All launcher data—including settings, account sessions, instance metadata, log
 - Requested OAuth scopes are limited to the minimum required: `XboxLive.signin` and `offline_access`.
 - NegiCraft Launcher **never sees, handles, or stores your Microsoft password**.
 - Resulting session and refresh tokens are stored locally on your device and encrypted at rest using **Windows DPAPI** (`ProtectedData`, scoped to your current Windows user account).
-- You can remove a stored account at any time from the account menu inside the launcher, or by deleting `NCL/accounts.json` (or `%APPDATA%\NCL\accounts.json`).
+- You can remove a stored account at any time from the account menu inside the launcher, or by deleting `%APPDATA%\NCL\accounts.json`.
 
 ## 3. External Authentication & Offline Mode
 
@@ -44,7 +44,7 @@ Each external service is governed by its own privacy policy.
 
 ## 5. Data Retention & Deletion
 
-Because no data is stored on any developer-operated server, you have full control over your data. Deleting the local `NCL/` folder (and `%APPDATA%\NCL\` if used) removes all launcher settings, logs, caches, and stored tokens.
+Because no data is stored on any developer-operated server, you have full control over your data. Deleting `%APPDATA%\NCL\` (and any local `NCL/` folder) removes all launcher settings, logs, caches, downloaded tools, and stored tokens.
 
 ## 6. Children's Privacy
 

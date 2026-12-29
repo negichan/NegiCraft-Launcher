@@ -1655,6 +1655,9 @@ public partial class MainWindow : Window
     private void OnClosePromptBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
         _vm?.CancelCloseCommand.Execute(null);
 
+    private void OnMultiplayerSettingsBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
+        _vm?.Multiplayer.CloseSettingsCommand.Execute(null);
+
     // ==========================================================
     // Shift 蹲下
     // ==========================================================
