@@ -233,7 +233,7 @@
   "acc.ms.loggedIn": "Signed in as {0}",
   "acc.ms.failed": "Sign-in failed: {0}",
   "acc.ms.err.noClientIdDebug": "Client ID is not configured. Set environment variable {0} at build time.",
-  "acc.ms.err.noClientIdRelease": "Microsoft sign-in is not available yet. We're still applying for approval — stay tuned.",
+  "acc.ms.err.noClientIdRelease": "Microsoft sign-in is not configured in this build.",
   "acc.ms.err.invalidClientId": "Invalid Client ID format.",
 
   "acc.ext.title": "Add authlib-injector account",

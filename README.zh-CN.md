@@ -39,12 +39,6 @@ NegiCraft Launcher（简称 NCL）是一款基于 **.NET 10** 与 **WPF**（另�
 - **多语言界面（i18n）**：内置简体中文（`zh-CN`）、English（`en-US`）与 **跟随系统** 模式，支持运行时实时切换。
 - **外观定制与桌宠**：支持图片/视频壁纸与本地壁纸库、动态磨砂玻璃配色、动画档位设置，以及应用内桌宠预览。
 
-## 微软登录状态说明
-
-标准的 Microsoft → Xbox Live → XSTS → Minecraft Services OAuth 2.0 登录流程已完整实现（见 `src/NegiCraftLauncher.Core/Auth/MicrosoftAuthClient.cs`）。
-
-> **`v0.9.3` 说明：** 当前 Microsoft Entra ID / Mojang 应用资格仍在**申请审核中**，未内置 Client ID 的正式版在点击微软登录时会提示正在申请。开发者与审核人员可通过环境变量或本地 `.env` 文件传入已获批的 `NCL_MS_CLIENT_ID` 启用完整登录流程。
-
 ## 隐私与安全
 
 - **无遥测与数据收集**：启动器不包含任何统计埋点、广告或个人信息收集。

@@ -26,6 +26,7 @@ AGENTS.md
 # 根目录的本地打包产物（Windows 单文件发布）
 /NegiCraftLauncher.exe
 /NegiCraftLauncher-*.zip
+/dist/
 
 # 启动器本地便携数据目录（含账号、设置、缓存、日志）
 .negicl/

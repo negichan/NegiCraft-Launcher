@@ -39,12 +39,6 @@ NegiCraft Launcher (NCL) is an open-source Minecraft: Java Edition launcher buil
 - **Bilingual UI (i18n)** — Built-in Simplified Chinese (`zh-CN`), English (`en-US`), and **Follow System** language modes with live hot-switching.
 - **Customization & Companion** — Image and video wallpapers with local library management, dynamic frosted glass UI tokens, smooth motion settings, and an optional in-app desktop companion preview.
 
-## Microsoft Account Sign-In Status
-
-The standard Microsoft → Xbox Live → XSTS → Minecraft Services OAuth 2.0 authentication flow is implemented in full (`src/NegiCraftLauncher.Core/Auth/MicrosoftAuthClient.cs`).
-
-> **Note (`v0.9.3`):** Application registration approval with Mojang / Microsoft is currently **in progress**. Release builds shipped without a pre-approved `NCL_MS_CLIENT_ID` display an application-in-progress notice when clicking Microsoft sign-in. Developers and reviewers may supply an approved Client ID via environment variable or local `.env` file (`NCL_MS_CLIENT_ID`).
-
 ## Privacy & Security
 
 NegiCraft Launcher is designed with user privacy and account safety as first principles:

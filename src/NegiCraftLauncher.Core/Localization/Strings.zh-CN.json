@@ -233,7 +233,7 @@
   "acc.ms.loggedIn": "已登录微软账户：{0}",
   "acc.ms.failed": "登录失败：{0}",
   "acc.ms.err.noClientIdDebug": "未配置 Client ID，请在编译时设置环境变量 {0}。",
-  "acc.ms.err.noClientIdRelease": "微软登录暂未开放，我们正在申请相关资质，敬请期待。",
+  "acc.ms.err.noClientIdRelease": "当前构建未配置微软登录。",
   "acc.ms.err.invalidClientId": "Client ID 格式无效",
 
   "acc.ext.title": "添加外置账户",
