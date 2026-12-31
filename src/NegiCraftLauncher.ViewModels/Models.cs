@@ -721,6 +721,20 @@ public partial class DownloadTaskModel : ObservableObject
 
     public string ErrorDetail { get; set; } = "";
 
+    /// <summary>可序列化的重试参数 JSON，重启后据此重建 <see cref="Retry"/>。</summary>
+    public string? RetryPayloadJson { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCompletedAt))]
+    [NotifyPropertyChangedFor(nameof(CompletedAtText))]
+    private DateTime? _completedAt;
+
+    public bool HasCompletedAt => CompletedAt.HasValue;
+
+    public string CompletedAtText => CompletedAt is { } dt
+        ? (dt.Date == DateTime.Today ? dt.ToString("HH:mm") : dt.ToString("MM-dd HH:mm"))
+        : "";
+
     public bool PauseRequested { get; set; }
 
     public bool IsRunning => !IsFinished;
@@ -1288,13 +1302,30 @@ public partial class SavedServerItemModel : ObservableObject
     public bool HasPlayerSamples => PlayerSamples.Count > 0;
 }
 
-public sealed class ShaderPackItemModel
+public partial class ShaderPackItemModel : ObservableObject
 {
     public string FilePath { get; init; } = "";
     public string Name { get; init; } = "";
     public bool IsDirectory { get; init; }
     public string SizeText { get; init; } = "";
     public string ModifiedTimeText { get; init; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasIconBitmap))]
+    [NotifyPropertyChangedFor(nameof(HasAnyIcon))]
+    [NotifyPropertyChangedFor(nameof(ShowRemoteIcon))]
+    private PixelBuffer? _iconBitmap;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasIconUrl))]
+    [NotifyPropertyChangedFor(nameof(HasAnyIcon))]
+    [NotifyPropertyChangedFor(nameof(ShowRemoteIcon))]
+    private string _iconUrl = "";
+
+    public bool HasIconBitmap => IconBitmap is not null;
+    public bool HasIconUrl => !string.IsNullOrWhiteSpace(IconUrl);
+    public bool HasAnyIcon => HasIconBitmap || HasIconUrl;
+    public bool ShowRemoteIcon => HasIconUrl && !HasIconBitmap;
 
     public string DisplayName => !IsDirectory && Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
         ? Name[..^4]

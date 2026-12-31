@@ -224,7 +224,7 @@ public sealed class ModpackInstaller
                 // 只取末段，别让一个带 ../ 的文件名把文件写到实例目录外面。
                 AddItem(items, seen, gameDirectory,
                     file.RelativePath.Length == 0 ? "mods/" + Path.GetFileName(name) : file.RelativePath,
-                    new[] { url }, size, file.Sha1);
+                    ExpandCandidates(new[] { url }, source), size, file.Sha1);
             }
             else
             {
@@ -240,7 +240,7 @@ public sealed class ModpackInstaller
                     continue;
                 }
 
-                AddItem(items, seen, gameDirectory, file.RelativePath, file.Urls, file.Size, file.Sha1);
+                AddItem(items, seen, gameDirectory, file.RelativePath, ExpandCandidates(file.Urls, source), file.Size, file.Sha1);
             }
         }
 
@@ -255,6 +255,22 @@ public sealed class ModpackInstaller
             DownloadWindow(progress, "下载组件", ModFilesStart + 0.01, ModFilesEnd), ct).ConfigureAwait(false);
 
         report.ThrowIfFailed("下载组件");
+    }
+
+    private static IReadOnlyList<string> ExpandCandidates(IEnumerable<string> urls, IDownloadSource source)
+    {
+        var result = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var url in urls)
+        {
+            if (string.IsNullOrWhiteSpace(url)) continue;
+            foreach (var candidate in source.Candidates(url))
+            {
+                if (!string.IsNullOrWhiteSpace(candidate) && seen.Add(candidate))
+                    result.Add(candidate);
+            }
+        }
+        return result;
     }
 
     private static void AddItem(

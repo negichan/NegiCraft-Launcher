@@ -855,8 +855,143 @@ public partial class MainWindowViewModel
 
     partial void OnShaderPackSearchChanged(string value) => ApplyShaderPackFilter();
 
+    private CancellationTokenSource? _shaderIconCts;
+    private static readonly object ShaderMetaLock = new();
+    private static string ShaderMetaFile => Path.Combine(NclPaths.CacheDirectory, "shader-meta.json");
+
+    private sealed class ShaderMetaEntry
+    {
+        public string? IconUrl { get; set; }
+        public string? ProjectId { get; set; }
+    }
+
+    private static Dictionary<string, ShaderMetaEntry> LoadShaderMetaMap()
+    {
+        lock (ShaderMetaLock)
+        {
+            try
+            {
+                if (!File.Exists(ShaderMetaFile))
+                    return new Dictionary<string, ShaderMetaEntry>(StringComparer.OrdinalIgnoreCase);
+                var json = File.ReadAllText(ShaderMetaFile);
+                var parsed = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, ShaderMetaEntry>>(json);
+                return parsed is null
+                    ? new Dictionary<string, ShaderMetaEntry>(StringComparer.OrdinalIgnoreCase)
+                    : new Dictionary<string, ShaderMetaEntry>(parsed, StringComparer.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return new Dictionary<string, ShaderMetaEntry>(StringComparer.OrdinalIgnoreCase);
+            }
+        }
+    }
+
+    private static void RecordShaderPackMeta(string fileName, string? iconUrl, string? projectId)
+    {
+        if (string.IsNullOrWhiteSpace(fileName) || string.IsNullOrWhiteSpace(iconUrl)) return;
+        lock (ShaderMetaLock)
+        {
+            try
+            {
+                var map = File.Exists(ShaderMetaFile)
+                    ? (System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, ShaderMetaEntry>>(File.ReadAllText(ShaderMetaFile))
+                       ?? new Dictionary<string, ShaderMetaEntry>())
+                    : new Dictionary<string, ShaderMetaEntry>();
+                var ci = new Dictionary<string, ShaderMetaEntry>(map, StringComparer.OrdinalIgnoreCase)
+                {
+                    [fileName] = new ShaderMetaEntry { IconUrl = iconUrl.Trim(), ProjectId = projectId },
+                };
+                Directory.CreateDirectory(NclPaths.CacheDirectory);
+                File.WriteAllText(ShaderMetaFile, System.Text.Json.JsonSerializer.Serialize(ci));
+            }
+            catch { }
+        }
+    }
+
+    private static PixelBuffer? TryReadLocalShaderIcon(ShaderPackItemModel item)
+    {
+        string[] candidateNames = { "pack.png", "icon.png", "logo.png" };
+        try
+        {
+            byte[]? bytes = null;
+            if (item.IsDirectory)
+            {
+                foreach (var name in candidateNames)
+                {
+                    var path = Path.Combine(item.FilePath, name);
+                    if (File.Exists(path))
+                    {
+                        bytes = File.ReadAllBytes(path);
+                        break;
+                    }
+                }
+            }
+            else if (File.Exists(item.FilePath))
+            {
+                using var archive = System.IO.Compression.ZipFile.OpenRead(item.FilePath);
+                var entry = archive.Entries.FirstOrDefault(e =>
+                    !e.FullName.Contains('/') &&
+                    !e.FullName.Contains('\\') &&
+                    candidateNames.Any(n => e.Name.Equals(n, StringComparison.OrdinalIgnoreCase)));
+                if (entry is not null)
+                {
+                    using var stream = entry.Open();
+                    using var ms = new MemoryStream();
+                    stream.CopyTo(ms);
+                    bytes = ms.ToArray();
+                }
+            }
+
+            if (bytes is null || bytes.Length == 0) return null;
+            var raw = PngCodec.Decode(bytes).ToPixelBuffer();
+            return PixelBuffer.Downsample(raw, 96);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private void QueueShaderPackIconsLoad(List<ShaderPackItemModel> snapshot)
+    {
+        _shaderIconCts?.Cancel();
+        if (snapshot.Count == 0) return;
+
+        var cts = new CancellationTokenSource();
+        _shaderIconCts = cts;
+        _ = Task.Run(() =>
+        {
+            var metaMap = LoadShaderMetaMap();
+            foreach (var item in snapshot)
+            {
+                if (cts.IsCancellationRequested) return;
+
+                // 优先读取本地包自带的 pack.png / icon.png / logo.png，没有再回退到下载时记录的图标 URL。
+                var localIcon = TryReadLocalShaderIcon(item);
+                if (localIcon is not null)
+                {
+                    AppDispatcher.Current.Post(() =>
+                    {
+                        if (!cts.IsCancellationRequested) item.IconBitmap = localIcon;
+                    });
+                    continue;
+                }
+
+                if (metaMap.TryGetValue(item.Name, out var meta) && !string.IsNullOrWhiteSpace(meta.IconUrl))
+                {
+                    var url = meta.IconUrl!;
+                    AppDispatcher.Current.Post(() =>
+                    {
+                        if (!cts.IsCancellationRequested) item.IconUrl = url;
+                    });
+                }
+            }
+        }, cts.Token);
+    }
+
     private void RefreshEditingShaderPacks()
     {
+        _shaderIconCts?.Cancel();
         EditingShaderPacks.Clear();
         if (EditingInstance is null)
         {
@@ -904,6 +1039,7 @@ public partial class MainWindowViewModel
         EditingShaderPackCountText = string.Format(Loc.Current.Get("instManage.sp.countFmt"), EditingShaderPacks.Count);
         OnPropertyChanged(nameof(HasEditingShaderPacks));
         ApplyShaderPackFilter();
+        QueueShaderPackIconsLoad(EditingShaderPacks.ToList());
     }
 
     private void ApplyShaderPackFilter()

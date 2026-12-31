@@ -45,11 +45,20 @@ public sealed class DownloadReport
     public void ThrowIfFailed(string stage)
     {
         if (Success) return;
-        var first = Failures[0];
-        var detail = Failures.Count == 1
-            ? first.Reason
-            : $"{first.Reason}（另有 {Failures.Count - 1} 个文件失败）";
-        throw new IOException($"{stage}失败：{Path.GetFileName(first.TargetPath)} — {detail}");
+        const int maxListed = 10;
+        if (Failures.Count == 1)
+        {
+            var only = Failures[0];
+            throw new IOException($"{stage}失败：{Path.GetFileName(only.TargetPath)} — {only.Reason}");
+        }
+
+        var lines = Failures
+            .Take(maxListed)
+            .Select(f => $"  - {Path.GetFileName(f.TargetPath)} — {f.Reason}");
+        var extra = Failures.Count > maxListed
+            ? $"{Environment.NewLine}  - …（其余 {Failures.Count - maxListed} 个文件失败）"
+            : "";
+        throw new IOException($"{stage}失败（共 {Failures.Count} 个文件）：{Environment.NewLine}{string.Join(Environment.NewLine, lines)}{extra}");
     }
 }
 
@@ -302,12 +311,12 @@ public sealed class Downloader
         try
         {
             var info = new FileInfo(item.TargetPath);
-            if (info.Length == 0) return false;
-            if (item.Size is { } expected && info.Length != expected) return false;
+            if (!info.Exists || info.Length == 0) return false;
             if (item.CheckExistingHash && item.Sha1 is { } sha1)
             {
                 return string.Equals(HashFile(item.TargetPath), sha1, StringComparison.OrdinalIgnoreCase);
             }
+            if (item.Size is { } expected && info.Length != expected) return false;
 
             return true;
         }
@@ -593,18 +602,22 @@ public sealed class Downloader
 
     private static void VerifyAndCommit(string tempPath, DownloadItem item)
     {
-        var written = new FileInfo(tempPath).Length;
-        if (item.Size is { } expected && written != expected)
-        {
-            throw new IOException($"大小不符（期望 {expected}，实际 {written}）");
-        }
-
+        // 优先校验 SHA1：部分整合包（如 Better MC）的 manifest fileSize 可能与上游 CDN 相差 1～2 字节，
+        // 只要哈希完全一致即表明文件完整有效；无哈希时才严格校验大小。
         if (item.Sha1 is { } sha1)
         {
             var actual = HashFile(tempPath);
             if (!string.Equals(actual, sha1, StringComparison.OrdinalIgnoreCase))
             {
                 throw new IOException($"校验和不符（期望 {sha1[..Math.Min(12, sha1.Length)]}…，实际 {actual[..Math.Min(12, actual.Length)]}…）");
+            }
+        }
+        else if (item.Size is { } expected)
+        {
+            var written = new FileInfo(tempPath).Length;
+            if (written != expected)
+            {
+                throw new IOException($"大小不符（期望 {expected}，实际 {written}）");
             }
         }
 

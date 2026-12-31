@@ -225,6 +225,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         ApplySettingsToUi(_launcher.Settings);
         Downloads.CollectionChanged += OnDownloadsCollectionChanged;
+        LoadDownloadHistory();
         RefreshAccounts();
         RefreshInstances();
         RefreshJavaOptions();
@@ -6737,6 +6738,18 @@ public partial class MainWindowViewModel : ViewModelBase
         IsInstallSheetOpen = false;
 
         var task = BeginTask($"安装 {name}");
+        task.RetryPayloadJson = SerializeRetrySpec(new DownloadRetrySpec
+        {
+            Kind = "sheet_install",
+            VersionId = version.Id,
+            VersionKind = version.Kind,
+            ReleasedAt = version.ReleasedAt,
+            ManifestUrl = version.ManifestUrl,
+            InstanceName = name,
+            Selections = selections,
+            IconPreset = preset,
+            CustomIconBase64 = customIconPng is { Length: > 0 } ? Convert.ToBase64String(customIconPng) : null,
+        });
         task.Retry = ct => RunSheetInstallAsync(version, name, selections, preset, customIconPng, task, ct);
         await RunSheetInstallAsync(version, name, selections, preset, customIconPng, task, task.Cts!.Token);
     }
@@ -6980,6 +6993,284 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             NotifyActiveDownloadState();
         }
+        if (e.PropertyName == nameof(DownloadTaskModel.IsFinished) && sender is DownloadTaskModel task && task.IsFinished && !_loadingDownloadHistory)
+        {
+            task.CompletedAt ??= DateTime.Now;
+            SaveDownloadHistory();
+        }
+    }
+
+    private const int MaxDownloadHistoryItems = 50;
+    private static string DownloadHistoryFile => Path.Combine(NclPaths.LogDirectory, "download-history.json");
+    private bool _loadingDownloadHistory;
+
+    private sealed class DownloadHistoryRecord
+    {
+        public string Name { get; set; } = "";
+        public string Status { get; set; } = "";
+        public string? Outcome { get; set; }
+        public double Progress { get; set; }
+        public string PercentText { get; set; } = "";
+        public string Detail { get; set; } = "";
+        public string ErrorDetail { get; set; } = "";
+        public string? RetryPayloadJson { get; set; }
+        public DateTime CompletedAt { get; set; }
+        public List<DownloadHistoryStepRecord> Steps { get; set; } = new();
+    }
+
+    private sealed class DownloadRetrySpec
+    {
+        public string Kind { get; set; } = "";
+        public string? Title { get; set; }
+        public string? Category { get; set; }
+        public string? ProjectId { get; set; }
+        public string? VersionId { get; set; }
+        public string? VersionKind { get; set; }
+        public DateTimeOffset? ReleasedAt { get; set; }
+        public string? ManifestUrl { get; set; }
+        public string? InstanceName { get; set; }
+        public string? TargetFolder { get; set; }
+        public string? TargetGameDirectory { get; set; }
+        public string? TargetInstanceId { get; set; }
+        public string? TargetLoader { get; set; }
+        public string? TargetLoaderFacet { get; set; }
+        public string? WorldFolderPath { get; set; }
+        public string? WorldFolderName { get; set; }
+        public string? WorldDisplayName { get; set; }
+        public bool AutoDeps { get; set; }
+        public string? IconUrl { get; set; }
+        public string? IconPreset { get; set; }
+        public string? CustomIconBase64 { get; set; }
+        public int JavaMajor { get; set; }
+        public string? JavaComponent { get; set; }
+        public Dictionary<string, LoaderBuildEntry>? Selections { get; set; }
+        public ModrinthVersion? ModrinthVersion { get; set; }
+    }
+
+    private static string? SerializeRetrySpec(DownloadRetrySpec spec)
+    {
+        try
+        {
+            return System.Text.Json.JsonSerializer.Serialize(spec);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private Func<CancellationToken, Task>? BuildRetryAction(string? json, DownloadTaskModel task)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        DownloadRetrySpec? spec;
+        try
+        {
+            spec = System.Text.Json.JsonSerializer.Deserialize<DownloadRetrySpec>(json);
+        }
+        catch
+        {
+            return null;
+        }
+        if (spec is null || string.IsNullOrWhiteSpace(spec.Kind)) return null;
+
+        switch (spec.Kind)
+        {
+            case "sheet_install" when !string.IsNullOrWhiteSpace(spec.VersionId):
+            {
+                var ver = new GameVersionModel
+                {
+                    Id = spec.VersionId!,
+                    Kind = string.IsNullOrWhiteSpace(spec.VersionKind) ? "release" : spec.VersionKind!,
+                    ReleasedAt = spec.ReleasedAt ?? DateTimeOffset.UtcNow,
+                    ReleaseText = "",
+                    ManifestUrl = spec.ManifestUrl ?? "",
+                    Icon = new PixelBuffer(1, 1),
+                };
+                var name = string.IsNullOrWhiteSpace(spec.InstanceName) ? spec.VersionId! : spec.InstanceName!;
+                var selections = spec.Selections is null
+                    ? new Dictionary<string, LoaderBuildEntry>(StringComparer.Ordinal)
+                    : new Dictionary<string, LoaderBuildEntry>(spec.Selections, StringComparer.Ordinal);
+                byte[]? iconBytes = null;
+                if (!string.IsNullOrEmpty(spec.CustomIconBase64))
+                {
+                    try { iconBytes = Convert.FromBase64String(spec.CustomIconBase64); } catch { }
+                }
+                return ct => RunSheetInstallAsync(ver, name, selections, spec.IconPreset, iconBytes, task, ct);
+            }
+            case "modpack" when spec.ModrinthVersion is not null:
+            {
+                var title = spec.Title ?? spec.InstanceName ?? "Modpack";
+                var targetFolder = spec.TargetFolder ?? ActiveFolderPath;
+                var instanceName = string.IsNullOrWhiteSpace(spec.InstanceName) ? title : spec.InstanceName!;
+                var version = spec.ModrinthVersion;
+                return ct => RunModrinthPackInstallAsync(title, version, targetFolder, instanceName, task, ct);
+            }
+            case "datapack" when spec.ModrinthVersion is not null && !string.IsNullOrWhiteSpace(spec.TargetGameDirectory) && !string.IsNullOrWhiteSpace(spec.WorldFolderName):
+            {
+                var title = spec.Title ?? "Datapack";
+                var version = spec.ModrinthVersion;
+                var target = new ResTargetInstanceModel
+                {
+                    Id = spec.TargetInstanceId ?? "",
+                    Name = spec.InstanceName ?? "",
+                    VersionId = spec.VersionId ?? "",
+                    Loader = spec.TargetLoader ?? "",
+                    LoaderFacet = spec.TargetLoaderFacet ?? "",
+                    GameDirectory = spec.TargetGameDirectory!,
+                };
+                var world = new ResTargetWorldModel
+                {
+                    FolderName = spec.WorldFolderName!,
+                    DisplayName = spec.WorldDisplayName ?? spec.WorldFolderName!,
+                    FolderPath = spec.WorldFolderPath ?? Path.Combine(spec.TargetGameDirectory!, "saves", spec.WorldFolderName!),
+                    DatapacksPath = Path.Combine(spec.TargetGameDirectory!, "saves", spec.WorldFolderName!, "datapacks"),
+                };
+                return ct => RunModrinthDatapackInstallAsync(title, version, target, world, task, ct);
+            }
+            case "resource" when spec.ModrinthVersion is not null && !string.IsNullOrWhiteSpace(spec.TargetGameDirectory):
+            {
+                var title = spec.Title ?? "Resource";
+                var category = string.IsNullOrWhiteSpace(spec.Category) ? "mod" : spec.Category!;
+                var version = spec.ModrinthVersion;
+                var target = new ResTargetInstanceModel
+                {
+                    Id = spec.TargetInstanceId ?? "",
+                    Name = spec.InstanceName ?? "",
+                    VersionId = spec.VersionId ?? "",
+                    Loader = spec.TargetLoader ?? "",
+                    LoaderFacet = spec.TargetLoaderFacet ?? "",
+                    GameDirectory = spec.TargetGameDirectory!,
+                };
+                var autoDeps = spec.AutoDeps;
+                var iconUrl = spec.IconUrl;
+                var projectId = spec.ProjectId;
+                return ct => RunModrinthResourceInstallAsync(title, category, version, target, autoDeps, task, ct, iconUrl, projectId);
+            }
+            case "version" when !string.IsNullOrWhiteSpace(spec.VersionId):
+            {
+                var verId = spec.VersionId!;
+                var res = new ResourceModel
+                {
+                    Name = spec.InstanceName ?? verId,
+                    VersionId = verId,
+                };
+                var name = string.IsNullOrWhiteSpace(spec.InstanceName) ? verId : spec.InstanceName!;
+                return ct => RunVersionInstallAsync(res, name, task, ct);
+            }
+            case "quick_modrinth" when !string.IsNullOrWhiteSpace(spec.ProjectId):
+            {
+                var res = new ResourceModel
+                {
+                    Name = spec.Title ?? spec.ProjectId!,
+                    ProjectId = spec.ProjectId!,
+                    Category = string.IsNullOrWhiteSpace(spec.Category) ? "mod" : spec.Category!,
+                };
+                return ct => RunModrinthInstallAsync(res, task, ct);
+            }
+            case "java" when spec.JavaMajor > 0:
+            {
+                var major = spec.JavaMajor;
+                var component = spec.JavaComponent;
+                return ct => RunJavaDownloadAsync(task, major, component, showBannerOnSuccess: true, mirrorToLaunch: false, ct);
+            }
+            default:
+                return null;
+        }
+    }
+
+    private sealed class DownloadHistoryStepRecord
+    {
+        public string Title { get; set; } = "";
+        public string Detail { get; set; } = "";
+        public double Progress { get; set; }
+        public string PercentText { get; set; } = "";
+        public string State { get; set; } = "done";
+    }
+
+    private void LoadDownloadHistory()
+    {
+        var path = DownloadHistoryFile;
+        if (!File.Exists(path)) return;
+        _loadingDownloadHistory = true;
+        try
+        {
+            var json = File.ReadAllText(path);
+            var records = System.Text.Json.JsonSerializer.Deserialize<List<DownloadHistoryRecord>>(json);
+            if (records is null || records.Count == 0) return;
+            foreach (var rec in records.Take(MaxDownloadHistoryItems))
+            {
+                if (string.IsNullOrWhiteSpace(rec.Name)) continue;
+                var task = new DownloadTaskModel
+                {
+                    Name = rec.Name,
+                    Status = rec.Status,
+                    Outcome = rec.Outcome,
+                    Progress = rec.Progress,
+                    PercentText = rec.PercentText,
+                    Detail = rec.Detail,
+                    ErrorDetail = rec.ErrorDetail,
+                    RetryPayloadJson = rec.RetryPayloadJson,
+                    CompletedAt = rec.CompletedAt == default ? null : rec.CompletedAt,
+                    IsFinished = true,
+                };
+                task.Retry = BuildRetryAction(task.RetryPayloadJson, task);
+                foreach (var s in rec.Steps)
+                {
+                    task.Steps.Add(new DownloadStepModel
+                    {
+                        Title = s.Title,
+                        Detail = s.Detail,
+                        Progress = s.Progress,
+                        PercentText = s.PercentText,
+                        State = s.State,
+                    });
+                }
+                Downloads.Add(task);
+            }
+            RefreshHasDownloads();
+        }
+        catch { }
+        finally
+        {
+            _loadingDownloadHistory = false;
+        }
+    }
+
+    private void SaveDownloadHistory()
+    {
+        if (_loadingDownloadHistory) return;
+        try
+        {
+            var records = Downloads
+                .Where(t => t.IsFinished && !string.IsNullOrWhiteSpace(t.Name))
+                .OrderByDescending(t => t.CompletedAt ?? DateTime.MinValue)
+                .Take(MaxDownloadHistoryItems)
+                .Select(t => new DownloadHistoryRecord
+                {
+                    Name = t.Name,
+                    Status = t.Status,
+                    Outcome = t.Outcome,
+                    Progress = t.Progress,
+                    PercentText = t.PercentText,
+                    Detail = t.Detail,
+                    ErrorDetail = t.ErrorDetail,
+                    RetryPayloadJson = t.RetryPayloadJson,
+                    CompletedAt = t.CompletedAt ?? DateTime.Now,
+                    Steps = t.Steps.Select(s => new DownloadHistoryStepRecord
+                    {
+                        Title = s.Title,
+                        Detail = s.Detail,
+                        Progress = s.Progress,
+                        PercentText = s.PercentText,
+                        State = s.State,
+                    }).ToList(),
+                })
+                .ToList();
+
+            Directory.CreateDirectory(NclPaths.LogDirectory);
+            File.WriteAllText(DownloadHistoryFile, System.Text.Json.JsonSerializer.Serialize(records, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch { }
     }
 
     /// <summary>The task list hangs off the download page as a popover instead of owning a page.</summary>
@@ -7003,6 +7294,7 @@ public partial class MainWindowViewModel : ViewModelBase
             Downloads.Remove(task);
         }
         RefreshHasDownloads();
+        SaveDownloadHistory();
     }
 
     [RelayCommand]
@@ -7012,6 +7304,7 @@ public partial class MainWindowViewModel : ViewModelBase
         task.Cts?.Dispose();
         Downloads.Remove(task);
         RefreshHasDownloads();
+        SaveDownloadHistory();
     }
 
     [RelayCommand]
@@ -9388,6 +9681,14 @@ public partial class MainWindowViewModel : ViewModelBase
             CloseResDetail();
 
             var task = BeginTask($"安装整合包 {title}");
+            task.RetryPayloadJson = SerializeRetrySpec(new DownloadRetrySpec
+            {
+                Kind = "modpack",
+                Title = title,
+                ModrinthVersion = version,
+                TargetFolder = targetFolder,
+                InstanceName = instanceName,
+            });
             task.Retry = ct => RunModrinthPackInstallAsync(title, version, targetFolder, instanceName, task, ct);
             await RunModrinthPackInstallAsync(title, version, targetFolder, instanceName, task, task.Cts!.Token);
             return;
@@ -9403,22 +9704,56 @@ public partial class MainWindowViewModel : ViewModelBase
             CloseResDetail();
 
             var task = BeginTask($"下载数据包 {title}");
+            task.RetryPayloadJson = SerializeRetrySpec(new DownloadRetrySpec
+            {
+                Kind = "datapack",
+                Title = title,
+                ModrinthVersion = version,
+                TargetInstanceId = target.Id,
+                InstanceName = target.Name,
+                VersionId = target.VersionId,
+                TargetLoader = target.Loader,
+                TargetLoaderFacet = target.LoaderFacet,
+                TargetGameDirectory = target.GameDirectory,
+                WorldFolderPath = world.FolderPath,
+                WorldFolderName = world.FolderName,
+                WorldDisplayName = world.DisplayName,
+            });
             task.Retry = ct => RunModrinthDatapackInstallAsync(title, version, target, world, task, ct);
             await RunModrinthDatapackInstallAsync(title, version, target, world, task, task.Cts!.Token);
             return;
         }
 
         var autoDeps = category == "mod" && ResInstallAutoDeps;
+        var shaderIconUrl = category == "shader" ? ResDetailIconUrl : null;
+        var shaderProjectId = category == "shader" ? ResDetailProjectId : null;
         CloseResDetail();
 
         var resTask = BeginTask($"下载 {title}");
-        resTask.Retry = ct => RunModrinthResourceInstallAsync(title, category, version, target, autoDeps, resTask, ct);
-        await RunModrinthResourceInstallAsync(title, category, version, target, autoDeps, resTask, resTask.Cts!.Token);
+        resTask.RetryPayloadJson = SerializeRetrySpec(new DownloadRetrySpec
+        {
+            Kind = "resource",
+            Title = title,
+            Category = category,
+            ProjectId = shaderProjectId,
+            ModrinthVersion = version,
+            TargetInstanceId = target.Id,
+            InstanceName = target.Name,
+            VersionId = target.VersionId,
+            TargetLoader = target.Loader,
+            TargetLoaderFacet = target.LoaderFacet,
+            TargetGameDirectory = target.GameDirectory,
+            AutoDeps = autoDeps,
+            IconUrl = shaderIconUrl,
+        });
+        resTask.Retry = ct => RunModrinthResourceInstallAsync(title, category, version, target, autoDeps, resTask, ct, shaderIconUrl, shaderProjectId);
+        await RunModrinthResourceInstallAsync(title, category, version, target, autoDeps, resTask, resTask.Cts!.Token, shaderIconUrl, shaderProjectId);
     }
 
     private async Task RunModrinthResourceInstallAsync(
         string title, string category, ModrinthVersion version,
-        ResTargetInstanceModel target, bool autoDeps, DownloadTaskModel task, CancellationToken ct)
+        ResTargetInstanceModel target, bool autoDeps, DownloadTaskModel task, CancellationToken ct,
+        string? iconUrl = null, string? projectId = null)
     {
         try
         {
@@ -9432,6 +9767,9 @@ public partial class MainWindowViewModel : ViewModelBase
                 progress: Track(task),
                 ct: ct,
                 client: _modrinth);
+
+            if (category == "shader")
+                RecordShaderPackMeta(Path.GetFileName(version.SafeFileName), iconUrl, projectId ?? version.ProjectId);
 
             FinishTask(task, NegiCraftLauncher.Core.Localization.Loc.Current.Get("task.state.done"));
             var depCount = result.Items.Count(i => i.IsDependency);
@@ -10390,6 +10728,12 @@ public partial class MainWindowViewModel : ViewModelBase
         if (name is null) return;
 
         var task = BeginTask($"安装 {versionId}");
+        task.RetryPayloadJson = SerializeRetrySpec(new DownloadRetrySpec
+        {
+            Kind = "version",
+            VersionId = versionId,
+            InstanceName = name,
+        });
         task.Retry = ct => RunVersionInstallAsync(resource, name, task, ct);
         await RunVersionInstallAsync(resource, name, task, task.Cts!.Token);
     }
@@ -10429,6 +10773,13 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         var task = BeginTask($"下载 {resource.Name}");
+        task.RetryPayloadJson = SerializeRetrySpec(new DownloadRetrySpec
+        {
+            Kind = "quick_modrinth",
+            ProjectId = resource.ProjectId,
+            Title = resource.Name,
+            Category = resource.Category,
+        });
         task.Retry = ct => RunModrinthInstallAsync(resource, task, ct);
         await RunModrinthInstallAsync(resource, task, task.Cts!.Token);
     }
@@ -10470,6 +10821,9 @@ public partial class MainWindowViewModel : ViewModelBase
                     task.Detail = p.CurrentItem ?? "";
                     task.RecordStep("下载中", p.CurrentItem, p.Percent);
                 })), ct);
+
+            if (resource.Category == "shader")
+                RecordShaderPackMeta(Path.GetFileName(version.SafeFileName), resource.IconUrl, projectId);
 
             FinishTask(task, NegiCraftLauncher.Core.Localization.Loc.Current.Get("task.state.done"));
             resource.ActionText = "已安装";
@@ -10876,6 +11230,12 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         var task = BeginTask($"下载 Java {major}");
+        task.RetryPayloadJson = SerializeRetrySpec(new DownloadRetrySpec
+        {
+            Kind = "java",
+            JavaMajor = major,
+            JavaComponent = preferredComponent,
+        });
         task.Retry = ct => RunJavaDownloadAsync(task, major, preferredComponent, showBannerOnSuccess: true, mirrorToLaunch: false, ct);
 
         try

@@ -1175,4 +1175,152 @@ public partial class MainWindowViewModel
             ShowBanner(string.Format(Loc.Current.Get("diag.exportFailed"), ex.Message));
         }
     }
+
+#if DEBUG
+    public bool IsDebugBuild => true;
+
+    public sealed record LauncherLogFinding(
+        string Severity,
+        string Source,
+        string Title,
+        string Detail,
+        string Suggestion);
+
+    public ObservableCollection<LauncherLogFinding> LauncherLogFindings { get; } = new();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLauncherLogAnalysis))]
+    private string _launcherLogAnalysisSummary = "";
+
+    public bool HasLauncherLogAnalysis => !string.IsNullOrWhiteSpace(LauncherLogAnalysisSummary);
+    public bool HasLauncherLogFindings => LauncherLogFindings.Count > 0;
+
+    [RelayCommand]
+    private void OpenLauncherLogsFolder()
+    {
+        try
+        {
+            Directory.CreateDirectory(NclPaths.LogDirectory);
+            OpenFolder(NclPaths.LogDirectory);
+        }
+        catch { }
+    }
+
+    [RelayCommand]
+    private void AnalyzeLauncherLogs()
+    {
+        LauncherLogFindings.Clear();
+        var logDir = NclPaths.LogDirectory;
+        if (!Directory.Exists(logDir))
+        {
+            LauncherLogAnalysisSummary = "未找到启动器日志目录（NCL/logs）。";
+            OnPropertyChanged(nameof(HasLauncherLogFindings));
+            return;
+        }
+
+        var files = Directory.GetFiles(logDir, "*.log", SearchOption.TopDirectoryOnly)
+            .OrderByDescending(File.GetLastWriteTimeUtc)
+            .ToArray();
+        if (files.Length == 0)
+        {
+            LauncherLogAnalysisSummary = "NCL/logs 下暂无 .log 文件。";
+            OnPropertyChanged(nameof(HasLauncherLogFindings));
+            return;
+        }
+
+        var sizeMismatch = 0;
+        var hashMismatch = 0;
+        var fileLocked = 0;
+        var networkErr = 0;
+        var otherErr = 0;
+
+        foreach (var file in files)
+        {
+            var fileName = Path.GetFileName(file);
+            string text;
+            try
+            {
+                using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                using var reader = new StreamReader(fs, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+                text = reader.ReadToEnd();
+            }
+            catch (Exception ex)
+            {
+                LauncherLogFindings.Add(new LauncherLogFinding("warn", fileName, "无法读取日志文件", ex.Message, "请确认文件未被独占占用。"));
+                continue;
+            }
+
+            foreach (var rawLine in text.Split('\n'))
+            {
+                var line = rawLine.Trim();
+                if (line.Length == 0) continue;
+                // 跳过纯堆栈行，只分析事件首行与异常摘要。
+                if (line.StartsWith("at ", StringComparison.Ordinal)) continue;
+
+                var isCandidate = line.Contains("失败", StringComparison.Ordinal)
+                    || line.Contains("Exception", StringComparison.OrdinalIgnoreCase)
+                    || line.Contains("ERROR", StringComparison.OrdinalIgnoreCase)
+                    || line.Contains("大小不符", StringComparison.Ordinal)
+                    || line.Contains("校验和不符", StringComparison.Ordinal)
+                    || line.Contains("being used by another process", StringComparison.OrdinalIgnoreCase)
+                    || line.Contains("HTTP 4", StringComparison.OrdinalIgnoreCase)
+                    || line.Contains("HTTP 5", StringComparison.OrdinalIgnoreCase);
+                if (!isCandidate) continue;
+
+                if (line.Contains("大小不符", StringComparison.Ordinal))
+                {
+                    sizeMismatch++;
+                    LauncherLogFindings.Add(new LauncherLogFinding(
+                        "warn", fileName, "下载文件大小不符", Truncate(line, 220),
+                        "常见于整合包 manifest 的 fileSize 过期；现已改为有 SHA1 时优先校验哈希。"));
+                }
+                else if (line.Contains("校验和不符", StringComparison.Ordinal))
+                {
+                    hashMismatch++;
+                    LauncherLogFindings.Add(new LauncherLogFinding(
+                        "error", fileName, "文件校验和 (SHA1) 不符", Truncate(line, 220),
+                        "文件可能下载不完整、被镜像节点污染，或上游重新打包了文件。"));
+                }
+                else if (line.Contains("being used by another process", StringComparison.OrdinalIgnoreCase))
+                {
+                    fileLocked++;
+                    LauncherLogFindings.Add(new LauncherLogFinding(
+                        "error", fileName, "文件被进程占用", Truncate(line, 220),
+                        "检查是否有 WPF Image 句柄（未用 OnLoad）或外部软件正在打开该文件。"));
+                }
+                else if (line.Contains("HttpRequestException", StringComparison.OrdinalIgnoreCase)
+                         || line.Contains("SocketException", StringComparison.OrdinalIgnoreCase)
+                         || line.Contains("超时", StringComparison.Ordinal)
+                         || line.Contains("HTTP 4", StringComparison.OrdinalIgnoreCase)
+                         || line.Contains("HTTP 5", StringComparison.OrdinalIgnoreCase)
+                         || line.Contains("RST", StringComparison.OrdinalIgnoreCase))
+                {
+                    networkErr++;
+                    LauncherLogFindings.Add(new LauncherLogFinding(
+                        "warn", fileName, "网络或镜像请求异常", Truncate(line, 220),
+                        "可尝试切换官方源/镜像源、检查代理或降低并发连接数。"));
+                }
+                else
+                {
+                    otherErr++;
+                    LauncherLogFindings.Add(new LauncherLogFinding(
+                        "error", fileName, "异常或失败记录", Truncate(line, 220),
+                        "点击打开日志目录查看完整堆栈上下文。"));
+                }
+
+                if (LauncherLogFindings.Count >= 40) break;
+            }
+            if (LauncherLogFindings.Count >= 40) break;
+        }
+
+        LauncherLogAnalysisSummary = LauncherLogFindings.Count == 0
+            ? $"已扫描 {files.Length} 个日志文件，未发现异常记录。"
+            : $"已扫描 {files.Length} 个日志 · 发现 {LauncherLogFindings.Count} 条问题（大小不符 {sizeMismatch} · 校验和 {hashMismatch} · 文件占用 {fileLocked} · 网络 {networkErr} · 其他 {otherErr}）";
+        OnPropertyChanged(nameof(HasLauncherLogFindings));
+
+        static string Truncate(string s, int max) => s.Length <= max ? s : s[..max] + "…";
+    }
+#else
+    public bool IsDebugBuild => false;
+#endif
 }

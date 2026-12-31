@@ -3008,6 +3008,8 @@
                                            Visibility="{Binding HasSpeedText, Converter={StaticResource BoolToVis}}" />
                                 <TextBlock Text="{Binding EtaText}" FontSize="11.5" Foreground="#8CFFFFFF"
                                            Visibility="{Binding HasEtaText, Converter={StaticResource BoolToVis}}" />
+                                <TextBlock Text="{Binding CompletedAtText}" FontSize="11" Foreground="#66FFFFFF"
+                                           Visibility="{Binding HasCompletedAt, Converter={StaticResource BoolToVis}}" />
                             </neg:NegiStackPanel>
                         </neg:NegiStackPanel>
                     </Button>
@@ -4912,6 +4914,79 @@
                         <Border Height="1" Background="{DynamicResource GlassRowDividerBrush}" />
                         <TextBlock Style="{StaticResource SetDescStyle}"
                                    Text="{Binding [about.disclaimer], Source={x:Static loc:Loc.Current}}" />
+                    </neg:NegiStackPanel>
+                </Border>
+
+                <!-- 仅 Debug 构建可见：扫描启动器自身 NCL/logs 日志并识别常见错误 -->
+                <Border Style="{StaticResource SetCardStyle}" Padding="20,16,20,18"
+                        Visibility="{Binding IsDebugBuild, Converter={StaticResource BoolToVis}}">
+                    <neg:NegiStackPanel Spacing="12">
+                        <neg:NegiGrid Columns="* Auto">
+                            <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
+                                <neg:NegiStackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Text="启动器日志分析" Style="{StaticResource SetTitleStyle}" VerticalAlignment="Center" />
+                                    <Border Background="#26F59E0B" CornerRadius="6" Padding="7,1" VerticalAlignment="Center">
+                                        <TextBlock Text="DEBUG" FontSize="10.5" FontWeight="SemiBold" Foreground="#FCD34D" />
+                                    </Border>
+                                </neg:NegiStackPanel>
+                                <TextBlock Text="扫描 NCL/logs 下的启动器日志并识别常见下载与异常问题（仅 Debug 构建编译）。" Style="{StaticResource SetDescStyle}" />
+                            </neg:NegiStackPanel>
+                            <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <Button Style="{StaticResource SetActionBtnStyle}" Content="打开目录"
+                                        Height="32" Padding="12,0" FontSize="12"
+                                        Command="{Binding OpenLauncherLogsFolderCommand}" />
+                                <Button Style="{StaticResource SetActionBtnStyle}" Content="分析日志"
+                                        Height="32" Padding="12,0" FontSize="12"
+                                        Command="{Binding AnalyzeLauncherLogsCommand}" />
+                            </neg:NegiStackPanel>
+                        </neg:NegiGrid>
+
+                        <TextBlock Text="{Binding LauncherLogAnalysisSummary}"
+                                   FontSize="12.5" Foreground="{DynamicResource GlassTextSecondaryBrush}"
+                                   TextWrapping="Wrap"
+                                   Visibility="{Binding HasLauncherLogAnalysis, Converter={StaticResource BoolToVis}}" />
+
+                        <ScrollViewer Style="{StaticResource DropdownScrollViewerStyle}"
+                                      MaxHeight="280" VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      Visibility="{Binding HasLauncherLogFindings, Converter={StaticResource BoolToVis}}">
+                            <ItemsControl ItemsSource="{Binding LauncherLogFindings}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#10FFFFFF" CornerRadius="10" Padding="12,10" Margin="0,0,0,8">
+                                            <neg:NegiStackPanel Spacing="4">
+                                                <neg:NegiGrid Columns="Auto * Auto">
+                                                    <Border Grid.Column="0" CornerRadius="5" Padding="6,1" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                        <Border.Style>
+                                                            <Style TargetType="{x:Type Border}">
+                                                                <Setter Property="Background" Value="#24F43F5E" />
+                                                                <Setter Property="TextElement.Foreground" Value="#FDA4AF" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding Severity}" Value="warn">
+                                                                        <Setter Property="Background" Value="#24F59E0B" />
+                                                                        <Setter Property="TextElement.Foreground" Value="#FCD34D" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
+                                                        <TextBlock Text="{Binding Severity}" FontSize="10.5" FontWeight="SemiBold" />
+                                                    </Border>
+                                                    <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource GlassTextPrimaryBrush}" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding Source}" FontSize="11"
+                                                               FontFamily="Consolas" Foreground="{DynamicResource GlassTextSecondaryBrush}" VerticalAlignment="Center" />
+                                                </neg:NegiGrid>
+                                                <TextBox Text="{Binding Detail, Mode=OneWay}" IsReadOnly="True"
+                                                         BorderThickness="0" Background="Transparent" Padding="0"
+                                                         FontFamily="Consolas, Microsoft YaHei UI" FontSize="11.5"
+                                                         Foreground="#CCFFFFFF" TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding Suggestion}" FontSize="11.5" Foreground="#9EFFFFFF" TextWrapping="Wrap" />
+                                            </neg:NegiStackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
                     </neg:NegiStackPanel>
                 </Border>
             </neg:NegiStackPanel>
