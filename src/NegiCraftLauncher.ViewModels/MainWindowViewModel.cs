@@ -187,6 +187,11 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public MultiplayerViewModel Multiplayer { get; }
 
+    private string? GetMultiplayerPlayerName() =>
+        _launcher.RunningSession is { HasExited: false, PlayerName: { Length: > 0 } runningName }
+            ? runningName
+            : CurrentAccount?.Name;
+
     public MainWindowViewModel(IBitmapDecoder? decoder = null)
     {
         // ⚠️ 必须是构造参数，不能是 init 属性：对象初始化器跑在构造函数**之后**，
@@ -198,7 +203,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _launcher.Initialize();
 
         Multiplayer = new MultiplayerViewModel(
-            () => CurrentAccount?.Name,
+            GetMultiplayerPlayerName,
             text => CopyTextRequested?.Invoke(text),
             ShowBanner,
             OpenFolder);

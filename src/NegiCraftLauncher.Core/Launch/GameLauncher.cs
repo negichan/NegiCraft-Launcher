@@ -187,7 +187,7 @@ public sealed class GameLauncher
         }
 
         progress?.Report(new InstallProgress("启动进程", 1));
-        var session = Start(plan, instance, _settings.ProcessPriority);
+        var session = Start(plan, instance, _settings.ProcessPriority, account.Name);
         if (!string.IsNullOrWhiteSpace(instance.PostExitCommand))
         {
             var postCmd = instance.PostExitCommand;
@@ -382,7 +382,7 @@ public sealed class GameLauncher
         _ => Array.Empty<string>(),
     };
 
-    private static GameSession Start(LaunchPlan plan, Instance instance, string processPriority)
+    private static GameSession Start(LaunchPlan plan, Instance instance, string processPriority, string playerName)
     {
         var startInfo = new ProcessStartInfo
         {
@@ -447,7 +447,7 @@ public sealed class GameLauncher
         var logFile = Path.Combine(NclPaths.LogDirectory, "game",
             $"{instance.Id}_{DateTime.Now:yyyyMMdd-HHmmss}.log");
 
-        var session = new GameSession(process, instance.Id, logFile);
+        var session = new GameSession(process, instance.Id, logFile, playerName);
         session.BeginReading();
         return session;
     }

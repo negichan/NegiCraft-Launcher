@@ -62,6 +62,7 @@ public sealed class GameSession : IDisposable
 
     public string InstanceId { get; }
     public string LogFilePath { get; }
+    public string PlayerName { get; }
     public int ProcessId => _process.Id;
     public bool HasExited => _process.HasExited;
     public DateTime StartedAt { get; } = DateTime.Now;
@@ -70,11 +71,12 @@ public sealed class GameSession : IDisposable
     public event Action<GameLogEntry>? LogEntryReceived;
     public event Action<int>? Exited;
 
-    internal GameSession(Process process, string instanceId, string logFilePath)
+    internal GameSession(Process process, string instanceId, string logFilePath, string playerName = "")
     {
         _process = process;
         InstanceId = instanceId;
         LogFilePath = logFilePath;
+        PlayerName = playerName;
 
         try
         {
