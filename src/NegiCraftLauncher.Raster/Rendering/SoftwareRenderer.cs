@@ -206,7 +206,9 @@ public sealed class SoftwareRenderer
                 {
                     // GL 关着混合时：alpha 被忽略，颜色原样落盘。透明纹素也照样写深度，
                     // 所以它会挡住后面的面（跟 GL 一致）。
-                    color[index] = texel;
+                    // 输出缓冲是分层透明窗用的 Pbgra32，必须把 alpha 强制拉回 255，
+                    // 否则本体层里的 A=0 像素（如纯黑 0x00000000）会直接捅穿成透明空洞。
+                    color[index] = texel | 0xFF000000u;
                     if (depthWrite) depthBuffer[index] = depth;
                     continue;
                 }
