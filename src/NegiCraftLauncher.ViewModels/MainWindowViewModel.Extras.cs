@@ -291,7 +291,100 @@ public partial class MainWindowViewModel
 
     // ---- 外置登录（Yggdrasil / authlib-injector）弹窗 ----
 
+    public sealed record ExternalAuthServerOption(string Name, string ApiRoot, string HostHint, bool IsCustom);
+
     public IReadOnlyList<ExternalAuthPreset> ExternalAuthPresets => AuthlibInjectorManager.Presets;
+
+    private IReadOnlyList<ExternalAuthServerOption>? _externalAuthServerOptions;
+
+    public IReadOnlyList<ExternalAuthServerOption> ExternalAuthServerOptions =>
+        _externalAuthServerOptions ??= BuildExternalAuthServerOptions();
+
+    private static IReadOnlyList<ExternalAuthServerOption> BuildExternalAuthServerOptions()
+    {
+        var list = new List<ExternalAuthServerOption>();
+        foreach (var preset in AuthlibInjectorManager.Presets)
+        {
+            var host = Uri.TryCreate(preset.ApiRoot, UriKind.Absolute, out var uri) ? uri.Host : "";
+            list.Add(new ExternalAuthServerOption(preset.Name, preset.ApiRoot, host, IsCustom: false));
+        }
+        list.Add(new ExternalAuthServerOption(
+            NegiCraftLauncher.Core.Localization.Loc.Current.Get("acc.ext.customServer"),
+            "",
+            "",
+            IsCustom: true));
+        return list;
+    }
+
+    private void RefreshExternalAuthServerOptions()
+    {
+        _externalAuthServerOptions = BuildExternalAuthServerOptions();
+        OnPropertyChanged(nameof(ExternalAuthServerOptions));
+        SelectedExternalAuthServer = MatchExternalAuthServerOption(ExternalAuthServerInput);
+    }
+
+    private ExternalAuthServerOption MatchExternalAuthServerOption(string? apiRoot)
+    {
+        var normalized = (apiRoot ?? "").Trim().TrimEnd('/');
+        foreach (var opt in ExternalAuthServerOptions)
+        {
+            if (!opt.IsCustom && string.Equals(opt.ApiRoot.Trim().TrimEnd('/'), normalized, StringComparison.OrdinalIgnoreCase))
+            {
+                return opt;
+            }
+        }
+        return ExternalAuthServerOptions[^1];
+    }
+
+    [ObservableProperty]
+    private ExternalAuthServerOption? _selectedExternalAuthServer;
+
+    public bool IsCustomExternalAuthServer => SelectedExternalAuthServer?.IsCustom == true;
+
+    private bool _syncingExternalAuthServer;
+
+    partial void OnSelectedExternalAuthServerChanged(ExternalAuthServerOption? value)
+    {
+        OnPropertyChanged(nameof(IsCustomExternalAuthServer));
+        if (_syncingExternalAuthServer || value is null) return;
+        _syncingExternalAuthServer = true;
+        try
+        {
+            if (!value.IsCustom)
+            {
+                ExternalAuthServerInput = value.ApiRoot;
+                return;
+            }
+            // 从预设切到自定义时清空预设 URL，方便直接输入
+            var current = (ExternalAuthServerInput ?? "").Trim().TrimEnd('/');
+            if (ExternalAuthPresets.Any(p => string.Equals(p.ApiRoot.Trim().TrimEnd('/'), current, StringComparison.OrdinalIgnoreCase)))
+            {
+                ExternalAuthServerInput = "";
+            }
+        }
+        finally
+        {
+            _syncingExternalAuthServer = false;
+        }
+    }
+
+    partial void OnExternalAuthServerInputChanged(string value)
+    {
+        if (_syncingExternalAuthServer) return;
+        _syncingExternalAuthServer = true;
+        try
+        {
+            var matched = MatchExternalAuthServerOption(value);
+            if (!Equals(SelectedExternalAuthServer, matched))
+            {
+                SelectedExternalAuthServer = matched;
+            }
+        }
+        finally
+        {
+            _syncingExternalAuthServer = false;
+        }
+    }
 
     [RelayCommand]
     private void ApplyExternalAuthPreset(string? apiRoot)
@@ -299,6 +392,7 @@ public partial class MainWindowViewModel
         if (!string.IsNullOrWhiteSpace(apiRoot))
         {
             ExternalAuthServerInput = apiRoot;
+            SelectedExternalAuthServer = MatchExternalAuthServerOption(apiRoot);
         }
     }
 
@@ -341,6 +435,7 @@ public partial class MainWindowViewModel
         IsAccountInfoOpen = false;
         ExternalAuthErrorText = "";
         ExternalAuthPasswordInput = "";
+        RefreshExternalAuthServerOptions();
         IsExternalAuthDialogOpen = true;
     }
 

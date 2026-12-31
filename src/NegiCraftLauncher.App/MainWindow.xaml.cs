@@ -13,6 +13,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using NegiCraftLauncher.Core.Localization;
 using NegiCraftLauncher.Pet;
 using NegiCraftLauncher.Raster;
 using NegiCraftLauncher.Theme;
@@ -885,6 +886,7 @@ public partial class MainWindow : Window
         if (e.PropertyName == nameof(MainWindowViewModel.IsExternalAuthDialogOpen) && _vm is not null && _vm.IsExternalAuthDialogOpen)
         {
             ExternalAuthPasswordBox.Clear();
+            SetExternalAuthPasswordVisible(false);
             return;
         }
 
@@ -1081,15 +1083,69 @@ public partial class MainWindow : Window
     private void OnCrashDialogBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
         _vm?.CloseCrashDialogCommand.Execute(null);
 
+    private bool _externalAuthPasswordVisible;
+
     private void OnExternalAuthBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
         _vm?.CancelExternalAuthCommand.Execute(null);
 
+    private void OnExternalAuthServerSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_vm is { IsExternalAuthDialogOpen: true, IsCustomExternalAuthServer: true })
+        {
+            Dispatcher.BeginInvoke(() => ExternalAuthServerBox.Focus());
+        }
+    }
+
     private void OnExternalAuthPasswordChanged(object sender, RoutedEventArgs e)
     {
-        if (_vm is not null && sender is PasswordBox box)
+        if (_vm is not null && sender is PasswordBox box && !_externalAuthPasswordVisible)
         {
             _vm.ExternalAuthPasswordInput = box.Password;
         }
+    }
+
+    private void OnToggleExternalAuthPasswordClick(object sender, RoutedEventArgs e) =>
+        SetExternalAuthPasswordVisible(!_externalAuthPasswordVisible, restoreFocus: true);
+
+    private void SetExternalAuthPasswordVisible(bool visible, bool restoreFocus = false)
+    {
+        _externalAuthPasswordVisible = visible;
+        if (visible)
+        {
+            ExternalAuthPasswordBox.Visibility = Visibility.Collapsed;
+            ExternalAuthPasswordTextBox.Visibility = Visibility.Visible;
+            ExternalAuthEyeShowGlyph.Visibility = Visibility.Collapsed;
+            ExternalAuthEyeHideGlyph.Visibility = Visibility.Visible;
+            ExternalAuthPasswordToggleBtn.ToolTip = Loc.Current.Get("acc.ext.hidePassword");
+            if (restoreFocus)
+            {
+                ExternalAuthPasswordTextBox.Focus();
+                ExternalAuthPasswordTextBox.CaretIndex = ExternalAuthPasswordTextBox.Text.Length;
+            }
+        }
+        else
+        {
+            if (_vm is not null && ExternalAuthPasswordBox.Password != _vm.ExternalAuthPasswordInput)
+            {
+                ExternalAuthPasswordBox.Password = _vm.ExternalAuthPasswordInput;
+            }
+            ExternalAuthPasswordTextBox.Visibility = Visibility.Collapsed;
+            ExternalAuthPasswordBox.Visibility = Visibility.Visible;
+            ExternalAuthEyeShowGlyph.Visibility = Visibility.Visible;
+            ExternalAuthEyeHideGlyph.Visibility = Visibility.Collapsed;
+            ExternalAuthPasswordToggleBtn.ToolTip = Loc.Current.Get("acc.ext.showPassword");
+            if (restoreFocus)
+            {
+                ExternalAuthPasswordBox.Focus();
+            }
+        }
+    }
+
+    private void OnExternalAuthKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || _vm is null || !_vm.CanSubmitExternalAuth) return;
+        e.Handled = true;
+        _vm.ConfirmExternalAuthCommand.Execute(null);
     }
 
     private void OnInstallBackdropMouseDown(object sender, MouseButtonEventArgs e) =>

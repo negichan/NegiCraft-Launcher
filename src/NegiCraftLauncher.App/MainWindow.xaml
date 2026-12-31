@@ -4681,20 +4681,25 @@
                         pop:Pop.ScrimIsOpen="{Binding IsExternalAuthDialogOpen}"
                         MouseLeftButtonDown="OnExternalAuthBackdropMouseDown" />
 
-                <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Width="390"
+                <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Width="420"
                         Style="{StaticResource PopoverStyle}"
                         Visibility="Collapsed"
                         pop:Pop.Anchor="Center"
                         pop:Pop.IsOpen="{Binding IsExternalAuthDialogOpen}">
                     <Border Background="{DynamicResource InstPopGlassBrush}" BorderBrush="#26FFFFFF" BorderThickness="1"
-                            CornerRadius="18" Padding="22,20">
-                        <neg:NegiStackPanel Spacing="12">
-                            <neg:NegiGrid Columns="* Auto">
-                                <TextBlock Grid.Column="0" Text="{Binding [acc.ext.title], Source={x:Static loc:Loc.Current}}" FontSize="15" FontWeight="SemiBold"
+                            CornerRadius="18" Padding="24,22">
+                        <StackPanel>
+                            <!-- 标题栏：图标 + 标题 + 关闭 -->
+                            <neg:NegiGrid Columns="Auto * Auto" Margin="0,0,0,15">
+                                <materialIcons:MaterialIcon Grid.Column="0" Kind="ServerNetwork" Width="18" Height="18"
+                                                            Foreground="#E6FFFFFF" Margin="0,0,9,0" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="{Binding [acc.ext.title], Source={x:Static loc:Loc.Current}}"
+                                           FontSize="15.5" FontWeight="SemiBold"
                                            Foreground="#F5FFFFFF" VerticalAlignment="Center" />
-                                <Button Grid.Column="1" Style="{StaticResource WinCtrlStyle}" Width="28" Height="28"
+                                <Button Grid.Column="2" Style="{StaticResource WinCtrlStyle}" Width="28" Height="28"
                                         neg:Negi.CornerRadius="8" VerticalAlignment="Center"
-                                        Command="{Binding CancelExternalAuthCommand}" ToolTip="{Binding [acc.common.close], Source={x:Static loc:Loc.Current}}">
+                                        Command="{Binding CancelExternalAuthCommand}"
+                                        ToolTip="{Binding [acc.common.close], Source={x:Static loc:Loc.Current}}">
                                     <Path Data="M 0,0 L 10,10 M 10,0 L 0,10" Width="10" Height="10"
                                           Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                           StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
@@ -4702,64 +4707,147 @@
                                 </Button>
                             </neg:NegiGrid>
 
+                            <!-- 认证服务器（标签右侧放紧凑预设下拉，下方直接是地址输入框） -->
                             <neg:NegiStackPanel Spacing="6">
-                                <TextBlock Text="{Binding [acc.ext.serverLabel], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#CCFFFFFF" />
-                                <TextBox Style="{StaticResource OfflineInputBoxStyle}"
+                                <neg:NegiGrid Columns="* Auto">
+                                    <TextBlock Grid.Column="0"
+                                               Text="{Binding [acc.ext.serverLabel], Source={x:Static loc:Loc.Current}}"
+                                               FontSize="12.5" FontWeight="Medium" Foreground="#D4FFFFFF"
+                                               VerticalAlignment="Center" />
+                                    <ComboBox Grid.Column="1"
+                                              Style="{StaticResource ExternalAuthComboStyle}"
+                                              ItemsSource="{Binding ExternalAuthServerOptions}"
+                                              SelectedItem="{Binding SelectedExternalAuthServer, Mode=TwoWay}"
+                                              DisplayMemberPath="Name"
+                                              VerticalAlignment="Center"
+                                              SelectionChanged="OnExternalAuthServerSelectionChanged" />
+                                </neg:NegiGrid>
+                                <TextBox x:Name="ExternalAuthServerBox"
+                                         Style="{StaticResource OfflineInputBoxStyle}"
+                                         Height="40" FontSize="13.5" neg:Negi.CornerRadius="10"
                                          Text="{Binding ExternalAuthServerInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                         neg:Negi.Placeholder="https://littleskin.cn/api/yggdrasil" />
-                                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                    <TextBlock Text="{Binding [acc.ext.presetsLabel], Source={x:Static loc:Loc.Current}}"
-                                               FontSize="11" Foreground="#88FFFFFF" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                    <ItemsControl ItemsSource="{Binding ExternalAuthPresets}">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <StackPanel Orientation="Horizontal" />
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Button Style="{StaticResource BtnSmOutlineStyle}" Height="24" Padding="8,0" Margin="0,0,6,0"
-                                                        FontSize="11" neg:Negi.CornerRadius="6"
-                                                        Content="{Binding Name}"
-                                                        Command="{Binding DataContext.ApplyExternalAuthPresetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                        CommandParameter="{Binding ApiRoot}" />
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </StackPanel>
-                                <TextBlock Text="{Binding [acc.ext.injectorHint], Source={x:Static loc:Loc.Current}}"
-                                           FontSize="11" Foreground="#88FFFFFF" TextWrapping="Wrap" />
+                                         neg:Negi.Placeholder="https://littleskin.cn/api/yggdrasil"
+                                         KeyDown="OnExternalAuthKeyDown" />
                             </neg:NegiStackPanel>
 
-                            <neg:NegiStackPanel Spacing="6">
-                                <TextBlock Text="{Binding [acc.ext.userLabel], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#CCFFFFFF" />
-                                <TextBox Style="{StaticResource OfflineInputBoxStyle}"
-                                         Text="{Binding ExternalAuthUserInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <!-- 邮箱 / 用户名 -->
+                            <neg:NegiStackPanel Spacing="6" Margin="0,12,0,0">
+                                <TextBlock Text="{Binding [acc.ext.userLabel], Source={x:Static loc:Loc.Current}}"
+                                           FontSize="12.5" FontWeight="Medium" Foreground="#D4FFFFFF" />
+                                <TextBox x:Name="ExternalAuthUserBox"
+                                         Style="{StaticResource OfflineInputBoxStyle}"
+                                         Height="40" FontSize="13.5" neg:Negi.CornerRadius="10"
+                                         Text="{Binding ExternalAuthUserInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         neg:Negi.Placeholder="{Binding [acc.ext.userPlaceholder], Source={x:Static loc:Loc.Current}}"
+                                         KeyDown="OnExternalAuthKeyDown" />
                             </neg:NegiStackPanel>
 
-                            <neg:NegiStackPanel Spacing="6">
-                                <TextBlock Text="{Binding [acc.ext.passwordLabel], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#CCFFFFFF" />
-                                <PasswordBox x:Name="ExternalAuthPasswordBox" Height="38" Padding="12,0"
-                                             VerticalContentAlignment="Center"
-                                             Background="#18000000" BorderBrush="#24FFFFFF" BorderThickness="1"
-                                             Foreground="#FAFAFA" CaretBrush="#FAFAFA"
-                                             PasswordChanged="OnExternalAuthPasswordChanged" />
+                            <!-- 密码（圆角一体容器 + 占位符 + 显隐切换） -->
+                            <neg:NegiStackPanel Spacing="6" Margin="0,12,0,0">
+                                <TextBlock Text="{Binding [acc.ext.passwordLabel], Source={x:Static loc:Loc.Current}}"
+                                           FontSize="12.5" FontWeight="Medium" Foreground="#D4FFFFFF" />
+                                <Border Style="{StaticResource ExternalPasswordHostStyle}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid Grid.Column="0">
+                                            <PasswordBox x:Name="ExternalAuthPasswordBox"
+                                                         Style="{StaticResource ExternalPasswordBoxStyle}"
+                                                         PasswordChanged="OnExternalAuthPasswordChanged"
+                                                         KeyDown="OnExternalAuthKeyDown" />
+                                            <TextBox x:Name="ExternalAuthPasswordTextBox"
+                                                     Style="{StaticResource ExternalPasswordTextStyle}"
+                                                     Visibility="Collapsed"
+                                                     Text="{Binding ExternalAuthPasswordInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                     KeyDown="OnExternalAuthKeyDown" />
+                                            <TextBlock Text="{Binding [acc.ext.passwordPlaceholder], Source={x:Static loc:Loc.Current}}"
+                                                       FontSize="13.5"
+                                                       Foreground="{DynamicResource MutedForegroundBrush}"
+                                                       Margin="14,0,4,0"
+                                                       VerticalAlignment="Center"
+                                                       IsHitTestVisible="False">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="{x:Type TextBlock}">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding ExternalAuthPasswordInput}" Value="">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Grid>
+                                        <Button x:Name="ExternalAuthPasswordToggleBtn"
+                                                Grid.Column="1"
+                                                Style="{StaticResource WinCtrlStyle}"
+                                                Width="30" Height="28" Margin="0,0,5,0"
+                                                neg:Negi.CornerRadius="7"
+                                                VerticalAlignment="Center"
+                                                Focusable="False"
+                                                Click="OnToggleExternalAuthPasswordClick"
+                                                ToolTip="{Binding [acc.ext.showPassword], Source={x:Static loc:Loc.Current}}">
+                                            <Grid Width="15" Height="15">
+                                                <Path x:Name="ExternalAuthEyeShowGlyph"
+                                                      Data="M 1,7.5 C 2.8,4.2 5.2,2.8 7.5,2.8 C 9.8,2.8 12.2,4.2 14,7.5 C 12.2,10.8 9.8,12.2 7.5,12.2 C 5.2,12.2 2.8,10.8 1,7.5 Z M 5.5,7.5 A 2,2 0 1 0 9.5,7.5 A 2,2 0 1 0 5.5,7.5 Z"
+                                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                      StrokeThickness="1.25"
+                                                      StrokeLineJoin="Round"
+                                                      Stretch="Uniform" />
+                                                <Path x:Name="ExternalAuthEyeHideGlyph"
+                                                      Data="M 2,2 L 13,13 M 6.2,6.2 A 2,2 0 0 0 8.8,8.8 M 3.2,4.6 C 2.3,5.4 1.6,6.4 1,7.5 C 2.8,10.8 5.2,12.2 7.5,12.2 C 8.7,12.2 9.9,11.8 11,11.1 M 5.8,3.1 C 6.4,2.9 6.9,2.8 7.5,2.8 C 9.8,2.8 12.2,4.2 14,7.5 C 13.5,8.4 12.9,9.2 12.3,9.9"
+                                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                      StrokeThickness="1.25"
+                                                      StrokeStartLineCap="Round"
+                                                      StrokeEndLineCap="Round"
+                                                      StrokeLineJoin="Round"
+                                                      Stretch="Uniform"
+                                                      Visibility="Collapsed" />
+                                            </Grid>
+                                        </Button>
+                                    </Grid>
+                                </Border>
                             </neg:NegiStackPanel>
 
-                            <TextBlock Text="{Binding ExternalAuthErrorText}" FontSize="11.5" Foreground="#FDA4AF"
-                                       TextWrapping="Wrap"
-                                       Visibility="{Binding HasExternalAuthError, Converter={StaticResource BoolToVis}}" />
+                            <!-- 错误提示（平滑展开/收起，纵向居中） -->
+                            <Border pop:CollapseMotion.IsOpen="{Binding HasExternalAuthError}"
+                                    Visibility="Collapsed">
+                                <Border Margin="0,12,0,0"
+                                        CornerRadius="10" Background="#1EF43F5E" BorderBrush="#38F43F5E" BorderThickness="1"
+                                        Padding="12,9">
+                                    <TextBlock Text="{Binding ExternalAuthErrorText}" FontSize="11.5"
+                                               Foreground="#FECDD3" TextWrapping="Wrap"
+                                               VerticalAlignment="Center" />
+                                </Border>
+                            </Border>
 
-                            <neg:NegiStackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,4,0,0">
+                            <!-- authlib-injector 自动配置说明 -->
+                            <Border Margin="0,12,0,0"
+                                    CornerRadius="10" Background="#0DFFFFFF" BorderBrush="#16FFFFFF" BorderThickness="1"
+                                    Padding="12,9">
+                                <neg:NegiGrid Columns="Auto *">
+                                    <materialIcons:MaterialIcon Grid.Column="0" Kind="InformationOutline" Width="14" Height="14"
+                                                                Foreground="#88FFFFFF" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding [acc.ext.injectorHint], Source={x:Static loc:Loc.Current}}"
+                                               FontSize="11.5" Foreground="#99FFFFFF"
+                                               TextWrapping="Wrap" VerticalAlignment="Center" />
+                                </neg:NegiGrid>
+                            </Border>
+
+                            <!-- 底栏操作 -->
+                            <neg:NegiStackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,16,0,0">
                                 <Button Style="{StaticResource BtnSmOutlineStyle}" Height="36" Padding="16,0"
                                         neg:Negi.CornerRadius="10" Content="{Binding [acc.common.cancel], Source={x:Static loc:Loc.Current}}"
                                         Command="{Binding CancelExternalAuthCommand}" />
-                                <Button Style="{StaticResource BtnSmPrimaryStyle}" Height="36" MinWidth="92" Padding="18,0"
+                                <Button Style="{StaticResource BtnSmPrimaryStyle}" Height="36" MinWidth="96" Padding="18,0"
                                         neg:Negi.CornerRadius="10" Content="{Binding ExternalAuthConfirmText}"
                                         IsEnabled="{Binding CanSubmitExternalAuth}"
                                         Command="{Binding ConfirmExternalAuthCommand}" />
                             </neg:NegiStackPanel>
-                        </neg:NegiStackPanel>
+                        </StackPanel>
                     </Border>
                 </Grid>
             </Grid>
