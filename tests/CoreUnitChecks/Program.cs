@@ -1,4 +1,6 @@
+using System.IO.Compression;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using NegiCraftLauncher.Core.Auth;
@@ -6,6 +8,8 @@ using NegiCraftLauncher.Core.CurseForge;
 using NegiCraftLauncher.Core.Instances;
 using NegiCraftLauncher.Core.Java;
 using NegiCraftLauncher.Core.Launch;
+using NegiCraftLauncher.Core.Localization;
+using NegiCraftLauncher.Core.Modpacks;
 using NegiCraftLauncher.Core.Modrinth;
 using NegiCraftLauncher.Core.Net;
 using NegiCraftLauncher.Core.Versions;
@@ -240,6 +244,153 @@ Assert(recMb >= 2048 && recMb <= 8192, $"SystemMemory recommends sensible heap (
 Assert(GameLauncher.BuildGcArguments("g1gc", 21).Contains("-XX:+UseG1GC"), "BuildGcArguments emits G1GC");
 Assert(GameLauncher.BuildGcArguments("zgc", 21).Contains("-XX:+ZGenerational"), "BuildGcArguments emits generational ZGC on Java 21");
 Assert(GameLauncher.BuildGcArguments("zgc", 11).Count == 0, "BuildGcArguments skips ZGC on Java 11");
+
+// 12. Upgraded CrashAnalyzer structured diagnostics & localization
+var dupDiag = CrashAnalyzer.Analyze("DuplicateModsFoundException: sodium-fabric-0.5.8.jar");
+Assert(dupDiag?.RuleId == "duplicateMod" && dupDiag.SuspectMods.Contains("sodium-fabric-0.5.8.jar"), "CrashAnalyzer detects duplicate mod and jar");
+var missingDiag = CrashAnalyzer.Analyze("Mod 'Iris' requires version 0.5.8 or later of mod 'sodium' (sodium)");
+Assert(missingDiag?.RuleId == "missingDep" && missingDiag.MissingDependency == "sodium" && missingDiag.PrimaryAction == CrashActionKind.SearchModrinth, "CrashAnalyzer extracts Fabric missing dependency");
+var shaderDiag = CrashAnalyzer.Analyze("Shader compilation failed in net.irisshaders.iris");
+Assert(shaderDiag?.RuleId == "shader", "CrashAnalyzer detects shader crash");
+var enLoc = new Loc();
+enLoc.SetLanguage(Loc.EnUs);
+Assert(missingDiag?.GetLocalizedCategory(enLoc) == "Missing dependency", "CrashAnalyzer localizes category to English");
+
+// 13. DiagnosticExporter redaction & archive creation
+var rawLeak = """
+    --accessToken superSecretToken123 --clientId abc-123
+    {"refreshToken":"refreshSecret","email":"player@example.com"}
+    Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.abcdefghijk.lmnopqrstuv
+    Path: C:\Users\Alice\AppData\Roaming\.minecraft\logs\latest.log
+    """;
+var redacted = DiagnosticExporter.Redact(rawLeak);
+Assert(!redacted.Contains("superSecretToken123") && !redacted.Contains("refreshSecret") &&
+       !redacted.Contains("player@example.com") && !redacted.Contains("Alice") &&
+       !redacted.Contains("eyJhbGciOiJIUzI1NiJ9"), "DiagnosticExporter redacts tokens, email, JWT, and username");
+var diagZip = Path.Combine(Path.GetTempPath(), $"ncl-diag-{Guid.NewGuid():N}.zip");
+try
+{
+    var diagRes = await DiagnosticExporter.ExportAsync(diagZip, logLines: [rawLeak], diagnosis: missingDiag, launcherVersion: "0.9.3");
+    Assert(File.Exists(diagRes.ZipPath) && diagRes.EntryCount >= 2, "DiagnosticExporter creates diagnostic zip");
+    using var dz = ZipFile.OpenRead(diagRes.ZipPath);
+    using var sr = new StreamReader(dz.GetEntry("game-session.log")!.Open());
+    var archivedLog = await sr.ReadToEndAsync();
+    Assert(!archivedLog.Contains("superSecretToken123") && !archivedLog.Contains("Alice"), "DiagnosticExporter redacts archived log");
+}
+finally
+{
+    if (File.Exists(diagZip)) File.Delete(diagZip);
+}
+
+// 14. InstanceExporter smart .mrpack (Modrinth hash indexing + overrides fallback)
+var smartRoot = Path.Combine(Path.GetTempPath(), $"ncl-smart-{Guid.NewGuid():N}");
+var smartOut = Path.Combine(Path.GetTempPath(), $"ncl-smart-{Guid.NewGuid():N}.mrpack");
+try
+{
+    var instDir = Path.Combine(smartRoot, "versions", "smart-inst");
+    var baseDir = Path.Combine(smartRoot, "versions", "1.21.1");
+    var modsDir = Path.Combine(instDir, "mods");
+    Directory.CreateDirectory(modsDir);
+    Directory.CreateDirectory(baseDir);
+    await File.WriteAllTextAsync(Path.Combine(baseDir, "1.21.1.json"), """{"id":"1.21.1","mainClass":"net.minecraft.client.main.Main","libraries":[]}""");
+    await File.WriteAllTextAsync(Path.Combine(instDir, "smart-inst.json"), """{"id":"smart-inst","inheritsFrom":"1.21.1","mainClass":"net.fabricmc.loader.impl.launch.knot.KnotClient","libraries":[]}""");
+    await File.WriteAllBytesAsync(Path.Combine(instDir, "smart-inst.jar"), [1, 2, 3]);
+    var indexedModPath = Path.Combine(modsDir, "indexed.jar");
+    var customModPath = Path.Combine(modsDir, "custom.jar");
+    var indexedBytes = Encoding.UTF8.GetBytes("fake-modrinth-mod-content");
+    await File.WriteAllBytesAsync(indexedModPath, indexedBytes);
+    await File.WriteAllBytesAsync(customModPath, Encoding.UTF8.GetBytes("local-only-mod-content"));
+    var indexedSha1 = await ModrinthUpdateChecker.ComputeSha1HexAsync(indexedModPath);
+    var indexedSha512 = Convert.ToHexString(SHA512.HashData(indexedBytes)).ToLowerInvariant();
+
+    var mgr = new InstanceManager(smartRoot);
+    mgr.Load();
+    var inst = mgr.Instances.First(i => i.Id == "smart-inst");
+    inst.Isolated = true;
+
+    using var smartHttp = new HttpClient(new StubHandler((_, _) =>
+        Task.FromResult(JsonResp(JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            [indexedSha1] = new
+            {
+                id = "ver-1",
+                project_id = "proj-indexed",
+                version_number = "1.0.0",
+                files = new[]
+                {
+                    new { primary = true, filename = "indexed.jar", url = "https://cdn.modrinth.com/data/proj/indexed.jar", size = indexedBytes.Length, hashes = new { sha1 = indexedSha1, sha512 = indexedSha512 } },
+                },
+            },
+        })))));
+
+    var exportRes = await InstanceExporter.ExportAsync(mgr, inst, smartOut, resolveModrinth: true, modrinthClient: new ModrinthClient(smartHttp));
+    Assert(exportRes.IndexedFileCount == 1 && exportRes.SavedBytes == indexedBytes.Length, "InstanceExporter indexes matched Modrinth mod");
+    using (var zip = ZipFile.OpenRead(smartOut))
+    {
+        Assert(zip.GetEntry("overrides/mods/indexed.jar") is null, "Indexed mod excluded from overrides/");
+        Assert(zip.GetEntry("overrides/mods/custom.jar") is not null, "Unmatched mod kept in overrides/");
+        using var idxReader = new StreamReader(zip.GetEntry("modrinth.index.json")!.Open());
+        var idxJson = await idxReader.ReadToEndAsync();
+        Assert(idxJson.Contains("https://cdn.modrinth.com/data/proj/indexed.jar"), "modrinth.index.json contains download URL");
+    }
+
+    // Offline / failing API gracefully falls back to overrides/
+    using var failHttp = new HttpClient(new StubHandler((_, _) => throw new HttpRequestException("offline")));
+    var fallbackOut = Path.Combine(Path.GetTempPath(), $"ncl-fallback-{Guid.NewGuid():N}.mrpack");
+    try
+    {
+        var fallbackRes = await InstanceExporter.ExportAsync(mgr, inst, fallbackOut, resolveModrinth: true, modrinthClient: new ModrinthClient(failHttp));
+        Assert(fallbackRes.IndexedFileCount == 0, "InstanceExporter falls back gracefully on network failure");
+        using var zip = ZipFile.OpenRead(fallbackOut);
+        Assert(zip.GetEntry("overrides/mods/indexed.jar") is not null, "Fallback archive keeps mod in overrides/");
+    }
+    finally
+    {
+        if (File.Exists(fallbackOut)) File.Delete(fallbackOut);
+    }
+}
+finally
+{
+    if (Directory.Exists(smartRoot)) Directory.Delete(smartRoot, true);
+    if (File.Exists(smartOut)) File.Delete(smartOut);
+}
+
+// 15. AuthlibInjectorManager presets, JVM args & mock download with SHA-256
+Assert(AuthlibInjectorManager.Presets.Any(p => p.Name == "LittleSkin"), "AuthlibInjectorManager includes LittleSkin preset");
+var injArgs = AuthlibInjectorManager.BuildJvmArguments("C:\\tools\\authlib-injector.jar", "https://littleskin.cn/api/yggdrasil", "base64meta");
+Assert(injArgs.Count == 2 && injArgs[0] == "-javaagent:C:\\tools\\authlib-injector.jar=https://littleskin.cn/api/yggdrasil" &&
+       injArgs[1] == "-Dauthlibinjector.yggdrasil.prefetched=base64meta", "AuthlibInjectorManager builds javaagent and prefetch args");
+var injDir = Path.Combine(Path.GetTempPath(), $"ncl-inj-{Guid.NewGuid():N}");
+try
+{
+    var fakeJar = new byte[12 * 1024];
+    Random.Shared.NextBytes(fakeJar);
+    var fakeSha = Convert.ToHexString(SHA256.HashData(fakeJar)).ToLowerInvariant();
+    using var injHttp = new HttpClient(new StubHandler((req, _) =>
+    {
+        if (req.RequestUri!.AbsoluteUri.EndsWith("latest.json"))
+            return Task.FromResult(JsonResp(JsonSerializer.Serialize(new
+            {
+                version = "1.2.5",
+                download_url = "https://example.test/authlib.jar",
+                checksums = new { sha256 = fakeSha },
+            })));
+        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(fakeJar) });
+    }));
+    var mgr = new AuthlibInjectorManager(injHttp, injDir, ["https://example.test/latest.json"]);
+    var downloaded = await mgr.EnsureJarAsync();
+    Assert(File.Exists(downloaded) && new FileInfo(downloaded).Length == fakeJar.Length, "AuthlibInjectorManager downloads and verifies jar");
+}
+finally
+{
+    if (Directory.Exists(injDir)) Directory.Delete(injDir, true);
+}
+
+// 16. GameLogEntry level detection
+Assert(GameLogEntry.ParseLevel("[12:00:00] [main/INFO]: Sound engine started") == GameLogLevel.Info, "GameLogEntry parses INFO");
+Assert(GameLogEntry.ParseLevel("[12:00:00] [main/WARN]: Missing sound") == GameLogLevel.Warn, "GameLogEntry parses WARN");
+Assert(GameLogEntry.ParseLevel("[12:00:00] [main/ERROR]: Failed to load") == GameLogLevel.Error, "GameLogEntry parses ERROR");
+Assert(GameLogEntry.ParseLevel("Some native stderr line", isErrorStream: true) == GameLogLevel.Error, "GameLogEntry flags stderr as ERROR");
 
 Console.WriteLine(failures == 0 ? "\nALL CORE UNIT CHECKS PASSED" : $"\n{failures} CHECK(S) FAILED");
 return failures == 0 ? 0 : 1;

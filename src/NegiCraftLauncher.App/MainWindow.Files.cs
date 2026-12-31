@@ -252,6 +252,24 @@ public partial class MainWindow
         if (dialog.ShowDialog(this) == true && _vm is { } vm) _ = vm.ExportInstanceAsync(instance, dialog.FileName);
     }
 
+    private void OnRequestExportDiagnostics(string defaultFileName)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = NegiCraftLauncher.Core.Localization.Loc.Current.Get("crash.exportDiag"),
+            Filter = "ZIP (*.zip)|*.zip",
+            DefaultExt = ".zip",
+            AddExtension = true,
+            OverwritePrompt = true,
+            FileName = defaultFileName,
+        };
+
+        var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        if (desktop.Length > 0) dialog.InitialDirectory = desktop;
+
+        if (dialog.ShowDialog(this) == true && _vm is { } vm) _ = vm.ExportDiagnosticBundleAsync(dialog.FileName);
+    }
+
     /// <summary>.NET 8 起 WPF 自己有目录选择框，不必再拼 SHBrowseForFolder。</summary>
     private void OnPickGameFolderClick(object sender, RoutedEventArgs e)
     {

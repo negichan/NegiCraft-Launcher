@@ -9,17 +9,54 @@ using System.Threading.Tasks;
 
 namespace NegiCraftLauncher.Core.Launch;
 
+public enum GameLogLevel
+{
+    Info,
+    Warn,
+    Error,
+}
+
+public sealed record GameLogEntry(DateTime Timestamp, GameLogLevel Level, string Text)
+{
+    public static GameLogLevel ParseLevel(string line, bool isErrorStream = false)
+    {
+        if (isErrorStream &&
+            !line.Contains("/INFO]", StringComparison.OrdinalIgnoreCase) &&
+            !line.Contains("/WARN]", StringComparison.OrdinalIgnoreCase))
+        {
+            return GameLogLevel.Error;
+        }
+
+        if (line.Contains("/FATAL]", StringComparison.OrdinalIgnoreCase) ||
+            line.Contains("/ERROR]", StringComparison.OrdinalIgnoreCase) ||
+            line.Contains("Exception", StringComparison.Ordinal) ||
+            line.Contains("Error:", StringComparison.Ordinal) ||
+            line.Contains("Caused by:", StringComparison.Ordinal))
+        {
+            return GameLogLevel.Error;
+        }
+
+        if (line.Contains("/WARN]", StringComparison.OrdinalIgnoreCase) ||
+            line.Contains("[WARNING]", StringComparison.OrdinalIgnoreCase))
+        {
+            return GameLogLevel.Warn;
+        }
+
+        return GameLogLevel.Info;
+    }
+}
+
 /// <summary>
-/// A running game process: streams its output to a log file, keeps the last lines for crash
-/// diagnosis, and reports the exit code.
+/// A running game process: streams its output to a log file, keeps a ring buffer for live log
+/// viewing and crash diagnosis, and reports the exit code.
 /// </summary>
 public sealed class GameSession : IDisposable
 {
-    private const int TailLength = 400;
+    private const int TailLength = 2000;
 
     private readonly Process _process;
     private readonly StreamWriter? _logWriter;
-    private readonly Queue<string> _tail = new();
+    private readonly Queue<GameLogEntry> _entries = new();
     private readonly object _sync = new();
     private readonly TaskCompletionSource<int> _exitSource = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -30,6 +67,7 @@ public sealed class GameSession : IDisposable
     public DateTime StartedAt { get; } = DateTime.Now;
 
     public event Action<string>? OutputReceived;
+    public event Action<GameLogEntry>? LogEntryReceived;
     public event Action<int>? Exited;
 
     internal GameSession(Process process, string instanceId, string logFilePath)
@@ -50,8 +88,8 @@ public sealed class GameSession : IDisposable
             _logWriter = null;
         }
 
-        _process.OutputDataReceived += OnData;
-        _process.ErrorDataReceived += OnData;
+        _process.OutputDataReceived += OnOutputData;
+        _process.ErrorDataReceived += OnErrorData;
         _process.EnableRaisingEvents = true;
         _process.Exited += OnProcessExited;
     }
@@ -62,26 +100,31 @@ public sealed class GameSession : IDisposable
         _process.BeginErrorReadLine();
     }
 
-    private void OnData(object sender, DataReceivedEventArgs e)
-    {
-        if (e.Data is null) return;
+    private void OnOutputData(object sender, DataReceivedEventArgs e) => HandleLine(e.Data, isErrorStream: false);
+    private void OnErrorData(object sender, DataReceivedEventArgs e) => HandleLine(e.Data, isErrorStream: true);
 
+    private void HandleLine(string? line, bool isErrorStream)
+    {
+        if (line is null) return;
+
+        var entry = new GameLogEntry(DateTime.Now, GameLogEntry.ParseLevel(line, isErrorStream), line);
         lock (_sync)
         {
-            _tail.Enqueue(e.Data);
-            while (_tail.Count > TailLength) _tail.Dequeue();
+            _entries.Enqueue(entry);
+            while (_entries.Count > TailLength) _entries.Dequeue();
         }
 
         try
         {
-            _logWriter?.WriteLine(e.Data);
+            _logWriter?.WriteLine(line);
             _logWriter?.Flush();
         }
         catch (Exception)
         {
         }
 
-        OutputReceived?.Invoke(e.Data);
+        OutputReceived?.Invoke(line);
+        LogEntryReceived?.Invoke(entry);
     }
 
     private void OnProcessExited(object? sender, EventArgs e)
@@ -113,39 +156,38 @@ public sealed class GameSession : IDisposable
     {
         get
         {
-            lock (_sync) return _tail.ToArray();
+            lock (_sync) return _entries.Select(e => e.Text).ToArray();
         }
+    }
+
+    public IReadOnlyList<GameLogEntry> SnapshotEntries()
+    {
+        lock (_sync) return _entries.ToArray();
+    }
+
+    public void ClearBuffer()
+    {
+        lock (_sync) _entries.Clear();
+    }
+
+    public CrashDiagnosis? AnalyzeCrash()
+    {
+        var text = string.Join('\n', Tail);
+        return text.Length == 0 ? null : CrashAnalyzer.Analyze(text);
     }
 
     /// <summary>A short, actionable hint derived from the captured output; null when nothing looks wrong.</summary>
     public string? Diagnose()
     {
-        var text = string.Join('\n', Tail);
-        if (text.Length == 0) return null;
+        var lines = Tail;
+        if (lines.Count == 0) return null;
 
-        if (CrashAnalyzer.Analyze(text) is { } diagnosis)
+        if (CrashAnalyzer.Analyze(string.Join('\n', lines)) is { } diagnosis)
         {
-            return $"{diagnosis.Category}：{diagnosis.Summary} {diagnosis.Suggestion}";
+            return $"{diagnosis.GetLocalizedCategory()}：{diagnosis.GetLocalizedSummary()} {diagnosis.GetLocalizedSuggestion()}";
         }
 
-        if (text.Contains("Could not find or load main class"))
-            return "游戏核心不完整：找不到主类，请删除该实例的版本文件夹后重新下载。";
-        if (text.Contains("UnsupportedClassVersionError"))
-            return "Java 版本过低：该实例需要更新的 Java 运行时。";
-        if (text.Contains("java.lang.OutOfMemoryError"))
-            return "内存不足：请在设置中调高分配给游戏的内存。";
-        if (text.Contains("Pixel format not accelerated"))
-            return "无法创建 OpenGL 上下文：通常是显卡驱动过旧或远程桌面环境导致，请更新显卡驱动。";
-        if (text.Contains("UnsatisfiedLinkError") || text.Contains("no lwjgl"))
-            return "原生库加载失败：请删除实例的 natives 目录后重试。";
-        if (text.Contains("java.lang.NoClassDefFoundError"))
-            return "缺少依赖库文件：请在下载页重新补全该实例的库文件。";
-        if (text.Contains("java.nio.file.InvalidPathException"))
-            return "启动参数中的路径无效：请检查游戏目录或库路径是否包含非法字符。";
-        if (text.Contains("Error occurred during initialization of boot layer"))
-            return "JVM 模块层初始化失败：请查看游戏日志确认具体依赖或参数错误。";
-
-        var exceptionLine = Tail.LastOrDefault(l => l.Contains("Exception in thread"));
+        var exceptionLine = lines.LastOrDefault(l => l.Contains("Exception in thread"));
         return exceptionLine is null ? null : exceptionLine.Trim();
     }
 
@@ -204,8 +246,8 @@ public sealed class GameSession : IDisposable
 
     public void Dispose()
     {
-        _process.OutputDataReceived -= OnData;
-        _process.ErrorDataReceived -= OnData;
+        _process.OutputDataReceived -= OnOutputData;
+        _process.ErrorDataReceived -= OnErrorData;
         _process.Exited -= OnProcessExited;
         _process.Dispose();
         _logWriter?.Dispose();

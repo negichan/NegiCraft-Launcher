@@ -703,6 +703,8 @@ public partial class MainWindow : Window
             _vm.RequestAddModFile -= OnRequestAddModFile;
             _vm.RequestAddResourcePackFile -= OnRequestAddResourcePackFile;
             _vm.RequestExportInstance -= OnRequestExportInstance;
+            _vm.RequestOpenGameLogWindow -= OnRequestOpenGameLogWindow;
+            _vm.RequestExportDiagnostics -= OnRequestExportDiagnostics;
             _vm.CopyTextRequested -= OnCopyTextRequested;
             _vm.ResScrollToTopRequested -= OnResScrollToTopRequested;
         }
@@ -729,6 +731,8 @@ public partial class MainWindow : Window
             _vm.RequestAddModFile += OnRequestAddModFile;
             _vm.RequestAddResourcePackFile += OnRequestAddResourcePackFile;
             _vm.RequestExportInstance += OnRequestExportInstance;
+            _vm.RequestOpenGameLogWindow += OnRequestOpenGameLogWindow;
+            _vm.RequestExportDiagnostics += OnRequestExportDiagnostics;
             _vm.CopyTextRequested += OnCopyTextRequested;
             _vm.ResScrollToTopRequested += OnResScrollToTopRequested;
 
@@ -1051,6 +1055,31 @@ public partial class MainWindow : Window
 
     private void OnOfflineBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
         _vm?.CancelOfflineAccountCommand.Execute(null);
+
+    private Views.GameLogWindow? _gameLogWindow;
+
+    private void OnRequestOpenGameLogWindow()
+    {
+        if (_gameLogWindow is null || !_gameLogWindow.IsLoaded)
+        {
+            _gameLogWindow = new Views.GameLogWindow
+            {
+                Owner = this,
+                DataContext = _vm,
+            };
+            _gameLogWindow.Closed += (_, _) => _gameLogWindow = null;
+            _gameLogWindow.Show();
+        }
+        else
+        {
+            if (_gameLogWindow.WindowState == WindowState.Minimized)
+                _gameLogWindow.WindowState = WindowState.Normal;
+            _gameLogWindow.Activate();
+        }
+    }
+
+    private void OnCrashDialogBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
+        _vm?.CloseCrashDialogCommand.Execute(null);
 
     private void OnExternalAuthBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
         _vm?.CancelExternalAuthCommand.Execute(null);
@@ -1678,7 +1707,12 @@ public partial class MainWindow : Window
         // 对话框开着时不动 —— 它有自己的 Esc（取消），这里抢了反而把确认流程打断。
         if (e.Key == Key.Escape && _vm is { IsDialogOpen: false } vm)
         {
-            if (vm.IsExternalAuthDialogOpen)
+            if (vm.IsCrashDialogOpen)
+            {
+                vm.CloseCrashDialogCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsExternalAuthDialogOpen)
             {
                 vm.CancelExternalAuthCommand.Execute(null);
                 e.Handled = true;

@@ -5,25 +5,35 @@ using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using NegiCraftLauncher.Core.Instances;
+using NegiCraftLauncher.Core.Modrinth;
 using NegiCraftLauncher.Core.Versions;
 
 namespace NegiCraftLauncher.Core.Modpacks;
 
-/// <summary>导出的结果：写进去多少个文件、总共多少字节，给提示那行用。</summary>
-public sealed record InstanceExportResult(int FileCount, long TotalBytes);
+/// <summary>
+/// 导出的结果：总文件数、overrides 写入字节数、以及通过 Modrinth 索引免打包的文件数与节省字节数。
+/// </summary>
+public sealed record InstanceExportResult(
+    int FileCount,
+    long TotalBytes,
+    int IndexedFileCount = 0,
+    long SavedBytes = 0);
 
 /// <summary>
-///     把一个实例打包成 Modrinth 的 <c>.mrpack</c>：<c>modrinth.index.json</c> 只写版本与加载器，
-///     其余文件全放进 <c>overrides/</c>。这样不需要猜每个 jar 来自哪个平台 —— 贴过去的文件原样回来，
-///     而且 <see cref="ModpackParser"/> 已经认这种包，导出后能直接再导入。
-///
-///     <para><b>不打包的东西</b>：版本本体（json / jar / natives）、日志与崩溃报告、存档与截图、
-///     启动器自己的元数据。前两类重下就有，后两类是个人数据 —— 整合包是拿去分享的，不该揣着别人的世界。</para>
+///     把一个实例打包成 Modrinth 的 <c>.mrpack</c>：
+///     <list type="bullet">
+///       <item>智能模式下（默认开启），会扫描 <c>mods/</c>、<c>resourcepacks/</c>、<c>shaderpacks/</c>
+///             中的 <c>.jar</c>/<c>.zip</c> 文件，计算 SHA-1 并批量向 Modrinth 查询；命中项直接写入
+///             <c>modrinth.index.json</c> 的 <c>files</c> 下载清单，不塞进 <c>overrides/</c>。</item>
+///       <item>未命中或断网时优雅回退到 <c>overrides/</c>，确保任何情况下导出都不会因网络失败。</item>
+///       <item>不打包版本本体（json / jar / natives）、日志与崩溃报告、存档与截图、启动器元数据。</item>
+///     </list>
 /// </summary>
 public static class InstanceExporter
 {
@@ -55,6 +65,16 @@ public static class InstanceExporter
         "icon.png",
     };
 
+    private static readonly HashSet<string> IndexableDirectories = new(NameComparer)
+    {
+        "mods", "resourcepacks", "shaderpacks",
+    };
+
+    private static readonly HashSet<string> IndexableExtensions = new(NameComparer)
+    {
+        ".jar", ".zip",
+    };
+
     /// <summary>已经是压缩格式的资源，再压一遍白费 CPU，直接 store。</summary>
     private static readonly HashSet<string> StoredExtensions = new(NameComparer)
     {
@@ -74,20 +94,31 @@ public static class InstanceExporter
         Instance instance,
         string targetPath,
         IProgress<InstallProgress>? progress = null,
+        CancellationToken ct = default) =>
+        ExportAsync(instances, instance, targetPath, resolveModrinth: true, modrinthClient: null, progress, ct);
+
+    public static Task<InstanceExportResult> ExportAsync(
+        InstanceManager instances,
+        Instance instance,
+        string targetPath,
+        bool resolveModrinth,
+        ModrinthClient? modrinthClient = null,
+        IProgress<InstallProgress>? progress = null,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(instances);
         ArgumentNullException.ThrowIfNull(instance);
         if (string.IsNullOrWhiteSpace(targetPath)) throw new ArgumentException("没有选择导出位置。", nameof(targetPath));
 
-        // 压缩是同步 IO，放到线程池里跑，UI 只收进度。
-        return Task.Run(() => Export(instances, instance, targetPath, progress, ct), ct);
+        return Task.Run(() => ExportAsyncCore(instances, instance, targetPath, resolveModrinth, modrinthClient, progress, ct), ct);
     }
 
-    private static InstanceExportResult Export(
+    private static async Task<InstanceExportResult> ExportAsyncCore(
         InstanceManager instances,
         Instance instance,
         string targetPath,
+        bool resolveModrinth,
+        ModrinthClient? modrinthClient,
         IProgress<InstallProgress>? progress,
         CancellationToken ct)
     {
@@ -105,14 +136,95 @@ public static class InstanceExporter
         var files = CollectFiles(source, instance, target, temp, ct);
         if (files.Count == 0) throw new InvalidDataException("这个实例没有可导出的文件。");
 
-        var totalBytes = files.Sum(f => f.Size);
-        var indexJson = BuildIndexJson(instance, minecraft, loader);
+        var indexedFiles = new List<ModrinthIndexFile>();
+        var indexedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var savedBytes = 0L;
+
+        if (resolveModrinth)
+        {
+            var candidates = files.Where(IsIndexableCandidate).ToList();
+            if (candidates.Count > 0)
+            {
+                progress?.Report(new InstallProgress("匹配 Modrinth 资源清单", 0.05, $"0 / {candidates.Count}"));
+                try
+                {
+                    var hashesByPath = new Dictionary<string, (string Sha1, string Sha512)>(StringComparer.OrdinalIgnoreCase);
+                    var hashList = new List<string>(candidates.Count);
+                    for (var i = 0; i < candidates.Count; i++)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        var file = candidates[i];
+                        var (sha1, sha512) = ComputeHashes(file.FullPath);
+                        hashesByPath[file.RelativePath] = (sha1, sha512);
+                        hashList.Add(sha1);
+
+                        if (i % 8 == 0 || i == candidates.Count - 1)
+                        {
+                            var frac = 0.05 + 0.12 * ((i + 1.0) / candidates.Count);
+                            progress?.Report(new InstallProgress("匹配 Modrinth 资源清单", frac, $"{i + 1} / {candidates.Count}"));
+                        }
+                    }
+
+                    var client = modrinthClient ?? new ModrinthClient();
+                    var matched = await client.GetVersionsByHashesAsync(hashList, ct).ConfigureAwait(false);
+
+                    foreach (var file in candidates)
+                    {
+                        if (!hashesByPath.TryGetValue(file.RelativePath, out var hashes)) continue;
+                        if (!matched.TryGetValue(hashes.Sha1, out var version)) continue;
+
+                        var remoteFiles = version.Files ?? Array.Empty<ModrinthVersionFile>();
+                        var remote = remoteFiles.FirstOrDefault(f =>
+                                         string.Equals(f.Sha1, hashes.Sha1, StringComparison.OrdinalIgnoreCase))
+                                     ?? remoteFiles.FirstOrDefault(f => f.Primary);
+                        if (remote is null || string.IsNullOrWhiteSpace(remote.Url)) continue;
+
+                        var sha512 = !string.IsNullOrWhiteSpace(remote.Sha512) ? remote.Sha512 : hashes.Sha512;
+                        indexedFiles.Add(new ModrinthIndexFile
+                        {
+                            Path = file.RelativePath,
+                            Hashes = new ModrinthIndexHashes
+                            {
+                                Sha1 = hashes.Sha1,
+                                Sha512 = sha512,
+                            },
+                            Env = new ModrinthIndexEnv
+                            {
+                                Client = "required",
+                                Server = "required",
+                            },
+                            Downloads = new[] { remote.Url },
+                            FileSize = remote.Size > 0 ? remote.Size : file.Size,
+                        });
+                        indexedPaths.Add(file.RelativePath);
+                        savedBytes += file.Size;
+                    }
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception)
+                {
+                    // Offline / rate-limit / API error: gracefully fall back to full overrides/.
+                    indexedFiles.Clear();
+                    indexedPaths.Clear();
+                    savedBytes = 0;
+                }
+            }
+        }
+
+        var overrideFiles = indexedPaths.Count > 0
+            ? files.Where(f => !indexedPaths.Contains(f.RelativePath)).ToList()
+            : files;
+        var overrideBytes = overrideFiles.Sum(f => f.Size);
+        var indexJson = BuildIndexJson(instance, minecraft, loader, indexedFiles);
 
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
 
         try
         {
-            WriteArchive(temp, indexJson, files, totalBytes, progress, ct);
+            WriteArchive(temp, indexJson, overrideFiles, overrideBytes, resolveModrinth ? 0.2 : 0.0, progress, ct);
             File.Move(temp, target, overwrite: true);
         }
         catch (Exception)
@@ -121,8 +233,40 @@ public static class InstanceExporter
             throw;
         }
 
-        progress?.Report(new InstallProgress("导出完成", 1, $"{files.Count} 个文件 · {FormatSize(totalBytes)}"));
-        return new InstanceExportResult(files.Count, totalBytes);
+        var detail = indexedFiles.Count > 0
+            ? $"{files.Count} 个文件（{indexedFiles.Count} 个已索引，省 {FormatSize(savedBytes)}）"
+            : $"{files.Count} 个文件 · {FormatSize(overrideBytes)}";
+        progress?.Report(new InstallProgress("导出完成", 1, detail));
+        return new InstanceExportResult(files.Count, overrideBytes, indexedFiles.Count, savedBytes);
+    }
+
+    private static bool IsIndexableCandidate(ExportFile file)
+    {
+        var slash = file.RelativePath.IndexOf('/');
+        if (slash <= 0) return false;
+        var topDir = file.RelativePath[..slash];
+        if (!IndexableDirectories.Contains(topDir)) return false;
+        // Modrinth index files support direct children of mods/, resourcepacks/, shaderpacks/.
+        if (file.RelativePath.IndexOf('/', slash + 1) >= 0) return false;
+        return IndexableExtensions.Contains(Path.GetExtension(file.RelativePath));
+    }
+
+    private static (string Sha1, string Sha512) ComputeHashes(string filePath)
+    {
+        using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var sha1 = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
+        using var sha512 = IncrementalHash.CreateHash(HashAlgorithmName.SHA512);
+        var buffer = new byte[64 * 1024];
+        int read;
+        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            sha1.AppendData(buffer, 0, read);
+            sha512.AppendData(buffer, 0, read);
+        }
+
+        return (
+            Convert.ToHexString(sha1.GetHashAndReset()).ToLowerInvariant(),
+            Convert.ToHexString(sha512.GetHashAndReset()).ToLowerInvariant());
     }
 
     private static void WriteArchive(
@@ -130,6 +274,7 @@ public static class InstanceExporter
         string indexJson,
         List<ExportFile> files,
         long totalBytes,
+        double baseProgress,
         IProgress<InstallProgress>? progress,
         CancellationToken ct)
     {
@@ -145,7 +290,7 @@ public static class InstanceExporter
             writer.Write(indexJson);
         }
 
-        progress?.Report(new InstallProgress("打包实例", 0, $"{files.Count} 个文件"));
+        progress?.Report(new InstallProgress("打包实例", baseProgress, $"{files.Count} 个 overrides 文件"));
 
         foreach (var file in files)
         {
@@ -154,8 +299,6 @@ public static class InstanceExporter
             var entry = zip.CreateEntry("overrides/" + file.RelativePath, CompressionFor(file.RelativePath));
             entry.LastWriteTime = ClampStamp(file.LastWriteTime);
 
-            // 游戏可能还开着，日志/崩溃报告已排除，剩下的用 ReadWrite 共享着读，
-            // 免得别人正打开着某个配置文件就整次导出失败。
             using (var input = new FileStream(file.FullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
             using (var output = entry.Open())
             {
@@ -167,16 +310,14 @@ public static class InstanceExporter
                     done += read;
 
                     if (watch.ElapsedMilliseconds < 100) continue;
-                    ReportFile(file.RelativePath, done, totalBytes, progress);
+                    ReportFile(file.RelativePath, done, totalBytes, baseProgress, progress);
                     watch.Restart();
                 }
             }
 
-            // 小文件会一个接一个地过，不逐条上报：压缩整体都不到 100ms 时，
-            // 几千次 UI 派发比压缩本身还贵。
             if (watch.ElapsedMilliseconds >= 100)
             {
-                ReportFile(file.RelativePath, done, totalBytes, progress);
+                ReportFile(file.RelativePath, done, totalBytes, baseProgress, progress);
                 watch.Restart();
             }
         }
@@ -185,10 +326,11 @@ public static class InstanceExporter
     }
 
     private static void ReportFile(
-        string relativePath, long done, long totalBytes, IProgress<InstallProgress>? progress)
+        string relativePath, long done, long totalBytes, double baseProgress, IProgress<InstallProgress>? progress)
     {
-        // 最后那 1% 留给「导出完成」—— 压缩包收尾时进度条不该先满上。
-        var fraction = totalBytes > 0 ? Math.Min(0.99, (double)done / totalBytes) : 0.99;
+        var span = 0.99 - baseProgress;
+        var ratio = totalBytes > 0 ? Math.Min(1.0, (double)done / totalBytes) : 1.0;
+        var fraction = Math.Min(0.99, baseProgress + span * ratio);
         progress?.Report(new InstallProgress("打包实例", fraction, relativePath));
     }
 
@@ -204,7 +346,11 @@ public static class InstanceExporter
         return new DateTimeOffset(time);
     }
 
-    private static string BuildIndexJson(Instance instance, string minecraft, VersionMetadataHelper.DetectedLoader? loader)
+    private static string BuildIndexJson(
+        Instance instance,
+        string minecraft,
+        VersionMetadataHelper.DetectedLoader? loader,
+        IReadOnlyList<ModrinthIndexFile> indexedFiles)
     {
         var name = string.IsNullOrWhiteSpace(instance.DisplayName) ? instance.Id : instance.DisplayName.Trim();
 
@@ -219,6 +365,7 @@ public static class InstanceExporter
         {
             VersionId = DateTime.UtcNow.ToString("yyyy.MM.dd", CultureInfo.InvariantCulture),
             Name = name,
+            Files = indexedFiles,
             Dependencies = dependencies,
         };
 
@@ -234,18 +381,12 @@ public static class InstanceExporter
 
         if (loader is null && instance.Loader.StartsWith("OptiFine", StringComparison.OrdinalIgnoreCase))
         {
-            // OptiFine 不是独立加载器，导入端也没有自动安装它的办法；悄悄导出成一个原版包
-            // 会让接收方少一整层渲染补丁，不如当场说清楚。
             throw new NotSupportedException("OptiFine 实例还不能导出成整合包。");
         }
 
         return loader;
     }
 
-    /// <summary>
-    ///     找出要装进 <c>overrides/</c> 的文件。隔离实例只读自己那一份版本目录；共用目录的实例
-    ///     读整个游戏根，但把版本、库、资源与个人数据排除掉。
-    /// </summary>
     private static List<ExportFile> CollectFiles(
         string root,
         Instance instance,
@@ -273,7 +414,6 @@ public static class InstanceExporter
             }
             catch (Exception)
             {
-                // 没权限/被占用的子目录跳过，不该为它让整个导出失败。
                 return;
             }
 
@@ -296,7 +436,6 @@ public static class InstanceExporter
 
                 if ((attributes & FileAttributes.Directory) != 0)
                 {
-                    // 目录联接/符号链接不跟：可能绕到实例外面，也可能绕成环。
                     if ((attributes & FileAttributes.ReparsePoint) != 0) continue;
                     if (relativeDirectory.Length == 0 && IsExcludedFolder(name, shared, excludedFolders)) continue;
 
@@ -338,8 +477,6 @@ public static class InstanceExporter
     private static bool IsExcludedFolder(string name, bool shared, HashSet<string> excluded)
     {
         if (excluded.Contains(name)) return true;
-
-        // 共用根目录下整个 versions/ 都排除了；隔离实例里偶尔会有 <id>-natives 这种老 Forge 目录。
         return !shared && name.EndsWith("-natives", StringComparison.OrdinalIgnoreCase);
     }
 
@@ -358,7 +495,6 @@ public static class InstanceExporter
         }
         catch (Exception)
         {
-            // .part 删不掉只是留个垃圾，不能盖住真正的导出错误。
         }
     }
 
@@ -379,9 +515,45 @@ public static class InstanceExporter
         public string Name { get; init; } = "";
 
         [JsonPropertyName("files")]
-        public object Files { get; } = Array.Empty<object>();
+        public IReadOnlyList<ModrinthIndexFile> Files { get; init; } = Array.Empty<ModrinthIndexFile>();
 
         [JsonPropertyName("dependencies")]
         public Dictionary<string, string> Dependencies { get; init; } = new();
+    }
+
+    private sealed class ModrinthIndexFile
+    {
+        [JsonPropertyName("path")]
+        public string Path { get; init; } = "";
+
+        [JsonPropertyName("hashes")]
+        public ModrinthIndexHashes Hashes { get; init; } = new();
+
+        [JsonPropertyName("env")]
+        public ModrinthIndexEnv Env { get; init; } = new();
+
+        [JsonPropertyName("downloads")]
+        public IReadOnlyList<string> Downloads { get; init; } = Array.Empty<string>();
+
+        [JsonPropertyName("fileSize")]
+        public long FileSize { get; init; }
+    }
+
+    private sealed class ModrinthIndexHashes
+    {
+        [JsonPropertyName("sha1")]
+        public string Sha1 { get; init; } = "";
+
+        [JsonPropertyName("sha512")]
+        public string Sha512 { get; init; } = "";
+    }
+
+    private sealed class ModrinthIndexEnv
+    {
+        [JsonPropertyName("client")]
+        public string Client { get; init; } = "required";
+
+        [JsonPropertyName("server")]
+        public string Server { get; init; } = "required";
     }
 }

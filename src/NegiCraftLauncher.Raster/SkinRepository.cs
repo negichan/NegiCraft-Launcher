@@ -444,6 +444,51 @@ public static class SkinRepository
         return McSkinSex(McLoginLegacyUuid(name)) == "Alex";
     }
 
+    /// <summary>
+    /// 按指定皮肤 URL 拉取并缓存皮肤（用于外置 Yggdrasil / 正版已返回 SkinUrl 的场景），
+    /// 命中本地缓存时直接复用，失败时静默回退到常规 <see cref="GetOrFetchAsync"/>。
+    /// </summary>
+    public static async Task<SkinData?> GetOrFetchFromUrlAsync(
+        string username,
+        string? skinUrl,
+        bool? isSlimHint = null,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(username)) return null;
+
+        if (!string.IsNullOrWhiteSpace(skinUrl))
+        {
+            var local = await TryGetLocalAsync(username, ct).ConfigureAwait(false);
+            if (local is not null && local.Source != SkinSource.Bundled)
+            {
+                return local.Data;
+            }
+
+            try
+            {
+                var bytes = await Http.GetByteArrayAsync(skinUrl, ct).ConfigureAwait(false);
+                if (bytes.Length > 0 && SkinTexture.Decode(bytes) is not null)
+                {
+                    var isSlim = isSlimHint ?? InferIsSlim(bytes, username);
+                    var data = new SkinData(bytes, isSlim);
+                    MemoryCache[username] = data;
+                    await WriteCacheAsync(
+                        Path.Combine(CacheDirectory, $"{username}.png"),
+                        Path.Combine(CacheDirectory, $"{username}.model"),
+                        bytes,
+                        isSlim).ConfigureAwait(false);
+                    return data;
+                }
+            }
+            catch
+            {
+                // 网络失败时回退到常规流程。
+            }
+        }
+
+        return await GetOrFetchAsync(username, ct).ConfigureAwait(false);
+    }
+
     /// <summary>跨进程稳定的字符串哈希（djb2 变体，再折一个固定常量）。
     /// 不能用 string.GetHashCode()：.NET 每进程随机加盐，同一个名字每次算出来都不一样。</summary>
     public static ulong GetStableHashCode(string str)

@@ -91,7 +91,69 @@ public sealed class YggdrasilAuthClient
             throw new InvalidOperationException("该外置账户下没有可用角色。");
         }
 
+        // Best-effort: populate skin URL and model from the server's sessionserver so avatars
+        // render accurately right after sign-in without falling back to Mojang.
+        foreach (var acc in accounts)
+        {
+            try
+            {
+                var skin = await TryFetchProfileSkinAsync(apiRoot, acc.UuidHex, ct).ConfigureAwait(false);
+                if (skin is not null)
+                {
+                    acc.SkinUrl = skin.Value.Url;
+                    acc.IsSlimSkin = skin.Value.IsSlim;
+                }
+            }
+            catch
+            {
+                // Skin lookup is optional and must not block authentication.
+            }
+        }
+
         return accounts;
+    }
+
+    private async Task<(string Url, bool IsSlim)?> TryFetchProfileSkinAsync(
+        string apiRoot,
+        string uuidHex,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(uuidHex)) return null;
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeoutCts.CancelAfter(TimeSpan.FromSeconds(5));
+
+        var url = $"{apiRoot}/sessionserver/session/minecraft/profile/{uuidHex}";
+        using var response = await _http.GetAsync(url, timeoutCts.Token).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode) return null;
+
+        var body = await response.Content.ReadAsStringAsync(timeoutCts.Token).ConfigureAwait(false);
+        using var doc = JsonDocument.Parse(body);
+        if (!doc.RootElement.TryGetProperty("properties", out var props) || props.ValueKind != JsonValueKind.Array)
+            return null;
+
+        foreach (var prop in props.EnumerateArray())
+        {
+            var name = GetString(prop, "name");
+            var val = GetString(prop, "value");
+            if (!string.Equals(name, "textures", StringComparison.Ordinal) || string.IsNullOrWhiteSpace(val))
+                continue;
+
+            var decoded = Encoding.UTF8.GetString(Convert.FromBase64String(val));
+            using var texDoc = JsonDocument.Parse(decoded);
+            if (texDoc.RootElement.TryGetProperty("textures", out var textures) &&
+                textures.TryGetProperty("SKIN", out var skinEl))
+            {
+                var skinUrl = GetString(skinEl, "url");
+                if (!string.IsNullOrWhiteSpace(skinUrl))
+                {
+                    var isSlim = skinEl.TryGetProperty("metadata", out var meta) &&
+                                 string.Equals(GetString(meta, "model"), "slim", StringComparison.OrdinalIgnoreCase);
+                    return (skinUrl, isSlim);
+                }
+            }
+        }
+
+        return null;
     }
 
     public async Task<GameAccount> RefreshAsync(GameAccount account, CancellationToken ct = default)

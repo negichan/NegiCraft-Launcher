@@ -242,6 +242,61 @@ public sealed class ModrinthClient
         return versions.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v.Url));
     }
 
+    /// <summary>
+    /// Batch-resolves local file hashes (SHA-1) against Modrinth's <c>POST /v2/version_files</c>
+    /// endpoint. Keys in the returned dictionary are lowercase hex hashes matching the input.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, ModrinthVersion>> GetVersionsByHashesAsync(
+        IReadOnlyCollection<string> sha1Hashes,
+        CancellationToken ct = default)
+    {
+        var unique = sha1Hashes
+            .Where(h => !string.IsNullOrWhiteSpace(h))
+            .Select(h => h.Trim().ToLowerInvariant())
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        var result = new Dictionary<string, ModrinthVersion>(StringComparer.OrdinalIgnoreCase);
+        if (unique.Count == 0) return result;
+
+        const int batchSize = 100;
+        for (var i = 0; i < unique.Count; i += batchSize)
+        {
+            ct.ThrowIfCancellationRequested();
+            var chunk = unique.Skip(i).Take(batchSize).ToArray();
+            var bodyJson = JsonSerializer.Serialize(new
+            {
+                hashes = chunk,
+                algorithm = "sha1",
+            });
+
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(20));
+
+            using var request = new HttpRequestMessage(HttpMethod.Post, ApiRoot + "/version_files")
+            {
+                Content = new StringContent(bodyJson, System.Text.Encoding.UTF8, "application/json"),
+            };
+
+            using var response = await _http.SendAsync(request, timeoutCts.Token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode) continue;
+
+            var json = await response.Content.ReadAsStringAsync(timeoutCts.Token).ConfigureAwait(false);
+            var map = JsonSerializer.Deserialize<Dictionary<string, VersionEntry>>(json, NclJson.Options);
+            if (map is null) continue;
+
+            foreach (var (hash, entry) in map)
+            {
+                var mapped = MapVersion(entry);
+                if (mapped is not null)
+                {
+                    result[hash.ToLowerInvariant()] = mapped;
+                }
+            }
+        }
+
+        return result;
+    }
+
     private async Task<string?> FetchOptionalAsync(string url, CancellationToken ct)
     {
         try

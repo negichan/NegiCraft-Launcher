@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -289,6 +290,17 @@ public partial class MainWindowViewModel
     }
 
     // ---- 外置登录（Yggdrasil / authlib-injector）弹窗 ----
+
+    public IReadOnlyList<ExternalAuthPreset> ExternalAuthPresets => AuthlibInjectorManager.Presets;
+
+    [RelayCommand]
+    private void ApplyExternalAuthPreset(string? apiRoot)
+    {
+        if (!string.IsNullOrWhiteSpace(apiRoot))
+        {
+            ExternalAuthServerInput = apiRoot;
+        }
+    }
 
     [ObservableProperty]
     private bool _isExternalAuthDialogOpen;

@@ -1725,7 +1725,10 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private async Task LoadAvatarAsync(AccountModel model)
     {
-        var skinData = await SkinRepository.GetOrFetchAsync(model.Name);
+        var skinData = await SkinRepository.GetOrFetchFromUrlAsync(
+            model.Name,
+            model.Source.SkinUrl,
+            model.Source.IsSlimSkin);
 
         var pixels = skinData is not null
             ? SkinTexture.Decode(skinData.Bytes)?.ToRenderPixels()
@@ -4871,7 +4874,19 @@ public partial class MainWindowViewModel : ViewModelBase
                 instance.Source, targetPath, Track(task), task.Cts!.Token);
 
             FinishTask(task, NegiCraftLauncher.Core.Localization.Loc.Current.Get("task.state.done"));
-            ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.exportedPack"), instance.ExportFileName, result.FileCount, FormatFileSize(result.TotalBytes)));
+            var message = result.IndexedFileCount > 0
+                ? string.Format(
+                    NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.exportedPackSmart"),
+                    instance.ExportFileName,
+                    result.FileCount,
+                    result.IndexedFileCount,
+                    FormatFileSize(result.SavedBytes))
+                : string.Format(
+                    NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.exportedPack"),
+                    instance.ExportFileName,
+                    result.FileCount,
+                    FormatFileSize(result.TotalBytes));
+            ShowBanner(message);
         }
         catch (Exception ex)
         {
@@ -5298,6 +5313,7 @@ public partial class MainWindowViewModel : ViewModelBase
             _launcher.PrimaryScreen = PrimaryScreenProvider?.Invoke();
 
             var session = await _launcher.LaunchAsync(instance.Source, account.Source, TrackLaunchOnly());
+            AttachGameSession(session, instance.Source);
             if (_launcher.Accounts.Current is { } refreshedAccount &&
                 !ReferenceEquals(refreshedAccount, account.Source))
             {
@@ -5325,6 +5341,7 @@ public partial class MainWindowViewModel : ViewModelBase
                     ShowBanner(diagnosis is null
                         ? string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.gameCrashedShort"), crashedCode)
                         : string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.gameCrashed"), crashedCode, diagnosis));
+                    PresentCrashDialog(session, instance.Source, crashedCode);
                 }
                 return;
             }
@@ -5339,9 +5356,13 @@ public partial class MainWindowViewModel : ViewModelBase
             }
 
             var exitCode = await session.WaitForExitAsync();
-            if (exitCode != 0 && session.Diagnose() is { } exitDiagnosis)
+            if (exitCode != 0)
             {
-                ShowBanner($"游戏异常退出（{exitCode}）：{exitDiagnosis}");
+                if (session.Diagnose() is { } exitDiagnosis)
+                {
+                    ShowBanner($"游戏异常退出（{exitCode}）：{exitDiagnosis}");
+                }
+                PresentCrashDialog(session, instance.Source, exitCode);
             }
         }
         catch (MissingJavaException missing) when (allowAutoJavaDownload)

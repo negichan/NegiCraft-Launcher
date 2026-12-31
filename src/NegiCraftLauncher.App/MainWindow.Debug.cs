@@ -45,7 +45,7 @@ public partial class MainWindow
 
     private MainWindowViewModel? _dbgVm;
     private Button? _dbgNavButton;
-    private Border? _dbgCard;
+    private FrameworkElement? _dbgPanel;
     private CheckBox? _dbgShadowToggle;
     private Slider? _dbgShadowOpacity;
     private TextBlock? _dbgShadowOpacityText;
@@ -115,8 +115,97 @@ public partial class MainWindow
         };
         SettingsNavPanel.Children.Add(_dbgNavButton);
 
-        _dbgCard = BuildDebugCard();
-        SettingsCardsPanel.Children.Add(_dbgCard);
+        _dbgPanel = BuildDebugPanel();
+        SettingsCardsPanel.Children.Add(_dbgPanel);
+    }
+
+    private NegiStackPanel BuildDebugPanel()
+    {
+        var panel = new NegiStackPanel
+        {
+            Spacing = 12,
+            Visibility = Visibility.Collapsed,
+        };
+        panel.Children.Add(BuildDebugCard());
+        panel.Children.Add(BuildDebugPreviewCard());
+        return panel;
+    }
+
+    private Border BuildDebugPreviewCard()
+    {
+        var stack = new NegiStackPanel();
+
+        // 崩溃诊断弹窗（3 种状态）
+        stack.Children.Add(ActionRow(
+            "debug.crash.title",
+            "debug.crash.desc",
+            [
+                ActionButton("debug.crash.missingDep", vm => vm.PreviewCrashDialogCommand.Execute("missingDep")),
+                ActionButton("debug.crash.oom", vm => vm.PreviewCrashDialogCommand.Execute("oom")),
+                ActionButton("debug.crash.unknown", vm => vm.PreviewCrashDialogCommand.Execute("unknown")),
+            ]));
+
+        // 实时日志窗口 & 首页「日志」快捷按钮
+        stack.Children.Add(ActionRow(
+            "debug.log.title",
+            "debug.log.desc",
+            [
+                ActionButton("debug.log.open", vm => vm.PreviewGameLogWindowCommand.Execute(null)),
+                ActionButton("debug.log.toggleBtn", vm => vm.ToggleDebugGameSessionCommand.Execute(null)),
+            ]));
+
+        // 账户登录弹窗
+        stack.Children.Add(ActionRow(
+            "debug.auth.title",
+            "debug.auth.desc",
+            [
+                ActionButton("debug.auth.external", vm => vm.OpenExternalAuthDialogCommand.Execute(null)),
+                ActionButton("debug.auth.microsoft", vm => vm.AddMicrosoftAccountCommand.Execute(null)),
+                ActionButton("debug.auth.offline", vm => vm.AddOfflineAccountCommand.Execute(null)),
+            ],
+            divider: false));
+
+        var card = new Border
+        {
+            CornerRadius = new CornerRadius(20),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(20, 4, 20, 4),
+            Child = stack,
+        };
+        card.SetResourceReference(Border.BackgroundProperty, "InstCardBaseBrush");
+        card.SetResourceReference(Border.BorderBrushProperty, "InstSurfaceBorderBrush");
+        return card;
+    }
+
+    private Button ActionButton(string textKey, Action<MainWindowViewModel> onClick)
+    {
+        var btn = new Button
+        {
+            Style = (Style)FindResource("SetActionBtnStyle"),
+        };
+        BindLoc(btn, ContentControl.ContentProperty, textKey);
+        btn.Click += (_, _) =>
+        {
+            if (DataContext is MainWindowViewModel vm) onClick(vm);
+        };
+        return btn;
+    }
+
+    private static Border ActionRow(string titleKey, string descKey, IEnumerable<UIElement> buttons, bool divider = true)
+    {
+        var right = new NegiStackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        foreach (var btn in buttons) right.Children.Add(btn);
+
+        var grid = new NegiGrid { Columns = "* Auto" };
+        grid.Children.Add(Titled(titleKey, descKey));
+        Grid.SetColumn(right, 1);
+        grid.Children.Add(right);
+        return Row(grid, divider);
     }
 
     private Border BuildDebugCard()
@@ -152,7 +241,6 @@ public partial class MainWindow
             CornerRadius = new CornerRadius(20),
             BorderThickness = new Thickness(1),
             Padding = new Thickness(20, 4, 20, 4),
-            Visibility = Visibility.Collapsed,
             Child = stack,
         };
         card.SetResourceReference(Border.BackgroundProperty, "InstCardBaseBrush");
@@ -208,7 +296,7 @@ public partial class MainWindow
         var isDebug = (DataContext as MainWindowViewModel)?.CurrentSettingsTab == DebugTab;
 
         if (_dbgNavButton is not null) Negi.SetOn(_dbgNavButton, isDebug);
-        if (_dbgCard is not null) _dbgCard.Visibility = isDebug ? Visibility.Visible : Visibility.Collapsed;
+        if (_dbgPanel is not null) _dbgPanel.Visibility = isDebug ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnDebugVmPropertyChanged(object? sender, PropertyChangedEventArgs e)

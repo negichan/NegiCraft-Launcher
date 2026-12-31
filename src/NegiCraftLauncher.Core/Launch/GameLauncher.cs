@@ -130,6 +130,17 @@ public sealed class GameLauncher
             ? instance.ExtraJvmArguments
             : _settings.GlobalJvmArguments;
         var jvmArgs = new List<string>();
+        if (account.Type == GameAccountType.External && !string.IsNullOrWhiteSpace(account.AuthServerUrl))
+        {
+            progress?.Report(new InstallProgress("准备 authlib-injector", InstallShare + 0.01));
+            var injector = new AuthlibInjectorManager();
+            var jarPath = await injector.EnsureJarAsync(
+                progress is null ? null : new CallbackProgress<string>(msg => progress.Report(new InstallProgress(msg, InstallShare + 0.01))),
+                ct).ConfigureAwait(false);
+            var prefetched = await injector.TryFetchPrefetchedMetadataAsync(account.AuthServerUrl, ct)
+                .ConfigureAwait(false);
+            jvmArgs.AddRange(AuthlibInjectorManager.BuildJvmArguments(jarPath, account.AuthServerUrl, prefetched));
+        }
         jvmArgs.AddRange(BuildGcArguments(effectiveGc, java.MajorVersion));
         jvmArgs.AddRange(SplitArguments(jvmRaw));
 
