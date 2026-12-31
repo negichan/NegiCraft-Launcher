@@ -106,7 +106,32 @@ public static class LibraryResolver
             : DefaultLibraryHost + relativePath;
 
         var candidates = source.Candidates(rawUrl);
-        // NeoForge 安装包里的 net.fabricmc:*（如 sponge-mixin）官方地址挂在 maven.neoforged.net，
+
+        // Maven Central 常见第三方依赖：镜像模式下优先阿里云 → 腾讯云 → BMCLAPI → 官方源 → Maven Central，
+        // 避免 BMCLAPI 社区节点 TLS 复位或海外 Maven 波动导致安装器处理器依赖超时。
+        if (IsMavenCentralArtifact(library.Name))
+        {
+            var ordered = new List<string>(6);
+            void AddUnique(string url)
+            {
+                if (!string.IsNullOrWhiteSpace(url) && !ordered.Contains(url, StringComparer.OrdinalIgnoreCase))
+                    ordered.Add(url);
+            }
+
+            if (source is not OfficialDownloadSource)
+            {
+                AddUnique("https://maven.aliyun.com/repository/public/" + relativePath);
+                AddUnique("https://mirrors.cloud.tencent.com/nexus/repository/maven-public/" + relativePath);
+                AddUnique($"https://{BmclapiDownloadSource.Host}/maven/" + relativePath);
+            }
+
+            AddUnique(rawUrl);
+            foreach (var c in candidates) AddUnique(c);
+            AddUnique("https://repo.maven.apache.org/maven2/" + relativePath);
+            return ordered;
+        }
+
+        // NeoForge / Forge 安装包里的 net.fabricmc:*（如 sponge-mixin）官方地址挂在 maven.neoforged.net，
         // 若国内镜像与 neoforged 同时波动，补上官方 maven.fabricmc.net 作为可靠回退。
         if (library.Name.StartsWith("net.fabricmc:", StringComparison.OrdinalIgnoreCase) &&
             rawUrl.Contains("maven.neoforged.net", StringComparison.OrdinalIgnoreCase))
@@ -120,6 +145,17 @@ public static class LibraryResolver
 
         return candidates;
     }
+
+    private static bool IsMavenCentralArtifact(string mavenName) =>
+        mavenName.StartsWith("org.ow2.asm:", StringComparison.OrdinalIgnoreCase)
+        || mavenName.StartsWith("org.apache.", StringComparison.OrdinalIgnoreCase)
+        || mavenName.StartsWith("com.google.", StringComparison.OrdinalIgnoreCase)
+        || mavenName.StartsWith("commons-", StringComparison.OrdinalIgnoreCase)
+        || mavenName.StartsWith("org.slf4j:", StringComparison.OrdinalIgnoreCase)
+        || mavenName.StartsWith("net.sf.jopt-simple:", StringComparison.OrdinalIgnoreCase)
+        || mavenName.StartsWith("org.lz4:", StringComparison.OrdinalIgnoreCase)
+        || mavenName.StartsWith("it.unimi.dsi:", StringComparison.OrdinalIgnoreCase)
+        || mavenName.StartsWith("org.jline:", StringComparison.OrdinalIgnoreCase);
 
     private static string? ResolveNativeClassifier(LibraryEntry library, LaunchEnvironment env)
     {

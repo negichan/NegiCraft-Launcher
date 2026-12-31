@@ -316,6 +316,27 @@ public partial class MainWindow
         }
     }
 
+    private void OnRequestExportSelectedMods(string defaultFileName)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.mods.exportTitle"),
+            Filter = "ZIP (*.zip)|*.zip",
+            DefaultExt = ".zip",
+            AddExtension = true,
+            OverwritePrompt = true,
+            FileName = defaultFileName,
+        };
+
+        var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        if (desktop.Length > 0) dialog.InitialDirectory = desktop;
+
+        if (dialog.ShowDialog(this) == true && _vm is { } vm)
+        {
+            _ = vm.ExportSelectedModsToZipAsync(dialog.FileName);
+        }
+    }
+
     private void OnRequestExportDiagnostics(string defaultFileName)
     {
         var dialog = new Microsoft.Win32.SaveFileDialog

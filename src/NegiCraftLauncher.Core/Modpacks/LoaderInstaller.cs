@@ -35,7 +35,8 @@ public static class LoaderInstaller
         HttpClient http,
         CancellationToken ct,
         string? preferredJavaPath = null,
-        IProgress<InstallProgress>? progress = null)
+        IProgress<InstallProgress>? progress = null,
+        int downloadThreads = 4)
     {
         switch (loader.Kind)
         {
@@ -47,7 +48,7 @@ public static class LoaderInstaller
             case "forge":
             case "neoforge":
                 await InstallForgeLike(repository, instanceId, minecraftVersion, loader, source, http,
-                        preferredJavaPath, progress, ct)
+                        preferredJavaPath, progress, ct, downloadThreads)
                     .ConfigureAwait(false);
                 break;
             default:
@@ -111,7 +112,8 @@ public static class LoaderInstaller
     private static async Task InstallForgeLike(
         VersionRepository repository, string instanceId, string minecraftVersion,
         LoaderRequirement loader, IDownloadSource source, HttpClient http,
-        string? preferredJavaPath, IProgress<InstallProgress>? progress, CancellationToken ct)
+        string? preferredJavaPath, IProgress<InstallProgress>? progress, CancellationToken ct,
+        int downloadThreads = 4)
     {
         var version = (loader.Version ?? "").Trim();
         if (version.Length == 0)
@@ -150,7 +152,7 @@ public static class LoaderInstaller
 
             if (installerLibraries.Count > 0)
             {
-                await DownloadInstallerLibrariesAsync(installerLibraries, repository.GameRoot, source, http, progress, ct)
+                await DownloadInstallerLibrariesAsync(installerLibraries, repository.GameRoot, source, http, progress, ct, downloadThreads)
                     .ConfigureAwait(false);
             }
 
@@ -377,7 +379,8 @@ public static class LoaderInstaller
         IDownloadSource source,
         HttpClient http,
         IProgress<InstallProgress>? progress,
-        CancellationToken ct)
+        CancellationToken ct,
+        int downloadThreads = 4)
     {
         var librariesRoot = NclPaths.LibrariesDirectory(gameRoot);
         var resolution = LibraryResolver.Resolve(libraries, librariesRoot, source);
@@ -392,7 +395,7 @@ public static class LoaderInstaller
 
         if (items.Count == 0) return;
 
-        var downloader = new Downloader(http, maxConcurrency: 4);
+        var downloader = new Downloader(http, maxConcurrency: Math.Max(4, downloadThreads));
         var report = await downloader.RunAsync("下载处理器依赖", items,
             progress is null
                 ? null

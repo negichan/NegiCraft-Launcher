@@ -241,59 +241,300 @@ public partial class MainWindowViewModel
         }
     }
 
+    // 按实例缓存本次会话内检测到的模组可用更新（路径 -> 候选更新），仅用于行内角标提示，绝不自动下载更新。
+    private readonly object _modUpdateLock = new();
+    private readonly Dictionary<string, IReadOnlyList<ModUpdateCandidate>> _modUpdateCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _modUpdateCheckingKeys = new(StringComparer.OrdinalIgnoreCase);
+
+    private static string BuildModUpdateCacheKey(string modsDir, string versionId, string? loader) =>
+        $"{modsDir}|{versionId}|{loader ?? ""}";
+
+    private void ApplyCachedModUpdatesToEditingMods(InstanceModel instance)
+    {
+        var modsDir = Path.Combine(_launcher.Instances.GameDirectoryFor(instance.Source), "mods");
+        var loader = NormalizeModLoader(instance.Source.Loader);
+        var key = BuildModUpdateCacheKey(modsDir, instance.Source.VersionId, loader);
+        IReadOnlyList<ModUpdateCandidate>? cached;
+        lock (_modUpdateLock)
+        {
+            _modUpdateCache.TryGetValue(key, out cached);
+        }
+        if (cached is not null)
+        {
+            ApplyModUpdateCandidates(cached);
+        }
+    }
+
+    private void EnsureModUpdatesCheckedForEditingInstance(InstanceModel instance)
+    {
+        var modsDir = Path.Combine(_launcher.Instances.GameDirectoryFor(instance.Source), "mods");
+        if (!Directory.Exists(modsDir)) return;
+        var loader = NormalizeModLoader(instance.Source.Loader);
+        var cacheKey = BuildModUpdateCacheKey(modsDir, instance.Source.VersionId, loader);
+
+        IReadOnlyList<ModUpdateCandidate>? cached;
+        lock (_modUpdateLock)
+        {
+            if (_modUpdateCache.TryGetValue(cacheKey, out cached))
+            {
+                // 已缓存，直接回填
+            }
+            else if (!_modUpdateCheckingKeys.Add(cacheKey))
+            {
+                return;
+            }
+        }
+
+        if (cached is not null)
+        {
+            ApplyModUpdateCandidates(cached);
+            return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var jars = Directory.EnumerateFiles(modsDir, "*.jar").ToList();
+                if (jars.Count == 0)
+                {
+                    lock (_modUpdateLock) { _modUpdateCache[cacheKey] = Array.Empty<ModUpdateCandidate>(); }
+                    return;
+                }
+
+                var checker = new ModrinthUpdateChecker();
+                var updates = await checker.CheckUpdatesAsync(
+                    jars,
+                    instance.Source.VersionId,
+                    loader is null ? null : new[] { loader }).ConfigureAwait(false);
+
+                lock (_modUpdateLock) { _modUpdateCache[cacheKey] = updates; }
+                AppDispatcher.Current.Post(() =>
+                {
+                    if (!ReferenceEquals(EditingInstance, instance)) return;
+                    ApplyModUpdateCandidates(updates);
+                });
+            }
+            catch
+            {
+                // 静默后台检测失败时不弹窗、不刷报错 banner，用户仍可点按钮手动重试。
+            }
+            finally
+            {
+                lock (_modUpdateLock) { _modUpdateCheckingKeys.Remove(cacheKey); }
+            }
+        });
+    }
+
+    private static string? NormalizeModLoader(string? raw) => raw?.Trim().ToLowerInvariant() switch
+    {
+        "fabric" => "fabric",
+        "quilt" => "quilt",
+        "forge" => "forge",
+        "neoforge" => "neoforge",
+        _ => null,
+    };
+
+    private void ApplyModUpdateCandidates(IReadOnlyList<ModUpdateCandidate> updates)
+    {
+        var l = NegiCraftLauncher.Core.Localization.Loc.Current;
+        var byPath = new Dictionary<string, ModUpdateCandidate>(StringComparer.OrdinalIgnoreCase);
+        var byName = new Dictionary<string, ModUpdateCandidate>(StringComparer.OrdinalIgnoreCase);
+        foreach (var u in updates)
+        {
+            try { byPath[Path.GetFullPath(u.FilePath)] = u; }
+            catch { byPath[u.FilePath] = u; }
+
+            var fn = Path.GetFileName(u.FilePath);
+            if (!string.IsNullOrWhiteSpace(fn)) byName[fn] = u;
+        }
+
+        foreach (var mod in EditingMods)
+        {
+            string fullKey;
+            try { fullKey = Path.GetFullPath(mod.FilePath); }
+            catch { fullKey = mod.FilePath; }
+
+            ModUpdateCandidate? candidate = null;
+            if (!byPath.TryGetValue(fullKey, out candidate) &&
+                !string.IsNullOrWhiteSpace(mod.FileName))
+            {
+                byName.TryGetValue(mod.FileName, out candidate);
+            }
+
+            if (candidate is null)
+            {
+                mod.LatestUpdateVersion = "";
+                mod.UpdateTooltip = "";
+                mod.UpdateProjectId = "";
+                mod.UpdateCandidate = null;
+                continue;
+            }
+
+            var latestLabel = string.IsNullOrWhiteSpace(candidate.LatestVersionNumber)
+                ? candidate.LatestFileName
+                : candidate.LatestVersionNumber;
+            mod.LatestUpdateVersion = latestLabel;
+            mod.UpdateProjectId = candidate.ProjectId;
+            mod.UpdateCandidate = candidate;
+            var currentLabel = mod.HasModVersion ? mod.ModVersionText : mod.FileName;
+            mod.UpdateTooltip = string.Format(l.Get("mod.updateTipFmt"), currentLabel, latestLabel);
+        }
+    }
+
+    [RelayCommand]
+    private async Task PromptUpdateModAsync(ModItemModel? mod)
+    {
+        if (mod?.UpdateCandidate is not { } candidate || string.IsNullOrWhiteSpace(candidate.DownloadUrl))
+            return;
+
+        var l = NegiCraftLauncher.Core.Localization.Loc.Current;
+        var currentLabel = mod.HasModVersion ? mod.ModVersionText : mod.FileName;
+        var latestLabel = string.IsNullOrWhiteSpace(candidate.LatestVersionNumber)
+            ? candidate.LatestFileName
+            : candidate.LatestVersionNumber;
+
+        var ok = await ShowDialogAsync(
+            l.Get("modUpdate.confirmTitle"),
+            string.Format(l.Get("modUpdate.confirmMsg"), mod.DisplayName, currentLabel, latestLabel),
+            null,
+            null,
+            l.Get("modUpdate.confirmBtn"));
+        if (ok is null) return;
+
+        var oldPath = mod.FilePath;
+        var modsDir = Path.GetDirectoryName(oldPath) ?? EditingModsDirectory;
+        if (string.IsNullOrWhiteSpace(modsDir)) return;
+
+        var wasDisabled = !mod.IsEnabled || oldPath.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase);
+        var rawFileName = Path.GetFileName(candidate.LatestFileName);
+        if (string.IsNullOrWhiteSpace(rawFileName)) rawFileName = Path.GetFileName(oldPath);
+        var invalidChars = Path.GetInvalidFileNameChars();
+        var safeFileName = string.Concat(rawFileName.Select(c => Array.IndexOf(invalidChars, c) >= 0 ? '_' : c));
+        var targetName = wasDisabled && !safeFileName.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase)
+            ? safeFileName + ".disabled"
+            : safeFileName;
+        var targetPath = Path.Combine(modsDir, targetName);
+        var tempPath = Path.Combine(modsDir, targetName + ".ncldl");
+
+        ShowBanner(string.Format(l.Get("modUpdate.updatingBanner"), mod.DisplayName));
+        try
+        {
+            await Task.Run(async () =>
+            {
+                Directory.CreateDirectory(modsDir);
+                using (var resp = await NclHttp.Shared.GetAsync(candidate.DownloadUrl).ConfigureAwait(false))
+                {
+                    resp.EnsureSuccessStatusCode();
+                    await using var src = await resp.Content.ReadAsStreamAsync().ConfigureAwait(false);
+                    await using var dst = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None);
+                    await src.CopyToAsync(dst).ConfigureAwait(false);
+                }
+
+                if (!string.IsNullOrWhiteSpace(candidate.ExpectedSha1))
+                {
+                    var actualSha1 = await ModrinthUpdateChecker.ComputeSha1HexAsync(tempPath).ConfigureAwait(false);
+                    if (!string.Equals(actualSha1, candidate.ExpectedSha1, StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new InvalidDataException(l.Get("modUpdate.sha1Mismatch"));
+                    }
+                }
+
+                if (File.Exists(oldPath) && !string.Equals(Path.GetFullPath(oldPath), Path.GetFullPath(targetPath), StringComparison.OrdinalIgnoreCase))
+                {
+                    NegiCraftLauncher.Core.RecycleBin.Delete(oldPath);
+                }
+
+                File.Move(tempPath, targetPath, overwrite: true);
+            });
+
+            if (EditingInstance is { } editingInst)
+            {
+                var loader = NormalizeModLoader(editingInst.Source.Loader);
+                var cacheKey = BuildModUpdateCacheKey(modsDir, editingInst.Source.VersionId, loader);
+                lock (_modUpdateLock)
+                {
+                    if (_modUpdateCache.TryGetValue(cacheKey, out var cached))
+                    {
+                        _modUpdateCache[cacheKey] = cached
+                            .Where(u => !string.Equals(u.FilePath, oldPath, StringComparison.OrdinalIgnoreCase))
+                            .ToList();
+                    }
+                }
+            }
+
+            mod.LatestUpdateVersion = "";
+            mod.UpdateTooltip = "";
+            mod.UpdateProjectId = "";
+            mod.UpdateCandidate = null;
+            RefreshEditingMods();
+            ShowBanner(string.Format(l.Get("modUpdate.updatedBanner"), mod.DisplayName, latestLabel));
+        }
+        catch (Exception ex)
+        {
+            try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+            ShowBanner(string.Format(l.Get("modUpdate.updateFailed"), ex.Message));
+        }
+    }
+
     [RelayCommand]
     private async Task CheckCurrentInstanceModUpdatesAsync()
     {
-        if (CurrentInstance is not { } instance)
+        var l = NegiCraftLauncher.Core.Localization.Loc.Current;
+        var instance = EditingInstance ?? CurrentInstance;
+        if (instance is null)
         {
-            ShowBanner(NegiCraftLauncher.Core.Localization.Loc.Current.Get("modUpdate.noInstance"));
+            ShowBanner(l.Get("modUpdate.noInstance"));
             return;
         }
 
         var modsDir = Path.Combine(_launcher.Instances.GameDirectoryFor(instance.Source), "mods");
         if (!Directory.Exists(modsDir))
         {
-            ShowBanner(NegiCraftLauncher.Core.Localization.Loc.Current.Get("modUpdate.noModsDir"));
+            ShowBanner(l.Get("modUpdate.noModsDir"));
             return;
         }
 
         var jars = Directory.EnumerateFiles(modsDir, "*.jar").ToList();
         if (jars.Count == 0)
         {
-            ShowBanner(NegiCraftLauncher.Core.Localization.Loc.Current.Get("modUpdate.noMods"));
+            ShowBanner(l.Get("modUpdate.noMods"));
             return;
         }
 
-        var loader = instance.Source.Loader?.Trim().ToLowerInvariant() switch
-        {
-            "fabric" => "fabric",
-            "quilt" => "quilt",
-            "forge" => "forge",
-            "neoforge" => "neoforge",
-            _ => null,
-        };
+        var loader = NormalizeModLoader(instance.Source.Loader);
+        var cacheKey = BuildModUpdateCacheKey(modsDir, instance.Source.VersionId, loader);
 
         try
         {
+            var isEditingTarget = ReferenceEquals(instance, EditingInstance);
+            ShowBanner(l.Get("modUpdate.checking"));
+
             var checker = new ModrinthUpdateChecker();
             var updates = await checker.CheckUpdatesAsync(
                 jars,
                 instance.Source.VersionId,
                 loader is null ? null : new[] { loader });
 
+            lock (_modUpdateLock) { _modUpdateCache[cacheKey] = updates; }
+            if (isEditingTarget)
+            {
+                AppDispatcher.Current.Post(() => ApplyModUpdateCandidates(updates));
+            }
+
             if (updates.Count == 0)
             {
-                ShowBanner(NegiCraftLauncher.Core.Localization.Loc.Current.Get("modUpdate.allLatest"));
+                ShowBanner(l.Get("modUpdate.allLatest"));
             }
             else
             {
                 var names = string.Join(", ", updates.Take(5).Select(u => u.LatestFileName));
-                ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("modUpdate.found"), updates.Count, names));
+                ShowBanner(string.Format(l.Get("modUpdate.found"), updates.Count, names));
             }
         }
         catch (Exception ex)
         {
-            ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("modUpdate.failed"), ex.Message));
+            ShowBanner(string.Format(l.Get("modUpdate.failed"), ex.Message));
         }
     }
 

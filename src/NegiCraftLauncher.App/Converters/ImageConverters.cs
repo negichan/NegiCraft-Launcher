@@ -31,9 +31,12 @@ public sealed class PixelBufferToBitmapConverter : IValueConverter
     /// </summary>
     private static readonly ConditionalWeakTable<PixelBuffer, BitmapSource> Cache = new();
 
-    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        ToBitmap(value as PixelBuffer);
+
+    public static BitmapSource? ToBitmap(PixelBuffer? buffer)
     {
-        if (value is not PixelBuffer buffer || buffer.Width <= 0 || buffer.Height <= 0) return null;
+        if (buffer is null || buffer.Width <= 0 || buffer.Height <= 0) return null;
 
         if (Cache.TryGetValue(buffer, out var cached)) return cached;
 

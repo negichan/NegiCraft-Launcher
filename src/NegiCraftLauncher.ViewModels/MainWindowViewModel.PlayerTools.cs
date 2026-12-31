@@ -15,6 +15,7 @@ using NegiCraftLauncher.Core.Modpacks;
 using NegiCraftLauncher.Core.Modrinth;
 using NegiCraftLauncher.Core.Multiplayer;
 using NegiCraftLauncher.Core.Net;
+using NegiCraftLauncher.Core.Versions;
 using NegiCraftLauncher.Raster;
 
 namespace NegiCraftLauncher.ViewModels;
@@ -52,6 +53,52 @@ public partial class MainWindowViewModel
         var target = instance ?? EditingInstance ?? CurrentInstance;
         if (target is null) return;
         CreateShortcutRequested?.Invoke(target);
+    }
+
+    [RelayCommand]
+    private async Task CloneInstanceAsync(InstanceModel? instance)
+    {
+        var target = instance ?? EditingInstance ?? CurrentInstance;
+        if (target is null) return;
+
+        var l = Loc.Current;
+        var gameDir = _launcher.Instances.GameDirectoryFor(target.Source);
+        var savesDir = Path.Combine(gameDir, "saves");
+        var hasSaves = target.Source.Isolated && Directory.Exists(savesDir) && Directory.EnumerateFileSystemEntries(savesDir).Any();
+
+        var defaultName = $"{target.Name} - {l.Get("instances.clone.defaultSuffix")}";
+        var entered = await ShowDialogAsync(
+            l.Get("instances.clone.title"),
+            hasSaves ? l.Get("instances.clone.msgWithSaves") : l.Get("instances.clone.msg"),
+            l.Get("instances.clone.placeholder"),
+            defaultName,
+            hasSaves ? l.Get("instances.clone.confirm") : l.Get("instances.menu.clone"));
+        if (entered is null) return;
+
+        var newName = string.IsNullOrWhiteSpace(entered) ? defaultName : entered.Trim();
+        var includeSaves = false;
+        if (hasSaves)
+        {
+            var copyChoice = await ShowDialogAsync(
+                l.Get("instances.clone.includeSavesTitle"),
+                string.Format(l.Get("instances.clone.includeSavesMsg"), target.Name),
+                null,
+                null,
+                l.Get("instances.clone.copyAll"),
+                l.Get("instances.clone.skipSaves"));
+            includeSaves = copyChoice is not null;
+        }
+
+        try
+        {
+            var cloned = await Task.Run(() => _launcher.Instances.Clone(target.Source, newName, includeSaves));
+            RefreshInstances();
+            ShowBanner(string.Format(l.Get("instances.clone.done"), cloned.DisplayName));
+        }
+        catch (Exception ex)
+        {
+            ShowBanner(string.Format(l.Get("instances.clone.failed"), ex.Message));
+        }
     }
 
     public async Task LaunchInstanceByIdAsync(string instanceId)
@@ -343,11 +390,47 @@ public partial class MainWindowViewModel
         "backups",
     };
 
+    [ObservableProperty]
+    private bool _isUpgradePackMenuOpen;
+
+    public bool IsEditingInstanceFromDownloadPack =>
+        EditingInstance is { } inst &&
+        !string.IsNullOrWhiteSpace(inst.Source.ModpackProjectId) &&
+        (string.Equals(inst.Source.ModpackSource, "modrinth", StringComparison.OrdinalIgnoreCase) ||
+         string.Equals(inst.Source.ModpackSource, "curseforge", StringComparison.OrdinalIgnoreCase));
+
+    public string EditingInstanceModpackSourceLabel =>
+        EditingInstance?.Source.ModpackSource?.Trim().ToLowerInvariant() switch
+        {
+            "curseforge" => "CurseForge",
+            "modrinth" => "Modrinth",
+            _ => "",
+        };
+
+    public string UpgradePackOnlineDesc =>
+        string.Format(Loc.Current.Get("instManage.upgradePack.fromOnlineDesc"), EditingInstanceModpackSourceLabel);
+
     [RelayCommand]
-    private async Task UpgradeEditingInstanceModpackAsync()
+    private void UpgradeEditingInstanceModpack()
     {
         if (EditingInstance is not { } instance) return;
-        var l = Loc.Current;
+
+        if (IsEditingInstanceFromDownloadPack)
+        {
+            OnPropertyChanged(nameof(EditingInstanceModpackSourceLabel));
+            OnPropertyChanged(nameof(UpgradePackOnlineDesc));
+            IsUpgradePackMenuOpen = !IsUpgradePackMenuOpen;
+            return;
+        }
+
+        RequestUpgradeModpack?.Invoke(instance);
+    }
+
+    [RelayCommand]
+    private async Task UpgradeEditingInstanceFromOnlineAsync()
+    {
+        IsUpgradePackMenuOpen = false;
+        if (EditingInstance is not { } instance) return;
 
         if (string.Equals(instance.Source.ModpackSource, "modrinth", StringComparison.OrdinalIgnoreCase) &&
             !string.IsNullOrWhiteSpace(instance.Source.ModpackProjectId))
@@ -356,7 +439,148 @@ public partial class MainWindowViewModel
             return;
         }
 
+        if (string.Equals(instance.Source.ModpackSource, "curseforge", StringComparison.OrdinalIgnoreCase) &&
+            !string.IsNullOrWhiteSpace(instance.Source.ModpackProjectId))
+        {
+            await TryUpgradeCurseForgeInstanceAsync(instance);
+            return;
+        }
+
         RequestUpgradeModpack?.Invoke(instance);
+    }
+
+    [RelayCommand]
+    private void UpgradeEditingInstanceFromLocal()
+    {
+        IsUpgradePackMenuOpen = false;
+        if (EditingInstance is not { } instance) return;
+        RequestUpgradeModpack?.Invoke(instance);
+    }
+
+    private async Task TryUpgradeCurseForgeInstanceAsync(InstanceModel instance)
+    {
+        var l = Loc.Current;
+        if (!NegiCraftLauncher.Core.CurseForge.CurseForgeConfig.IsConfigured)
+        {
+            RequestUpgradeModpack?.Invoke(instance);
+            return;
+        }
+
+        var rawProjectId = instance.Source.ModpackProjectId!.Trim();
+        var numericText = rawProjectId.StartsWith("cf:", StringComparison.OrdinalIgnoreCase)
+            ? rawProjectId[3..]
+            : rawProjectId;
+        if (!int.TryParse(numericText, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var modId))
+        {
+            RequestUpgradeModpack?.Invoke(instance);
+            return;
+        }
+
+        try
+        {
+            ShowBanner(l.Get("instManage.upgradePack.checking"));
+            var cf = new NegiCraftLauncher.Core.CurseForge.CurseForgeClient();
+            var files = await cf.GetFilesAsync(modId);
+            var candidates = files.Where(f => !string.IsNullOrWhiteSpace(f.DownloadUrl)).ToList();
+            if (candidates.Count == 0)
+            {
+                RequestUpgradeModpack?.Invoke(instance);
+                return;
+            }
+
+            var currentMc = instance.Source.VersionId;
+            var latest = candidates
+                .Where(f => f.ReleaseType == 1 && f.GameVersions.Contains(currentMc, StringComparer.OrdinalIgnoreCase))
+                .OrderByDescending(f => f.FileDate ?? DateTimeOffset.MinValue)
+                .FirstOrDefault()
+                ?? candidates.Where(f => f.ReleaseType == 1)
+                    .OrderByDescending(f => f.FileDate ?? DateTimeOffset.MinValue)
+                    .FirstOrDefault()
+                ?? candidates.OrderByDescending(f => f.FileDate ?? DateTimeOffset.MinValue).First();
+
+            var latestId = latest.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (string.Equals(latestId, instance.Source.ModpackVersionId, StringComparison.OrdinalIgnoreCase))
+            {
+                ShowBanner(string.Format(l.Get("instManage.upgradePack.upToDate"), latest.DisplayName));
+                return;
+            }
+
+            var latestMcVersions = latest.GameVersions
+                .Where(v => v.Length > 0 && char.IsDigit(v[0]))
+                .ToList();
+            var mcMismatch = !string.IsNullOrWhiteSpace(currentMc) &&
+                             latestMcVersions.Count > 0 &&
+                             !latestMcVersions.Contains(currentMc, StringComparer.OrdinalIgnoreCase);
+
+            var prompt = string.Format(
+                l.Get("instManage.upgradePack.onlineFound"),
+                instance.Source.ModpackVersionName ?? instance.VersionId,
+                latest.DisplayName);
+            if (mcMismatch)
+            {
+                prompt += "\n" + string.Format(
+                    l.Get("instManage.upgradePack.mcMismatchWarn"),
+                    currentMc,
+                    string.Join(", ", latestMcVersions.Take(3)));
+            }
+
+            var go = await ShowDialogAsync(
+                l.Get("instManage.upgradePack.dialogTitle"),
+                prompt,
+                null,
+                null,
+                l.Get("instManage.upgradePack.downloadAndUpgradeBtn"));
+            if (go is null) return;
+
+            var version = new ModrinthVersion(
+                Id: latestId,
+                Name: latest.DisplayName,
+                Url: latest.DownloadUrl!,
+                FileName: latest.FileName,
+                Sha1: null,
+                Size: latest.FileLength,
+                ProjectId: rawProjectId,
+                VersionNumber: latest.FileName,
+                VersionType: latest.ReleaseType switch { 2 => "beta", 3 => "alpha", _ => "release" },
+                Changelog: null,
+                DatePublished: latest.FileDate,
+                Downloads: 0,
+                GameVersions: latestMcVersions,
+                Loaders: null,
+                Files: new[] { new ModrinthVersionFile(latest.DownloadUrl!, latest.FileName, true, latest.FileLength, null, null) },
+                Dependencies: Array.Empty<ModrinthDependency>());
+
+            var task = BeginTask($"下载整合包 {instance.Name}");
+            try
+            {
+                var source = await ResolveSourceWithHintAsync(task.Cts!.Token);
+                var archivePath = await _modrinthInstaller.DownloadModpackAsync(
+                    version,
+                    source,
+                    new CallbackProgress<DownloadProgress>(p => AppDispatcher.Current.Post(() =>
+                    {
+                        if (task.IsFinished) return;
+                        task.Status = "正在下载整合包";
+                        task.Progress = Math.Clamp(p.Percent * 100.0, 0, 100);
+                        task.PercentText = $"{(int)task.Progress}%";
+                        task.SpeedText = FormatSpeed(p.BytesPerSecond);
+                        task.EtaText = FormatEta(p.EstimatedSecondsRemaining);
+                        task.Detail = p.CurrentItem ?? version.SafeFileName;
+                    })),
+                    task.Cts.Token);
+                FinishTask(task, l.Get("task.state.done"));
+                await UpgradeInstanceModpackAsync(instance, archivePath, "curseforge", rawProjectId, latestId, latest.FileName);
+            }
+            catch (Exception ex)
+            {
+                EndTask(task, ex);
+                throw;
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowBanner(string.Format(l.Get("instManage.upgradePack.failed"), ex.Message));
+        }
     }
 
     private async Task TryUpgradeModrinthInstanceAsync(InstanceModel instance)
@@ -412,9 +636,32 @@ public partial class MainWindowViewModel
                 l.Get("instManage.upgradePack.downloadAndUpgradeBtn"));
             if (go is null) return;
 
-            var source = await ResolveSourceWithHintAsync(CancellationToken.None);
-            var mrpackPath = await _modrinthInstaller.DownloadModpackAsync(latest, source, progress: null, CancellationToken.None);
-            await UpgradeInstanceModpackAsync(instance, mrpackPath, "modrinth", projectId, latest.Id, latest.VersionNumber);
+            var task = BeginTask($"下载整合包 {instance.Name}");
+            try
+            {
+                var source = await ResolveSourceWithHintAsync(task.Cts!.Token);
+                var mrpackPath = await _modrinthInstaller.DownloadModpackAsync(
+                    latest,
+                    source,
+                    new CallbackProgress<DownloadProgress>(p => AppDispatcher.Current.Post(() =>
+                    {
+                        if (task.IsFinished) return;
+                        task.Status = "正在下载整合包";
+                        task.Progress = Math.Clamp(p.Percent * 100.0, 0, 100);
+                        task.PercentText = $"{(int)task.Progress}%";
+                        task.SpeedText = FormatSpeed(p.BytesPerSecond);
+                        task.EtaText = FormatEta(p.EstimatedSecondsRemaining);
+                        task.Detail = p.CurrentItem ?? latest.SafeFileName;
+                    })),
+                    task.Cts.Token);
+                FinishTask(task, l.Get("task.state.done"));
+                await UpgradeInstanceModpackAsync(instance, mrpackPath, "modrinth", projectId, latest.Id, latest.VersionNumber);
+            }
+            catch (Exception ex)
+            {
+                EndTask(task, ex);
+                throw;
+            }
         }
         catch (Exception ex)
         {
@@ -458,7 +705,45 @@ public partial class MainWindowViewModel
                 }
             }
 
-            var nextMods = manifest.Files
+            // 优先走 MCIM 免密钥批量接口解析 CurseForge 清单条目（比逐项目拉 cfwidget 快一个数量级）。
+            var resolvedFiles = new List<(string RelativePath, IReadOnlyList<string> Urls, long Size, string? Sha1)>();
+            var cfEntries = manifest.Files
+                .Where(f => f.Urls.Count == 0 && !string.IsNullOrWhiteSpace(f.ProjectId) && !string.IsNullOrWhiteSpace(f.FileId))
+                .Select(f => (f.ProjectId!, f.FileId!))
+                .Distinct()
+                .ToList();
+
+            CurseForgeFiles? cfResolver = null;
+            if (cfEntries.Count > 0)
+            {
+                cfResolver = new CurseForgeFiles(NclHttp.Shared);
+                ShowBanner(string.Format(l.Get("instManage.upgradePack.resolvingCf"), 0, cfEntries.Count));
+                await cfResolver.PrepareBatchAsync(cfEntries, CancellationToken.None);
+            }
+
+            foreach (var entry in manifest.Files)
+            {
+                if (entry.Urls.Count > 0 && !string.IsNullOrWhiteSpace(entry.RelativePath))
+                {
+                    resolvedFiles.Add((entry.RelativePath, entry.Urls, entry.Size, entry.Sha1));
+                    continue;
+                }
+
+                if (cfResolver is not null &&
+                    !string.IsNullOrWhiteSpace(entry.ProjectId) &&
+                    !string.IsNullOrWhiteSpace(entry.FileId) &&
+                    cfResolver.TryResolve(entry.ProjectId, entry.FileId, out var cfUrl, out var cfFileName, out var cfSize, out var cfSha1))
+                {
+                    var safeName = Path.GetFileName(cfFileName);
+                    if (string.IsNullOrWhiteSpace(safeName)) continue;
+                    var rel = string.IsNullOrWhiteSpace(entry.RelativePath)
+                        ? $"mods/{safeName}"
+                        : entry.RelativePath;
+                    resolvedFiles.Add((rel, new[] { cfUrl }, cfSize > 0 ? cfSize : entry.Size, cfSha1 ?? entry.Sha1));
+                }
+            }
+
+            var nextMods = resolvedFiles
                 .Where(f => f.RelativePath.StartsWith("mods/", StringComparison.OrdinalIgnoreCase))
                 .Select(f => Path.GetFileName(f.RelativePath))
                 .Where(n => !string.IsNullOrWhiteSpace(n))
@@ -482,65 +767,112 @@ public partial class MainWindowViewModel
             var removed = ModpackUpgrader.ApplyRemovals(gameDir, plan);
             var written = 0;
 
-            await Task.Run(async () =>
+            var dlTask = BeginTask($"升级整合包 {instance.Name}");
+            try
             {
-                // 1. 解压覆盖层到临时目录，跳过用户存档/配置等受保护项。
-                if (manifest.OverrideFolders.Count > 0)
-                {
-                    var stage = Path.Combine(NclPaths.CacheDirectory, "upgrade-stage-" + Guid.NewGuid().ToString("N"));
-                    try
-                    {
-                        foreach (var folder in manifest.OverrideFolders)
-                        {
-                            arc.ExtractFolder(folder, stage);
-                        }
+                var dlSource = await ResolveSourceWithHintAsync(dlTask.Cts!.Token);
 
-                        foreach (var srcFile in Directory.EnumerateFiles(stage, "*", SearchOption.AllDirectories))
-                        {
-                            var rel = Path.GetRelativePath(stage, srcFile);
-                            var top = rel.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0];
-                            if (UpgradeProtectedTopEntries.Contains(top, StringComparer.OrdinalIgnoreCase))
-                                continue;
-
-                            var dest = Path.Combine(gameDir, rel);
-                            Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-                            File.Copy(srcFile, dest, overwrite: true);
-                            written++;
-                        }
-                    }
-                    finally
-                    {
-                        try { if (Directory.Exists(stage)) Directory.Delete(stage, recursive: true); } catch { }
-                    }
-                }
-
-                // 2. 下载/更新清单中带直链的文件（Modrinth mrpack 等）。
-                foreach (var entry in manifest.Files)
+                // 1. 构建并行下载项（走镜像回退 + SHA-1 去重校验，未变更模组秒跳过）。
+                var downloadItems = new List<DownloadItem>();
+                var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var entry in resolvedFiles)
                 {
                     if (entry.Urls.Count == 0) continue;
                     var top = entry.RelativePath.Split('/', '\\')[0];
                     if (UpgradeProtectedTopEntries.Contains(top, StringComparer.OrdinalIgnoreCase))
                         continue;
+                    if (!ModpackArchive.IsSafeRelativePath(entry.RelativePath)) continue;
+                    if (!seenPaths.Add(entry.RelativePath)) continue;
+
+                    var candidateUrls = new List<string>();
+                    foreach (var rawUrl in entry.Urls)
+                    {
+                        foreach (var c in dlSource.Candidates(rawUrl))
+                        {
+                            if (!string.IsNullOrWhiteSpace(c) && !candidateUrls.Contains(c, StringComparer.OrdinalIgnoreCase))
+                                candidateUrls.Add(c);
+                        }
+                    }
+                    if (candidateUrls.Count == 0) continue;
 
                     var dest = Path.Combine(gameDir, entry.RelativePath.Replace('/', Path.DirectorySeparatorChar));
-                    Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-                    foreach (var url in entry.Urls)
+                    downloadItems.Add(new DownloadItem(
+                        candidateUrls,
+                        dest,
+                        entry.Size > 0 ? entry.Size : null,
+                        entry.Sha1,
+                        Path.GetFileName(entry.RelativePath))
                     {
+                        CheckExistingHash = entry.Sha1 is not null,
+                    });
+                }
+
+                if (downloadItems.Count > 0)
+                {
+                    var downloader = new Downloader(NclHttp.Shared, _launcher.Settings.DownloadThreads);
+                    var report = await downloader.RunAsync(
+                        "升级整合包组件",
+                        downloadItems,
+                        new CallbackProgress<DownloadProgress>(p => AppDispatcher.Current.Post(() =>
+                        {
+                            if (dlTask.IsFinished) return;
+                            dlTask.Status = "正在下载升级组件";
+                            dlTask.Progress = Math.Clamp(p.Percent * 90.0, 0, 90);
+                            dlTask.PercentText = $"{(int)dlTask.Progress}%";
+                            dlTask.SpeedText = FormatSpeed(p.BytesPerSecond);
+                            dlTask.EtaText = FormatEta(p.EstimatedSecondsRemaining);
+                            dlTask.Detail = p.CurrentItem ?? $"{p.CompletedItems}/{p.TotalItems}";
+                        })),
+                        dlTask.Cts.Token);
+                    written += report.Fetched;
+                }
+
+                // 2. 解压覆盖层到临时目录，跳过用户存档/配置等受保护项。
+                if (manifest.OverrideFolders.Count > 0)
+                {
+                    await Task.Run(() =>
+                    {
+                        var stage = Path.Combine(NclPaths.CacheDirectory, "upgrade-stage-" + Guid.NewGuid().ToString("N"));
                         try
                         {
-                            using var resp = await NclHttp.Shared.GetAsync(url);
-                            if (!resp.IsSuccessStatusCode) continue;
-                            var bytes = await resp.Content.ReadAsByteArrayAsync();
-                            await File.WriteAllBytesAsync(dest, bytes);
-                            written++;
-                            break;
+                            foreach (var folder in manifest.OverrideFolders)
+                            {
+                                arc.ExtractFolder(folder, stage);
+                            }
+
+                            foreach (var srcFile in Directory.EnumerateFiles(stage, "*", SearchOption.AllDirectories))
+                            {
+                                var rel = Path.GetRelativePath(stage, srcFile);
+                                var top = rel.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0];
+                                if (UpgradeProtectedTopEntries.Contains(top, StringComparer.OrdinalIgnoreCase))
+                                    continue;
+
+                                var dest = Path.Combine(gameDir, rel);
+                                Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+                                File.Copy(srcFile, dest, overwrite: true);
+                                written++;
+                            }
                         }
-                        catch { }
-                    }
+                        finally
+                        {
+                            try { if (Directory.Exists(stage)) Directory.Delete(stage, recursive: true); } catch { }
+                        }
+                    });
                 }
-            });
+
+                FinishTask(dlTask, l.Get("task.state.done"));
+            }
+            catch (Exception ex)
+            {
+                EndTask(dlTask, ex);
+                throw;
+            }
 
             if (!string.IsNullOrWhiteSpace(source)) instance.Source.ModpackSource = source;
+            else if (manifest.Format == ModpackFormat.CurseForge && string.IsNullOrWhiteSpace(instance.Source.ModpackSource))
+                instance.Source.ModpackSource = "curseforge";
+            else if (manifest.Format == ModpackFormat.Modrinth && string.IsNullOrWhiteSpace(instance.Source.ModpackSource))
+                instance.Source.ModpackSource = "modrinth";
             if (!string.IsNullOrWhiteSpace(projectId)) instance.Source.ModpackProjectId = projectId;
             if (!string.IsNullOrWhiteSpace(versionId)) instance.Source.ModpackVersionId = versionId;
             if (!string.IsNullOrWhiteSpace(versionName)) instance.Source.ModpackVersionName = versionName;

@@ -66,7 +66,11 @@ public static partial class ArgumentBuilder
         var profile = context.Version.Profile;
         if (profile.Arguments is { Jvm.Count: > 0 } args)
         {
-            result.AddRange(Expand(args.Jvm, context));
+            result.AddRange(EnsureClientJarInIgnoreList(
+                Expand(args.Jvm, context),
+                context.Version.ClientJarPath,
+                context.Version.InstanceId,
+                context.Version.MainClass));
         }
         else
         {
@@ -167,6 +171,66 @@ public static partial class ArgumentBuilder
             ["path"] = context.LoggingConfigPath ?? "",
             ["profile_name"] = version.InstanceId,
         };
+    }
+
+    /// <summary>
+    /// NeoForge / Forge 依赖 <c>-DignoreList=client-extra,${version_name}.jar</c> 忽略原版客户端 jar；
+    /// 当实例通过 <c>inheritsFrom</c> 共享父版本核心（如 <c>1.21.1.jar</c>）或被重命名/复制时，
+    /// 必须把实际的核心 jar 文件名补进 <c>ignoreList</c>，否则 BootstrapLauncher 会把它当作自动模块
+    /// （如 <c>_1._21._1</c>），与加载器自身的 <c>minecraft</c> 模块导出同名包冲突崩溃。
+    /// </summary>
+    private static IEnumerable<string> EnsureClientJarInIgnoreList(
+        IEnumerable<string> jvmArgs,
+        string clientJarPath,
+        string instanceId,
+        string? mainClass)
+    {
+        var jarFileName = Path.GetFileName(clientJarPath);
+        var instanceJarName = string.IsNullOrWhiteSpace(instanceId) ? null : $"{instanceId}.jar";
+        var isBootstrapLauncher = string.Equals(
+            mainClass, "cpw.mods.bootstraplauncher.BootstrapLauncher", StringComparison.Ordinal);
+
+        var list = jvmArgs as List<string> ?? jvmArgs.ToList();
+        const string prefix = "-DignoreList=";
+        var foundIgnoreList = false;
+
+        for (var i = 0; i < list.Count; i++)
+        {
+            if (!list[i].StartsWith(prefix, StringComparison.Ordinal)) continue;
+            foundIgnoreList = true;
+            var current = list[i][prefix.Length..];
+            var entries = current
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .ToList();
+
+            void AddIfMissing(string? name)
+            {
+                if (!string.IsNullOrWhiteSpace(name) &&
+                    !entries.Contains(name, StringComparer.OrdinalIgnoreCase))
+                {
+                    entries.Add(name);
+                }
+            }
+
+            if (isBootstrapLauncher) AddIfMissing("client-extra");
+            AddIfMissing(jarFileName);
+            AddIfMissing(instanceJarName);
+            list[i] = prefix + string.Join(',', entries);
+        }
+
+        if (!foundIgnoreList && isBootstrapLauncher)
+        {
+            var fallbackEntries = new List<string> { "client-extra" };
+            if (!string.IsNullOrWhiteSpace(jarFileName)) fallbackEntries.Add(jarFileName);
+            if (!string.IsNullOrWhiteSpace(instanceJarName) &&
+                !fallbackEntries.Contains(instanceJarName, StringComparer.OrdinalIgnoreCase))
+            {
+                fallbackEntries.Add(instanceJarName);
+            }
+            list.Add(prefix + string.Join(',', fallbackEntries));
+        }
+
+        return list;
     }
 
     /// <summary>

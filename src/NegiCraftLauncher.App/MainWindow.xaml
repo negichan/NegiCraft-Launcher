@@ -905,6 +905,14 @@
                                                                                             Foreground="#D9FFFFFF" />
                                                             </MenuItem.Icon>
                                                         </MenuItem>
+                                                        <MenuItem Header="{Binding [instances.menu.clone], Source={x:Static loc:Loc.Current}}"
+                                                                  Command="{Binding PlacementTarget.Tag.CloneInstanceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                  CommandParameter="{Binding .}">
+                                                            <MenuItem.Icon>
+                                                                <materialIcons:MaterialIcon Kind="ContentCopy" Width="15" Height="15"
+                                                                                            Foreground="#D9FFFFFF" />
+                                                            </MenuItem.Icon>
+                                                        </MenuItem>
                                                         <MenuItem Header="{Binding [instances.menu.createShortcut], Source={x:Static loc:Loc.Current}}"
                                                                   Command="{Binding PlacementTarget.Tag.CreateInstanceShortcutCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                                   CommandParameter="{Binding .}">
@@ -938,14 +946,20 @@
                                                              原来 1 + 20 + 6 + 20 = 50，标签吊到图标底下，logo 显得偏高。
                                                              标题行 MinHeight 20：没带「当前」胶囊的卡片也要占满 20，不然标签比旁边高 1.4。 -->
                                                         <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Top" Spacing="4" Margin="12,0,4,0">
-                                                            <neg:NegiGrid Columns="* Auto Auto" MinHeight="23">
+                                                            <neg:NegiGrid Columns="* Auto Auto Auto" MinHeight="23">
                                                                 <TextBlock Grid.Column="0" Text="{Binding Name}" Style="{StaticResource InstNameTextStyle}" FontWeight="SemiBold" FontSize="14"
                                                                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                                                 <materialIcons:MaterialIcon Grid.Column="1" Kind="Pin" Width="13" Height="13"
                                                                                             Margin="5,0,0,0" Foreground="#CCFAFAFA" VerticalAlignment="Center"
                                                                                             ToolTip="{Binding [instances.badge.pinnedTip], Source={x:Static loc:Loc.Current}}"
                                                                                             Visibility="{Binding IsPinned, Converter={StaticResource BoolToVis}}" />
-                                                                <Border Grid.Column="2" Margin="6,0,0,0" Padding="9,3" CornerRadius="6"
+                                                                <Border Grid.Column="2" Margin="6,0,0,0" Padding="7,2" CornerRadius="6"
+                                                                        Background="#264ADE80" BorderBrush="#594ADE80" BorderThickness="1" VerticalAlignment="Center"
+                                                                        Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}}"
+                                                                        ToolTip="{Binding [instances.badge.newTip], Source={x:Static loc:Loc.Current}}">
+                                                                    <TextBlock Text="{Binding [instances.badge.new], Source={x:Static loc:Loc.Current}}" FontSize="11" FontWeight="SemiBold" Foreground="#86EFAC" VerticalAlignment="Center" />
+                                                                </Border>
+                                                                <Border Grid.Column="3" Margin="6,0,0,0" Padding="9,3" CornerRadius="6"
                                                                         Background="{DynamicResource InstCurrentPillBgBrush}" VerticalAlignment="Center"
                                                                         Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVis}}"
                                                                         ToolTip="{Binding [instances.badge.currentTip], Source={x:Static loc:Loc.Current}}">
@@ -1192,6 +1206,14 @@
                                                                                                 Foreground="#D9FFFFFF" />
                                                                 </MenuItem.Icon>
                                                             </MenuItem>
+                                                            <MenuItem Header="{Binding [instances.menu.clone], Source={x:Static loc:Loc.Current}}"
+                                                                      Command="{Binding PlacementTarget.Tag.CloneInstanceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                      CommandParameter="{Binding .}">
+                                                                <MenuItem.Icon>
+                                                                    <materialIcons:MaterialIcon Kind="ContentCopy" Width="15" Height="15"
+                                                                                                Foreground="#D9FFFFFF" />
+                                                                </MenuItem.Icon>
+                                                            </MenuItem>
                                                             <MenuItem Header="{Binding [instances.menu.createShortcut], Source={x:Static loc:Loc.Current}}"
                                                                       Command="{Binding PlacementTarget.Tag.CreateInstanceShortcutCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                                       CommandParameter="{Binding .}">
@@ -1218,7 +1240,7 @@
                                                                    Width="34" Height="34" RenderOptions.BitmapScalingMode="HighQuality" />
                                                         </Border>
 
-                                                        <neg:NegiGrid Grid.Column="1" Columns="* Auto Auto" Width="300" Margin="14,0,0,0" VerticalAlignment="Center">
+                                                        <neg:NegiGrid Grid.Column="1" Columns="* Auto Auto Auto" Width="300" Margin="14,0,0,0" VerticalAlignment="Center">
                                                             <TextBlock Grid.Column="0" Text="{Binding Name}" Style="{StaticResource InstNameTextStyle}"
                                                                        FontSize="13.5" FontWeight="SemiBold"
                                                                        TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -1226,7 +1248,13 @@
                                                                                         Margin="5,0,0,0" Foreground="#CCFAFAFA" VerticalAlignment="Center"
                                                                                         ToolTip="{Binding [instances.badge.pinnedTip], Source={x:Static loc:Loc.Current}}"
                                                                                         Visibility="{Binding IsPinned, Converter={StaticResource BoolToVis}}" />
-                                                            <Border Grid.Column="2" Margin="6,0,0,0" Padding="9,3" CornerRadius="6"
+                                                            <Border Grid.Column="2" Margin="6,0,0,0" Padding="7,2" CornerRadius="6"
+                                                                    Background="#264ADE80" BorderBrush="#594ADE80" BorderThickness="1" VerticalAlignment="Center"
+                                                                    Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}}"
+                                                                    ToolTip="{Binding [instances.badge.newTip], Source={x:Static loc:Loc.Current}}">
+                                                                <TextBlock Text="{Binding [instances.badge.new], Source={x:Static loc:Loc.Current}}" FontSize="11" FontWeight="SemiBold" Foreground="#86EFAC" VerticalAlignment="Center" />
+                                                            </Border>
+                                                            <Border Grid.Column="3" Margin="6,0,0,0" Padding="9,3" CornerRadius="6"
                                                                     Background="{DynamicResource InstCurrentPillBgBrush}" VerticalAlignment="Center"
                                                                     Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVis}}"
                                                                     ToolTip="{Binding [instances.badge.currentTip], Source={x:Static loc:Loc.Current}}">
@@ -1632,15 +1660,84 @@
                                             </neg:NegiStackPanel>
 
                                             <neg:NegiStackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                                <Button Style="{StaticResource InstManageActionBtnStyle}" Height="36" Padding="10,0,14,0"
-                                                        ToolTip="{Binding [instManage.upgradePack.tip], Source={x:Static loc:Loc.Current}}"
-                                                        Command="{Binding UpgradeEditingInstanceModpackCommand}">
-                                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                                        <materialIcons:MaterialIcon Kind="Update" Width="15" Height="15"
-                                                                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                                                        <TextBlock Text="{Binding [instManage.upgradePack], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
-                                                    </neg:NegiStackPanel>
-                                                </Button>
+                                                <Grid>
+                                                    <Button x:Name="UpgradePackBtn" Style="{StaticResource InstManageActionBtnStyle}" Height="36" Padding="10,0,14,0"
+                                                            ToolTip="{Binding [instManage.upgradePack.tip], Source={x:Static loc:Loc.Current}}"
+                                                            Command="{Binding UpgradeEditingInstanceModpackCommand}">
+                                                        <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                            <materialIcons:MaterialIcon Kind="Update" Width="15" Height="15"
+                                                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                                            <TextBlock Text="{Binding [instManage.upgradePack], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
+                                                        </neg:NegiStackPanel>
+                                                    </Button>
+                                                    <Popup IsOpen="{Binding IsUpgradePackMenuOpen, Mode=TwoWay}"
+                                                           PlacementTarget="{Binding ElementName=UpgradePackBtn}"
+                                                           Placement="Bottom" VerticalOffset="6" HorizontalOffset="0"
+                                                           AllowsTransparency="True" StaysOpen="False"
+                                                           pop:PopupMotion.Enable="True" pop:PopupMotion.Origin="TopLeft">
+                                                        <Border MinWidth="248"
+                                                                Background="{DynamicResource InstMenuGlassBrush}"
+                                                                BorderBrush="#24FFFFFF" BorderThickness="1"
+                                                                CornerRadius="12" Padding="5">
+                                                            <neg:NegiStackPanel Spacing="2">
+                                                                <Button Padding="10,8" HorizontalContentAlignment="Stretch"
+                                                                        Cursor="Hand" neg:Negi.CornerRadius="8"
+                                                                        Command="{Binding UpgradeEditingInstanceFromOnlineCommand}">
+                                                                    <Button.Style>
+                                                                        <Style TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+                                                                            <Setter Property="Background" Value="Transparent" />
+                                                                            <Setter Property="BorderThickness" Value="0" />
+                                                                            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                                                                            <Setter Property="Focusable" Value="False" />
+                                                                            <Style.Triggers>
+                                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                                    <Setter Property="Background" Value="#14FFFFFF" />
+                                                                                </Trigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </Button.Style>
+                                                                    <neg:NegiGrid Columns="Auto *">
+                                                                        <materialIcons:MaterialIcon Grid.Column="0" Kind="Download" Width="16" Height="16"
+                                                                                                    Foreground="#86EFAC" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                                                        <neg:NegiStackPanel Grid.Column="1" Spacing="1">
+                                                                            <TextBlock Text="{Binding [instManage.upgradePack.fromOnline], Source={x:Static loc:Loc.Current}}"
+                                                                                       FontSize="12.5" FontWeight="Medium" Foreground="#F5FFFFFF" />
+                                                                            <TextBlock Text="{Binding UpgradePackOnlineDesc}"
+                                                                                       FontSize="11" Foreground="#80FFFFFF" TextTrimming="CharacterEllipsis" />
+                                                                        </neg:NegiStackPanel>
+                                                                    </neg:NegiGrid>
+                                                                </Button>
+                                                                <Button Padding="10,8" HorizontalContentAlignment="Stretch"
+                                                                        Cursor="Hand" neg:Negi.CornerRadius="8"
+                                                                        Command="{Binding UpgradeEditingInstanceFromLocalCommand}">
+                                                                    <Button.Style>
+                                                                        <Style TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+                                                                            <Setter Property="Background" Value="Transparent" />
+                                                                            <Setter Property="BorderThickness" Value="0" />
+                                                                            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                                                                            <Setter Property="Focusable" Value="False" />
+                                                                            <Style.Triggers>
+                                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                                    <Setter Property="Background" Value="#14FFFFFF" />
+                                                                                </Trigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </Button.Style>
+                                                                    <neg:NegiGrid Columns="Auto *">
+                                                                        <materialIcons:MaterialIcon Grid.Column="0" Kind="FolderOutline" Width="16" Height="16"
+                                                                                                    Foreground="#D9FFFFFF" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                                                        <neg:NegiStackPanel Grid.Column="1" Spacing="1">
+                                                                            <TextBlock Text="{Binding [instManage.upgradePack.fromLocal], Source={x:Static loc:Loc.Current}}"
+                                                                                       FontSize="12.5" FontWeight="Medium" Foreground="#F5FFFFFF" />
+                                                                            <TextBlock Text="{Binding [instManage.upgradePack.fromLocalDesc], Source={x:Static loc:Loc.Current}}"
+                                                                                       FontSize="11" Foreground="#80FFFFFF" TextTrimming="CharacterEllipsis" />
+                                                                        </neg:NegiStackPanel>
+                                                                    </neg:NegiGrid>
+                                                                </Button>
+                                                            </neg:NegiStackPanel>
+                                                        </Border>
+                                                    </Popup>
+                                                </Grid>
                                                 <Button Style="{StaticResource InstManageActionBtnStyle}" Height="36" Padding="10,0,14,0"
                                                         Command="{Binding ExportInstanceCommand}" CommandParameter="{Binding EditingInstance}">
                                                     <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
@@ -2141,7 +2238,7 @@
                                                 </Button>
                                             </neg:NegiGrid>
 
-                                            <neg:NegiGrid Columns="Auto Auto * Auto Auto Auto Auto"
+                                            <neg:NegiGrid Columns="Auto Auto * Auto Auto Auto Auto Auto"
                                                           Visibility="{Binding HasSelectedMods, Converter={StaticResource BoolToVis}}">
                                                 <Button Grid.Column="0" Style="{StaticResource InstManageToolbarBtnStyle}"
                                                         Content="{Binding SelectAllModsButtonText}"
@@ -2164,7 +2261,15 @@
                                                         <TextBlock Text="{Binding [instManage.mods.disable], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
                                                     </neg:NegiStackPanel>
                                                 </Button>
-                                                <Button Grid.Column="5" Style="{StaticResource InstManageDangerBtnStyle}" Height="32" Padding="9,0,12,0" Margin="0,0,8,0"
+                                                <Button Grid.Column="5" Style="{StaticResource InstManageToolbarBtnStyle}" Padding="9,0,12,0" Margin="0,0,8,0"
+                                                        Command="{Binding ExportSelectedModsCommand}">
+                                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="5">
+                                                        <materialIcons:MaterialIcon Kind="TrayArrowUp" Width="14" Height="14"
+                                                                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                                        <TextBlock Text="{Binding [instManage.mods.exportBtn], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
+                                                    </neg:NegiStackPanel>
+                                                </Button>
+                                                <Button Grid.Column="6" Style="{StaticResource InstManageDangerBtnStyle}" Height="32" Padding="9,0,12,0" Margin="0,0,8,0"
                                                         neg:Negi.CornerRadius="9" Command="{Binding DeleteSelectedModsCommand}">
                                                     <neg:NegiStackPanel Orientation="Horizontal" Spacing="5">
                                                         <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="14" Height="14"
@@ -2172,7 +2277,7 @@
                                                         <TextBlock Text="{Binding [common.delete], Source={x:Static loc:Loc.Current}}" FontSize="12.5" VerticalAlignment="Center" />
                                                     </neg:NegiStackPanel>
                                                 </Button>
-                                                <Button Grid.Column="6" Style="{StaticResource InstManageToolbarBtnStyle}" Content="{Binding [common.cancel], Source={x:Static loc:Loc.Current}}"
+                                                <Button Grid.Column="7" Style="{StaticResource InstManageToolbarBtnStyle}" Content="{Binding [common.cancel], Source={x:Static loc:Loc.Current}}"
                                                         Command="{Binding ClearModSelectionCommand}" />
                                             </neg:NegiGrid>
                                         </Grid>
@@ -2392,6 +2497,7 @@
                                                                                 <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2" Margin="0,0,12,0">
                                                                                     <neg:NegiStackPanel Orientation="Horizontal" Spacing="8">
                                                                                         <TextBlock Text="{Binding DisplayName}" FontSize="13" FontWeight="Medium"
+                                                                                                   MaxWidth="360"
                                                                                                    Foreground="#F2FFFFFF" TextTrimming="CharacterEllipsis">
                                                                                             <TextBlock.Style>
                                                                                                 <Style TargetType="TextBlock">
@@ -2408,6 +2514,25 @@
                                                                                                 Visibility="{Binding HasModVersion, Converter={StaticResource BoolToVis}}">
                                                                                             <TextBlock Text="{Binding ModVersionText}" FontSize="11" FontWeight="Medium" Foreground="#C7FFFFFF" />
                                                                                         </Border>
+                                                                                        <Button VerticalAlignment="Center"
+                                                                                                Cursor="Hand"
+                                                                                                Padding="0"
+                                                                                                BorderThickness="0"
+                                                                                                Background="Transparent"
+                                                                                                FocusVisualStyle="{x:Null}"
+                                                                                                ToolTip="{Binding UpdateTooltip}"
+                                                                                                Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}"
+                                                                                                Command="{Binding DataContext.PromptUpdateModCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                                CommandParameter="{Binding .}">
+                                                                                            <Button.Template>
+                                                                                                <ControlTemplate TargetType="Button">
+                                                                                                    <Border CornerRadius="6" Padding="7,1" Background="#2638BDF8" BorderBrush="#5938BDF8" BorderThickness="1">
+                                                                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                                                                    </Border>
+                                                                                                </ControlTemplate>
+                                                                                            </Button.Template>
+                                                                                            <TextBlock Text="{Binding UpdateBadgeText}" FontSize="10.5" FontWeight="SemiBold" Foreground="#7DD3FC" />
+                                                                                        </Button>
                                                                                         <Border CornerRadius="6" Padding="7,1" Background="#33F59E0B" BorderBrush="#66F59E0B" BorderThickness="1"
                                                                                                 VerticalAlignment="Center"
                                                                                                 Visibility="{Binding IsEnabled, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
@@ -4835,6 +4960,11 @@
                                 neg:Negi.On="{Binding InstanceSort, Converter={StaticResource Equals}, ConverterParameter=最近游玩}"
                                 Command="{Binding SelectInstanceSortCommand}" CommandParameter="最近游玩">
                             <TextBlock Text="{Binding [instances.sort.recent], Source={x:Static loc:Loc.Current}}" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center" />
+                        </Button>
+                        <Button Style="{StaticResource MenuRowStyle}"
+                                neg:Negi.On="{Binding InstanceSort, Converter={StaticResource Equals}, ConverterParameter=安装时间}"
+                                Command="{Binding SelectInstanceSortCommand}" CommandParameter="安装时间">
+                            <TextBlock Text="{Binding [instances.sort.created], Source={x:Static loc:Loc.Current}}" FontSize="13" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center" />
                         </Button>
                         <Button Style="{StaticResource MenuRowStyle}"
                                 neg:Negi.On="{Binding InstanceSort, Converter={StaticResource Equals}, ConverterParameter=名称}"
@@ -7593,12 +7723,126 @@
                                                 </neg:NegiStackPanel>
                                             </neg:NegiStackPanel>
 
-                                            <!-- 整合包：安装到 [目录] + 新实例名称 -->
+                                            <!-- 整合包：新建实例（选目录+填名称） 或 升级/降级已有实例 -->
                                             <neg:NegiStackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"
                                                                 Visibility="{Binding IsResDetailPack, Converter={StaticResource BoolToVis}}">
                                                 <TextBlock Text="{Binding [res.install.to], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#8CFFFFFF" VerticalAlignment="Center" Margin="2,0,0,0" />
-                                                <Grid>
-                                                    <Button x:Name="ResPackTargetDropdownBtn" MaxWidth="180" Padding="10,0,9,0" HorizontalContentAlignment="Stretch"
+                                                <Grid Visibility="{Binding HasResPackUpgradeOptions, Converter={StaticResource BoolToVis}}">
+                                                    <Button x:Name="ResPackUpgradeDropdownBtn" MaxWidth="190" Padding="10,0,9,0" HorizontalContentAlignment="Stretch"
+                                                            Command="{Binding ToggleResPackUpgradeMenuCommand}">
+                                                        <Button.Style>
+                                                            <Style TargetType="{x:Type Button}" BasedOn="{StaticResource ResPickerBtnStyle}">
+                                                                <Style.Triggers>
+                                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                                        <Setter Property="Background" Value="#17FFFFFF" />
+                                                                        <Setter Property="BorderBrush" Value="#38FFFFFF" />
+                                                                    </Trigger>
+                                                                    <DataTrigger Binding="{Binding IsResPackUpgradeMenuOpen}" Value="True">
+                                                                        <Setter Property="IsHitTestVisible" Value="False" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Button.Style>
+                                                        <neg:NegiGrid Columns="Auto * Auto">
+                                                            <materialIcons:MaterialIcon Grid.Column="0" Width="14" Height="14"
+                                                                                        Foreground="#A3FFFFFF" Margin="0,0,7,0" VerticalAlignment="Center">
+                                                                <materialIcons:MaterialIcon.Style>
+                                                                    <Style TargetType="{x:Type materialIcons:MaterialIcon}">
+                                                                        <Setter Property="Kind" Value="PlusCircleOutline" />
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsResPackUpgradeMode}" Value="True">
+                                                                                <Setter Property="Kind" Value="PackageUp" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </materialIcons:MaterialIcon.Style>
+                                                            </materialIcons:MaterialIcon>
+                                                            <TextBlock Grid.Column="1" Text="{Binding ResPackUpgradeTargetName}" FontSize="12.5" FontWeight="Medium"
+                                                                       Foreground="#F5FFFFFF" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                            <materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronDown" Width="14" Height="14"
+                                                                                        Foreground="#6BFFFFFF" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                                        </neg:NegiGrid>
+                                                    </Button>
+
+                                                    <Popup IsOpen="{Binding IsResPackUpgradeMenuOpen, Mode=TwoWay}"
+                                                           PlacementTarget="{Binding ElementName=ResPackUpgradeDropdownBtn}"
+                                                           Placement="Top" VerticalOffset="-6"
+                                                           AllowsTransparency="True" StaysOpen="False"
+                                                           pop:PopupMotion.Enable="True" pop:PopupMotion.Origin="BottomLeft">
+                                                        <Border MinWidth="290" MaxWidth="380"
+                                                                Background="{DynamicResource InstMenuGlassBrush}"
+                                                                BorderBrush="#24FFFFFF" BorderThickness="1"
+                                                                CornerRadius="12" Padding="5">
+                                                            <ScrollViewer Style="{StaticResource DropdownScrollViewerStyle}" MaxHeight="260" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                                                <ItemsControl ItemsSource="{Binding ResPackUpgradeOptions}">
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate>
+                                                                            <Button Padding="8,6" Margin="0,1" HorizontalContentAlignment="Stretch"
+                                                                                    Cursor="Hand" neg:Negi.CornerRadius="8"
+                                                                                    Command="{Binding DataContext.SelectResPackUpgradeTargetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                    CommandParameter="{Binding Id}">
+                                                                                <Button.Style>
+                                                                                    <Style TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+                                                                                        <Setter Property="Background" Value="Transparent" />
+                                                                                        <Setter Property="BorderThickness" Value="0" />
+                                                                                        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                                                                                        <Setter Property="Focusable" Value="False" />
+                                                                                        <Style.Triggers>
+                                                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                                                <Setter Property="Background" Value="#14FFFFFF" />
+                                                                                            </Trigger>
+                                                                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                                                <Setter Property="Background" Value="{DynamicResource InstPopRowSelectedBrush}" />
+                                                                                            </DataTrigger>
+                                                                                        </Style.Triggers>
+                                                                                    </Style>
+                                                                                </Button.Style>
+                                                                                <neg:NegiGrid Columns="Auto * Auto">
+                                                                                    <Border Grid.Column="0" Width="28" Height="28" CornerRadius="7"
+                                                                                            Background="Transparent" ClipToBounds="True" VerticalAlignment="Center">
+                                                                                        <Grid>
+                                                                                            <materialIcons:MaterialIcon Kind="PlusCircleOutline" Width="16" Height="16"
+                                                                                                                        Foreground="#B3FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                                                                        Visibility="{Binding IsNewInstance, Converter={StaticResource BoolToVis}}" />
+                                                                                            <Image Source="{Binding IconBitmap, Converter={StaticResource PixelsToBitmap}}"
+                                                                                                   Stretch="UniformToFill"
+                                                                                                   RenderOptions.BitmapScalingMode="HighQuality"
+                                                                                                   Visibility="{Binding IsNewInstance, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                                                                        </Grid>
+                                                                                    </Border>
+                                                                                    <neg:NegiStackPanel Grid.Column="1" Spacing="1" Margin="10,0,8,0" VerticalAlignment="Center">
+                                                                                        <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="Medium"
+                                                                                                   Foreground="#F5FFFFFF" TextTrimming="CharacterEllipsis" />
+                                                                                        <TextBlock Text="{Binding Subtitle}" FontSize="11" Foreground="#6BFFFFFF"
+                                                                                                   TextTrimming="CharacterEllipsis" />
+                                                                                    </neg:NegiStackPanel>
+                                                                                    <Border Grid.Column="2" CornerRadius="6" Padding="7,2" VerticalAlignment="Center"
+                                                                                            Visibility="{Binding HasBadge, Converter={StaticResource BoolToVis}}">
+                                                                                        <Border.Style>
+                                                                                            <Style TargetType="{x:Type Border}">
+                                                                                                <Setter Property="Background" Value="#14FFFFFF" />
+                                                                                                <Setter Property="TextElement.Foreground" Value="#A6FFFFFF" />
+                                                                                                <Style.Triggers>
+                                                                                                    <DataTrigger Binding="{Binding IsSamePack}" Value="True">
+                                                                                                        <Setter Property="Background" Value="#1A4ADE80" />
+                                                                                                        <Setter Property="TextElement.Foreground" Value="#86EFAC" />
+                                                                                                    </DataTrigger>
+                                                                                                </Style.Triggers>
+                                                                                            </Style>
+                                                                                        </Border.Style>
+                                                                                        <TextBlock Text="{Binding BadgeText}" FontSize="10.5" FontWeight="Medium" />
+                                                                                    </Border>
+                                                                                </neg:NegiGrid>
+                                                                            </Button>
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
+                                                            </ScrollViewer>
+                                                        </Border>
+                                                    </Popup>
+                                                </Grid>
+                                                <Grid Visibility="{Binding IsResPackNewMode, Converter={StaticResource BoolToVis}}">
+                                                    <Button x:Name="ResPackTargetDropdownBtn" MaxWidth="160" Padding="10,0,9,0" HorizontalContentAlignment="Stretch"
                                                             Command="{Binding ToggleResPackTargetMenuCommand}" ToolTip="{Binding ResPackTargetFolderPath}">
                                                         <Button.Style>
                                                             <Style TargetType="{x:Type Button}" BasedOn="{StaticResource ResPickerBtnStyle}">
@@ -7675,6 +7919,7 @@
                                                 </Grid>
 
                                                 <TextBox Width="140" Height="36" MinHeight="36" Padding="10,0" VerticalContentAlignment="Center"
+                                                         Visibility="{Binding IsResPackNewMode, Converter={StaticResource BoolToVis}}"
                                                          neg:Negi.CornerRadius="9" neg:Negi.Placeholder="{Binding [res.packInstanceNamePlaceholder], Source={x:Static loc:Loc.Current}}"
                                                          Background="#38000000" BorderBrush="#1FFFFFFF" BorderThickness="1"
                                                          Foreground="#F5FFFFFF" FontSize="12.5"

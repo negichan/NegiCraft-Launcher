@@ -233,8 +233,18 @@ public sealed class GameLauncher
         }
 
         var classpath = new List<string>(resolution.Classpath.Count + 1);
-        classpath.AddRange(resolution.Classpath.Select(l => l.LocalPath));
-        classpath.Add(resolved.ClientJarPath);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var lib in resolution.Classpath)
+        {
+            var full = Path.GetFullPath(lib.LocalPath);
+            if (seen.Add(full)) classpath.Add(lib.LocalPath);
+        }
+
+        // 对 classpath 做路径去重（保留首次出现的版本），避免父子 JSON 重复声明同一 jar 触发模块冲突。
+        if (seen.Add(Path.GetFullPath(resolved.ClientJarPath)))
+        {
+            classpath.Add(resolved.ClientJarPath);
+        }
         return classpath;
     }
 

@@ -216,6 +216,9 @@ public partial class InstanceModel : ObservableObject
     [ObservableProperty]
     private bool _isCurrent;
 
+    /// <summary>3 天内新安装/创建且尚未启动过的实例，显示「新」角标并排在置顶实例之后。</summary>
+    public bool IsNew => !Source.LastPlayed.HasValue && (DateTime.Now - Source.CreatedAt).TotalDays <= 3;
+
     public void Refresh()
     {
         OnPropertyChanged(nameof(Name));
@@ -242,6 +245,7 @@ public partial class InstanceModel : ObservableObject
         OnPropertyChanged(nameof(HasPlayStats));
         OnPropertyChanged(nameof(Isolated));
         OnPropertyChanged(nameof(IsPinned));
+        OnPropertyChanged(nameof(IsNew));
         OnPropertyChanged(nameof(PinActionText));
         OnPropertyChanged(nameof(ExportFileName));
         OnPropertyChanged(nameof(JavaPath));
@@ -617,6 +621,21 @@ public partial class ResDetailVersionGroupModel : ObservableObject
 
     [ObservableProperty]
     private bool _isExpanded;
+}
+
+public partial class ResPackTargetOptionModel : ObservableObject
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Subtitle { get; init; } = "";
+    public PixelBuffer? IconBitmap { get; init; }
+    public bool IsNewInstance => Id.Length == 0;
+    public bool IsSamePack { get; init; }
+    public string BadgeText { get; init; } = "";
+    public bool HasBadge => BadgeText.Length > 0;
+
+    [ObservableProperty]
+    private bool _isSelected;
 }
 
 public partial class ResTargetInstanceModel : ObservableObject
@@ -1020,6 +1039,24 @@ public partial class ModItemModel : ObservableObject
     private string _modVersionText = "";
 
     public bool HasModVersion => ModVersionText.Length > 0;
+
+    /// <summary>检查更新后发现的可用新版本（仅提示，绝不自动下载/替换 jar）。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUpdate), nameof(UpdateBadgeText))]
+    private string _latestUpdateVersion = "";
+
+    [ObservableProperty]
+    private string _updateTooltip = "";
+
+    public string UpdateProjectId { get; set; } = "";
+
+    public NegiCraftLauncher.Core.Modrinth.ModUpdateCandidate? UpdateCandidate { get; set; }
+
+    public bool HasUpdate => LatestUpdateVersion.Length > 0;
+
+    public string UpdateBadgeText => HasUpdate
+        ? string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("mod.updateBadge"), LatestUpdateVersion)
+        : "";
 
     [ObservableProperty]
     private string _fileSizeText = "";

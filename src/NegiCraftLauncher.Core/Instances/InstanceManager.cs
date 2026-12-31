@@ -249,6 +249,136 @@ public sealed class InstanceManager
         return true;
     }
 
+    /// <summary>
+    /// 复制一个实例到新的 <c>versions/&lt;id&gt;/</c> 目录，并同步改写版本 JSON 的 <c>id</c>。
+    /// 默认不复制 <c>saves/</c>，避免大型存档成倍占用磁盘。
+    /// </summary>
+    public Instance Clone(Instance source, string? newDisplayName = null, bool includeSaves = false)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        var name = string.IsNullOrWhiteSpace(newDisplayName)
+            ? $"{source.DisplayName} - 副本"
+            : newDisplayName.Trim();
+
+        var sanitized = SanitizeId(name);
+        if (sanitized.Length == 0) sanitized = SanitizeId(source.Id);
+        if (sanitized.Length == 0) sanitized = SanitizeId(source.VersionId);
+        var newId = UniqueId(sanitized);
+
+        var sourceDir = _repository.DirectoryOf(source.Id);
+        var destDir = _repository.DirectoryOf(newId);
+
+        if (Directory.Exists(sourceDir))
+        {
+            CopyDirectoryRecursive(sourceDir, destDir, sourceRoot: sourceDir, skipTopLevelDir: includeSaves ? null : "saves");
+
+            var oldJson = Path.Combine(destDir, $"{source.Id}.json");
+            var newJson = Path.Combine(destDir, $"{newId}.json");
+            if (File.Exists(oldJson) && !string.Equals(oldJson, newJson, StringComparison.OrdinalIgnoreCase))
+            {
+                File.Move(oldJson, newJson, overwrite: true);
+                RewriteVersionJsonId(newJson, newId);
+            }
+            else if (File.Exists(newJson))
+            {
+                RewriteVersionJsonId(newJson, newId);
+            }
+
+            var oldJar = Path.Combine(destDir, $"{source.Id}.jar");
+            var newJar = Path.Combine(destDir, $"{newId}.jar");
+            if (File.Exists(oldJar) && !string.Equals(oldJar, newJar, StringComparison.OrdinalIgnoreCase))
+            {
+                File.Move(oldJar, newJar, overwrite: true);
+            }
+        }
+        else
+        {
+            Directory.CreateDirectory(destDir);
+        }
+
+        var clone = new Instance
+        {
+            Id = newId,
+            DisplayName = name,
+            VersionId = source.VersionId,
+            Loader = source.Loader,
+            Isolated = source.Isolated,
+            IconPreset = source.IconPreset,
+            JavaPath = source.JavaPath,
+            JavaMode = source.JavaMode,
+            MaxMemoryMb = source.MaxMemoryMb,
+            CreatedAt = DateTime.Now,
+            LastPlayed = null,
+            LaunchCount = 0,
+            TotalPlaySeconds = 0,
+            Pinned = false,
+            ModpackSource = source.ModpackSource,
+            ModpackProjectId = source.ModpackProjectId,
+            ModpackVersionId = source.ModpackVersionId,
+            ModpackVersionName = source.ModpackVersionName,
+            ModpackManagedModFiles = source.ModpackManagedModFiles.ToList(),
+            ExtraJvmArguments = source.ExtraJvmArguments,
+            ExtraGameArguments = source.ExtraGameArguments,
+            GcStrategy = source.GcStrategy,
+            WindowMode = source.WindowMode,
+            PreLaunchCommand = source.PreLaunchCommand,
+            PostExitCommand = source.PostExitCommand,
+            EnvironmentVariables = source.EnvironmentVariables,
+            PreallocateMemory = source.PreallocateMemory,
+            VerifyIntegrity = source.VerifyIntegrity,
+            WindowWidth = source.WindowWidth,
+            WindowHeight = source.WindowHeight,
+            LanguageSeeded = source.LanguageSeeded,
+        };
+
+        AttachIconPath(clone);
+        clone.ModCount = CountMods(GameDirectoryFor(clone));
+
+        _instances.Add(clone);
+        _instances.Sort((a, b) => string.Compare(a.DisplayName, b.DisplayName, StringComparison.CurrentCulture));
+        Save();
+        return clone;
+    }
+
+    private static void CopyDirectoryRecursive(string src, string dst, string sourceRoot, string? skipTopLevelDir)
+    {
+        Directory.CreateDirectory(dst);
+
+        foreach (var file in Directory.EnumerateFiles(src))
+        {
+            var targetFile = Path.Combine(dst, Path.GetFileName(file));
+            File.Copy(file, targetFile, overwrite: true);
+        }
+
+        foreach (var sub in Directory.EnumerateDirectories(src))
+        {
+            var name = Path.GetFileName(sub);
+            if (skipTopLevelDir is not null &&
+                string.Equals(src, sourceRoot, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(name, skipTopLevelDir, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+            CopyDirectoryRecursive(sub, Path.Combine(dst, name), sourceRoot, skipTopLevelDir);
+        }
+    }
+
+    private static void RewriteVersionJsonId(string jsonPath, string newId)
+    {
+        try
+        {
+            var text = File.ReadAllText(jsonPath);
+            var node = System.Text.Json.Nodes.JsonNode.Parse(text);
+            if (node is System.Text.Json.Nodes.JsonObject obj)
+            {
+                obj["id"] = newId;
+                File.WriteAllText(jsonPath, obj.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = false }));
+            }
+        }
+        catch { }
+    }
+
     public void Touch(Instance instance)
     {
         instance.LastPlayed = DateTime.Now;

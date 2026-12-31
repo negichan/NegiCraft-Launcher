@@ -149,7 +149,8 @@ public sealed class CurseForgeClient
                 GetString(item, "downloadUrl"),
                 GetDate(item, "fileDate"),
                 GetInt(item, "releaseType"),
-                versions));
+                versions,
+                GetLong(item, "downloadCount")));
         }
 
         return list
@@ -290,8 +291,12 @@ public sealed class CurseForgeClient
     private static int GetInt(JsonElement el, string name) =>
         el.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.Number && prop.TryGetInt32(out var v) ? v : 0;
 
-    private static long GetLong(JsonElement el, string name) =>
-        el.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.Number && prop.TryGetInt64(out var v) ? v : 0;
+    private static long GetLong(JsonElement el, string name)
+    {
+        if (!el.TryGetProperty(name, out var prop) || prop.ValueKind != JsonValueKind.Number) return 0;
+        if (prop.TryGetInt64(out var v)) return v;
+        return prop.TryGetDouble(out var d) ? (long)Math.Round(d) : 0;
+    }
 
     private static DateTimeOffset? GetDate(JsonElement el, string name) =>
         GetString(el, name) is { } s && DateTimeOffset.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt)

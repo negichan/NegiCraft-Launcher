@@ -30,4 +30,5 @@ public sealed record CurseForgeFileInfo(
     string? DownloadUrl,
     DateTimeOffset? FileDate,
     int ReleaseType,
-    IReadOnlyList<string> GameVersions);
+    IReadOnlyList<string> GameVersions,
+    long DownloadCount = 0);

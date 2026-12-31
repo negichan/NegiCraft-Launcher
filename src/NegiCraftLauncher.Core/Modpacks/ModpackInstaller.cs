@@ -28,13 +28,8 @@ public sealed record ModpackImportResult(Instance? Instance, string? NewGameFold
 /// </summary>
 public sealed class ModpackInstaller
 {
-    private const double VanillaStart = 0.05;
-    private const double VanillaEnd = 0.20;
-    private const double LoaderStart = VanillaEnd;
-    private const double FilesStart = 0.24;
-    private const double FilesEnd = 0.80;
-    private const double ModFilesStart = 0.80;
-    private const double ModFilesEnd = 0.95;
+    private const double BaseWeight = 0.45;
+    private const double ModFilesWeight = 0.50;
     private const double OverridesStart = 0.95;
 
     private readonly LauncherSettings _settings;
@@ -75,14 +70,26 @@ public sealed class ModpackInstaller
         // 覆盖层与 mod 都落在实例自己的目录里，所以隔离必须在算目录之前定下来。
         instance.Isolated = _settings.VersionIsolation;
 
+        var gameDirectory = instances.GameDirectoryFor(instance);
+        var stageDirectory = BuildStageDirectory(archivePath, manifest);
+        RestoreStagedFiles(stageDirectory, gameDirectory);
+
         try
         {
-            return await CompleteAsync(instances, pack, manifest, instance, source, progress, ct).ConfigureAwait(false);
+            var result = await CompleteAsync(instances, pack, manifest, instance, gameDirectory, source, progress, ct)
+                .ConfigureAwait(false);
+            TryDeleteDirectory(stageDirectory);
+            return result;
         }
         catch (Exception)
         {
-            // 半途而废的导入会在列表里留一张点不动的卡 —— 既然这个文件夹是这次造出来的，就一并收掉。
-            if (!before.Contains(instance.Id)) instances.Delete(instance.Id);
+            // 中途失败时先把已下载好的 mods/ 等文件移入临时暂存目录，下次重试零成本断点续传，
+            // 同时不让实例列表里留下一张点不动的坏卡片。
+            if (!before.Contains(instance.Id))
+            {
+                StashDownloadedFiles(gameDirectory, stageDirectory);
+                instances.Delete(instance.Id);
+            }
             throw;
         }
     }
@@ -92,30 +99,100 @@ public sealed class ModpackInstaller
         ModpackSource pack,
         ModpackManifest manifest,
         Instance instance,
+        string gameDirectory,
         IDownloadSource source,
         IProgress<InstallProgress>? progress,
         CancellationToken ct)
     {
         var installer = new VersionInstaller(instances.GameRoot, _http, _settings.DownloadThreads);
 
-        progress?.Report(new InstallProgress($"安装 Minecraft {manifest.MinecraftVersion}", VanillaStart));
-        await installer.InstallAsync(manifest.MinecraftVersion, source,
-            Window(progress, "安装 Minecraft", VanillaStart, VanillaEnd), ct).ConfigureAwait(false);
+        double baseFraction = 0;
+        double modsFraction = manifest.Files.Count == 0 ? 1 : 0;
+        var progressLock = new object();
 
-        if (manifest.Loader is { } loader && loader.Kind is not ("vanilla" or ""))
+        void ReportCombined(string stage, string? detail, double bps, double? eta, double? stepFrac)
         {
-            progress?.Report(new InstallProgress($"安装 {LoaderLabel(loader)}", LoaderStart));
-            await LoaderInstaller.InstallAsync(installer.Repository, instance.Id, manifest.MinecraftVersion,
-                loader, source, _http, ct, _settings.JavaPath,
-                Window(progress, $"安装 {LoaderLabel(loader)}", LoaderStart, FilesStart)).ConfigureAwait(false);
+            if (progress is null) return;
+            double total;
+            lock (progressLock)
+            {
+                total = Math.Clamp(0.03 + baseFraction * BaseWeight + modsFraction * ModFilesWeight, 0, OverridesStart);
+            }
+            progress.Report(new InstallProgress(stage, total, detail, bps, eta, stepFrac));
         }
 
-        progress?.Report(new InstallProgress("补全实例文件", FilesStart));
-        await installer.InstallAsync(instance.Id, manifest.MinecraftVersion, source,
-            Window(progress, "补全实例文件", FilesStart, FilesEnd), ct).ConfigureAwait(false);
+        var baseProgress = progress is null
+            ? null
+            : new CallbackProgress<InstallProgress>(p =>
+            {
+                lock (progressLock)
+                {
+                    baseFraction = Math.Max(baseFraction, Math.Clamp(p.Fraction, 0, 1));
+                }
+                ReportCombined(p.Stage, p.Detail, p.BytesPerSecond, p.EstimatedSecondsRemaining, p.StepFraction ?? p.Fraction);
+            });
 
-        var gameDirectory = instances.GameDirectoryFor(instance);
-        await DownloadFilesAsync(pack.Archive, manifest, gameDirectory, source, progress, ct).ConfigureAwait(false);
+        var modsProgress = progress is null
+            ? null
+            : new CallbackProgress<InstallProgress>(p =>
+            {
+                lock (progressLock)
+                {
+                    modsFraction = Math.Max(modsFraction, Math.Clamp(p.Fraction, 0, 1));
+                }
+                ReportCombined(p.Stage, p.Detail, p.BytesPerSecond, p.EstimatedSecondsRemaining, p.StepFraction ?? p.Fraction);
+            });
+
+        // 原版/加载器安装 与 模组索引解析+下载 互不依赖，并行跑可显著缩短大整合包总耗时。
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var linkedToken = linkedCts.Token;
+
+        async Task InstallBaseAsync()
+        {
+            try
+            {
+                baseProgress?.Report(new InstallProgress($"安装 Minecraft {manifest.MinecraftVersion}", 0.05));
+                await installer.InstallAsync(manifest.MinecraftVersion, source,
+                    ScaleStage(baseProgress, "安装 Minecraft", 0.05, 0.35), linkedToken).ConfigureAwait(false);
+
+                if (manifest.Loader is { } loader && loader.Kind is not ("vanilla" or ""))
+                {
+                    baseProgress?.Report(new InstallProgress($"安装 {LoaderLabel(loader)}", 0.35));
+                    await LoaderInstaller.InstallAsync(installer.Repository, instance.Id, manifest.MinecraftVersion,
+                        loader, source, _http, linkedToken, _settings.JavaPath,
+                        ScaleStage(baseProgress, $"安装 {LoaderLabel(loader)}", 0.35, 0.65),
+                        _settings.DownloadThreads).ConfigureAwait(false);
+                }
+
+                baseProgress?.Report(new InstallProgress("补全实例文件", 0.65));
+                await installer.InstallAsync(instance.Id, manifest.MinecraftVersion, source,
+                    ScaleStage(baseProgress, "补全实例文件", 0.65, 1.0), linkedToken).ConfigureAwait(false);
+
+                lock (progressLock) { baseFraction = 1; }
+            }
+            catch
+            {
+                linkedCts.Cancel();
+                throw;
+            }
+        }
+
+        async Task InstallModsAsync()
+        {
+            try
+            {
+                await DownloadFilesAsync(pack.Archive, manifest, gameDirectory, source, modsProgress, linkedToken)
+                    .ConfigureAwait(false);
+                lock (progressLock) { modsFraction = 1; }
+            }
+            catch
+            {
+                linkedCts.Cancel();
+                throw;
+            }
+        }
+
+        await Task.WhenAll(InstallBaseAsync(), InstallModsAsync()).ConfigureAwait(false);
 
         progress?.Report(new InstallProgress("铺覆盖层", OverridesStart));
         var written = 0;
@@ -128,6 +205,76 @@ public sealed class ModpackInstaller
 
         progress?.Report(new InstallProgress("导入完成", 1, $"{manifest.Name} · {written} 个覆盖文件"));
         return new ModpackImportResult(instance, null, manifest);
+    }
+
+    private static string BuildStageDirectory(string archivePath, ModpackManifest manifest)
+    {
+        var raw = $"{manifest.Name}|{manifest.VersionText}|{Path.GetFileName(archivePath)}";
+        var hash = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(raw)))[..16];
+        return Path.Combine(NclPaths.CacheDirectory, "modpack-stage", hash);
+    }
+
+    private static void RestoreStagedFiles(string stageDir, string gameDir)
+    {
+        if (!Directory.Exists(stageDir)) return;
+        try
+        {
+            foreach (var srcFile in Directory.EnumerateFiles(stageDir, "*", SearchOption.AllDirectories))
+            {
+                var rel = Path.GetRelativePath(stageDir, srcFile);
+                var dest = Path.Combine(gameDir, rel);
+                Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+                if (!File.Exists(dest))
+                {
+                    File.Move(srcFile, dest, overwrite: false);
+                }
+            }
+        }
+        catch { }
+        finally
+        {
+            TryDeleteDirectory(stageDir);
+        }
+    }
+
+    private static void StashDownloadedFiles(string gameDir, string stageDir)
+    {
+        var modsDir = Path.Combine(gameDir, "mods");
+        if (!Directory.Exists(modsDir)) return;
+        try
+        {
+            Directory.CreateDirectory(stageDir);
+            var targetModsDir = Path.Combine(stageDir, "mods");
+            Directory.CreateDirectory(targetModsDir);
+            foreach (var file in Directory.EnumerateFiles(modsDir, "*", SearchOption.TopDirectoryOnly))
+            {
+                if (file.EndsWith(".nclpart", StringComparison.OrdinalIgnoreCase) ||
+                    file.EndsWith(".nclseg", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var dest = Path.Combine(targetModsDir, Path.GetFileName(file));
+                File.Move(file, dest, overwrite: true);
+            }
+        }
+        catch { }
+    }
+
+    private static void TryDeleteDirectory(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+        }
+        catch { }
+    }
+
+    private static IProgress<InstallProgress>? ScaleStage(
+        IProgress<InstallProgress>? progress, string stage, double from, double to)
+    {
+        if (progress is null) return null;
+        var span = Math.Max(0, to - from);
+        return new CallbackProgress<InstallProgress>(p =>
+            progress.Report(new InstallProgress(stage, from + span * p.Fraction, p.Detail,
+                p.BytesPerSecond, p.EstimatedSecondsRemaining, p.StepFraction ?? p.Fraction)));
     }
 
     /// <summary>
@@ -171,37 +318,24 @@ public sealed class ModpackInstaller
         var items = new List<DownloadItem>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        var curseProjects = manifest.Files
+        var curseEntries = manifest.Files
             .Where(f => f.ProjectId is not null && f.FileId is not null)
-            .Select(f => f.ProjectId!)
-            .Distinct(StringComparer.Ordinal)
+            .Select(f => (f.ProjectId!, f.FileId!))
+            .Distinct()
             .ToList();
 
-        if (curse is not null && curseProjects.Count > 0)
+        if (curse is not null && curseEntries.Count > 0)
         {
-            var prepared = 0;
-            await Parallel.ForEachAsync(
-                curseProjects,
-                new ParallelOptions { MaxDegreeOfParallelism = 8, CancellationToken = ct },
-                async (projectId, token) =>
-                {
-                    try
-                    {
-                        await curse.PrepareAsync(projectId, token).ConfigureAwait(false);
-                    }
-                    catch (OperationCanceledException) when (token.IsCancellationRequested)
-                    {
-                        throw;
-                    }
-                    catch (Exception)
-                    {
-                        // 单个项目查询失败不立刻中断整包导入；后续解析时必需文件会报错、可选文件跳过。
-                    }
-
-                    var done = Interlocked.Increment(ref prepared);
-                    progress?.Report(new InstallProgress("准备下载组件",
-                        ModFilesStart + 0.01 * done / curseProjects.Count, $"{done}/{curseProjects.Count}"));
-                }).ConfigureAwait(false);
+            progress?.Report(new InstallProgress("解析组件清单", 0.01, $"{curseEntries.Count} 个组件"));
+            await curse.PrepareBatchAsync(
+                curseEntries,
+                ct,
+                progress is null
+                    ? null
+                    : new CallbackProgress<(int Done, int Total)>(p =>
+                        progress.Report(new InstallProgress("解析组件清单",
+                            0.01 + 0.09 * (p.Total == 0 ? 1 : (double)p.Done / p.Total),
+                            $"{p.Done}/{p.Total}")))).ConfigureAwait(false);
         }
 
         foreach (var file in manifest.Files)
@@ -210,7 +344,7 @@ public sealed class ModpackInstaller
 
             if (file.ProjectId is not null && file.FileId is not null && curse is not null)
             {
-                if (!curse.TryResolve(file.ProjectId, file.FileId, out var url, out var name, out var size))
+                if (!curse.TryResolve(file.ProjectId, file.FileId, out var url, out var name, out var size, out var sha1))
                 {
                     if (file.Required)
                     {
@@ -224,7 +358,7 @@ public sealed class ModpackInstaller
                 // 只取末段，别让一个带 ../ 的文件名把文件写到实例目录外面。
                 AddItem(items, seen, gameDirectory,
                     file.RelativePath.Length == 0 ? "mods/" + Path.GetFileName(name) : file.RelativePath,
-                    ExpandCandidates(new[] { url }, source), size, file.Sha1);
+                    ExpandCandidates(new[] { url }, source), size, sha1 ?? file.Sha1);
             }
             else
             {
@@ -246,13 +380,13 @@ public sealed class ModpackInstaller
 
         if (items.Count == 0)
         {
-            progress?.Report(new InstallProgress("下载组件", ModFilesEnd));
+            progress?.Report(new InstallProgress("下载组件", 1));
             return;
         }
 
         var downloader = new Downloader(_http, _settings.DownloadThreads);
         var report = await downloader.RunAsync("下载组件", items,
-            DownloadWindow(progress, "下载组件", ModFilesStart + 0.01, ModFilesEnd), ct).ConfigureAwait(false);
+            DownloadWindow(progress, "下载组件", 0.10, 1.0), ct).ConfigureAwait(false);
 
         report.ThrowIfFailed("下载组件");
     }

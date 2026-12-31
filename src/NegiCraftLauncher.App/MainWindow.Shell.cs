@@ -33,12 +33,44 @@ public partial class MainWindow
     // 托盘
     // ==========================================================
 
+    private DispatcherTimer? _trayMenuWatchTimer;
+    private IntPtr _trayMenuHwnd;
+    private bool _trayMenuSawLeftUp;
+    private bool _trayMenuSawRightUp;
+    private bool _trayMenuHadForeground;
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int vKey);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT
+    {
+        public int Left, Top, Right, Bottom;
+    }
+
+    private const int VK_LBUTTON = 0x01;
+    private const int VK_RBUTTON = 0x02;
+    private const int VK_MBUTTON = 0x04;
+    private const int VK_ESCAPE = 0x1B;
+
     private void SetupTrayIcon()
     {
         try
         {
             // 菜单是 XAML 里的 TrayMenu（主题样式），这里只把它取出来。
             _trayMenu = (ContextMenu)FindResource("TrayMenu");
+            _trayMenu.StaysOpen = false;
+            _trayMenu.Opened += OnTrayMenuOpened;
+            _trayMenu.Closed += OnTrayMenuClosed;
             _petTrayMenuItem = _trayMenu.Items.OfType<MenuItem>().FirstOrDefault(m => "pet".Equals(m.Tag));
 
             var icon = Environment.ProcessPath is { Length: > 0 } exe
@@ -79,6 +111,8 @@ public partial class MainWindow
     {
         if (_trayMenu is null) return;
 
+        RebuildTrayQuickLaunchItems();
+
         var pos = Forms.Cursor.Position;                 // 物理屏幕像素
         var dpi = VisualTreeHelper.GetDpi(this);
 
@@ -87,6 +121,168 @@ public partial class MainWindow
         _trayMenu.HorizontalOffset = pos.X / dpi.DpiScaleX;
         _trayMenu.VerticalOffset = pos.Y / dpi.DpiScaleY;
         _trayMenu.IsOpen = true;
+    }
+
+    private void OnTrayMenuOpened(object sender, RoutedEventArgs e)
+    {
+        if (_trayMenu is null) return;
+
+        _trayMenuHwnd = (PresentationSource.FromVisual(_trayMenu) as HwndSource)?.Handle ?? IntPtr.Zero;
+        _trayMenuHadForeground = _trayMenuHwnd != IntPtr.Zero && SetForegroundWindow(_trayMenuHwnd);
+        _trayMenu.Focus();
+
+        // 记录打开瞬间按键是否已抬起，避免触发右键的那一下被误判成外部点击。
+        _trayMenuSawLeftUp = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) == 0;
+        _trayMenuSawRightUp = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) == 0;
+
+        _trayMenuWatchTimer ??= new DispatcherTimer(DispatcherPriority.Input)
+        {
+            Interval = TimeSpan.FromMilliseconds(45),
+        };
+        _trayMenuWatchTimer.Tick -= OnTrayMenuWatchTick;
+        _trayMenuWatchTimer.Tick += OnTrayMenuWatchTick;
+        _trayMenuWatchTimer.Start();
+    }
+
+    private void OnTrayMenuClosed(object sender, RoutedEventArgs e)
+    {
+        _trayMenuWatchTimer?.Stop();
+        _trayMenuHwnd = IntPtr.Zero;
+    }
+
+    private void OnTrayMenuWatchTick(object? sender, EventArgs e)
+    {
+        if (_trayMenu is null || !_trayMenu.IsOpen)
+        {
+            _trayMenuWatchTimer?.Stop();
+            return;
+        }
+
+        if ((GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0)
+        {
+            _trayMenu.IsOpen = false;
+            return;
+        }
+
+        var leftDown = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+        var rightDown = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
+        var midDown = (GetAsyncKeyState(VK_MBUTTON) & 0x8000) != 0;
+
+        if (!leftDown) _trayMenuSawLeftUp = true;
+        if (!rightDown) _trayMenuSawRightUp = true;
+
+        var clicked = (leftDown && _trayMenuSawLeftUp) || (rightDown && _trayMenuSawRightUp) || midDown;
+        if (clicked && _trayMenuHwnd != IntPtr.Zero && GetWindowRect(_trayMenuHwnd, out var rect))
+        {
+            var pt = Forms.Cursor.Position;
+            var inside = pt.X >= rect.Left && pt.X <= rect.Right && pt.Y >= rect.Top && pt.Y <= rect.Bottom;
+            if (!inside)
+            {
+                _trayMenu.IsOpen = false;
+                return;
+            }
+        }
+
+        // 仅在菜单确实拿到前台焦点后再监听失焦收起（否则 Windows 拒绝 SetForegroundWindow 时会误关）。
+        if (_trayMenuHadForeground && _trayMenuHwnd != IntPtr.Zero)
+        {
+            var fg = GetForegroundWindow();
+            if (fg != IntPtr.Zero && fg != _trayMenuHwnd)
+            {
+                var mainHwnd = new WindowInteropHelper(this).Handle;
+                if (fg != mainHwnd)
+                {
+                    _trayMenu.IsOpen = false;
+                }
+            }
+        }
+    }
+
+    private void RebuildTrayQuickLaunchItems()
+    {
+        if (_trayMenu is null) return;
+
+        // 清除上一次动态插入的快速启动项，保留 XAML 里的静态菜单项。
+        for (var i = _trayMenu.Items.Count - 1; i >= 0; i--)
+        {
+            if (_trayMenu.Items[i] is FrameworkElement { Tag: "quick-launch" })
+                _trayMenu.Items.RemoveAt(i);
+        }
+
+        if (_vm is null || _vm.Instances.Count == 0) return;
+
+        var recent = _vm.Instances
+            .Where(i => i.Source.LastPlayed.HasValue)
+            .OrderByDescending(i => i.Source.LastPlayed!.Value)
+            .Take(3)
+            .ToList();
+
+        if (recent.Count == 0 && _vm.CurrentInstance is { } current)
+        {
+            recent.Add(current);
+        }
+        if (recent.Count == 0) return;
+
+        var insertIndex = 0;
+        var header = new MenuItem
+        {
+            Header = NegiCraftLauncher.Core.Localization.Loc.Current.Get("tray.quickLaunch"),
+            IsEnabled = false,
+            FontSize = 11,
+            Tag = "quick-launch",
+        };
+        _trayMenu.Items.Insert(insertIndex++, header);
+
+        foreach (var inst in recent)
+        {
+            var id = inst.Source.Id;
+            object iconVisual;
+            if (Converters.PixelBufferToBitmapConverter.ToBitmap(inst.IconBitmap) is { } bmp)
+            {
+                var img = new Image
+                {
+                    Source = bmp,
+                    Width = 16,
+                    Height = 16,
+                    Stretch = Stretch.UniformToFill,
+                    SnapsToDevicePixels = true,
+                };
+                RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+                iconVisual = new Border
+                {
+                    Width = 16,
+                    Height = 16,
+                    CornerRadius = new CornerRadius(4),
+                    ClipToBounds = true,
+                    Child = img,
+                };
+            }
+            else
+            {
+                iconVisual = new NegiCraftLauncher.Icons.MaterialIcon
+                {
+                    Kind = NegiCraftLauncher.Icons.MaterialIconKind.CubeOutline,
+                    Width = 14,
+                    Height = 14,
+                    Foreground = new SolidColorBrush(Color.FromArgb(0xD9, 0xFF, 0xFF, 0xFF)),
+                };
+            }
+
+            var item = new MenuItem
+            {
+                Header = inst.Name,
+                Tag = "quick-launch",
+                IsEnabled = _vm.CanQuickLaunch,
+                Icon = iconVisual,
+            };
+            item.Click += (_, _) =>
+            {
+                if (_vm is not null) _ = _vm.LaunchInstanceByIdAsync(id);
+            };
+            _trayMenu.Items.Insert(insertIndex++, item);
+        }
+
+        _trayMenu.Items.Insert(insertIndex, new Separator { Tag = "quick-launch" });
     }
 
     private void OnTrayOpenLauncherClick(object sender, RoutedEventArgs e) => Restore();

@@ -208,15 +208,50 @@ public partial class MainWindow : Window
             {
                 // Smooth EaseInOut grow-in (CSS ease-in-out: 0.42, 0, 0.58, 1).
                 var easeInOut = new System.Windows.Media.Animation.KeySpline(0.42, 0, 0.58, 1);
+                var easeIn = new System.Windows.Media.Animation.KeySpline(0.42, 0, 1.0, 1.0);
                 var shellScale = new ScaleTransform(0.88, 0.88);
                 Shell.RenderTransformOrigin = new Point(0.5, 0.5);
                 Shell.RenderTransform = shellScale;
+
+                // 先把侧边栏和启动栏停在两侧并隐藏，等主窗口完全显现后再开始移入动画。
+                var sidebarSlide = new TranslateTransform(-76, 0);
+                SidebarBackdrop.RenderTransform = sidebarSlide;
+                Sidebar.RenderTransform = sidebarSlide;
+                SidebarBackdrop.Opacity = 0;
+                Sidebar.Opacity = 0;
+
+                TranslateTransform? dockSlide = null;
+                if (PageHome.IsVisible)
+                {
+                    dockSlide = new TranslateTransform(96, 0);
+                    DockCard.RenderTransform = dockSlide;
+                    DockCard.Opacity = 0;
+                }
+
                 MotionTween.Start(shellScale, ScaleTransform.ScaleXProperty, 1.0, Motion.Reveal, easeInOut);
                 MotionTween.Start(shellScale, ScaleTransform.ScaleYProperty, 1.0, Motion.Reveal, easeInOut, () =>
                 {
                     Shell.RenderTransform = null;
                 });
-                MotionTween.Start(this, OpacityProperty, 1.0, Motion.Reveal, easeInOut, from: 0);
+                MotionTween.Start(this, OpacityProperty, 1.0, Motion.Reveal, easeInOut, () =>
+                {
+                    MotionTween.Start(SidebarBackdrop, OpacityProperty, 1.0, Motion.TabFade, easeIn);
+                    MotionTween.Start(Sidebar, OpacityProperty, 1.0, Motion.TabFade, easeIn);
+                    MotionTween.Start(sidebarSlide, TranslateTransform.XProperty, 0.0, Motion.TabMove, easeIn, () =>
+                    {
+                        SidebarBackdrop.RenderTransform = null;
+                        Sidebar.RenderTransform = null;
+                    });
+
+                    if (dockSlide is not null)
+                    {
+                        MotionTween.Start(DockCard, OpacityProperty, 1.0, Motion.TabFade, easeIn);
+                        MotionTween.Start(dockSlide, TranslateTransform.XProperty, 0.0, Motion.TabMove, easeIn, () =>
+                        {
+                            DockCard.RenderTransform = null;
+                        });
+                    }
+                }, from: 0);
             }
         }
     }
@@ -739,6 +774,7 @@ public partial class MainWindow : Window
             _vm.MotionPreferenceChanged -= ApplyMotionPreference;
             _vm.BackgroundFramingChanged -= ApplyBackgroundFraming;
             _vm.RequestAddModFile -= OnRequestAddModFile;
+            _vm.RequestExportSelectedMods -= OnRequestExportSelectedMods;
             _vm.RequestAddResourcePackFile -= OnRequestAddResourcePackFile;
             _vm.RequestAddShaderPackFile -= OnRequestAddShaderPackFile;
             _vm.RequestExportInstance -= OnRequestExportInstance;
@@ -774,6 +810,7 @@ public partial class MainWindow : Window
             // 取景只改变换、不碰像素，所以单独一条事件：拖动平移时一次调色都不该发生。
             _vm.BackgroundFramingChanged += ApplyBackgroundFraming;
             _vm.RequestAddModFile += OnRequestAddModFile;
+            _vm.RequestExportSelectedMods += OnRequestExportSelectedMods;
             _vm.RequestAddResourcePackFile += OnRequestAddResourcePackFile;
             _vm.RequestAddShaderPackFile += OnRequestAddShaderPackFile;
             _vm.RequestExportInstance += OnRequestExportInstance;

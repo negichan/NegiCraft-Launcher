@@ -1906,9 +1906,12 @@ public partial class MainWindowViewModel : ViewModelBase
         ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("common.all")
         : InstanceVersion;
 
-    public string InstanceSortLabel => InstanceSort == "名称"
-        ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("instances.sort.name")
-        : NegiCraftLauncher.Core.Localization.Loc.Current.Get("instances.sort.recent");
+    public string InstanceSortLabel => InstanceSort switch
+    {
+        "名称" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("instances.sort.name"),
+        "安装时间" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("instances.sort.created"),
+        _ => NegiCraftLauncher.Core.Localization.Loc.Current.Get("instances.sort.recent"),
+    };
 
     [RelayCommand]
     private void ToggleLoaderPop()
@@ -3407,8 +3410,59 @@ public partial class MainWindowViewModel : ViewModelBase
     public event Action? RequestAddModFile;
     public event Action? RequestAddResourcePackFile;
 
+    /// <summary>导出选中模组为 zip（先由视图弹保存框）。</summary>
+    public event Action<string>? RequestExportSelectedMods;
+
     /// <summary>导出要先让视图弹保存框（两端的文件框 API 不同），拿到路径再回到 <see cref="ExportInstanceAsync"/>。</summary>
     public event Action<InstanceModel>? RequestExportInstance;
+
+    [RelayCommand]
+    private void ExportSelectedMods()
+    {
+        var targets = EditingMods.Where(m => m.IsSelected).ToList();
+        if (targets.Count == 0) return;
+
+        var instName = EditingInstance?.Name ?? "mods";
+        var safeName = string.Join("_", instName.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries)).Trim();
+        if (safeName.Length == 0) safeName = "mods";
+        RequestExportSelectedMods?.Invoke($"{safeName}-mods-{DateTime.Now:yyyyMMdd}.zip");
+    }
+
+    public async Task ExportSelectedModsToZipAsync(string zipPath)
+    {
+        var targets = EditingMods.Where(m => m.IsSelected && File.Exists(m.FilePath)).ToList();
+        if (targets.Count == 0 || string.IsNullOrWhiteSpace(zipPath)) return;
+
+        var l = NegiCraftLauncher.Core.Localization.Loc.Current;
+        try
+        {
+            await Task.Run(() =>
+            {
+                var dir = Path.GetDirectoryName(zipPath);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                if (File.Exists(zipPath)) File.Delete(zipPath);
+
+                using var stream = new FileStream(zipPath, FileMode.Create, FileAccess.Write, FileShare.None);
+                using var archive = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Create);
+                var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var mod in targets)
+                {
+                    var entryName = Path.GetFileName(mod.FilePath);
+                    if (!usedNames.Add(entryName)) continue;
+                    var entry = archive.CreateEntry(entryName, System.IO.Compression.CompressionLevel.Optimal);
+                    using var entryStream = entry.Open();
+                    using var srcStream = File.OpenRead(mod.FilePath);
+                    srcStream.CopyTo(entryStream);
+                }
+            });
+
+            ShowBanner(string.Format(l.Get("instManage.mods.exportDone"), targets.Count, Path.GetFileName(zipPath)));
+        }
+        catch (Exception ex)
+        {
+            ShowBanner(string.Format(l.Get("instManage.mods.exportFailed"), ex.Message));
+        }
+    }
 
     [RelayCommand]
     private void AddModFile() => RequestAddModFile?.Invoke();
@@ -4509,6 +4563,11 @@ public partial class MainWindowViewModel : ViewModelBase
                 OnPropertyChanged(nameof(HasEditingMods));
                 ApplyModFilter();
                 NotifyModSelectionChanged();
+                if (EditingInstance is { } editingInst)
+                {
+                    ApplyCachedModUpdatesToEditingMods(editingInst);
+                    EnsureModUpdatesCheckedForEditingInstance(editingInst);
+                }
             });
 
             if (pending.Count == 0) return;
@@ -5218,11 +5277,20 @@ public partial class MainWindowViewModel : ViewModelBase
              m.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
              m.MetaText.Contains(query, StringComparison.OrdinalIgnoreCase)));
 
-        // 置顶实例始终排在最前，组内按当前排序规则（默认最近游玩，没启动过的沉底）。
-        var ordered = (InstanceSort == "名称"
-            ? hits.OrderByDescending(m => m.IsPinned).ThenBy(m => m.Name, StringComparer.CurrentCulture)
-            : hits.OrderByDescending(m => m.IsPinned).ThenByDescending(m => m.Source.LastPlayed ?? DateTime.MinValue))
-            .ToList();
+        // 当前实例始终排在第一位，其次置顶、新安装（未启动）、其余按当前规则排序。
+        var ordered = (InstanceSort switch
+        {
+            "名称" => hits.OrderByDescending(m => m.IsCurrent)
+                .ThenByDescending(m => m.IsPinned)
+                .ThenBy(m => m.Name, StringComparer.CurrentCulture),
+            "安装时间" => hits.OrderByDescending(m => m.IsCurrent)
+                .ThenByDescending(m => m.IsPinned)
+                .ThenByDescending(m => m.Source.CreatedAt),
+            _ => hits.OrderByDescending(m => m.IsCurrent)
+                .ThenByDescending(m => m.IsPinned)
+                .ThenByDescending(m => m.IsNew)
+                .ThenByDescending(m => m.IsNew ? m.Source.CreatedAt : m.Source.LastPlayed ?? DateTime.MinValue),
+        }).ToList();
 
         VisibleInstances = new ObservableCollection<InstanceModel>(ordered);
         RebuildVisibleInstanceGridRows();
@@ -8385,10 +8453,13 @@ public partial class MainWindowViewModel : ViewModelBase
         IsResTargetMenuOpen = false;
         IsResWorldMenuOpen = false;
         IsResPackTargetMenuOpen = false;
+        IsResPackUpgradeMenuOpen = false;
         ResInstallAutoDeps = true;
 
         ResPackInstanceName = item.Name;
         ResPackTargetFolder = ActiveFolderPath;
+        ResPackUpgradeTargetId = "";
+        RebuildResPackUpgradeOptions(item.ProjectId);
         MarkResPackTargetSelected();
         BuildResTargetInstances(Array.Empty<string>());
 
@@ -8607,6 +8678,72 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private string _resPackInstanceName = "";
 
+    public ObservableCollection<ResPackTargetOptionModel> ResPackUpgradeOptions { get; } = new();
+
+    [ObservableProperty]
+    private string _resPackUpgradeTargetId = "";
+
+    [ObservableProperty]
+    private bool _isResPackUpgradeMenuOpen;
+
+    public bool IsResPackUpgradeMode => !string.IsNullOrEmpty(ResPackUpgradeTargetId);
+    public bool IsResPackNewMode => string.IsNullOrEmpty(ResPackUpgradeTargetId);
+    public bool HasResPackUpgradeOptions => ResPackUpgradeOptions.Count > 1;
+
+    public string ResPackUpgradeTargetName =>
+        ResPackUpgradeOptions.FirstOrDefault(o => string.Equals(o.Id, ResPackUpgradeTargetId, StringComparison.OrdinalIgnoreCase))?.Name
+        ?? NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.pack.newInstanceOption");
+
+    partial void OnResPackUpgradeTargetIdChanged(string value)
+    {
+        foreach (var opt in ResPackUpgradeOptions)
+        {
+            opt.IsSelected = string.Equals(opt.Id, value, StringComparison.OrdinalIgnoreCase);
+        }
+        OnPropertyChanged(nameof(IsResPackUpgradeMode));
+        OnPropertyChanged(nameof(IsResPackNewMode));
+        OnPropertyChanged(nameof(ResPackUpgradeTargetName));
+        NotifyResDetailComputed();
+    }
+
+    private void RebuildResPackUpgradeOptions(string projectId)
+    {
+        var l = NegiCraftLauncher.Core.Localization.Loc.Current;
+        ResPackUpgradeOptions.Clear();
+        ResPackUpgradeOptions.Add(new ResPackTargetOptionModel
+        {
+            Id = "",
+            Name = l.Get("res.pack.newInstanceOption"),
+            Subtitle = l.Get("res.pack.newInstanceSub"),
+            IsSelected = true,
+        });
+
+        var ordered = Instances
+            .OrderByDescending(i => !string.IsNullOrWhiteSpace(projectId) &&
+                                    string.Equals(i.Source.ModpackProjectId, projectId, StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(i => i.Source.LastPlayed ?? DateTime.MinValue)
+            .ThenBy(i => i.Name, StringComparer.CurrentCulture);
+
+        foreach (var inst in ordered)
+        {
+            var isSame = !string.IsNullOrWhiteSpace(projectId) &&
+                         string.Equals(inst.Source.ModpackProjectId, projectId, StringComparison.OrdinalIgnoreCase);
+            ResPackUpgradeOptions.Add(new ResPackTargetOptionModel
+            {
+                Id = inst.Source.Id,
+                Name = inst.Name,
+                Subtitle = string.Format(l.Get("res.pack.upgradeTargetSub"), inst.VersionId, inst.Loader),
+                IconBitmap = inst.IconBitmap,
+                IsSamePack = isSame,
+                BadgeText = isSame ? l.Get("res.pack.upgradeCurrentBadge") : l.Get("res.pack.upgradeBadge"),
+                IsSelected = false,
+            });
+        }
+
+        OnPropertyChanged(nameof(HasResPackUpgradeOptions));
+        OnPropertyChanged(nameof(ResPackUpgradeTargetName));
+    }
+
     public bool HasResDetailError => !string.IsNullOrWhiteSpace(ResDetailError);
 
     public bool HasResDetailBody => !string.IsNullOrWhiteSpace(ResDetailBodyMarkdown);
@@ -8686,7 +8823,9 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public string ResDetailInstallButtonText => ResDetailCategory switch
     {
-        "pack" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.install.pack"),
+        "pack" => IsResPackUpgradeMode
+            ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.install.packUpgrade")
+            : NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.install.pack"),
         "datapack" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.install.datapack"),
         _ => NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.install.action"),
     };
@@ -8698,6 +8837,7 @@ public partial class MainWindowViewModel : ViewModelBase
         var l = NegiCraftLauncher.Core.Localization.Loc.Current;
         if (IsResDetailPack)
         {
+            if (IsResPackUpgradeMode) return ("", "info", "");
             return (string.IsNullOrWhiteSpace(ResPackTargetFolder) ? l.Get("res.hint.selectFolder") : "", "warn", "");
         }
         if (!HasResTargetInstances)
@@ -8746,7 +8886,7 @@ public partial class MainWindowViewModel : ViewModelBase
         get
         {
             if (SelectedResDetailVersion is null) return false;
-            if (IsResDetailPack) return !string.IsNullOrWhiteSpace(ResPackTargetFolder);
+            if (IsResDetailPack) return IsResPackUpgradeMode || !string.IsNullOrWhiteSpace(ResPackTargetFolder);
             if (!HasResTargetInstances || string.IsNullOrEmpty(ResTargetInstanceId)) return false;
             if (IsResDetailDatapack) return HasResTargetWorlds && !string.IsNullOrEmpty(ResTargetWorldFolder);
             return true;
@@ -9107,7 +9247,7 @@ public partial class MainWindowViewModel : ViewModelBase
                     VersionType: f.ReleaseType switch { 2 => "beta", 3 => "alpha", _ => "release" },
                     Changelog: null,
                     DatePublished: f.FileDate,
-                    Downloads: 0,
+                    Downloads: f.DownloadCount,
                     GameVersions: f.GameVersions.Where(v => v.Length > 0 && char.IsDigit(v[0])).ToList(),
                     Loaders: f.GameVersions.Where(v => v.Equals("Fabric", StringComparison.OrdinalIgnoreCase)
                                                     || v.Equals("Forge", StringComparison.OrdinalIgnoreCase)
@@ -9803,6 +9943,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         IsResTargetMenuOpen = false;
         IsResWorldMenuOpen = false;
+        IsResPackUpgradeMenuOpen = false;
         IsResPackTargetMenuOpen = !IsResPackTargetMenuOpen;
     }
 
@@ -9811,6 +9952,22 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (!string.IsNullOrEmpty(path)) ResPackTargetFolder = path;
         IsResPackTargetMenuOpen = false;
+    }
+
+    [RelayCommand]
+    private void ToggleResPackUpgradeMenu()
+    {
+        IsResTargetMenuOpen = false;
+        IsResWorldMenuOpen = false;
+        IsResPackTargetMenuOpen = false;
+        IsResPackUpgradeMenuOpen = !IsResPackUpgradeMenuOpen;
+    }
+
+    [RelayCommand]
+    private void SelectResPackUpgradeTarget(string? instanceId)
+    {
+        ResPackUpgradeTargetId = instanceId ?? "";
+        IsResPackUpgradeMenuOpen = false;
     }
 
     [RelayCommand]
@@ -9824,6 +9981,53 @@ public partial class MainWindowViewModel : ViewModelBase
 
         if (category == "pack")
         {
+            var packSource = string.Equals(_lastResDetailSource, "CurseForge", StringComparison.OrdinalIgnoreCase)
+                ? "curseforge"
+                : "modrinth";
+
+            if (IsResPackUpgradeMode)
+            {
+                var targetInst = Instances.FirstOrDefault(i =>
+                    string.Equals(i.Source.Id, ResPackUpgradeTargetId, StringComparison.OrdinalIgnoreCase));
+                if (targetInst is null) return;
+
+                var projId = string.IsNullOrWhiteSpace(ResDetailProjectId) ? version.ProjectId : ResDetailProjectId;
+                CloseResDetail();
+                var upTask = BeginTask($"下载整合包 {title}");
+                try
+                {
+                    var dlSource = await ResolveSourceWithHintAsync(upTask.Cts!.Token);
+                    var archivePath = await _modrinthInstaller.DownloadModpackAsync(
+                        version,
+                        dlSource,
+                        new CallbackProgress<DownloadProgress>(p => AppDispatcher.Current.Post(() =>
+                        {
+                            if (upTask.IsFinished) return;
+                            upTask.Status = "正在下载整合包";
+                            upTask.Progress = Math.Clamp(p.Percent * 100.0, 0, 100);
+                            upTask.PercentText = $"{(int)upTask.Progress}%";
+                            upTask.SpeedText = FormatSpeed(p.BytesPerSecond);
+                            upTask.EtaText = FormatEta(p.EstimatedSecondsRemaining);
+                            upTask.Detail = p.CurrentItem ?? version.SafeFileName;
+                        })),
+                        upTask.Cts.Token);
+                    FinishTask(upTask, NegiCraftLauncher.Core.Localization.Loc.Current.Get("task.state.done"));
+                    await UpgradeInstanceModpackAsync(
+                        targetInst,
+                        archivePath,
+                        packSource,
+                        projId,
+                        version.Id,
+                        version.VersionNumber);
+                }
+                catch (Exception ex)
+                {
+                    EndTask(upTask, ex);
+                    ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.upgradePack.failed"), ex.Message));
+                }
+                return;
+            }
+
             var targetFolder = ResPackTargetFolder;
             var instanceName = ResPackInstanceName.Trim();
             if (instanceName.Length == 0) instanceName = title;
@@ -9838,8 +10042,8 @@ public partial class MainWindowViewModel : ViewModelBase
                 TargetFolder = targetFolder,
                 InstanceName = instanceName,
             });
-            task.Retry = ct => RunModrinthPackInstallAsync(title, version, targetFolder, instanceName, task, ct);
-            await RunModrinthPackInstallAsync(title, version, targetFolder, instanceName, task, task.Cts!.Token);
+            task.Retry = ct => RunModrinthPackInstallAsync(title, version, targetFolder, instanceName, task, ct, packSource);
+            await RunModrinthPackInstallAsync(title, version, targetFolder, instanceName, task, task.Cts!.Token, packSource);
             return;
         }
 
@@ -9984,7 +10188,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private async Task RunModrinthPackInstallAsync(
         string title, ModrinthVersion version, string targetFolder,
-        string instanceName, DownloadTaskModel task, CancellationToken ct)
+        string instanceName, DownloadTaskModel task, CancellationToken ct, string packSource = "modrinth")
     {
         try
         {
@@ -10026,11 +10230,11 @@ public partial class MainWindowViewModel : ViewModelBase
                 _launcher.ReloadInstances();
             }
 
-            // 记录 Modrinth 整合包来源与受管模组列表，后续升级可在线检查并保留自装模组。
+            // 记录整合包来源与受管模组列表，后续升级可在线检查并保留自装模组。
             if (result.Instance is { } installedInst)
             {
                 var tracked = _launcher.Instances.Find(installedInst.Id) ?? installedInst;
-                tracked.ModpackSource = "modrinth";
+                tracked.ModpackSource = result.Manifest.Format == ModpackFormat.CurseForge ? "curseforge" : packSource;
                 tracked.ModpackProjectId = version.ProjectId;
                 tracked.ModpackVersionId = version.Id;
                 tracked.ModpackVersionName = version.VersionNumber;
