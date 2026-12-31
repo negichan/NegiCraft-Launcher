@@ -1213,6 +1213,15 @@ public partial class ScreenshotItemModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasThumbnail))]
     private PixelBuffer? _thumbnailBitmap;
 
+    [ObservableProperty]
+    private bool _isTopRightLight;
+
+    [ObservableProperty]
+    private bool _isBottomLeftLight;
+
+    [ObservableProperty]
+    private bool _isBottomRightLight;
+
     public bool HasThumbnail => ThumbnailBitmap is not null;
 }
 
@@ -1234,7 +1243,37 @@ public partial class SavedServerItemModel : ObservableObject
     private string _playersText = "";
 
     [ObservableProperty]
+    private double _playersPercent;
+
+    [ObservableProperty]
+    private string _playersRatioText = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLatencyTag))]
     private string _latencyText = "";
+
+    /// <summary>good / warn / bad / offline / pinging / none</summary>
+    [ObservableProperty]
+    private string _latencyTone = "none";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasVersionInfo))]
+    private string _versionName = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasVersionInfo))]
+    private string _protocolText = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPlayerSamples))]
+    private IReadOnlyList<string> _playerSamples = Array.Empty<string>();
+
+    [ObservableProperty]
+    private IReadOnlyList<NegiCraftLauncher.Core.Multiplayer.MotdSpan> _motdSpans =
+        Array.Empty<NegiCraftLauncher.Core.Multiplayer.MotdSpan>();
+
+    [ObservableProperty]
+    private bool _hasPinged;
 
     [ObservableProperty]
     private bool _isOnline;
@@ -1244,4 +1283,27 @@ public partial class SavedServerItemModel : ObservableObject
 
     public bool HasIcon => IconBitmap is not null;
     public bool HasStatusText => !string.IsNullOrEmpty(Motd) || !string.IsNullOrEmpty(PlayersText);
+    public bool HasLatencyTag => !string.IsNullOrEmpty(LatencyText);
+    public bool HasVersionInfo => !string.IsNullOrEmpty(VersionName) || !string.IsNullOrEmpty(ProtocolText);
+    public bool HasPlayerSamples => PlayerSamples.Count > 0;
+}
+
+public sealed class ShaderPackItemModel
+{
+    public string FilePath { get; init; } = "";
+    public string Name { get; init; } = "";
+    public bool IsDirectory { get; init; }
+    public string SizeText { get; init; } = "";
+    public string ModifiedTimeText { get; init; } = "";
+
+    public string DisplayName => !IsDirectory && Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+        ? Name[..^4]
+        : Name;
+
+    public string KindLabel => NegiCraftLauncher.Core.Localization.Loc.Current.Get(
+        IsDirectory ? "instManage.sp.folder" : "instManage.sp.zip");
+
+    public string MetaSummary => IsDirectory || string.IsNullOrEmpty(SizeText)
+        ? ModifiedTimeText
+        : $"{SizeText} · {ModifiedTimeText}";
 }

@@ -3104,6 +3104,11 @@ public partial class MainWindowViewModel : ViewModelBase
             if (IsRenamingInstance) CommitRenameInstance();
         }
         if (!string.IsNullOrEmpty(tab)) ConfigTab = tab;
+        if (tab == "服务器")
+        {
+            RefreshEditingServers();
+            if (EditingServers.Count > 0) _ = PingAllServersAsync();
+        }
     }
 
     /// <summary>正在管理的就是当前实例时，操作栏那颗「设为当前」不该出现。</summary>
@@ -3751,6 +3756,10 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(EditingSavesDirectory));
         OnPropertyChanged(nameof(EditingModsDirectory));
         OnPropertyChanged(nameof(EditingResourcePacksDirectory));
+        OnPropertyChanged(nameof(EditingShaderPacksDirectory));
+        EditingShaderPackCountText = string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.sp.countFmt"), EditingShaderPacks.Count);
+        NotifyInstanceCapabilityTabs();
+        EnsureValidConfigTab();
         OnPropertyChanged(nameof(EditingVersionSummary));
         OnPropertyChanged(nameof(EditingHeroSubtitle));
         OnPropertyChanged(nameof(HasCustomIcon));
@@ -3895,6 +3904,7 @@ public partial class MainWindowViewModel : ViewModelBase
         ModSearch = "";
         ModStatusFilter = "全部";
         ResourcePackSearch = "";
+        ShaderPackSearch = "";
         WorldSearch = "";
         PrewarmIconPresets();
         RefreshInstanceManageData();
@@ -4051,9 +4061,12 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         RefreshEditingMods();
         RefreshEditingResourcePacks();
+        RefreshEditingShaderPacks();
         RefreshEditingWorlds();
         RefreshEditingScreenshots();
         RefreshEditingServers();
+        if (ConfigTab == "服务器" && EditingServers.Count > 0)
+            _ = PingAllServersAsync();
         EditingInstance?.Refresh();
     }
 
@@ -10969,6 +10982,7 @@ public partial class MainWindowViewModel : ViewModelBase
             GlobalGameArguments = settings.GlobalGameArguments;
             GlobalPreLaunchCommand = settings.GlobalPreLaunchCommand;
             VersionIsolation = settings.VersionIsolation;
+            SmartDetectModAndShaderSupport = settings.SmartDetectModAndShaderSupport;
             HideOnLaunch = settings.HideOnLaunch;
             LogWindowUseWallpaper = settings.LogWindowUseWallpaper;
             AutoBackupWorldsOnLaunch = settings.AutoBackupWorldsOnLaunch;
@@ -11063,6 +11077,7 @@ public partial class MainWindowViewModel : ViewModelBase
         settings.GlobalGameArguments = GlobalGameArguments?.Trim() ?? "";
         settings.GlobalPreLaunchCommand = GlobalPreLaunchCommand?.Trim() ?? "";
         settings.VersionIsolation = VersionIsolation;
+        settings.SmartDetectModAndShaderSupport = SmartDetectModAndShaderSupport;
         settings.HideOnLaunch = HideOnLaunch;
         settings.LogWindowUseWallpaper = LogWindowUseWallpaper;
         settings.AutoBackupWorldsOnLaunch = AutoBackupWorldsOnLaunch;
@@ -11208,13 +11223,14 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private string _bannerText = "";
 
-    public bool IsBannerOpen => BannerText.Length > 0;
-
-    partial void OnBannerTextChanged(string value) => OnPropertyChanged(nameof(IsBannerOpen));
+    [ObservableProperty]
+    private bool _isBannerOpen;
 
     public void ShowBanner(string text)
     {
+        if (string.IsNullOrWhiteSpace(text)) return;
         BannerText = text;
+        IsBannerOpen = true;
 
         _bannerTimer?.Cancel();
         var timer = new CancellationTokenSource();
@@ -11244,13 +11260,14 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        BannerText = "";
+        // 只关弹窗、不立即清空文案，避免关闭动画播放期间闪出空白横幅。
+        IsBannerOpen = false;
     }
 
     [RelayCommand]
     private void DismissBanner()
     {
         _bannerTimer?.Cancel();
-        BannerText = "";
+        IsBannerOpen = false;
     }
 }

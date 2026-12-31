@@ -3550,6 +3550,16 @@
                             </neg:NegiGrid>
                         </Border>
 
+                        <Border Style="{StaticResource SetRowStyle}">
+                            <neg:NegiGrid Columns="* Auto">
+                                <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
+                                    <TextBlock Text="{Binding [game.smartDetectTabs.title], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetTitleStyle}" />
+                                    <TextBlock Text="{Binding [game.smartDetectTabs.desc], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetDescStyle}" />
+                                </neg:NegiStackPanel>
+                                <CheckBox Grid.Column="1" IsChecked="{Binding SmartDetectModAndShaderSupport}" />
+                            </neg:NegiGrid>
+                        </Border>
+
                         <Border Style="{StaticResource SetRowLastStyle}">
                             <neg:NegiGrid Columns="* Auto">
                                 <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">

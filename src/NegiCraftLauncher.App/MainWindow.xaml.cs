@@ -705,9 +705,11 @@ public partial class MainWindow : Window
             _vm.BackgroundFramingChanged -= ApplyBackgroundFraming;
             _vm.RequestAddModFile -= OnRequestAddModFile;
             _vm.RequestAddResourcePackFile -= OnRequestAddResourcePackFile;
+            _vm.RequestAddShaderPackFile -= OnRequestAddShaderPackFile;
             _vm.RequestExportInstance -= OnRequestExportInstance;
             _vm.RequestOpenGameLogWindow -= OnRequestOpenGameLogWindow;
             _vm.RequestBringMainWindowToFront -= OnRequestBringMainWindowToFront;
+            _vm.ServerDetailMotdChanged -= OnServerDetailMotdChanged;
             _vm.RequestExportDiagnostics -= OnRequestExportDiagnostics;
             _vm.CopyTextRequested -= OnCopyTextRequested;
             _vm.CreateShortcutRequested -= OnCreateShortcutRequested;
@@ -735,9 +737,11 @@ public partial class MainWindow : Window
             _vm.BackgroundFramingChanged += ApplyBackgroundFraming;
             _vm.RequestAddModFile += OnRequestAddModFile;
             _vm.RequestAddResourcePackFile += OnRequestAddResourcePackFile;
+            _vm.RequestAddShaderPackFile += OnRequestAddShaderPackFile;
             _vm.RequestExportInstance += OnRequestExportInstance;
             _vm.RequestOpenGameLogWindow += OnRequestOpenGameLogWindow;
             _vm.RequestBringMainWindowToFront += OnRequestBringMainWindowToFront;
+            _vm.ServerDetailMotdChanged += OnServerDetailMotdChanged;
             _vm.RequestExportDiagnostics += OnRequestExportDiagnostics;
             _vm.CopyTextRequested += OnCopyTextRequested;
             _vm.CreateShortcutRequested += OnCreateShortcutRequested;
@@ -759,6 +763,8 @@ public partial class MainWindow : Window
             UpdateDlTaskProgressRing(_vm.ActiveDownloadProgress);
             UpdateResDetailMarkdown(_vm.ResDetailBodyMarkdown);
             SyncCrashDialogWindow();
+            SyncScreenshotPreviewWindow();
+            UpdateServerDetailMotd();
         }
 
         if (_settingsViewsInitialized || _vm?.CurrentPage == "settings")
@@ -878,6 +884,12 @@ public partial class MainWindow : Window
         if (e.PropertyName == nameof(MainWindowViewModel.IsCrashDialogOpen))
         {
             SyncCrashDialogWindow();
+            return;
+        }
+
+        if (e.PropertyName == nameof(MainWindowViewModel.IsScreenshotPreviewOpen))
+        {
+            SyncScreenshotPreviewWindow();
             return;
         }
 
@@ -1141,6 +1153,106 @@ public partial class MainWindow : Window
             if (existing.IsLoaded)
                 existing.Close();
         }
+    }
+
+    private Views.ScreenshotPreviewWindow? _screenshotPreviewWindow;
+
+    private void SyncScreenshotPreviewWindow()
+    {
+        if (_vm?.IsScreenshotPreviewOpen == true)
+        {
+            if (_screenshotPreviewWindow is null || !_screenshotPreviewWindow.IsLoaded)
+            {
+                // 不设 Owner：独立顶级窗口，单实例复用，与主窗口解耦，避免 Alt+Tab / 任务栏联动隐藏。
+                var window = new Views.ScreenshotPreviewWindow
+                {
+                    DataContext = _vm,
+                };
+                window.Closed += (_, _) =>
+                {
+                    if (ReferenceEquals(_screenshotPreviewWindow, window))
+                        _screenshotPreviewWindow = null;
+                    if (_vm?.IsScreenshotPreviewOpen == true)
+                        _vm.CloseScreenshotPreviewCommand.Execute(null);
+                };
+                _screenshotPreviewWindow = window;
+                window.Show();
+            }
+            else
+            {
+                if (_screenshotPreviewWindow.WindowState == WindowState.Minimized)
+                    _screenshotPreviewWindow.WindowState = WindowState.Normal;
+                _screenshotPreviewWindow.Activate();
+            }
+        }
+        else if (_screenshotPreviewWindow is { } existing)
+        {
+            _screenshotPreviewWindow = null;
+            if (existing.IsLoaded)
+                existing.Close();
+        }
+    }
+
+    private void OnServerDialogBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
+        _vm?.CancelAddServerCommand.Execute(null);
+
+    private void OnServerDetailBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
+        _vm?.CloseServerDetailCommand.Execute(null);
+
+    private void OnServerDetailMotdChanged() =>
+        Dispatcher.BeginInvoke(UpdateServerDetailMotd);
+
+    private void UpdateServerDetailMotd()
+    {
+        if (ServerDetailMotdText is null) return;
+        ServerDetailMotdText.Inlines.Clear();
+
+        var srv = _vm?.SelectedServerDetail;
+        if (srv is null) return;
+
+        if (srv.MotdSpans.Count > 0)
+        {
+            foreach (var span in srv.MotdSpans)
+            {
+                var run = new System.Windows.Documents.Run(span.Text);
+                try
+                {
+                    var color = (Color)ColorConverter.ConvertFromString(span.ColorHex);
+                    run.Foreground = new SolidColorBrush(color);
+                }
+                catch
+                {
+                    run.Foreground = new SolidColorBrush(Color.FromRgb(0xE4, 0xE4, 0xE7));
+                }
+                if (span.Bold) run.FontWeight = FontWeights.Bold;
+                if (span.Italic) run.FontStyle = FontStyles.Italic;
+                if (span.Underline && span.Strikethrough)
+                {
+                    var group = new TextDecorationCollection();
+                    foreach (var d in TextDecorations.Underline) group.Add(d);
+                    foreach (var d in TextDecorations.Strikethrough) group.Add(d);
+                    run.TextDecorations = group;
+                }
+                else if (span.Underline)
+                {
+                    run.TextDecorations = TextDecorations.Underline;
+                }
+                else if (span.Strikethrough)
+                {
+                    run.TextDecorations = TextDecorations.Strikethrough;
+                }
+                ServerDetailMotdText.Inlines.Add(run);
+            }
+            return;
+        }
+
+        var fallback = !string.IsNullOrWhiteSpace(srv.Motd)
+            ? srv.Motd
+            : NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.srv.detail.noMotd");
+        ServerDetailMotdText.Inlines.Add(new System.Windows.Documents.Run(fallback)
+        {
+            Foreground = new SolidColorBrush(Color.FromRgb(0xA1, 0xA1, 0xAA)),
+        });
     }
 
     private void OnRequestBringMainWindowToFront()
@@ -1875,7 +1987,17 @@ public partial class MainWindow : Window
         // 对话框开着时不动 —— 它有自己的 Esc（取消），这里抢了反而把确认流程打断。
         if (e.Key == Key.Escape && _vm is { IsDialogOpen: false } vm)
         {
-            if (vm.IsExternalAuthDialogOpen)
+            if (vm.IsServerDialogOpen)
+            {
+                vm.CancelAddServerCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsServerDetailOpen)
+            {
+                vm.CloseServerDetailCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsExternalAuthDialogOpen)
             {
                 vm.CancelExternalAuthCommand.Execute(null);
                 e.Handled = true;

@@ -122,6 +122,9 @@ public sealed class LauncherSettings
     /// <summary>When true each instance gets its own saves/mods/config under versions/&lt;id&gt;/.</summary>
     public bool VersionIsolation { get; set; } = true;
 
+    /// <summary>自动根据实例加载器识别是否支持模组与光影，不支持时隐藏对应左侧标签页。</summary>
+    public bool SmartDetectModAndShaderSupport { get; set; } = true;
+
     public bool HideOnLaunch { get; set; }
 
     /// <summary>实时日志窗口是否使用模糊壁纸与毛玻璃外观（默认关闭，保持纯深色）。</summary>

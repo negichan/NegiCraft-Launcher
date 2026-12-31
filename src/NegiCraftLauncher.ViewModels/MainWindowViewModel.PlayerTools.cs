@@ -284,15 +284,60 @@ public partial class MainWindowViewModel
                 {
                     var bytes = File.ReadAllBytes(item.FilePath);
                     var raw = PngCodec.Decode(bytes).ToPixelBuffer();
-                    var thumb = PixelBuffer.Downsample(raw, 320);
+                    var thumb = PixelBuffer.Downsample(raw, 480);
+                    var topRightLight = IsRegionLight(thumb, 0.84, 0.0, 1.0, 0.16);
+                    var bottomLeftLight = IsRegionLight(thumb, 0.0, 0.84, 0.58, 1.0);
+                    var bottomRightLight = IsRegionLight(thumb, 0.70, 0.84, 1.0, 1.0);
                     AppDispatcher.Current.Post(() =>
                     {
-                        if (!cts.IsCancellationRequested) item.ThumbnailBitmap = thumb;
+                        if (cts.IsCancellationRequested) return;
+                        item.IsTopRightLight = topRightLight;
+                        item.IsBottomLeftLight = bottomLeftLight;
+                        item.IsBottomRightLight = bottomRightLight;
+                        item.ThumbnailBitmap = thumb;
                     });
                 }
                 catch { }
             }
         }, cts.Token);
+    }
+
+    private static bool IsRegionLight(PixelBuffer buffer, double x0, double y0, double x1, double y1)
+    {
+        var w = buffer.Width;
+        var h = buffer.Height;
+        if (w <= 0 || h <= 0) return false;
+
+        var startX = Math.Clamp((int)(w * x0), 0, w - 1);
+        var endX = Math.Clamp((int)Math.Ceiling(w * x1), startX + 1, w);
+        var startY = Math.Clamp((int)(h * y0), 0, h - 1);
+        var endY = Math.Clamp((int)Math.Ceiling(h * y1), startY + 1, h);
+
+        // 适度跳步采样即可准确反映文字周围平均亮度。
+        var stepX = Math.Max(1, (endX - startX) / 32);
+        var stepY = Math.Max(1, (endY - startY) / 16);
+
+        var pixels = buffer.Pixels;
+        double total = 0;
+        var count = 0;
+
+        for (var y = startY; y < endY; y += stepY)
+        {
+            var row = y * w;
+            for (var x = startX; x < endX; x += stepX)
+            {
+                var p = pixels[row + x];
+                var a = ((p >> 24) & 0xFF) / 255.0;
+                // PixelBuffer 是预乘 alpha，透明区域按深色预览底 #0E0E12 合成。
+                var r = ((p >> 16) & 0xFF) / 255.0 + (0x0E / 255.0) * (1.0 - a);
+                var g = ((p >> 8) & 0xFF) / 255.0 + (0x0E / 255.0) * (1.0 - a);
+                var b = (p & 0xFF) / 255.0 + (0x0E / 255.0) * (1.0 - a);
+                total += 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                count++;
+            }
+        }
+
+        return count > 0 && (total / count) >= 0.56;
     }
 
     [RelayCommand]
@@ -346,13 +391,29 @@ public partial class MainWindowViewModel
             Loc.Current.Get("common.delete"));
         if (ok is null) return;
 
-        if (ScreenshotManager.DeleteScreenshot(item.FilePath))
+        DeleteScreenshotWithoutPrompt(item);
+    }
+
+    public bool DeleteScreenshotWithoutPrompt(ScreenshotItemModel? item)
+    {
+        if (item is null || !File.Exists(item.FilePath)) return false;
+
+        try
         {
-            if (ReferenceEquals(SelectedScreenshotPreview, item)) SelectedScreenshotPreview = null;
-            EditingScreenshots.Remove(item);
-            OnPropertyChanged(nameof(HasEditingScreenshots));
-            OnPropertyChanged(nameof(EditingScreenshotCountText));
+            if (!ScreenshotManager.DeleteScreenshot(item.FilePath))
+                return false;
         }
+        catch (Exception ex)
+        {
+            ShowBanner(ex.Message);
+            return false;
+        }
+
+        if (ReferenceEquals(SelectedScreenshotPreview, item)) SelectedScreenshotPreview = null;
+        EditingScreenshots.Remove(item);
+        OnPropertyChanged(nameof(HasEditingScreenshots));
+        OnPropertyChanged(nameof(EditingScreenshotCountText));
+        return true;
     }
 
     // ---- 多人服务器快捷管理与直连 ----
@@ -366,6 +427,173 @@ public partial class MainWindowViewModel
 
     [ObservableProperty]
     private bool _isPingingServers;
+
+    [ObservableProperty]
+    private bool _isServerDialogOpen;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ServerDialogTitle))]
+    [NotifyPropertyChangedFor(nameof(ServerDialogConfirmText))]
+    private bool _isEditingServerEntry;
+
+    private string? _editingServerOriginalAddress;
+
+    [ObservableProperty]
+    private string _newServerName = "";
+
+    [ObservableProperty]
+    private string _newServerAddress = "";
+
+    [ObservableProperty]
+    private string _newServerError = "";
+
+    public bool HasNewServerError => !string.IsNullOrWhiteSpace(NewServerError);
+
+    public string ServerDialogTitle => Loc.Current.Get(
+        IsEditingServerEntry ? "instManage.srv.editTitle" : "instManage.srv.addTitle");
+
+    public string ServerDialogConfirmText => Loc.Current.Get(
+        IsEditingServerEntry ? "instManage.srv.save" : "instManage.srv.confirmAdd");
+
+    [ObservableProperty]
+    private bool _isServerDetailOpen;
+
+    [ObservableProperty]
+    private SavedServerItemModel? _selectedServerDetail;
+
+    public event Action? ServerDetailMotdChanged;
+
+    partial void OnNewServerErrorChanged(string value) => OnPropertyChanged(nameof(HasNewServerError));
+
+    partial void OnNewServerAddressChanged(string value)
+    {
+        if (!string.IsNullOrEmpty(NewServerError)) NewServerError = "";
+    }
+
+    [RelayCommand]
+    private void OpenAddServerForm()
+    {
+        IsEditingServerEntry = false;
+        _editingServerOriginalAddress = null;
+        NewServerName = "";
+        NewServerAddress = "";
+        NewServerError = "";
+        IsServerDialogOpen = true;
+    }
+
+    [RelayCommand]
+    private void OpenEditServerForm(SavedServerItemModel? server)
+    {
+        if (server is null) return;
+        IsEditingServerEntry = true;
+        _editingServerOriginalAddress = server.Address;
+        NewServerName = server.Name;
+        NewServerAddress = server.Address;
+        NewServerError = "";
+        IsServerDialogOpen = true;
+    }
+
+    [RelayCommand]
+    private void CancelAddServer()
+    {
+        IsServerDialogOpen = false;
+        NewServerError = "";
+        _editingServerOriginalAddress = null;
+        IsEditingServerEntry = false;
+    }
+
+    [RelayCommand]
+    private async Task ConfirmAddServerAsync()
+    {
+        if (EditingInstance is null) return;
+        var address = (NewServerAddress ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(address))
+        {
+            NewServerError = Loc.Current.Get("instManage.srv.errEmptyAddress");
+            return;
+        }
+        if (address.Any(char.IsWhiteSpace))
+        {
+            NewServerError = Loc.Current.Get("instManage.srv.errInvalidAddress");
+            return;
+        }
+
+        var name = string.IsNullOrWhiteSpace(NewServerName) ? address : NewServerName.Trim();
+        var wasEdit = IsEditingServerEntry && !string.IsNullOrWhiteSpace(_editingServerOriginalAddress);
+        try
+        {
+            var ok = wasEdit
+                ? ServerListReader.Update(EditingGameDirectory, _editingServerOriginalAddress!, name, address)
+                : ServerListReader.Add(EditingGameDirectory, new SavedServerEntry(name, address));
+            if (!ok)
+            {
+                NewServerError = Loc.Current.Get("instManage.srv.errDuplicate");
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            NewServerError = string.Format(Loc.Current.Get("instManage.srv.errWriteFailed"), ex.Message);
+            return;
+        }
+
+        IsServerDialogOpen = false;
+        _editingServerOriginalAddress = null;
+        IsEditingServerEntry = false;
+        NewServerName = "";
+        NewServerAddress = "";
+        NewServerError = "";
+
+        RefreshEditingServers();
+        ShowBanner(Loc.Current.Get(wasEdit ? "instManage.srv.updated" : "instManage.srv.added"));
+
+        var targetModel = EditingServers.FirstOrDefault(s =>
+            string.Equals(s.Address, address, StringComparison.OrdinalIgnoreCase));
+        if (targetModel is not null)
+        {
+            if (IsServerDetailOpen && wasEdit) SelectedServerDetail = targetModel;
+            await PingSingleServerAsync(targetModel);
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenServerDetailAsync(SavedServerItemModel? server)
+    {
+        if (server is null) return;
+        SelectedServerDetail = server;
+        IsServerDetailOpen = true;
+        ServerDetailMotdChanged?.Invoke();
+        if (!server.HasPinged && !server.IsPinging)
+        {
+            await PingSingleServerAsync(server);
+        }
+    }
+
+    [RelayCommand]
+    private void CloseServerDetail() => IsServerDetailOpen = false;
+
+    [RelayCommand]
+    private void EditSelectedServer()
+    {
+        if (SelectedServerDetail is not { } server) return;
+        IsServerDetailOpen = false;
+        OpenEditServerForm(server);
+    }
+
+    [RelayCommand]
+    private async Task RefreshSelectedServerAsync()
+    {
+        if (SelectedServerDetail is not { } server) return;
+        await PingSingleServerAsync(server);
+    }
+
+    [RelayCommand]
+    private async Task ConnectSelectedServerAsync()
+    {
+        if (SelectedServerDetail is not { } server) return;
+        IsServerDetailOpen = false;
+        await ConnectToServerAsync(server);
+    }
 
     private CancellationTokenSource? _serverPingCts;
 
@@ -402,51 +630,139 @@ public partial class MainWindowViewModel
         OnPropertyChanged(nameof(EditingServerCountText));
     }
 
+    private async Task PingSingleServerAsync(SavedServerItemModel srv, CancellationToken ct = default)
+    {
+        srv.IsPinging = true;
+        srv.LatencyText = Loc.Current.Get("instManage.srv.pinging");
+        srv.LatencyTone = "pinging";
+
+        var status = await ServerStatusPinger.PingAsync(srv.Address, timeoutMs: 5000, ct);
+        AppDispatcher.Current.Post(() =>
+        {
+            if (ct.IsCancellationRequested) return;
+            ApplyServerStatus(srv, status);
+        });
+    }
+
+    private void ApplyServerStatus(SavedServerItemModel srv, ServerStatusResult status)
+    {
+        srv.IsPinging = false;
+        srv.HasPinged = true;
+        srv.IsOnline = status.Online;
+
+        if (status.Online)
+        {
+            srv.Motd = status.Motd ?? "";
+            srv.MotdSpans = status.MotdSpans ?? Array.Empty<MotdSpan>();
+            srv.PlayersText = status.PlayersMax > 0
+                ? $"{status.PlayersOnline:N0} / {status.PlayersMax:N0}"
+                : $"{status.PlayersOnline:N0}";
+            if (status.PlayersMax > 0)
+            {
+                var pct = Math.Clamp(status.PlayersOnline * 100.0 / status.PlayersMax, 0, 100);
+                srv.PlayersPercent = pct;
+                srv.PlayersRatioText = status.PlayersOnline >= status.PlayersMax
+                    ? Loc.Current.Get("instManage.srv.playersFull")
+                    : string.Format(Loc.Current.Get("instManage.srv.playersRatioFmt"), $"{pct:0.#}");
+            }
+            else
+            {
+                srv.PlayersPercent = 0;
+                srv.PlayersRatioText = "";
+            }
+            srv.LatencyText = $"{status.LatencyMs} ms";
+            srv.LatencyTone = status.LatencyMs < 80 ? "good" : status.LatencyMs <= 180 ? "warn" : "bad";
+            srv.VersionName = status.VersionName ?? "";
+            srv.ProtocolText = status.ProtocolVersion > 0 ? $"Protocol {status.ProtocolVersion}" : "";
+            srv.PlayerSamples = status.PlayerSamples ?? Array.Empty<string>();
+            if (srv.IconBitmap is null && status.FaviconPngBytes is { Length: > 0 })
+            {
+                try { srv.IconBitmap = PngCodec.Decode(status.FaviconPngBytes).ToPixelBuffer(); } catch { }
+            }
+        }
+        else
+        {
+            srv.Motd = Loc.Current.Get("instManage.srv.offline");
+            srv.MotdSpans = Array.Empty<MotdSpan>();
+            srv.PlayersText = "";
+            srv.PlayersPercent = 0;
+            srv.PlayersRatioText = "";
+            srv.LatencyText = Loc.Current.Get("instManage.srv.offlineTag");
+            srv.LatencyTone = "offline";
+            srv.VersionName = "";
+            srv.ProtocolText = "";
+            srv.PlayerSamples = Array.Empty<string>();
+        }
+
+        if (ReferenceEquals(SelectedServerDetail, srv))
+            ServerDetailMotdChanged?.Invoke();
+    }
+
     [RelayCommand]
     private async Task PingAllServersAsync()
     {
-        if (EditingServers.Count == 0 || IsPingingServers) return;
+        if (IsPingingServers) return;
+        RefreshEditingServers();
+        if (EditingServers.Count == 0) return;
+
         _serverPingCts?.Cancel();
         var cts = new CancellationTokenSource();
         _serverPingCts = cts;
         IsPingingServers = true;
 
         var snapshot = EditingServers.ToList();
-        foreach (var srv in snapshot) srv.IsPinging = true;
-
         try
         {
-            await Task.WhenAll(snapshot.Select(async srv =>
-            {
-                var status = await ServerStatusPinger.PingAsync(srv.Address, timeoutMs: 3000, cts.Token);
-                AppDispatcher.Current.Post(() =>
-                {
-                    if (cts.IsCancellationRequested) return;
-                    srv.IsPinging = false;
-                    srv.IsOnline = status.Online;
-                    if (status.Online)
-                    {
-                        srv.Motd = status.Motd ?? "";
-                        srv.PlayersText = $"{status.PlayersOnline}/{status.PlayersMax}";
-                        srv.LatencyText = $"{status.LatencyMs} ms";
-                        if (srv.IconBitmap is null && status.FaviconPngBytes is { Length: > 0 })
-                        {
-                            try { srv.IconBitmap = PngCodec.Decode(status.FaviconPngBytes).ToPixelBuffer(); } catch { }
-                        }
-                    }
-                    else
-                    {
-                        srv.Motd = Loc.Current.Get("instManage.srv.offline");
-                        srv.PlayersText = "";
-                        srv.LatencyText = "";
-                    }
-                });
-            }));
+            await Task.WhenAll(snapshot.Select(srv => PingSingleServerAsync(srv, cts.Token)));
         }
         finally
         {
-            IsPingingServers = false;
+            if (ReferenceEquals(_serverPingCts, cts))
+                IsPingingServers = false;
         }
+    }
+
+    [RelayCommand]
+    private async Task PingServerAsync(SavedServerItemModel? server)
+    {
+        if (server is null || server.IsPinging) return;
+        await PingSingleServerAsync(server);
+    }
+
+    [RelayCommand]
+    private void CopyServerAddress(SavedServerItemModel? server)
+    {
+        if (server is null || string.IsNullOrWhiteSpace(server.Address)) return;
+        CopyTextRequested?.Invoke(server.Address);
+        ShowBanner(Loc.Current.Get("instManage.srv.addressCopied"));
+    }
+
+    [RelayCommand]
+    private void DeleteServer(SavedServerItemModel? server)
+    {
+        if (server is null || EditingInstance is null) return;
+        try
+        {
+            if (ServerListReader.Remove(EditingGameDirectory, server.Address))
+            {
+                if (ReferenceEquals(SelectedServerDetail, server)) IsServerDetailOpen = false;
+                RefreshEditingServers();
+                ShowBanner(Loc.Current.Get("instManage.srv.deleted"));
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowBanner(string.Format(Loc.Current.Get("instManage.srv.deleteFailed"), ex.Message));
+        }
+    }
+
+    [RelayCommand]
+    private void OpenEditingServersFolder()
+    {
+        if (EditingInstance is null) return;
+        var dir = EditingGameDirectory;
+        try { Directory.CreateDirectory(dir); } catch { }
+        OpenFolder(dir);
     }
 
     [RelayCommand]
@@ -464,6 +780,203 @@ public partial class MainWindowViewModel
         finally
         {
             _pendingQuickPlayServer = null;
+        }
+    }
+
+    // ---- 智能识别模组与光影支持 + 光影包管理 ----
+
+    [ObservableProperty]
+    private bool _smartDetectModAndShaderSupport = true;
+
+    partial void OnSmartDetectModAndShaderSupportChanged(bool value)
+    {
+        NotifyInstanceCapabilityTabs();
+        EnsureValidConfigTab();
+        PersistSettings();
+    }
+
+    private static bool SupportsModsForLoader(string? loader)
+    {
+        var kind = (loader ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+        return kind.Equals("Fabric", StringComparison.OrdinalIgnoreCase)
+            || kind.Equals("Quilt", StringComparison.OrdinalIgnoreCase)
+            || kind.Equals("Forge", StringComparison.OrdinalIgnoreCase)
+            || kind.Equals("NeoForge", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool SupportsShadersForLoader(string? loader)
+    {
+        var kind = (loader ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+        return SupportsModsForLoader(loader)
+            || kind.Equals("OptiFine", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public bool ShowEditingModsTab =>
+        !SmartDetectModAndShaderSupport
+        || EditingInstance is null
+        || SupportsModsForLoader(EditingInstance.Loader);
+
+    public bool ShowEditingShadersTab =>
+        !SmartDetectModAndShaderSupport
+        || EditingInstance is null
+        || SupportsShadersForLoader(EditingInstance.Loader);
+
+    private void NotifyInstanceCapabilityTabs()
+    {
+        OnPropertyChanged(nameof(ShowEditingModsTab));
+        OnPropertyChanged(nameof(ShowEditingShadersTab));
+    }
+
+    private void EnsureValidConfigTab()
+    {
+        if ((ConfigTab == "模组" && !ShowEditingModsTab)
+            || (ConfigTab == "光影" && !ShowEditingShadersTab))
+        {
+            ConfigTab = "概览";
+        }
+    }
+
+    public ObservableCollection<ShaderPackItemModel> EditingShaderPacks { get; } = new();
+    public BatchObservableCollection<ShaderPackItemModel> FilteredEditingShaderPacks { get; } = new();
+
+    [ObservableProperty]
+    private string _shaderPackSearch = "";
+
+    [ObservableProperty]
+    private string _editingShaderPackCountText = string.Format(Loc.Current.Get("instManage.sp.countFmt"), 0);
+
+    public bool HasEditingShaderPacks => EditingShaderPacks.Count > 0;
+    public bool HasFilteredEditingShaderPacks => FilteredEditingShaderPacks.Count > 0;
+
+    public string EditingShaderPacksDirectory =>
+        EditingInstance is null ? "" : Path.Combine(EditingGameDirectory, "shaderpacks");
+
+    public event Action? RequestAddShaderPackFile;
+
+    partial void OnShaderPackSearchChanged(string value) => ApplyShaderPackFilter();
+
+    private void RefreshEditingShaderPacks()
+    {
+        EditingShaderPacks.Clear();
+        if (EditingInstance is null)
+        {
+            FilteredEditingShaderPacks.Clear();
+            EditingShaderPackCountText = string.Format(Loc.Current.Get("instManage.sp.countFmt"), 0);
+            OnPropertyChanged(nameof(HasEditingShaderPacks));
+            OnPropertyChanged(nameof(HasFilteredEditingShaderPacks));
+            return;
+        }
+
+        var dir = EditingShaderPacksDirectory;
+        if (Directory.Exists(dir))
+        {
+            try
+            {
+                foreach (var sub in Directory.GetDirectories(dir).OrderBy(d => Path.GetFileName(d), StringComparer.OrdinalIgnoreCase))
+                {
+                    var di = new DirectoryInfo(sub);
+                    EditingShaderPacks.Add(new ShaderPackItemModel
+                    {
+                        FilePath = sub,
+                        Name = di.Name,
+                        IsDirectory = true,
+                        SizeText = "",
+                        ModifiedTimeText = di.LastWriteTime.ToString("yyyy-MM-dd HH:mm"),
+                    });
+                }
+
+                foreach (var file in Directory.GetFiles(dir, "*.zip").OrderBy(f => Path.GetFileName(f), StringComparer.OrdinalIgnoreCase))
+                {
+                    var fi = new FileInfo(file);
+                    EditingShaderPacks.Add(new ShaderPackItemModel
+                    {
+                        FilePath = file,
+                        Name = fi.Name,
+                        IsDirectory = false,
+                        SizeText = FormatFileSize(fi.Length),
+                        ModifiedTimeText = fi.LastWriteTime.ToString("yyyy-MM-dd HH:mm"),
+                    });
+                }
+            }
+            catch { }
+        }
+
+        EditingShaderPackCountText = string.Format(Loc.Current.Get("instManage.sp.countFmt"), EditingShaderPacks.Count);
+        OnPropertyChanged(nameof(HasEditingShaderPacks));
+        ApplyShaderPackFilter();
+    }
+
+    private void ApplyShaderPackFilter()
+    {
+        var q = ShaderPackSearch.Trim();
+        var matches = string.IsNullOrEmpty(q)
+            ? EditingShaderPacks
+            : EditingShaderPacks.Where(p =>
+                p.DisplayName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                p.Name.Contains(q, StringComparison.OrdinalIgnoreCase));
+
+        FilteredEditingShaderPacks.ReplaceAll(matches);
+        OnPropertyChanged(nameof(HasFilteredEditingShaderPacks));
+    }
+
+    [RelayCommand]
+    private void AddShaderPackFile() => RequestAddShaderPackFile?.Invoke();
+
+    [RelayCommand]
+    private void OpenEditingShaderPacks()
+    {
+        if (EditingInstance is null) return;
+        var dir = EditingShaderPacksDirectory;
+        try { Directory.CreateDirectory(dir); } catch { }
+        OpenFolder(dir);
+    }
+
+    [RelayCommand]
+    private void OpenShaderPackLocation(ShaderPackItemModel? item)
+    {
+        if (item is null || string.IsNullOrWhiteSpace(item.FilePath)) return;
+        try
+        {
+            if (item.IsDirectory)
+            {
+                OpenFolder(item.FilePath);
+                return;
+            }
+            if (OperatingSystem.IsWindows() && File.Exists(item.FilePath))
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"/select,\"{item.FilePath}\"") { UseShellExecute = true });
+                return;
+            }
+            var dir = Path.GetDirectoryName(item.FilePath);
+            if (!string.IsNullOrWhiteSpace(dir)) OpenFolder(dir);
+        }
+        catch { }
+    }
+
+    [RelayCommand]
+    private async Task DeleteShaderPackAsync(ShaderPackItemModel? item)
+    {
+        if (item is null) return;
+        var l = Loc.Current;
+        var ok = await ShowDialogAsync(
+            l.Get("dialog.deleteSp"),
+            string.Format(l.Get("dialog.deleteSpMsg"), item.Name),
+            null,
+            null,
+            l.Get("common.delete"));
+        if (ok is null) return;
+
+        try
+        {
+            RecycleBin.Delete(item.FilePath);
+            EditingShaderPacks.Remove(item);
+            EditingShaderPackCountText = string.Format(l.Get("instManage.sp.countFmt"), EditingShaderPacks.Count);
+            OnPropertyChanged(nameof(HasEditingShaderPacks));
+            ApplyShaderPackFilter();
+        }
+        catch (Exception ex)
+        {
+            ShowBanner(string.Format(l.Get("banner.deleteSpFailed"), ex.Message));
         }
     }
 }

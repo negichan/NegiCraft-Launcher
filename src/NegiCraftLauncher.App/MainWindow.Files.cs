@@ -154,6 +154,37 @@ public partial class MainWindow
         }
     }
 
+    private void OnRequestAddShaderPackFile()
+    {
+        var vm = _vm;
+        if (vm is null) return;
+
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.spTitle"),
+            Filter = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.spFilter"),
+            Multiselect = true
+        };
+        if (dlg.ShowDialog(this) == true && dlg.FileNames.Length > 0)
+        {
+            var targetDir = vm.EditingShaderPacksDirectory;
+            try
+            {
+                Directory.CreateDirectory(targetDir);
+                foreach (var file in dlg.FileNames)
+                {
+                    var dest = Path.Combine(targetDir, Path.GetFileName(file));
+                    File.Copy(file, dest, overwrite: true);
+                }
+                vm.RefreshInstanceManageDataCommand.Execute(null);
+            }
+            catch (Exception ex)
+            {
+                vm.ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.addSpFailed"), ex.Message));
+            }
+        }
+    }
+
     // ==========================================================
     // 实例页：游戏目录与整合包
     // ==========================================================

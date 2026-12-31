@@ -1,0 +1,267 @@
+<Window x:Class="NegiCraftLauncher.App.Views.ScreenshotPreviewWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        xmlns:loc="clr-namespace:NegiCraftLauncher.Core.Localization;assembly=NegiCraftLauncher.Core"
+        xmlns:neg="clr-namespace:NegiCraftLauncher.Theme;assembly=NegiCraftLauncher.Theme"
+        xmlns:materialIcons="clr-namespace:NegiCraftLauncher.Icons;assembly=NegiCraftLauncher.Icons"
+        Title="NegiCraft Launcher"
+        Width="960" Height="540"
+        MinWidth="360" MinHeight="240"
+        WindowStyle="None"
+        ResizeMode="CanResize"
+        Background="#FF0E0E12"
+        ShowInTaskbar="True"
+        WindowStartupLocation="CenterScreen"
+        UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Ideal"
+        FontFamily="Microsoft YaHei UI, Segoe UI"
+        PreviewKeyDown="OnWindowPreviewKeyDown">
+
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="0"
+                            CornerRadius="0"
+                            GlassFrameThickness="0"
+                            ResizeBorderThickness="5"
+                            UseAeroCaptionButtons="False" />
+    </shell:WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="../Styles/LauncherStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <!-- 直角、无边框纯图窗口：顶部留出可拖拽区域（不双击全屏），鼠标悬浮到图片上才显现无背景自适应黑白字操作。 -->
+    <Grid x:Name="RootGrid" Background="#FF0E0E12">
+        <!-- 通过代码以 BitmapCacheOption.OnLoad 解码到内存，避免锁定磁盘文件导致删除报错崩溃。 -->
+        <Image x:Name="PreviewImage"
+               Stretch="Uniform"
+               RenderOptions.BitmapScalingMode="HighQuality" />
+
+        <!-- 顶部常驻透明拖拽区，不遮挡右上角关闭按钮。 -->
+        <Border x:Name="DragStrip"
+                VerticalAlignment="Top"
+                Height="48"
+                Background="Transparent"
+                shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                MouseLeftButtonDown="OnDragStripMouseDown" />
+
+        <!-- 悬浮操作与信息层：Opacity 与 IsHitTestVisible 放在 Style 中，避免本地属性压过 Trigger 导致按钮不可点。 -->
+        <Grid x:Name="PreviewOverlay">
+            <Grid.Style>
+                <Style TargetType="{x:Type Grid}">
+                    <Setter Property="Opacity" Value="0" />
+                    <Setter Property="IsHitTestVisible" Value="False" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsMouseOver, ElementName=RootGrid}" Value="True">
+                            <Setter Property="IsHitTestVisible" Value="True" />
+                            <DataTrigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </DataTrigger.EnterActions>
+                            <DataTrigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </DataTrigger.ExitActions>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
+
+            <!-- 右上角关闭（无背景、无边框，按右上角亮度自动切黑/白） -->
+            <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="14,10,14,0"
+                    Width="32" Height="32" Cursor="Hand" FocusVisualStyle="{x:Null}"
+                    shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                    ToolTip="{Binding [common.close], Source={x:Static loc:Loc.Current}}"
+                    Command="{Binding CloseScreenshotPreviewCommand}">
+                <Button.Template>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border Background="Transparent">
+                            <Path x:Name="Icon" Data="M 0,0 L 12,12 M 12,0 L 0,12" Width="12" Height="12"
+                                  StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  Opacity="0.86" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Path.Style>
+                                    <Style TargetType="{x:Type Path}">
+                                        <Setter Property="Stroke" Value="#F5FFFFFF" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedScreenshotPreview.IsTopRightLight}" Value="True">
+                                                <Setter Property="Stroke" Value="#E6111114" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Path.Style>
+                            </Path>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Icon" Property="Opacity" Value="1" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
+            </Button>
+
+            <!-- 底部信息与操作（无背景、无边框，分别按左下/右下亮度自动切黑/白） -->
+            <neg:NegiGrid VerticalAlignment="Bottom" Margin="18,0,18,14" Columns="* Auto">
+                <neg:NegiStackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0" Spacing="2"
+                                    IsHitTestVisible="False">
+                    <TextBlock Text="{Binding SelectedScreenshotPreview.FileName}" FontSize="13.5" FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis">
+                        <TextBlock.Style>
+                            <Style TargetType="{x:Type TextBlock}">
+                                <Setter Property="Foreground" Value="#F5FFFFFF" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedScreenshotPreview.IsBottomLeftLight}" Value="True">
+                                        <Setter Property="Foreground" Value="#E6111114" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="6">
+                        <neg:NegiStackPanel.Resources>
+                            <Style TargetType="{x:Type TextBlock}">
+                                <Setter Property="FontSize" Value="11.5" />
+                                <Setter Property="Foreground" Value="#CCFFFFFF" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedScreenshotPreview.IsBottomLeftLight}" Value="True">
+                                        <Setter Property="Foreground" Value="#BD111114" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </neg:NegiStackPanel.Resources>
+                        <TextBlock Text="{Binding SelectedScreenshotPreview.TakenAtText}" />
+                        <TextBlock Text="·" Opacity="0.7" />
+                        <TextBlock Text="{Binding SelectedScreenshotPreview.SizeText}" />
+                    </neg:NegiStackPanel>
+                </neg:NegiStackPanel>
+
+                <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <Button Height="28" Padding="2,0" Cursor="Hand" FocusVisualStyle="{x:Null}"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                            ToolTip="{Binding [common.open], Source={x:Static loc:Loc.Current}}"
+                            Command="{Binding OpenScreenshotFileCommand}"
+                            CommandParameter="{Binding SelectedScreenshotPreview}">
+                        <Button.Template>
+                            <ControlTemplate TargetType="{x:Type Button}">
+                                <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                                    <neg:NegiStackPanel x:Name="ContentHost" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center" Opacity="0.86">
+                                        <materialIcons:MaterialIcon Kind="FolderOutline" Width="15" Height="15">
+                                            <materialIcons:MaterialIcon.Style>
+                                                <Style TargetType="{x:Type materialIcons:MaterialIcon}">
+                                                    <Setter Property="Foreground" Value="#F5FFFFFF" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SelectedScreenshotPreview.IsBottomRightLight}" Value="True">
+                                                            <Setter Property="Foreground" Value="#E6111114" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </materialIcons:MaterialIcon.Style>
+                                        </materialIcons:MaterialIcon>
+                                        <TextBlock Text="{Binding [common.open], Source={x:Static loc:Loc.Current}}" FontSize="12.5" FontWeight="Medium" VerticalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="{x:Type TextBlock}">
+                                                    <Setter Property="Foreground" Value="#F5FFFFFF" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SelectedScreenshotPreview.IsBottomRightLight}" Value="True">
+                                                            <Setter Property="Foreground" Value="#E6111114" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </neg:NegiStackPanel>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="ContentHost" Property="Opacity" Value="1" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                    <Button Width="28" Height="28" Cursor="Hand" FocusVisualStyle="{x:Null}"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                            ToolTip="{Binding [common.delete], Source={x:Static loc:Loc.Current}}"
+                            Click="OnDeleteButtonClick">
+                        <Button.Template>
+                            <ControlTemplate TargetType="{x:Type Button}">
+                                <Border Background="Transparent">
+                                    <materialIcons:MaterialIcon x:Name="Icon" Kind="TrashCanOutline" Width="16" Height="16"
+                                                                Opacity="0.86" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <materialIcons:MaterialIcon.Style>
+                                            <Style TargetType="{x:Type materialIcons:MaterialIcon}">
+                                                <Setter Property="Foreground" Value="#F5FFFFFF" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SelectedScreenshotPreview.IsBottomRightLight}" Value="True">
+                                                        <Setter Property="Foreground" Value="#E6111114" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </materialIcons:MaterialIcon.Style>
+                                    </materialIcons:MaterialIcon>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+                                            <Condition Binding="{Binding SelectedScreenshotPreview.IsBottomRightLight}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter TargetName="Icon" Property="Foreground" Value="#FB7185" />
+                                        <Setter TargetName="Icon" Property="Opacity" Value="1" />
+                                    </MultiDataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+                                            <Condition Binding="{Binding SelectedScreenshotPreview.IsBottomRightLight}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter TargetName="Icon" Property="Foreground" Value="#E11D48" />
+                                        <Setter TargetName="Icon" Property="Opacity" Value="1" />
+                                    </MultiDataTrigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </neg:NegiStackPanel>
+            </neg:NegiGrid>
+        </Grid>
+
+        <!-- 窗口内删除确认层：不跳回主窗口，样式与启动器其他弹窗统一。 -->
+        <Grid x:Name="DeleteConfirmOverlay" Visibility="Collapsed" Panel.ZIndex="10">
+            <Border Background="{DynamicResource ModalScrimBrush}"
+                    shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                    MouseLeftButtonDown="OnDeleteConfirmBackdropClick" />
+
+            <Border Width="380" MaxWidth="420" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="{DynamicResource InstPopGlassBrush}" BorderBrush="#26FFFFFF" BorderThickness="1"
+                    CornerRadius="18" Padding="22,20"
+                    shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                <neg:NegiStackPanel Spacing="14">
+                    <TextBlock Text="{Binding [dialog.deleteScreenshot], Source={x:Static loc:Loc.Current}}"
+                               FontSize="16" FontWeight="SemiBold"
+                               Foreground="{DynamicResource GlassTextPrimaryBrush}" />
+                    <TextBlock x:Name="DeleteConfirmMessage"
+                               FontSize="13" LineHeight="19" TextWrapping="Wrap"
+                               Foreground="{DynamicResource GlassTextSecondaryBrush}" />
+                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,4,0,0">
+                        <Button Style="{StaticResource BtnSmOutlineStyle}" Height="36" Padding="16,0" neg:Negi.CornerRadius="10"
+                                Content="{Binding [common.cancel], Source={x:Static loc:Loc.Current}}"
+                                Click="OnCancelDeleteClick" />
+                        <Button Style="{StaticResource BtnSmDangerStyle}" Height="36" Padding="16,0" neg:Negi.CornerRadius="10"
+                                Content="{Binding [common.delete], Source={x:Static loc:Loc.Current}}"
+                                Click="OnConfirmDeleteClick" />
+                    </neg:NegiStackPanel>
+                </neg:NegiStackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>
