@@ -152,7 +152,9 @@ public sealed class CurseForgeClient
                 versions));
         }
 
-        return list;
+        return list
+            .OrderByDescending(f => f.FileDate ?? DateTimeOffset.MinValue)
+            .ToList();
     }
 
     public static int ClassIdForCategory(string category) => category switch

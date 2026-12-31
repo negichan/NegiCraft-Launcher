@@ -206,7 +206,9 @@ public sealed class ModrinthClient
             if (mapped is not null) result.Add(mapped);
         }
 
-        return result;
+        return result
+            .OrderByDescending(v => v.DatePublished ?? DateTimeOffset.MinValue)
+            .ToList();
     }
 
     /// <summary>

@@ -8972,7 +8972,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 .ToList();
 
             _allResDetailVersions.Clear();
-            _allResDetailVersions.AddRange(mappedVersions);
+            _allResDetailVersions.AddRange(mappedVersions.OrderByDescending(v => v.DatePublished ?? DateTimeOffset.MinValue));
             PopulateResDetailFilterOptions(mappedVersions);
             UpdateResTargetInstanceFit();
             EnsurePreferredResTargetInstance();
@@ -9050,7 +9050,7 @@ public partial class MainWindowViewModel : ViewModelBase
             if (ct.IsCancellationRequested || !IsResDetailOpen || ResDetailProjectId != projectId) return;
 
             _allResDetailVersions.Clear();
-            _allResDetailVersions.AddRange(versions);
+            _allResDetailVersions.AddRange(versions.OrderByDescending(v => v.DatePublished ?? DateTimeOffset.MinValue));
 
             PopulateResDetailFilterOptions(versions);
             UpdateResTargetInstanceFit();
@@ -9389,7 +9389,9 @@ public partial class MainWindowViewModel : ViewModelBase
             return true;
         });
 
-        var models = filtered.Select(v =>
+        var models = filtered
+            .OrderByDescending(v => v.DatePublished ?? DateTimeOffset.MinValue)
+            .Select(v =>
         {
             var vt = (v.VersionType ?? "release").ToLowerInvariant();
             var loaders = (v.Loaders ?? Array.Empty<string>())
