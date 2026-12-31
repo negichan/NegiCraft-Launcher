@@ -910,6 +910,11 @@
   "log.copied": "已复制当前过滤的日志。",
   "log.killed": "已发送结束游戏进程指令。",
   "log.empty": "暂无日志输出。启动游戏后将在这里实时显示。",
+  "log.emptyTitle": "暂无日志输出",
+  "log.emptyDesc": "启动游戏后，实时输出会自动显示在这里。",
+  "log.settings.title": "日志设置",
+  "log.settings.wallpaper.title": "使用壁纸背景",
+  "log.settings.wallpaper.desc": "开启后使用模糊壁纸与毛玻璃外观",
 
   "diag.exportDone": "已导出脱敏诊断包 {0}（{1} 项）",
   "diag.exportFailed": "导出诊断包失败：{0}",

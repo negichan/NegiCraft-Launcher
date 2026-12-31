@@ -5,181 +5,492 @@
         xmlns:neg="clr-namespace:NegiCraftLauncher.Theme;assembly=NegiCraftLauncher.Theme"
         xmlns:materialIcons="clr-namespace:NegiCraftLauncher.Icons;assembly=NegiCraftLauncher.Icons"
         Title="{Binding [log.title], Source={x:Static loc:Loc.Current}}"
-        Width="860" Height="540"
-        MinWidth="640" MinHeight="380"
-        Background="#111116"
+        Width="920" Height="580"
+        MinWidth="680" MinHeight="420"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
         Foreground="#F4F4F5"
         WindowStartupLocation="CenterOwner"
-        FontFamily="Segoe UI, Microsoft YaHei UI">
+        UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Ideal"
+        FontFamily="Microsoft YaHei UI, Segoe UI"
+        StateChanged="OnWindowStateChanged">
+
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0"
+                      ResizeBorderThickness="6"
+                      GlassFrameThickness="0"
+                      CornerRadius="0"
+                      UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="../Styles/LauncherStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
+
+            <Style x:Key="LogSegBtnStyle" TargetType="{x:Type Button}">
+                <Setter Property="Height" Value="26" />
+                <Setter Property="Padding" Value="11,0" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Foreground" Value="#A1A1AA" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="FontWeight" Value="Medium" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="Focusable" Value="False" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="{x:Type Button}">
+                            <Border Background="{TemplateBinding Background}"
+                                    CornerRadius="6"
+                                    Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Style.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                        <Setter Property="Foreground" Value="#FAFAFA" />
+                    </Trigger>
+                    <Trigger Property="neg:Negi.On" Value="True">
+                        <Setter Property="Background" Value="#24FFFFFF" />
+                        <Setter Property="Foreground" Value="#FFFFFF" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+
+            <Style x:Key="LogToolIconBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource WinCtrlStyle}">
+                <Setter Property="Width" Value="30" />
+                <Setter Property="Height" Value="28" />
+                <Setter Property="neg:Negi.CornerRadius" Value="6" />
+                <Setter Property="Foreground" Value="#B4B4BE" />
+                <Style.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                        <Setter Property="Background" Value="#1AFFFFFF" />
+                        <Setter Property="Foreground" Value="#FAFAFA" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+
+            <Style x:Key="LogKillBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+                <Setter Property="Height" Value="34" />
+                <Setter Property="Padding" Value="13,0" />
+                <Setter Property="FontSize" Value="12.5" />
+                <Setter Property="FontWeight" Value="Medium" />
+                <Setter Property="Foreground" Value="#D4D4D8" />
+                <Setter Property="Background" Value="#0DFFFFFF" />
+                <Setter Property="BorderBrush" Value="#1CFFFFFF" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="neg:Negi.CornerRadius" Value="9" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Style.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                        <Setter Property="Background" Value="#26FDA4AF" />
+                        <Setter Property="BorderBrush" Value="#4DFDA4AF" />
+                        <Setter Property="Foreground" Value="#FECDD3" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+
+            <Style x:Key="LogSearchBoxStyle" TargetType="{x:Type TextBox}">
+                <Setter Property="Height" Value="34" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="FontSize" Value="12.5" />
+                <Setter Property="Foreground" Value="#F4F4F5" />
+                <Setter Property="CaretBrush" Value="#FAFAFA" />
+                <Setter Property="SelectionBrush" Value="#44FFFFFF" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="{x:Type TextBox}">
+                            <Border x:Name="Bd"
+                                    Background="#0DFFFFFF"
+                                    BorderBrush="#1CFFFFFF"
+                                    BorderThickness="1"
+                                    CornerRadius="9">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Path Grid.Column="0"
+                                          Data="M 6,1 A 5,5 0 1 1 6,11 A 5,5 0 1 1 6,1 Z M 9.8,9.8 L 13,13"
+                                          Width="13" Height="13"
+                                          Margin="11,0,2,0"
+                                          Stretch="Uniform"
+                                          Stroke="#7E7E8A"
+                                          StrokeThickness="1.4"
+                                          StrokeEndLineCap="Round"
+                                          VerticalAlignment="Center"
+                                          IsHitTestVisible="False" />
+                                    <Grid Grid.Column="1">
+                                        <ScrollViewer x:Name="PART_ContentHost"
+                                                      Margin="6,0,10,0"
+                                                      VerticalAlignment="Center"
+                                                      Focusable="False"
+                                                      HorizontalScrollBarVisibility="Hidden"
+                                                      VerticalScrollBarVisibility="Hidden" />
+                                        <TextBlock x:Name="Hint"
+                                                   Text="{TemplateBinding neg:Negi.Placeholder}"
+                                                   Foreground="#7E7E8A"
+                                                   FontSize="12"
+                                                   Margin="8,0,10,0"
+                                                   VerticalAlignment="Center"
+                                                   IsHitTestVisible="False"
+                                                   Visibility="Collapsed" />
+                                    </Grid>
+                                </Grid>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="Text" Value="">
+                                    <Setter TargetName="Hint" Property="Visibility" Value="Visible" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Bd" Property="BorderBrush" Value="#42FFFFFF" />
+                                    <Setter TargetName="Bd" Property="Background" Value="#14FFFFFF" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
         </ResourceDictionary>
     </Window.Resources>
-    <Grid Margin="16">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
 
-        <!-- 顶栏：实例名、状态、操作按钮 -->
-        <Grid Grid.Row="0" Margin="0,0,0,12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+    <!-- 外留白只为在非最大化时显示阴影，最大化时代码自动清零 -->
+    <Grid x:Name="RootHost" Margin="14">
+        <!-- 独立阴影层：避免 OpacityMask 裁掉阴影，也避免把文字塞进 DropShadowEffect。
+             内缩 1px 防止在抗锯齿圆角边缘露出暗色底边。 -->
+        <Border x:Name="WindowShadow"
+                Margin="1"
+                CornerRadius="16"
+                Background="#FF18181D"
+                Effect="{StaticResource ShadowLg}"
+                IsHitTestVisible="False" />
 
-            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                <materialIcons:MaterialIcon Kind="Console" Width="18" Height="18"
-                                            Foreground="#A1A1AA" Margin="0,0,8,0"
-                                            VerticalAlignment="Center" />
-                <TextBlock Text="{Binding GameLogInstanceName}"
-                           FontSize="15" FontWeight="SemiBold"
-                           Foreground="#FAFAFA" VerticalAlignment="Center"
-                           Margin="0,0,10,0" />
-                <Border Background="#22FFFFFF" CornerRadius="6" Padding="8,2" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding GameLogStatusText}"
-                               FontSize="11.5" Foreground="#D4D4D8" />
-                </Border>
-            </StackPanel>
-
-            <StackPanel Grid.Column="1" Orientation="Horizontal">
-                <Button Style="{StaticResource BtnSmOutlineStyle}" Height="30" Padding="10,0" Margin="0,0,6,0"
-                        neg:Negi.CornerRadius="8"
-                        Content="{Binding [log.copy], Source={x:Static loc:Loc.Current}}"
-                        Command="{Binding CopyGameLogCommand}" />
-                <Button Style="{StaticResource BtnSmOutlineStyle}" Height="30" Padding="10,0" Margin="0,0,6,0"
-                        neg:Negi.CornerRadius="8"
-                        Content="{Binding [log.clear], Source={x:Static loc:Loc.Current}}"
-                        Command="{Binding ClearGameLogCommand}" />
-                <Button Style="{StaticResource BtnSmOutlineStyle}" Height="30" Padding="10,0" Margin="0,0,6,0"
-                        neg:Negi.CornerRadius="8"
-                        Content="{Binding [log.openFolder], Source={x:Static loc:Loc.Current}}"
-                        Command="{Binding OpenGameLogFolderCommand}" />
-                <Button Style="{StaticResource BtnSmOutlineStyle}" Height="30" Padding="10,0" Margin="0,0,6,0"
-                        neg:Negi.CornerRadius="8"
-                        Content="{Binding [log.exportDiag], Source={x:Static loc:Loc.Current}}"
-                        Command="{Binding RequestDiagnosticExportCommand}" />
-                <Button Style="{StaticResource BtnSmOutlineStyle}" Height="30" Padding="10,0"
-                        neg:Negi.CornerRadius="8" Foreground="#FDA4AF" BorderBrush="#44FDA4AF"
-                        Content="{Binding [log.kill], Source={x:Static loc:Loc.Current}}"
-                        Visibility="{Binding IsGameRunning, Converter={StaticResource BoolToVis}}"
-                        Command="{Binding KillRunningGameCommand}" />
-            </StackPanel>
-        </Grid>
-
-        <!-- 筛选栏 -->
-        <Grid Grid.Row="1" Margin="0,0,0,10">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-
-            <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="0,0,12,0" VerticalAlignment="Center">
-                <Button Style="{StaticResource PickChipStyle}" Height="32" Padding="12,0" Margin="0,0,6,0"
-                        neg:Negi.CornerRadius="8"
-                        neg:Negi.On="{Binding GameLogFilterLevel, Converter={StaticResource Equals}, ConverterParameter=all}"
-                        Content="{Binding [log.filter.all], Source={x:Static loc:Loc.Current}}"
-                        Command="{Binding SetGameLogFilterCommand}" CommandParameter="all" />
-                <Button Style="{StaticResource PickChipStyle}" Height="32" Padding="12,0" Margin="0,0,6,0"
-                        neg:Negi.CornerRadius="8"
-                        neg:Negi.On="{Binding GameLogFilterLevel, Converter={StaticResource Equals}, ConverterParameter=info}"
-                        Content="{Binding [log.filter.info], Source={x:Static loc:Loc.Current}}"
-                        Command="{Binding SetGameLogFilterCommand}" CommandParameter="info" />
-                <Button Style="{StaticResource PickChipStyle}" Height="32" Padding="12,0" Margin="0,0,6,0"
-                        neg:Negi.CornerRadius="8"
-                        neg:Negi.On="{Binding GameLogFilterLevel, Converter={StaticResource Equals}, ConverterParameter=warn}"
-                        Content="{Binding [log.filter.warn], Source={x:Static loc:Loc.Current}}"
-                        Command="{Binding SetGameLogFilterCommand}" CommandParameter="warn" />
-                <Button Style="{StaticResource PickChipStyle}" Height="32" Padding="12,0"
-                        neg:Negi.CornerRadius="8"
-                        neg:Negi.On="{Binding GameLogFilterLevel, Converter={StaticResource Equals}, ConverterParameter=error}"
-                        Content="{Binding [log.filter.error], Source={x:Static loc:Loc.Current}}"
-                        Command="{Binding SetGameLogFilterCommand}" CommandParameter="error" />
-            </StackPanel>
-
-            <TextBox Grid.Column="1" Height="32" MinHeight="0" Padding="12,0"
-                     VerticalAlignment="Center"
-                     Style="{StaticResource OfflineInputBoxStyle}"
-                     Text="{Binding GameLogSearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                     neg:Negi.Placeholder="{Binding [log.searchPlaceholder], Source={x:Static loc:Loc.Current}}" />
-        </Grid>
-
-        <!-- 日志输出列表 -->
-        <Border Grid.Row="2" Background="#0A0A0E" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="10" Padding="4">
+        <!-- 壳体内容层：WPF 的 Border.ClipToBounds 只裁矩形，圆角在 code-behind 用抗锯齿 OpacityMask 裁 -->
+        <Border x:Name="WindowShell"
+                CornerRadius="16"
+                Background="#FF18181D"
+                SizeChanged="OnWindowShellSizeChanged">
             <Grid>
-                <ListBox x:Name="LogListBox"
-                         ItemsSource="{Binding FilteredGameLogLines}"
-                         Background="Transparent"
-                         BorderThickness="0"
-                         ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                         ScrollViewer.VerticalScrollBarVisibility="Auto"
-                         VirtualizingPanel.IsVirtualizing="True"
-                         VirtualizingPanel.VirtualizationMode="Recycling">
-                    <ListBox.ItemContainerStyle>
-                        <Style TargetType="ListBoxItem">
-                            <Setter Property="Padding" Value="6,1" />
-                            <Setter Property="Background" Value="Transparent" />
-                            <Setter Property="BorderThickness" Value="0" />
-                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                            <Setter Property="Template">
-                                <Setter.Value>
-                                    <ControlTemplate TargetType="ListBoxItem">
-                                        <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
-                                            <ContentPresenter />
-                                        </Border>
-                                    </ControlTemplate>
-                                </Setter.Value>
-                            </Setter>
-                        </Style>
-                    </ListBox.ItemContainerStyle>
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{Binding TimeText, Mode=OneWay}"
-                                           FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI"
-                                           FontSize="11.5" Foreground="#71717A" Margin="0,0,8,0" />
-                                <TextBlock Text="{Binding Text, Mode=OneWay}"
-                                           FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI"
-                                           FontSize="11.5" TextWrapping="NoWrap">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="Foreground" Value="#E4E4E7" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsWarn}" Value="True">
-                                                    <Setter Property="Foreground" Value="#FCD34D" />
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding IsError}" Value="True">
-                                                    <Setter Property="Foreground" Value="#FDA4AF" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-                            </StackPanel>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                <!-- 可选模糊壁纸 + 暗罩层（默认隐藏，标题栏日志设置中开启「使用壁纸背景」后显示） -->
+                <Grid x:Name="WallpaperLayer" Visibility="Collapsed" IsHitTestVisible="False">
+                    <Image x:Name="WallpaperImage" Stretch="UniformToFill" Margin="-24">
+                        <Image.Effect>
+                            <BlurEffect Radius="18" RenderingBias="Quality" />
+                        </Image.Effect>
+                    </Image>
+                    <Rectangle Fill="#8F0E0E13" />
+                </Grid>
 
-                <TextBlock Text="{Binding [log.empty], Source={x:Static loc:Loc.Current}}"
-                           FontSize="12.5" Foreground="#71717A"
-                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                           IsHitTestVisible="False">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding FilteredGameLogLines.Count}" Value="0">
+                <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="46" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- 1. 无边框自绘标题栏（可拖拽 / 双击最大化） -->
+                <Grid Grid.Row="0" Background="Transparent" MouseLeftButtonDown="OnTitleBarMouseDown">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,0,0">
+                        <materialIcons:MaterialIcon Kind="Console" Width="16" Height="16"
+                                                    Foreground="#B4B4BE" Margin="0,0,9,0"
+                                                    VerticalAlignment="Center" />
+                        <TextBlock FontSize="14" FontWeight="SemiBold"
+                                   Foreground="#FAFAFA" VerticalAlignment="Center"
+                                   Margin="0,0,10,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Text" Value="{Binding GameLogInstanceName}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding GameLogInstanceName}" Value="">
+                                            <Setter Property="Text" Value="{Binding [log.title], Source={x:Static loc:Loc.Current}}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <Border Background="#14FFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="1"
+                                CornerRadius="6" Padding="8,2" VerticalAlignment="Center">
+                            <Border.Style>
+                                <Style TargetType="Border">
                                     <Setter Property="Visibility" Value="Visible" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding GameLogStatusText}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock Text="{Binding GameLogStatusText}"
+                                       FontSize="11" Foreground="#C4C4CC" />
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                        <Button x:Name="LogSettingsBtn"
+                                Style="{StaticResource WinCtrlStyle}" Width="30" Height="28"
+                                neg:Negi.CornerRadius="7" Margin="0,0,4,0"
+                                Click="OnLogSettingsClick"
+                                ToolTip="{Binding [log.settings.title], Source={x:Static loc:Loc.Current}}">
+                            <materialIcons:MaterialIcon Kind="CogOutline" Width="15" Height="15"
+                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                        </Button>
+                        <Popup x:Name="LogSettingsPopup"
+                               PlacementTarget="{Binding ElementName=LogSettingsBtn}"
+                               Placement="Bottom"
+                               HorizontalOffset="-226"
+                               VerticalOffset="6"
+                               StaysOpen="False"
+                               AllowsTransparency="True"
+                               PopupAnimation="Fade">
+                            <Border Width="268" Margin="8"
+                                    CornerRadius="14"
+                                    Background="#FF1C1C22"
+                                    BorderBrush="#26FFFFFF"
+                                    BorderThickness="1"
+                                    Padding="16,14"
+                                    Effect="{StaticResource ShadowToast}">
+                                <neg:NegiStackPanel Spacing="12">
+                                    <TextBlock Text="{Binding [log.settings.title], Source={x:Static loc:Loc.Current}}"
+                                               FontSize="13.5" FontWeight="SemiBold" Foreground="#FAFAFA" />
+                                    <Border Height="1" Background="#1AFFFFFF" />
+                                    <neg:NegiGrid Columns="* Auto">
+                                        <neg:NegiStackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,12,0">
+                                            <TextBlock Text="{Binding [log.settings.wallpaper.title], Source={x:Static loc:Loc.Current}}"
+                                                       FontSize="12.5" FontWeight="Medium" Foreground="#F4F4F5" />
+                                            <TextBlock Text="{Binding [log.settings.wallpaper.desc], Source={x:Static loc:Loc.Current}}"
+                                                       FontSize="11" LineHeight="16" Foreground="#A1A1AA" TextWrapping="Wrap" />
+                                        </neg:NegiStackPanel>
+                                        <CheckBox Grid.Column="1" IsChecked="{Binding LogWindowUseWallpaper}" VerticalAlignment="Center" />
+                                    </neg:NegiGrid>
+                                </neg:NegiStackPanel>
+                            </Border>
+                        </Popup>
+                        <Border Width="1" Height="14" Background="#1FFFFFFF" Margin="0,0,4,0" VerticalAlignment="Center" />
+                        <Button Style="{StaticResource WinCtrlStyle}" Width="30" Height="28"
+                                neg:Negi.CornerRadius="7" Click="OnMinimizeClick"
+                                ToolTip="最小化">
+                            <Path Data="M 0,5 L 10,5" Width="10" Height="10"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Button>
+                        <Button Style="{StaticResource WinCtrlStyle}" Width="30" Height="28"
+                                neg:Negi.CornerRadius="7" Click="OnMaximizeClick"
+                                ToolTip="最大化">
+                            <Path x:Name="MaxGlyph" Data="M 0.5,0.5 L 9.5,0.5 L 9.5,9.5 L 0.5,9.5 Z"
+                                  Width="10" Height="10"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="1.15"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Button>
+                        <Button Style="{StaticResource WinCtrlStyle}" Width="30" Height="28"
+                                neg:Negi.CornerRadius="7" Click="OnCloseClick"
+                                ToolTip="{Binding [common.close], Source={x:Static loc:Loc.Current}}">
+                            <Path Data="M 0,0 L 10,10 M 10,0 L 0,10" Width="10" Height="10"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <!-- 2. 简洁统一工具栏：筛选分段（带级别指示点） + 搜索框 + 胶囊图标组 + 结束进程（统一 34px 高度） -->
+                <Grid Grid.Row="1" Margin="18,4,18,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- 筛选分段控件 -->
+                    <Border x:Name="FilterGroupBorder" Grid.Column="0" Height="34"
+                            Background="#0DFFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="1"
+                            CornerRadius="9" Padding="3" Margin="0,0,10,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Style="{StaticResource LogSegBtnStyle}"
+                                    neg:Negi.On="{Binding GameLogFilterLevel, Converter={StaticResource Equals}, ConverterParameter=all}"
+                                    Content="{Binding [log.filter.all], Source={x:Static loc:Loc.Current}}"
+                                    Command="{Binding SetGameLogFilterCommand}" CommandParameter="all" />
+                            <Button Style="{StaticResource LogSegBtnStyle}"
+                                    neg:Negi.On="{Binding GameLogFilterLevel, Converter={StaticResource Equals}, ConverterParameter=info}"
+                                    Content="{Binding [log.filter.info], Source={x:Static loc:Loc.Current}}"
+                                    Command="{Binding SetGameLogFilterCommand}" CommandParameter="info" />
+                            <Button Style="{StaticResource LogSegBtnStyle}"
+                                    neg:Negi.On="{Binding GameLogFilterLevel, Converter={StaticResource Equals}, ConverterParameter=warn}"
+                                    Content="{Binding [log.filter.warn], Source={x:Static loc:Loc.Current}}"
+                                    Command="{Binding SetGameLogFilterCommand}" CommandParameter="warn" />
+                            <Button Style="{StaticResource LogSegBtnStyle}"
+                                    neg:Negi.On="{Binding GameLogFilterLevel, Converter={StaticResource Equals}, ConverterParameter=error}"
+                                    Content="{Binding [log.filter.error], Source={x:Static loc:Loc.Current}}"
+                                    Command="{Binding SetGameLogFilterCommand}" CommandParameter="error" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 搜索框 -->
+                    <TextBox Grid.Column="1"
+                             Style="{StaticResource LogSearchBoxStyle}"
+                             VerticalAlignment="Center"
+                             Text="{Binding GameLogSearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             neg:Negi.Placeholder="{Binding [log.searchPlaceholder], Source={x:Static loc:Loc.Current}}" />
+
+                    <!-- 右侧操作组：统一胶囊图标条 + 独立结束进程按钮 -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                        <Border x:Name="ActionGroupBorder" Height="34" Background="#0DFFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="1"
+                                CornerRadius="9" Padding="3,0" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Style="{StaticResource LogToolIconBtnStyle}"
+                                        ToolTip="{Binding [log.copy], Source={x:Static loc:Loc.Current}}"
+                                        Command="{Binding CopyGameLogCommand}">
+                                    <materialIcons:MaterialIcon Kind="ContentCopy" Width="14" Height="14"
+                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                </Button>
+                                <Button Style="{StaticResource LogToolIconBtnStyle}"
+                                        ToolTip="{Binding [log.openFolder], Source={x:Static loc:Loc.Current}}"
+                                        Command="{Binding OpenGameLogFolderCommand}">
+                                    <materialIcons:MaterialIcon Kind="FolderOpenOutline" Width="15" Height="15"
+                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                </Button>
+                                <Button Style="{StaticResource LogToolIconBtnStyle}"
+                                        ToolTip="{Binding [log.exportDiag], Source={x:Static loc:Loc.Current}}"
+                                        Command="{Binding RequestDiagnosticExportCommand}">
+                                    <materialIcons:MaterialIcon Kind="DownloadOutline" Width="15" Height="15"
+                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                </Button>
+                                <Border Width="1" Height="16" Background="#1FFFFFFF" Margin="4,0" VerticalAlignment="Center" />
+                                <Button Style="{StaticResource LogToolIconBtnStyle}"
+                                        ToolTip="{Binding [log.clear], Source={x:Static loc:Loc.Current}}"
+                                        Command="{Binding ClearGameLogCommand}">
+                                    <materialIcons:MaterialIcon Kind="DeleteOutline" Width="15" Height="15"
+                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                </Button>
+                            </StackPanel>
+                        </Border>
+
+                        <Button Style="{StaticResource LogKillBtnStyle}" Margin="8,0,0,0"
+                                VerticalAlignment="Center"
+                                Content="{Binding [log.kill], Source={x:Static loc:Loc.Current}}"
+                                Visibility="{Binding IsGameRunning, Converter={StaticResource BoolToVis}}"
+                                Command="{Binding KillRunningGameCommand}" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- 3. 日志主体 -->
+                <Border x:Name="LogSurfaceBorder" Grid.Row="2" Margin="18,0,18,18"
+                        Background="#FF0E0E12" BorderBrush="#1CFFFFFF" BorderThickness="1"
+                        CornerRadius="12" Padding="6,6,4,6">
+                    <Grid>
+                        <ListBox x:Name="LogListBox"
+                                 ItemsSource="{Binding FilteredGameLogLines}"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                 VirtualizingPanel.IsVirtualizing="True"
+                                 VirtualizingPanel.VirtualizationMode="Recycling">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Padding" Value="8,2" />
+                                    <Setter Property="Background" Value="Transparent" />
+                                    <Setter Property="BorderThickness" Value="0" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border Background="{TemplateBinding Background}"
+                                                        CornerRadius="5"
+                                                        Padding="{TemplateBinding Padding}">
+                                                    <ContentPresenter />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter Property="Background" Value="#0AFFFFFF" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding TimeText, Mode=OneWay}"
+                                                   FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI"
+                                                   FontSize="11.5" Foreground="#71717A" Margin="0,0,10,0" />
+                                        <TextBlock Text="{Binding Text, Mode=OneWay}"
+                                                   FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI"
+                                                   FontSize="11.5" TextWrapping="NoWrap">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="#E4E4E7" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsWarn}" Value="True">
+                                                            <Setter Property="Foreground" Value="#FCD34D" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsError}" Value="True">
+                                                            <Setter Property="Foreground" Value="#FDA4AF" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    IsHitTestVisible="False">
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding FilteredGameLogLines.Count}" Value="0">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+                            <Border Width="44" Height="44" CornerRadius="12"
+                                    Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1"
+                                    HorizontalAlignment="Center" Margin="0,0,0,12">
+                                <materialIcons:MaterialIcon Kind="Console" Width="20" Height="20"
+                                                            Foreground="#71717A"
+                                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <TextBlock Text="{Binding [log.emptyTitle], Source={x:Static loc:Loc.Current}}"
+                                       FontSize="14" FontWeight="Medium" Foreground="#D4D4D8"
+                                       HorizontalAlignment="Center" Margin="0,0,0,5" />
+                            <TextBlock Text="{Binding [log.emptyDesc], Source={x:Static loc:Loc.Current}}"
+                                       FontSize="12" Foreground="#8A8A96"
+                                       HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                </Grid>
             </Grid>
         </Border>
+
+        <!-- 顶层 1px 圆角描边：始终清晰盖在壁纸层与 OpacityMask 之上 -->
+        <Border x:Name="WindowBorderOverlay"
+                CornerRadius="16"
+                BorderBrush="#26FFFFFF"
+                BorderThickness="1"
+                IsHitTestVisible="False" />
     </Grid>
 </Window>

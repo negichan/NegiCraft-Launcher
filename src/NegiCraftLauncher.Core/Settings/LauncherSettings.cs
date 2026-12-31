@@ -124,6 +124,9 @@ public sealed class LauncherSettings
 
     public bool HideOnLaunch { get; set; }
 
+    /// <summary>实时日志窗口是否使用模糊壁纸与毛玻璃外观（默认关闭，保持纯深色）。</summary>
+    public bool LogWindowUseWallpaper { get; set; }
+
     /// <summary>
     /// What the close button does: "ask" prompts every time, "tray" hides the window to the
     /// notification area, "exit" shuts the launcher down. Kept as a code rather than the label

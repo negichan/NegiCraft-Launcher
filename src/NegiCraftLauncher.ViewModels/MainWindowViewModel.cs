@@ -10831,6 +10831,7 @@ public partial class MainWindowViewModel : ViewModelBase
             GlobalPreLaunchCommand = settings.GlobalPreLaunchCommand;
             VersionIsolation = settings.VersionIsolation;
             HideOnLaunch = settings.HideOnLaunch;
+            LogWindowUseWallpaper = settings.LogWindowUseWallpaper;
             CloseWindowBehavior = settings.CloseWindowBehavior;
             InstanceViewMode = settings.InstanceViewMode;
             DownloadThreads = settings.DownloadThreads;
@@ -10920,6 +10921,7 @@ public partial class MainWindowViewModel : ViewModelBase
         settings.GlobalPreLaunchCommand = GlobalPreLaunchCommand?.Trim() ?? "";
         settings.VersionIsolation = VersionIsolation;
         settings.HideOnLaunch = HideOnLaunch;
+        settings.LogWindowUseWallpaper = LogWindowUseWallpaper;
         settings.CloseWindowBehavior = CloseWindowBehavior;
         settings.InstanceViewMode = InstanceViewMode;
         settings.DownloadThreads = DownloadThreads;

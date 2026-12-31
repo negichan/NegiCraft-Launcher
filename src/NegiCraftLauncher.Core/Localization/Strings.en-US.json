@@ -910,6 +910,11 @@
   "log.copied": "Copied filtered log output.",
   "log.killed": "Sent terminate signal to the game process.",
   "log.empty": "No log output yet. Output will stream here when the game launches.",
+  "log.emptyTitle": "No log output yet",
+  "log.emptyDesc": "Live output will appear here automatically after launching the game.",
+  "log.settings.title": "Log settings",
+  "log.settings.wallpaper.title": "Use wallpaper",
+  "log.settings.wallpaper.desc": "Apply blurred wallpaper and frosted glass",
 
   "diag.exportDone": "Exported redacted diagnostic bundle {0} ({1} entries)",
   "diag.exportFailed": "Failed to export diagnostics: {0}",

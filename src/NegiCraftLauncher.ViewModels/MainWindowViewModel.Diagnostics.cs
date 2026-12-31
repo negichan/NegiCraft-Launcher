@@ -194,6 +194,17 @@ public partial class MainWindowViewModel
     private bool _hasGameSession;
 
     [ObservableProperty]
+    private bool _logWindowUseWallpaper;
+
+    public string? LogWindowWallpaperPath =>
+        !string.IsNullOrWhiteSpace(_launcher.Settings.CustomBackgroundPath) &&
+        File.Exists(_launcher.Settings.CustomBackgroundPath)
+            ? _launcher.Settings.CustomBackgroundPath
+            : null;
+
+    partial void OnLogWindowUseWallpaperChanged(bool value) => PersistSettings();
+
+    [ObservableProperty]
     private string _gameLogInstanceName = "";
 
     [ObservableProperty]
