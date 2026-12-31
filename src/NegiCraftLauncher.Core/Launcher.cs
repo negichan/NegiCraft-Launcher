@@ -288,7 +288,8 @@ public sealed class Launcher
         Instance instance,
         GameAccount account,
         IProgress<InstallProgress>? progress = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? quickPlayServer = null)
     {
         if (IsGameRunning)
         {
@@ -303,7 +304,7 @@ public sealed class Launcher
         var source = await ResolveSourceAsync(ct).ConfigureAwait(false);
         var launcher = new GameLauncher(Settings, Instances, source, Version) { PrimaryScreen = PrimaryScreen };
 
-        var session = await launcher.LaunchAsync(instance, account, progress, ct).ConfigureAwait(false);
+        var session = await launcher.LaunchAsync(instance, account, progress, ct, quickPlayServer).ConfigureAwait(false);
 
         RunningSession = session;
         session.Exited += _ => RunningSession = null;

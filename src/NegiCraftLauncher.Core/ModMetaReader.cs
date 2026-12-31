@@ -6,11 +6,25 @@ using System.Text.RegularExpressions;
 
 namespace NegiCraftLauncher.Core;
 
-/// <summary>从 mod jar 里解析出的显示信息：真实的模组名、版本与包内图标路径（没有就退回文件名/占位图标）。</summary>
-public sealed record ModMeta(string Name, string? Version, string? IconEntry = null);
+/// <summary>从 mod jar 里解析出的显示信息：真实的模组名、版本、包内图标与可选元数据（ID/简介/作者/依赖）。</summary>
+public sealed record ModMeta(
+    string Name,
+    string? Version,
+    string? IconEntry = null,
+    string? Id = null,
+    string? Description = null,
+    IReadOnlyList<string>? Authors = null,
+    IReadOnlyList<string>? Depends = null);
 
 /// <summary>从世界存档 <c>level.dat</c> 读取的基础信息。</summary>
-public sealed record WorldMeta(string? DisplayName, string? GameModeLabel, string? VersionName, DateTime? LastPlayed);
+public sealed record WorldMeta(
+    string? DisplayName,
+    string? GameModeLabel,
+    string? VersionName,
+    DateTime? LastPlayed,
+    long? Seed = null,
+    string? DifficultyLabel = null,
+    long? TimeTicks = null);
 
 /// <summary>
 /// 模组 jar、资源包与世界存档的本地元数据 / 图标读取器。
@@ -279,6 +293,9 @@ public static class ModMetaReader
             string? levelName = null;
             int? gameType = null;
             byte? hardcore = null;
+            byte? difficulty = null;
+            long? seed = null;
+            long? timeTicks = null;
             string? versionName = null;
             long? lastPlayedMs = null;
 
@@ -305,6 +322,35 @@ public static class ModMetaReader
                         else if (childType == 1 && childName == "hardcore")
                         {
                             hardcore = ReadByte(data, ref pos);
+                        }
+                        else if (childType == 1 && childName == "Difficulty")
+                        {
+                            difficulty = ReadByte(data, ref pos);
+                        }
+                        else if (childType == 4 && childName == "RandomSeed")
+                        {
+                            seed ??= ReadInt64(data, ref pos);
+                        }
+                        else if (childType == 4 && childName == "Time")
+                        {
+                            timeTicks = ReadInt64(data, ref pos);
+                        }
+                        else if (childType == 10 && childName == "WorldGenSettings")
+                        {
+                            while (pos < data.Length)
+                            {
+                                var wt = ReadByte(data, ref pos);
+                                if (wt == 0) break;
+                                var wn = ReadString(data, ref pos);
+                                if (wt == 4 && wn == "seed")
+                                {
+                                    seed = ReadInt64(data, ref pos);
+                                }
+                                else
+                                {
+                                    SkipPayload(data, ref pos, wt);
+                                }
+                            }
                         }
                         else if (childType == 10 && childName == "difficulty_settings")
                         {
@@ -366,6 +412,15 @@ public static class ModMetaReader
                     _ => null,
                 };
 
+            var difficultyLabel = difficulty switch
+            {
+                0 => "和平",
+                1 => "简单",
+                2 => "普通",
+                3 => "困难",
+                _ => null,
+            };
+
             DateTime? lastPlayed = lastPlayedMs is > 0 and < 4102444800000L
                 ? DateTimeOffset.FromUnixTimeMilliseconds(lastPlayedMs.Value).LocalDateTime
                 : null;
@@ -377,7 +432,7 @@ public static class ModMetaReader
                 ? null
                 : versionName!.Trim();
 
-            return new WorldMeta(cleanedName, modeLabel, cleanedVer, lastPlayed);
+            return new WorldMeta(cleanedName, modeLabel, cleanedVer, lastPlayed, seed, difficultyLabel, timeTicks);
         }
         catch
         {
@@ -533,7 +588,10 @@ public static class ModMetaReader
 
             var version = CleanVersion(String(root, "version"), zip);
             var icon = ExtractVerifiedIcon(zip, ReadIconValue(root, "icon"), id);
-            return new ModMeta(name, version, icon);
+            var desc = String(root, "description");
+            var authors = ReadAuthors(root, "authors");
+            var depends = ReadDependencyKeys(root, "depends");
+            return new ModMeta(name, version, icon, id, desc, authors, depends);
         }
         catch { return null; }
     }
@@ -557,7 +615,10 @@ public static class ModMetaReader
             var version = CleanVersion(String(loader, "version"), zip);
             var rawIcon = hasMeta ? ReadIconValue(metadata, "icon") : null;
             var icon = ExtractVerifiedIcon(zip, rawIcon, id);
-            return new ModMeta(name, version, icon);
+            var desc = hasMeta ? String(metadata, "description") : null;
+            var authors = hasMeta ? ReadQuiltContributors(metadata) : null;
+            var depends = ReadQuiltDepends(loader);
+            return new ModMeta(name, version, icon, id, desc, authors, depends);
         }
         catch { return null; }
     }
@@ -570,7 +631,8 @@ public static class ModMetaReader
         {
             // 取第一个 [[mods]] 块里的 modId / displayName / version / logoFile，
             // 同时兼容把 logoFile 写在文件顶层（[[mods]] 之前）的 Forge 模组。
-            string? id = null, displayName = null, version = null, topLogo = null, modLogo = null;
+            string? id = null, displayName = null, version = null, topLogo = null, modLogo = null, description = null;
+            List<string>? authorsList = null;
             var inModsBlock = false;
             foreach (var raw in OpenText(entry).Split('\n'))
             {
@@ -599,6 +661,11 @@ public static class ModMetaReader
                 else if (string.Equals(key, "modId", StringComparison.Ordinal)) id ??= value;
                 else if (string.Equals(key, "version", StringComparison.Ordinal)) version ??= value;
                 else if (string.Equals(key, "logoFile", StringComparison.Ordinal)) modLogo ??= value;
+                else if (string.Equals(key, "description", StringComparison.Ordinal)) description ??= value;
+                else if (string.Equals(key, "authors", StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(value))
+                {
+                    authorsList = value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+                }
             }
 
             var name = displayName ?? id;
@@ -606,7 +673,7 @@ public static class ModMetaReader
 
             var cleanVer = CleanVersion(version, zip);
             var icon = ExtractVerifiedIcon(zip, modLogo ?? topLogo, id);
-            return new ModMeta(name, cleanVer, icon);
+            return new ModMeta(name, cleanVer, icon, id, description, authorsList is { Count: > 0 } ? authorsList : null);
         }
         catch { return null; }
     }
@@ -629,9 +696,71 @@ public static class ModMetaReader
 
             var version = CleanVersion(String(element, "version"), zip);
             var icon = ExtractVerifiedIcon(zip, String(element, "logoFile"), id);
-            return new ModMeta(name, version, icon);
+            var desc = String(element, "description");
+            var authors = ReadAuthors(element, "authorList");
+            return new ModMeta(name, version, icon, id, desc, authors);
         }
         catch { return null; }
+    }
+
+    private static IReadOnlyList<string>? ReadAuthors(JsonElement element, string property)
+    {
+        if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(property, out var prop) ||
+            prop.ValueKind != JsonValueKind.Array)
+            return null;
+
+        var list = new List<string>();
+        foreach (var item in prop.EnumerateArray())
+        {
+            if (item.ValueKind == JsonValueKind.String)
+            {
+                var s = item.GetString()?.Trim();
+                if (!string.IsNullOrEmpty(s)) list.Add(s);
+            }
+            else if (item.ValueKind == JsonValueKind.Object && String(item, "name") is { } objName)
+            {
+                list.Add(objName);
+            }
+        }
+        return list.Count > 0 ? list : null;
+    }
+
+    private static IReadOnlyList<string>? ReadQuiltContributors(JsonElement metadata)
+    {
+        if (!metadata.TryGetProperty("contributors", out var contrib) || contrib.ValueKind != JsonValueKind.Object)
+            return null;
+        var list = new List<string>();
+        foreach (var prop in contrib.EnumerateObject())
+        {
+            if (!string.IsNullOrWhiteSpace(prop.Name)) list.Add(prop.Name.Trim());
+        }
+        return list.Count > 0 ? list : null;
+    }
+
+    private static IReadOnlyList<string>? ReadDependencyKeys(JsonElement element, string property)
+    {
+        if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(property, out var prop) ||
+            prop.ValueKind != JsonValueKind.Object)
+            return null;
+        var list = new List<string>();
+        foreach (var dep in prop.EnumerateObject())
+        {
+            if (!string.IsNullOrWhiteSpace(dep.Name)) list.Add(dep.Name.Trim());
+        }
+        return list.Count > 0 ? list : null;
+    }
+
+    private static IReadOnlyList<string>? ReadQuiltDepends(JsonElement loader)
+    {
+        if (!loader.TryGetProperty("depends", out var depends) || depends.ValueKind != JsonValueKind.Array)
+            return null;
+        var list = new List<string>();
+        foreach (var dep in depends.EnumerateArray())
+        {
+            if (dep.ValueKind == JsonValueKind.Object && String(dep, "id") is { } depId)
+                list.Add(depId);
+        }
+        return list.Count > 0 ? list : null;
     }
 
     private static string? CleanVersion(string? raw, ZipArchive zip)

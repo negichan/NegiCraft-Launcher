@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using NegiCraftLauncher.Core.Auth;
 using NegiCraftLauncher.Core.Instances;
 using NegiCraftLauncher.Core.Java;
+using NegiCraftLauncher.Core.Multiplayer;
 using NegiCraftLauncher.Core.Net;
 using NegiCraftLauncher.Core.Settings;
 using NegiCraftLauncher.Core.Versions;
@@ -53,7 +54,8 @@ public sealed class GameLauncher
         Instance instance,
         GameAccount account,
         IProgress<InstallProgress>? progress = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? quickPlayServer = null)
     {
         var scaled = progress is null
             ? null
@@ -158,6 +160,21 @@ public sealed class GameLauncher
             gameArgs.AddRange(WindowArguments(window));
         }
 
+        if (!string.IsNullOrWhiteSpace(quickPlayServer))
+        {
+            gameArgs.AddRange(QuickPlayArguments(quickPlayServer, instance.VersionId));
+        }
+
+        if (_settings.AutoBackupWorldsOnLaunch)
+        {
+            progress?.Report(new InstallProgress("自动备份存档", InstallShare + 0.02));
+            var maxBytes = _settings.AutoBackupMaxSizeMb > 0
+                ? _settings.AutoBackupMaxSizeMb * 1024L * 1024L
+                : 0;
+            await WorldBackupManager.BackupAllWorldsAsync(gameDirectory, _settings.AutoBackupMaxCount, maxBytes, ct)
+                .ConfigureAwait(false);
+        }
+
         var plan = ArgumentBuilder.Build(new LaunchContext
         {
             Version = resolved,
@@ -252,6 +269,32 @@ public sealed class GameLauncher
         "--width", window.Width.ToString(CultureInfo.InvariantCulture),
         "--height", window.Height.ToString(CultureInfo.InvariantCulture),
     ];
+
+    private static IReadOnlyList<string> QuickPlayArguments(string serverAddress, string? versionId)
+    {
+        var (host, port) = ServerListReader.ParseAddress(serverAddress);
+        if (string.IsNullOrWhiteSpace(host)) return Array.Empty<string>();
+
+        if (SupportsQuickPlay(versionId))
+        {
+            var formatted = host.Contains(':') && !host.StartsWith('[')
+                ? $"[{host}]:{port}"
+                : port == 25565 ? host : $"{host}:{port}";
+            return ["--quickPlayMultiplayer", formatted];
+        }
+
+        return ["--server", host, "--port", port.ToString(CultureInfo.InvariantCulture)];
+    }
+
+    private static bool SupportsQuickPlay(string? versionId)
+    {
+        if (string.IsNullOrWhiteSpace(versionId)) return true;
+        var match = System.Text.RegularExpressions.Regex.Match(versionId, @"(\d+)\.(\d+)");
+        if (!match.Success) return true;
+        var major = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+        var minor = int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
+        return major > 1 || (major == 1 && minor >= 20);
+    }
 
     /// <summary>
     ///     替用户定下游戏语言：<c>options.txt</c> 里还没有 <c>lang</c>，或者还是游戏自己写的默认值 <c>en_us</c>，

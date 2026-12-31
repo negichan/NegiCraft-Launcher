@@ -99,6 +99,8 @@ public partial class App : Application
         var window = new MainWindow { DataContext = vm };
         MainWindow = window;
 
+        var launchInstanceId = ReadLaunchArg(e.Args);
+
         // 只在 --debug 启动时开本地控制通道（%TEMP%\ncl-debug）。
         // 必须在 Show 之后：桥要拿窗口的 HWND，也要能读到已经建好的可视树。
         // 等首次背景解码与首帧布局全部完成后再平滑关闭启动卡并显现主窗口。
@@ -106,7 +108,24 @@ public partial class App : Application
         {
             Services.DebugBridge.StartIfNeeded(window);
             _ = vm.CheckLauncherUpdateOnStartupAsync();
+            if (!string.IsNullOrWhiteSpace(launchInstanceId))
+            {
+                _ = vm.LaunchInstanceByIdAsync(launchInstanceId);
+            }
         }, splash);
+    }
+
+    private static string? ReadLaunchArg(string[] args)
+    {
+        for (var i = 0; i < args.Length - 1; i++)
+        {
+            if (string.Equals(args[i], "--launch", StringComparison.OrdinalIgnoreCase) &&
+                !string.IsNullOrWhiteSpace(args[i + 1]))
+            {
+                return args[i + 1].Trim();
+            }
+        }
+        return null;
     }
 
     /// <summary>

@@ -1769,6 +1769,43 @@ public partial class MainWindowViewModel : ViewModelBase
     private bool _isInstPopOpen;
 
     [ObservableProperty]
+    private string _instPopSearch = "";
+
+    public BatchObservableCollection<InstanceModel> FilteredPopInstances { get; } = new();
+
+    public bool HasFilteredPopInstances => FilteredPopInstances.Count > 0;
+
+    private bool _instPopCollectionHooked;
+
+    partial void OnInstPopSearchChanged(string value) => ApplyInstPopFilter();
+
+    private void EnsureInstPopFilterHooked()
+    {
+        if (_instPopCollectionHooked) return;
+        _instPopCollectionHooked = true;
+        Instances.CollectionChanged += (_, _) =>
+        {
+            if (IsInstPopOpen) ApplyInstPopFilter();
+        };
+    }
+
+    private void ApplyInstPopFilter()
+    {
+        var q = InstPopSearch?.Trim() ?? "";
+        IEnumerable<InstanceModel> matches = Instances;
+        if (q.Length > 0)
+        {
+            matches = matches.Where(i =>
+                i.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                i.MetaText.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                i.Source.Id.Contains(q, StringComparison.OrdinalIgnoreCase));
+        }
+
+        FilteredPopInstances.ReplaceAll(matches);
+        OnPropertyChanged(nameof(HasFilteredPopInstances));
+    }
+
+    [ObservableProperty]
     private string _instanceSearch = "";
 
     /// <summary>加载器筛选，「全部」= 不筛。</summary>
@@ -1902,7 +1939,16 @@ public partial class MainWindowViewModel : ViewModelBase
 
     partial void OnIsAccPopOpenChanged(bool value) => OnPropertyChanged(nameof(HasOpenPopover));
 
-    partial void OnIsInstPopOpenChanged(bool value) => OnPropertyChanged(nameof(HasOpenPopover));
+    partial void OnIsInstPopOpenChanged(bool value)
+    {
+        EnsureInstPopFilterHooked();
+        if (value)
+        {
+            InstPopSearch = "";
+            ApplyInstPopFilter();
+        }
+        OnPropertyChanged(nameof(HasOpenPopover));
+    }
 
     partial void OnIsDlPopOpenChanged(bool value) => OnPropertyChanged(nameof(HasOpenPopover));
 
@@ -3794,6 +3840,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void OpenInstanceConfig(InstanceModel instance)
     {
+        IsInstPopOpen = false;
         RefreshSystemMemory();
 
         // 装填字段期间别触发自动保存 —— 那只是把旧值原样写回去。
@@ -4003,6 +4050,8 @@ public partial class MainWindowViewModel : ViewModelBase
         RefreshEditingMods();
         RefreshEditingResourcePacks();
         RefreshEditingWorlds();
+        RefreshEditingScreenshots();
+        RefreshEditingServers();
         EditingInstance?.Refresh();
     }
 
@@ -4389,11 +4438,21 @@ public partial class MainWindowViewModel : ViewModelBase
                     item.Model.DisplayName = item.Meta?.Name ?? item.CleanBase;
                     item.Model.ModVersionText = item.Meta?.Version ?? "";
                     item.Model.IconEntry = item.Meta?.IconEntry;
+                    item.Model.ModId = item.Meta?.Id ?? "";
+                    item.Model.Description = item.Meta?.Description ?? "";
+                    item.Model.AuthorsText = item.Meta?.Authors is { Count: > 0 } authors
+                        ? string.Join(", ", authors)
+                        : "";
+                    item.Model.CategoryKey = ModCategorizer.KeyOf(ModCategorizer.Classify(
+                        item.Meta?.Id,
+                        item.Model.DisplayName,
+                        item.Model.FileName,
+                        item.Meta?.Description));
                     metaChanged = true;
                 }
                 if (item.ApplyIcon) item.Model.IconBitmap = item.Icon;
             }
-            if (metaChanged && !string.IsNullOrWhiteSpace(ModSearch)) ApplyModFilter();
+            if (metaChanged && (!string.IsNullOrWhiteSpace(ModSearch) || ModCategoryFilter != "all")) ApplyModFilter();
         });
     }
 
@@ -4407,10 +4466,15 @@ public partial class MainWindowViewModel : ViewModelBase
         else if (ModStatusFilter == "已禁用")
             matches = matches.Where(m => !m.IsEnabled);
 
+        if (!string.IsNullOrWhiteSpace(ModCategoryFilter) && ModCategoryFilter != "all")
+            matches = matches.Where(m => string.Equals(m.CategoryKey, ModCategoryFilter, StringComparison.OrdinalIgnoreCase));
+
         if (!string.IsNullOrEmpty(q))
             matches = matches.Where(m =>
                 m.DisplayName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                m.FileName.Contains(q, StringComparison.OrdinalIgnoreCase));
+                m.FileName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                m.ModId.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                m.Description.Contains(q, StringComparison.OrdinalIgnoreCase));
 
         FilteredEditingMods.ReplaceAll(matches);
         OnPropertyChanged(nameof(HasFilteredEditingMods));
@@ -4633,6 +4697,15 @@ public partial class MainWindowViewModel : ViewModelBase
                         if (meta.LastPlayed is { } lp)
                         {
                             item.LastPlayedText = lp.ToString("yyyy-MM-dd HH:mm");
+                        }
+                        if (meta.Seed is { } seed)
+                        {
+                            item.SeedText = seed.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        }
+                        if (!string.IsNullOrWhiteSpace(meta.DifficultyLabel))
+                        {
+                            item.DifficultyText = meta.DifficultyLabel;
+                            textChanged = true;
                         }
                     }
                     if (!string.IsNullOrEmpty(sizeText)) item.SizeText = sizeText;
@@ -5317,7 +5390,7 @@ public partial class MainWindowViewModel : ViewModelBase
             // 趁还在 UI 线程先把主屏大小问好：LaunchAsync 过了第一个 await 就在线程池上跑，那边问不了屏幕。
             _launcher.PrimaryScreen = PrimaryScreenProvider?.Invoke();
 
-            var session = await _launcher.LaunchAsync(instance.Source, account.Source, TrackLaunchOnly());
+            var session = await _launcher.LaunchAsync(instance.Source, account.Source, TrackLaunchOnly(), quickPlayServer: _pendingQuickPlayServer);
             AttachGameSession(session, instance.Source);
             if (_launcher.Accounts.Current is { } refreshedAccount &&
                 !ReferenceEquals(refreshedAccount, account.Source))
@@ -10837,6 +10910,9 @@ public partial class MainWindowViewModel : ViewModelBase
             VersionIsolation = settings.VersionIsolation;
             HideOnLaunch = settings.HideOnLaunch;
             LogWindowUseWallpaper = settings.LogWindowUseWallpaper;
+            AutoBackupWorldsOnLaunch = settings.AutoBackupWorldsOnLaunch;
+            AutoBackupMaxCount = settings.AutoBackupMaxCount;
+            AutoBackupMaxSizeMb = settings.AutoBackupMaxSizeMb;
             CloseWindowBehavior = settings.CloseWindowBehavior;
             InstanceViewMode = settings.InstanceViewMode;
             DownloadThreads = settings.DownloadThreads;
@@ -10927,6 +11003,9 @@ public partial class MainWindowViewModel : ViewModelBase
         settings.VersionIsolation = VersionIsolation;
         settings.HideOnLaunch = HideOnLaunch;
         settings.LogWindowUseWallpaper = LogWindowUseWallpaper;
+        settings.AutoBackupWorldsOnLaunch = AutoBackupWorldsOnLaunch;
+        settings.AutoBackupMaxCount = AutoBackupMaxCount;
+        settings.AutoBackupMaxSizeMb = AutoBackupMaxSizeMb;
         settings.CloseWindowBehavior = CloseWindowBehavior;
         settings.InstanceViewMode = InstanceViewMode;
         settings.DownloadThreads = DownloadThreads;

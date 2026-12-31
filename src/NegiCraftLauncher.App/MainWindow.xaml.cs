@@ -707,6 +707,7 @@ public partial class MainWindow : Window
             _vm.RequestOpenGameLogWindow -= OnRequestOpenGameLogWindow;
             _vm.RequestExportDiagnostics -= OnRequestExportDiagnostics;
             _vm.CopyTextRequested -= OnCopyTextRequested;
+            _vm.CreateShortcutRequested -= OnCreateShortcutRequested;
             _vm.ResScrollToTopRequested -= OnResScrollToTopRequested;
         }
 
@@ -735,6 +736,7 @@ public partial class MainWindow : Window
             _vm.RequestOpenGameLogWindow += OnRequestOpenGameLogWindow;
             _vm.RequestExportDiagnostics += OnRequestExportDiagnostics;
             _vm.CopyTextRequested += OnCopyTextRequested;
+            _vm.CreateShortcutRequested += OnCreateShortcutRequested;
             _vm.ResScrollToTopRequested += OnResScrollToTopRequested;
 
             // 动画档位要在第一帧之前就定下来：DataContext 换完才定的话，
@@ -887,6 +889,12 @@ public partial class MainWindow : Window
         {
             ExternalAuthPasswordBox.Clear();
             SetExternalAuthPasswordVisible(false);
+            return;
+        }
+
+        if (e.PropertyName == nameof(MainWindowViewModel.IsInstPopOpen) && _vm is not null && _vm.IsInstPopOpen)
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, ScrollInstPopToCurrent);
             return;
         }
 
@@ -1084,6 +1092,31 @@ public partial class MainWindow : Window
         _vm?.CloseCrashDialogCommand.Execute(null);
 
     private bool _externalAuthPasswordVisible;
+
+    private void ScrollInstPopToCurrent()
+    {
+        if (_vm?.CurrentInstance is not { } current) return;
+        InstPopScrollViewer.UpdateLayout();
+        InstPopItemsControl.UpdateLayout();
+
+        if (InstPopItemsControl.ItemContainerGenerator.ContainerFromItem(current) is not FrameworkElement container)
+        {
+            InstPopScrollViewer.ScrollToHome();
+            return;
+        }
+
+        try
+        {
+            var top = container.TranslatePoint(new Point(0, 0), InstPopItemsControl).Y;
+            var viewport = InstPopScrollViewer.ViewportHeight > 0 ? InstPopScrollViewer.ViewportHeight : InstPopScrollViewer.MaxHeight;
+            var target = Math.Max(0, top - (viewport - container.ActualHeight) / 2.0);
+            InstPopScrollViewer.ScrollToVerticalOffset(Math.Min(target, InstPopScrollViewer.ScrollableHeight));
+        }
+        catch
+        {
+            container.BringIntoView();
+        }
+    }
 
     private void OnExternalAuthBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
         _vm?.CancelExternalAuthCommand.Execute(null);
@@ -1524,6 +1557,26 @@ public partial class MainWindow : Window
     {
         if (string.IsNullOrEmpty(text)) return;
         try { Clipboard.SetText(text); } catch { }
+    }
+
+    private void OnCreateShortcutRequested(InstanceModel instance)
+    {
+        try
+        {
+            var path = Services.ShortcutHelper.CreateDesktopShortcut(instance.Source.Id, instance.Name);
+            if (!string.IsNullOrEmpty(path))
+            {
+                _vm?.ShowBanner(string.Format(Loc.Current.Get("instances.menu.shortcutCreated"), Path.GetFileName(path)));
+            }
+            else
+            {
+                _vm?.ShowBanner(string.Format(Loc.Current.Get("instances.menu.shortcutFailed"), "Unknown"));
+            }
+        }
+        catch (Exception ex)
+        {
+            _vm?.ShowBanner(string.Format(Loc.Current.Get("instances.menu.shortcutFailed"), ex.Message));
+        }
     }
 
     private void OnPickInstallIconClick(object sender, RoutedEventArgs e)

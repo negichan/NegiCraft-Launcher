@@ -896,6 +896,31 @@ public partial class ModItemModel : ObservableObject
     [ObservableProperty]
     private string _displayName = "";
 
+    [ObservableProperty]
+    private string _modId = "";
+
+    [ObservableProperty]
+    private string _description = "";
+
+    [ObservableProperty]
+    private string _authorsText = "";
+
+    [ObservableProperty]
+    private string _categoryKey = "other";
+
+    public string CategoryLabel => CategoryKey switch
+    {
+        "performance" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("modCat.performance"),
+        "library" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("modCat.library"),
+        "shader" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("modCat.shader"),
+        "map" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("modCat.map"),
+        "ui" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("modCat.ui"),
+        "gameplay" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("modCat.gameplay"),
+        _ => NegiCraftLauncher.Core.Localization.Loc.Current.Get("modCat.other"),
+    };
+
+    partial void OnCategoryKeyChanged(string value) => OnPropertyChanged(nameof(CategoryLabel));
+
     /// <summary>jar 清单里声明的版本（fabric.mod.json / mods.toml …）。空串 = 没解析到。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasModVersion))]
@@ -1026,6 +1051,17 @@ public partial class WorldItemModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasIcon))]
     private PixelBuffer? _iconBitmap;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSeed))]
+    private string _seedText = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MetaSummary))]
+    [NotifyPropertyChangedFor(nameof(HasMetaSummary))]
+    private string _difficultyText = "";
+
+    public bool HasSeed => !string.IsNullOrEmpty(SeedText);
+
     public bool HasIcon => IconBitmap is not null;
 
     public bool HasGameMode => !string.IsNullOrEmpty(GameModeText);
@@ -1035,8 +1071,11 @@ public partial class WorldItemModel : ObservableObject
         get
         {
             var size = SizeText == "世界存档" ? "" : SizeText;
-            if (!string.IsNullOrEmpty(VersionText) && !string.IsNullOrEmpty(size)) return $"{VersionText} · {size}";
-            return !string.IsNullOrEmpty(VersionText) ? VersionText : size;
+            var parts = new List<string>(3);
+            if (!string.IsNullOrEmpty(VersionText)) parts.Add(VersionText);
+            if (!string.IsNullOrEmpty(DifficultyText)) parts.Add(DifficultyText);
+            if (!string.IsNullOrEmpty(size)) parts.Add(size);
+            return string.Join(" · ", parts);
         }
     }
 
@@ -1154,3 +1193,49 @@ public partial class InstallVersionRowModel : ObservableObject
 
 /// <summary>安装弹窗底部汇总栏的一枚实心 Tag。</summary>
 public sealed record InstallTagModel(string Text, string ColorKey);
+
+
+public partial class ScreenshotItemModel : ObservableObject
+{
+    public string FilePath { get; init; } = "";
+    public string FileName { get; init; } = "";
+    public string SizeText { get; init; } = "";
+    public string TakenAtText { get; init; } = "";
+    public DateTime TakenAt { get; init; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasThumbnail))]
+    private PixelBuffer? _thumbnailBitmap;
+
+    public bool HasThumbnail => ThumbnailBitmap is not null;
+}
+
+public partial class SavedServerItemModel : ObservableObject
+{
+    public string Name { get; init; } = "";
+    public string Address { get; init; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasIcon))]
+    private PixelBuffer? _iconBitmap;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStatusText))]
+    private string _motd = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStatusText))]
+    private string _playersText = "";
+
+    [ObservableProperty]
+    private string _latencyText = "";
+
+    [ObservableProperty]
+    private bool _isOnline;
+
+    [ObservableProperty]
+    private bool _isPinging;
+
+    public bool HasIcon => IconBitmap is not null;
+    public bool HasStatusText => !string.IsNullOrEmpty(Motd) || !string.IsNullOrEmpty(PlayersText);
+}

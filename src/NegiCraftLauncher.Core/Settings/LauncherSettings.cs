@@ -127,6 +127,15 @@ public sealed class LauncherSettings
     /// <summary>实时日志窗口是否使用模糊壁纸与毛玻璃外观（默认关闭，保持纯深色）。</summary>
     public bool LogWindowUseWallpaper { get; set; }
 
+    /// <summary>启动游戏前是否自动备份该实例下的存档。</summary>
+    public bool AutoBackupWorldsOnLaunch { get; set; }
+
+    /// <summary>自动存档备份最多保留份数（0 表示不限）。</summary>
+    public int AutoBackupMaxCount { get; set; } = 5;
+
+    /// <summary>自动存档备份总容量上限（MB，0 表示不限）。</summary>
+    public int AutoBackupMaxSizeMb { get; set; } = 1024;
+
     /// <summary>
     /// What the close button does: "ask" prompts every time, "tray" hides the window to the
     /// notification area, "exit" shuts the launcher down. Kept as a code rather than the label

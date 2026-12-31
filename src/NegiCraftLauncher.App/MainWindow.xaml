@@ -860,6 +860,14 @@
                                                                                             Foreground="#D9FFFFFF" />
                                                             </MenuItem.Icon>
                                                         </MenuItem>
+                                                        <MenuItem Header="{Binding [instances.menu.createShortcut], Source={x:Static loc:Loc.Current}}"
+                                                                  Command="{Binding PlacementTarget.Tag.CreateInstanceShortcutCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                  CommandParameter="{Binding .}">
+                                                            <MenuItem.Icon>
+                                                                <materialIcons:MaterialIcon Kind="RocketLaunchOutline" Width="15" Height="15"
+                                                                                            Foreground="#D9FFFFFF" />
+                                                            </MenuItem.Icon>
+                                                        </MenuItem>
                                                         <Separator />
                                                         <MenuItem Header="{Binding [instances.menu.delete], Source={x:Static loc:Loc.Current}}" Style="{StaticResource InstDangerMenuItemStyle}"
                                                                   Command="{Binding PlacementTarget.Tag.DeleteInstanceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
@@ -1083,6 +1091,14 @@
                                                                       CommandParameter="{Binding .}">
                                                                 <MenuItem.Icon>
                                                                     <materialIcons:MaterialIcon Kind="TrayArrowUp" Width="15" Height="15"
+                                                                                                Foreground="#D9FFFFFF" />
+                                                                </MenuItem.Icon>
+                                                            </MenuItem>
+                                                            <MenuItem Header="{Binding [instances.menu.createShortcut], Source={x:Static loc:Loc.Current}}"
+                                                                      Command="{Binding PlacementTarget.Tag.CreateInstanceShortcutCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                      CommandParameter="{Binding .}">
+                                                                <MenuItem.Icon>
+                                                                    <materialIcons:MaterialIcon Kind="RocketLaunchOutline" Width="15" Height="15"
                                                                                                 Foreground="#D9FFFFFF" />
                                                                 </MenuItem.Icon>
                                                             </MenuItem>
@@ -1340,6 +1356,42 @@
                                             <Border Grid.Column="2" CornerRadius="6" Padding="6,1" Background="#1FFFFFFF"
                                                     Visibility="{Binding HasEditingWorlds, Converter={StaticResource BoolToVis}}">
                                                 <TextBlock Text="{Binding EditingWorlds.Count}" FontSize="11" FontWeight="Medium" Foreground="#E6FFFFFF" />
+                                            </Border>
+                                        </neg:NegiGrid>
+                                    </Button>
+
+                                    <!-- 截图 -->
+                                    <Button Style="{StaticResource InstManageNavBtnStyle}"
+                                            neg:Negi.On="{Binding ConfigTab, Converter={StaticResource Equals}, ConverterParameter=截图}"
+                                            Command="{Binding SelectConfigTabCommand}" CommandParameter="截图">
+                                        <neg:NegiGrid Columns="Auto * Auto" VerticalAlignment="Center">
+                                            <neg:NegiStackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                <materialIcons:MaterialIcon Kind="ImageFrame" Width="16" Height="16"
+                                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                                            VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding [instManage.tab.screenshots], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
+                                            </neg:NegiStackPanel>
+                                            <Border Grid.Column="2" CornerRadius="6" Padding="6,1" Background="#1FFFFFFF"
+                                                    Visibility="{Binding HasEditingScreenshots, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="{Binding EditingScreenshots.Count}" FontSize="11" FontWeight="Medium" Foreground="#E6FFFFFF" />
+                                            </Border>
+                                        </neg:NegiGrid>
+                                    </Button>
+
+                                    <!-- 服务器 -->
+                                    <Button Style="{StaticResource InstManageNavBtnStyle}"
+                                            neg:Negi.On="{Binding ConfigTab, Converter={StaticResource Equals}, ConverterParameter=服务器}"
+                                            Command="{Binding SelectConfigTabCommand}" CommandParameter="服务器">
+                                        <neg:NegiGrid Columns="Auto * Auto" VerticalAlignment="Center">
+                                            <neg:NegiStackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                <materialIcons:MaterialIcon Kind="ServerNetwork" Width="16" Height="16"
+                                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                                            VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding [instManage.tab.servers], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
+                                            </neg:NegiStackPanel>
+                                            <Border Grid.Column="2" CornerRadius="6" Padding="6,1" Background="#1FFFFFFF"
+                                                    Visibility="{Binding HasEditingServers, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="{Binding EditingServers.Count}" FontSize="11" FontWeight="Medium" Foreground="#E6FFFFFF" />
                                             </Border>
                                         </neg:NegiGrid>
                                     </Button>
@@ -1873,12 +1925,12 @@
                                 <!-- 2. 模组 -->
                                 <Grid controls:TabTransition.Enabled="True"
                                       Visibility="{Binding ConfigTab, Converter={StaticResource Equals}, ConverterParameter=模组}">
-                                    <neg:NegiGrid Rows="Auto 12 *">
+                                    <neg:NegiGrid Rows="Auto Auto Auto 10 *">
                                         <!-- 工具栏（未选中时显示搜索与常规操作；选中 ≥1 项时原位切为批量操作条） -->
                                         <Grid Grid.Row="0" Height="34" Margin="0,2,0,0">
-                                            <neg:NegiGrid Columns="Auto Auto * Auto Auto Auto Auto"
+                                            <neg:NegiGrid Columns="Auto Auto * Auto Auto Auto Auto Auto"
                                                           Visibility="{Binding HasSelectedMods, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
-                                                <TextBox Grid.Column="0" Style="{StaticResource InstToolbarSearchStyle}" Width="196" Height="32" MinHeight="32"
+                                                <TextBox Grid.Column="0" Style="{StaticResource InstToolbarSearchStyle}" Width="180" Height="32" MinHeight="32"
                                                          neg:Negi.CornerRadius="9" Background="{DynamicResource InstCardBaseBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
                                                          neg:Negi.Placeholder="{Binding [instManage.mods.search], Source={x:Static loc:Loc.Current}}"
                                                          Text="{Binding ModSearch, UpdateSourceTrigger=PropertyChanged}" />
@@ -1900,8 +1952,16 @@
                                                     </neg:NegiStackPanel>
                                                 </Border>
                                                 <TextBlock Grid.Column="2" Text="{Binding EditingModCountText}" FontSize="12" Foreground="#B8FFFFFF"
-                                                           VerticalAlignment="Center" Margin="12,0,8,0" TextTrimming="CharacterEllipsis" />
-                                                <Button Grid.Column="3" Style="{StaticResource InstManageToolbarBtnStyle}" Padding="9,0,12,0" Margin="0,0,8,0"
+                                                           VerticalAlignment="Center" Margin="10,0,6,0" TextTrimming="CharacterEllipsis" />
+                                                <Button Grid.Column="3" Style="{StaticResource InstManageToolbarBtnStyle}" Padding="9,0,11,0" Margin="0,0,6,0"
+                                                        Command="{Binding StartModBinarySearchCommand}" ToolTip="{Binding [bs.tip], Source={x:Static loc:Loc.Current}}">
+                                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="5">
+                                                        <materialIcons:MaterialIcon Kind="PuzzleOutline" Width="14" Height="14"
+                                                                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                                        <TextBlock Text="{Binding [bs.title], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
+                                                    </neg:NegiStackPanel>
+                                                </Button>
+                                                <Button Grid.Column="4" Style="{StaticResource InstManageToolbarBtnStyle}" Padding="9,0,12,0" Margin="0,0,6,0"
                                                         Command="{Binding AddModFileCommand}" ToolTip="{Binding [instManage.mods.addTip], Source={x:Static loc:Loc.Current}}">
                                                     <neg:NegiStackPanel Orientation="Horizontal" Spacing="5">
                                                         <materialIcons:MaterialIcon Kind="Plus" Width="14" Height="14"
@@ -1909,7 +1969,7 @@
                                                         <TextBlock Text="{Binding [instManage.action.add], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
                                                     </neg:NegiStackPanel>
                                                 </Button>
-                                                <Button Grid.Column="4" Style="{StaticResource InstManageToolbarBtnStyle}" Padding="9,0,12,0" Margin="0,0,8,0"
+                                                <Button Grid.Column="5" Style="{StaticResource InstManageToolbarBtnStyle}" Padding="9,0,12,0" Margin="0,0,6,0"
                                                         Command="{Binding OpenEditingModsCommand}" ToolTip="{Binding [instManage.mods.openTip], Source={x:Static loc:Loc.Current}}">
                                                     <neg:NegiStackPanel Orientation="Horizontal" Spacing="5">
                                                         <materialIcons:MaterialIcon Kind="FolderOutline" Width="14" Height="14"
@@ -1917,12 +1977,12 @@
                                                         <TextBlock Text="{Binding [common.open], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
                                                     </neg:NegiStackPanel>
                                                 </Button>
-                                                <Button Grid.Column="5" Style="{StaticResource InstManageToolbarBtnStyle}" Width="32" Padding="0" Margin="0,0,6,0"
+                                                <Button Grid.Column="6" Style="{StaticResource InstManageToolbarBtnStyle}" Width="32" Padding="0" Margin="0,0,6,0"
                                                         Command="{Binding CheckCurrentInstanceModUpdatesCommand}" ToolTip="{Binding [instManage.mods.checkUpdatesTip], Source={x:Static loc:Loc.Current}}">
                                                     <materialIcons:MaterialIcon Kind="Update" Width="14" Height="14"
                                                                                 Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                                                 </Button>
-                                                <Button Grid.Column="6" Style="{StaticResource InstManageToolbarBtnStyle}" Width="32" Padding="0"
+                                                <Button Grid.Column="7" Style="{StaticResource InstManageToolbarBtnStyle}" Width="32" Padding="0"
                                                         Command="{Binding RefreshInstanceManageDataCommand}" ToolTip="{Binding [instManage.mods.refreshTip], Source={x:Static loc:Loc.Current}}">
                                                     <materialIcons:MaterialIcon Kind="Refresh" Width="14" Height="14"
                                                                                 Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
@@ -1965,8 +2025,74 @@
                                             </neg:NegiGrid>
                                         </Grid>
 
+                                        <!-- 自动分类筛选芯片 -->
+                                        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                                                      Margin="0,8,0,0">
+                                            <neg:NegiStackPanel Orientation="Horizontal" Spacing="6">
+                                                <Button Style="{StaticResource PickChipStyle}" Height="24" Padding="10,0" FontSize="11.5" neg:Negi.CornerRadius="7"
+                                                        Content="{Binding [modCat.all], Source={x:Static loc:Loc.Current}}"
+                                                        neg:Negi.On="{Binding ModCategoryFilter, Converter={StaticResource Equals}, ConverterParameter=all}"
+                                                        Command="{Binding SetModCategoryFilterCommand}" CommandParameter="all" />
+                                                <Button Style="{StaticResource PickChipStyle}" Height="24" Padding="10,0" FontSize="11.5" neg:Negi.CornerRadius="7"
+                                                        Content="{Binding [modCat.performance], Source={x:Static loc:Loc.Current}}"
+                                                        neg:Negi.On="{Binding ModCategoryFilter, Converter={StaticResource Equals}, ConverterParameter=performance}"
+                                                        Command="{Binding SetModCategoryFilterCommand}" CommandParameter="performance" />
+                                                <Button Style="{StaticResource PickChipStyle}" Height="24" Padding="10,0" FontSize="11.5" neg:Negi.CornerRadius="7"
+                                                        Content="{Binding [modCat.library], Source={x:Static loc:Loc.Current}}"
+                                                        neg:Negi.On="{Binding ModCategoryFilter, Converter={StaticResource Equals}, ConverterParameter=library}"
+                                                        Command="{Binding SetModCategoryFilterCommand}" CommandParameter="library" />
+                                                <Button Style="{StaticResource PickChipStyle}" Height="24" Padding="10,0" FontSize="11.5" neg:Negi.CornerRadius="7"
+                                                        Content="{Binding [modCat.shader], Source={x:Static loc:Loc.Current}}"
+                                                        neg:Negi.On="{Binding ModCategoryFilter, Converter={StaticResource Equals}, ConverterParameter=shader}"
+                                                        Command="{Binding SetModCategoryFilterCommand}" CommandParameter="shader" />
+                                                <Button Style="{StaticResource PickChipStyle}" Height="24" Padding="10,0" FontSize="11.5" neg:Negi.CornerRadius="7"
+                                                        Content="{Binding [modCat.map], Source={x:Static loc:Loc.Current}}"
+                                                        neg:Negi.On="{Binding ModCategoryFilter, Converter={StaticResource Equals}, ConverterParameter=map}"
+                                                        Command="{Binding SetModCategoryFilterCommand}" CommandParameter="map" />
+                                                <Button Style="{StaticResource PickChipStyle}" Height="24" Padding="10,0" FontSize="11.5" neg:Negi.CornerRadius="7"
+                                                        Content="{Binding [modCat.ui], Source={x:Static loc:Loc.Current}}"
+                                                        neg:Negi.On="{Binding ModCategoryFilter, Converter={StaticResource Equals}, ConverterParameter=ui}"
+                                                        Command="{Binding SetModCategoryFilterCommand}" CommandParameter="ui" />
+                                                <Button Style="{StaticResource PickChipStyle}" Height="24" Padding="10,0" FontSize="11.5" neg:Negi.CornerRadius="7"
+                                                        Content="{Binding [modCat.gameplay], Source={x:Static loc:Loc.Current}}"
+                                                        neg:Negi.On="{Binding ModCategoryFilter, Converter={StaticResource Equals}, ConverterParameter=gameplay}"
+                                                        Command="{Binding SetModCategoryFilterCommand}" CommandParameter="gameplay" />
+                                                <Button Style="{StaticResource PickChipStyle}" Height="24" Padding="10,0" FontSize="11.5" neg:Negi.CornerRadius="7"
+                                                        Content="{Binding [modCat.other], Source={x:Static loc:Loc.Current}}"
+                                                        neg:Negi.On="{Binding ModCategoryFilter, Converter={StaticResource Equals}, ConverterParameter=other}"
+                                                        Command="{Binding SetModCategoryFilterCommand}" CommandParameter="other" />
+                                            </neg:NegiStackPanel>
+                                        </ScrollViewer>
+
+                                        <!-- 二分排错进行中横幅 -->
+                                        <Border Grid.Row="2" Margin="0,8,0,0" CornerRadius="12" Padding="14,10"
+                                                Background="#14FFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1"
+                                                Visibility="{Binding IsModBinarySearchActive, Converter={StaticResource BoolToVis}}">
+                                            <neg:NegiGrid Columns="* Auto">
+                                                <TextBlock Grid.Column="0" Text="{Binding ModBinarySearchStatusText}"
+                                                           FontSize="12.5" Foreground="#F2FFFFFF" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" />
+                                                <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                    <Button Style="{StaticResource BtnSmOutlineStyle}" Height="28" Padding="10,0" FontSize="12" neg:Negi.CornerRadius="7"
+                                                            Content="{Binding [bs.crashedBtn], Source={x:Static loc:Loc.Current}}"
+                                                            Visibility="{Binding ModBinarySearchHasCulprit, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                                                            Command="{Binding BinarySearchMarkCrashedCommand}" />
+                                                    <Button Style="{StaticResource BtnSmOutlineStyle}" Height="28" Padding="10,0" FontSize="12" neg:Negi.CornerRadius="7"
+                                                            Content="{Binding [bs.succeededBtn], Source={x:Static loc:Loc.Current}}"
+                                                            Visibility="{Binding ModBinarySearchHasCulprit, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                                                            Command="{Binding BinarySearchMarkSucceededCommand}" />
+                                                    <Button Style="{StaticResource BtnSmPrimaryStyle}" Height="28" Padding="10,0" FontSize="12" neg:Negi.CornerRadius="7"
+                                                            Content="{Binding [bs.keepDisabledBtn], Source={x:Static loc:Loc.Current}}"
+                                                            Visibility="{Binding ModBinarySearchHasCulprit, Converter={StaticResource BoolToVis}}"
+                                                            Command="{Binding RestoreExceptCulpritCommand}" />
+                                                    <Button Style="{StaticResource BtnSmOutlineStyle}" Height="28" Padding="10,0" FontSize="12" neg:Negi.CornerRadius="7"
+                                                            Content="{Binding [bs.restoreBtn], Source={x:Static loc:Loc.Current}}"
+                                                            Command="{Binding RestoreModBinarySearchCommand}" />
+                                                </neg:NegiStackPanel>
+                                            </neg:NegiGrid>
+                                        </Border>
+
                                         <!-- 模组列表 / 空态 -->
-                                        <Grid Grid.Row="2">
+                                        <Grid Grid.Row="4">
                                             <!-- 空态 -->
                                             <Border Visibility="{Binding HasFilteredEditingMods, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
                                                     Background="{DynamicResource InstCardBaseBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}" BorderThickness="1" CornerRadius="18"
@@ -2320,7 +2446,7 @@
                                       Visibility="{Binding ConfigTab, Converter={StaticResource Equals}, ConverterParameter=世界}">
                                     <neg:NegiGrid Rows="Auto 12 *">
                                         <!-- 工具栏（与模组页统一风格） -->
-                                        <neg:NegiGrid Grid.Row="0" Columns="Auto * Auto Auto" Height="34" Margin="0,2,0,0">
+                                        <neg:NegiGrid Grid.Row="0" Columns="Auto * Auto Auto Auto" Height="34" Margin="0,2,0,0">
                                             <TextBox Grid.Column="0" Style="{StaticResource InstToolbarSearchStyle}" Width="196" Height="32" MinHeight="32"
                                                      neg:Negi.CornerRadius="9" Background="{DynamicResource InstCardBaseBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
                                                      neg:Negi.Placeholder="{Binding [instManage.worlds.search], Source={x:Static loc:Loc.Current}}"
@@ -2328,6 +2454,14 @@
                                             <TextBlock Grid.Column="1" Text="{Binding EditingWorldCountText}" FontSize="12" Foreground="#B8FFFFFF"
                                                        VerticalAlignment="Center" Margin="12,0,8,0" TextTrimming="CharacterEllipsis" />
                                             <Button Grid.Column="2" Style="{StaticResource InstManageToolbarBtnStyle}" Padding="9,0,12,0" Margin="0,0,8,0"
+                                                    Command="{Binding OpenWorldBackupsCommand}">
+                                                <neg:NegiStackPanel Orientation="Horizontal" Spacing="5">
+                                                    <materialIcons:MaterialIcon Kind="TrayArrowUp" Width="14" Height="14"
+                                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                                    <TextBlock Text="{Binding [world.backupsFolder], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
+                                                </neg:NegiStackPanel>
+                                            </Button>
+                                            <Button Grid.Column="3" Style="{StaticResource InstManageToolbarBtnStyle}" Padding="9,0,12,0" Margin="0,0,8,0"
                                                     Command="{Binding OpenEditingSavesCommand}" ToolTip="{Binding [instManage.worlds.openTip], Source={x:Static loc:Loc.Current}}">
                                                 <neg:NegiStackPanel Orientation="Horizontal" Spacing="5">
                                                     <materialIcons:MaterialIcon Kind="FolderOutline" Width="14" Height="14"
@@ -2335,7 +2469,7 @@
                                                     <TextBlock Text="{Binding [common.open], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
                                                 </neg:NegiStackPanel>
                                             </Button>
-                                            <Button Grid.Column="3" Style="{StaticResource InstManageToolbarBtnStyle}" Width="32" Padding="0"
+                                            <Button Grid.Column="4" Style="{StaticResource InstManageToolbarBtnStyle}" Width="32" Padding="0"
                                                     Command="{Binding RefreshInstanceManageDataCommand}" ToolTip="{Binding [instManage.worlds.refreshTip], Source={x:Static loc:Loc.Current}}">
                                                 <materialIcons:MaterialIcon Kind="Refresh" Width="14" Height="14"
                                                                             Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
@@ -2420,6 +2554,19 @@
                                                                             </neg:NegiStackPanel>
                                                                             <neg:NegiStackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4"
                                                                                                 VerticalAlignment="Center">
+                                                                                <Button Style="{StaticResource InstManageRowIconBtnStyle}" ToolTip="{Binding [world.copySeed], Source={x:Static loc:Loc.Current}}"
+                                                                                        Visibility="{Binding HasSeed, Converter={StaticResource BoolToVis}}"
+                                                                                        Command="{Binding DataContext.CopyWorldSeedCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                        CommandParameter="{Binding .}">
+                                                                                    <materialIcons:MaterialIcon Kind="ContentCopy" Width="14" Height="14"
+                                                                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                                                                </Button>
+                                                                                <Button Style="{StaticResource InstManageRowIconBtnStyle}" ToolTip="{Binding [world.backup], Source={x:Static loc:Loc.Current}}"
+                                                                                        Command="{Binding DataContext.BackupWorldCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                        CommandParameter="{Binding .}">
+                                                                                    <materialIcons:MaterialIcon Kind="TrayArrowUp" Width="15" Height="15"
+                                                                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                                                                </Button>
                                                                                 <Button Style="{StaticResource InstManageRowIconBtnStyle}" ToolTip="{Binding [instManage.worlds.openSaveTip], Source={x:Static loc:Loc.Current}}"
                                                                                         Command="{Binding DataContext.OpenWorldFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                                         CommandParameter="{Binding .}">
@@ -2439,6 +2586,202 @@
                                                                 <DataTemplate.Triggers>
                                                                     <Trigger SourceName="WorldRow" Property="IsMouseOver" Value="True">
                                                                         <Setter TargetName="WorldRowBg" Property="Background" Value="#0CFFFFFF" />
+                                                                    </Trigger>
+                                                                </DataTemplate.Triggers>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </Border>
+                                            </ScrollViewer>
+                                        </Grid>
+                                    </neg:NegiGrid>
+                                </Grid>
+
+                                <!-- 5. 截图相册 -->
+                                <Grid controls:TabTransition.Enabled="True"
+                                      Visibility="{Binding ConfigTab, Converter={StaticResource Equals}, ConverterParameter=截图}">
+                                    <neg:NegiGrid Rows="Auto 12 *">
+                                        <neg:NegiGrid Grid.Row="0" Columns="* Auto Auto" Height="34" Margin="0,2,0,0">
+                                            <TextBlock Grid.Column="0" Text="{Binding EditingScreenshotCountText}" FontSize="12" Foreground="#B8FFFFFF"
+                                                       VerticalAlignment="Center" Margin="4,0,8,0" />
+                                            <Button Grid.Column="1" Style="{StaticResource InstManageToolbarBtnStyle}" Padding="9,0,12,0" Margin="0,0,8,0"
+                                                    Command="{Binding OpenEditingScreenshotsCommand}">
+                                                <neg:NegiStackPanel Orientation="Horizontal" Spacing="5">
+                                                    <materialIcons:MaterialIcon Kind="FolderOutline" Width="14" Height="14"
+                                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                                    <TextBlock Text="{Binding [common.open], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
+                                                </neg:NegiStackPanel>
+                                            </Button>
+                                            <Button Grid.Column="2" Style="{StaticResource InstManageToolbarBtnStyle}" Width="32" Padding="0"
+                                                    Command="{Binding RefreshInstanceManageDataCommand}">
+                                                <materialIcons:MaterialIcon Kind="Refresh" Width="14" Height="14"
+                                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                            </Button>
+                                        </neg:NegiGrid>
+
+                                        <Grid Grid.Row="2">
+                                            <Border Visibility="{Binding HasEditingScreenshots, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                                                    Background="{DynamicResource InstCardBaseBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}" BorderThickness="1" CornerRadius="18"
+                                                    Padding="32,44" VerticalAlignment="Top">
+                                                <neg:NegiStackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+                                                    <Border Width="48" Height="48" CornerRadius="14" Background="#12FFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1"
+                                                            HorizontalAlignment="Center">
+                                                        <materialIcons:MaterialIcon Kind="ImageFrame" Width="24" Height="24" Foreground="#80FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Border>
+                                                    <TextBlock Text="{Binding [instManage.ss.empty], Source={x:Static loc:Loc.Current}}" FontSize="14" FontWeight="Medium" Foreground="#F2FFFFFF" HorizontalAlignment="Center" />
+                                                    <TextBlock Text="{Binding [instManage.ss.emptyDesc], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#8CFFFFFF" HorizontalAlignment="Center" />
+                                                </neg:NegiStackPanel>
+                                            </Border>
+
+                                            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                                          Visibility="{Binding HasEditingScreenshots, Converter={StaticResource BoolToVis}}">
+                                                <ItemsControl>
+                                                    <ItemsControl.Style>
+                                                        <Style TargetType="{x:Type ItemsControl}">
+                                                            <Setter Property="ItemsSource" Value="{x:Null}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding ConfigTab}" Value="截图">
+                                                                    <Setter Property="ItemsSource" Value="{Binding EditingScreenshots}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </ItemsControl.Style>
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <UniformGrid Columns="3" VerticalAlignment="Top" />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Border Margin="0,0,10,10" CornerRadius="12"
+                                                                    Background="{DynamicResource InstCardBaseBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
+                                                                    BorderThickness="1" ClipToBounds="True">
+                                                                <neg:NegiStackPanel>
+                                                                    <Button Style="{StaticResource WinCtrlStyle}" Width="Auto" Height="112" Padding="0"
+                                                                            neg:Negi.CornerRadius="0" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                                                            Command="{Binding DataContext.OpenScreenshotPreviewCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                            CommandParameter="{Binding .}">
+                                                                        <Grid Background="#14000000">
+                                                                            <Image Source="{Binding ThumbnailBitmap, Converter={StaticResource PixelsToBitmap}}"
+                                                                                   Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality" />
+                                                                            <materialIcons:MaterialIcon Kind="ImageFrame" Width="22" Height="22" Foreground="#44FFFFFF"
+                                                                                                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                                                        Visibility="{Binding HasThumbnail, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                                                        </Grid>
+                                                                    </Button>
+                                                                    <neg:NegiGrid Columns="* Auto" Margin="10,7">
+                                                                        <neg:NegiStackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,6,0">
+                                                                            <TextBlock Text="{Binding FileName}" FontSize="11.5" FontWeight="Medium" Foreground="#E6FFFFFF" TextTrimming="CharacterEllipsis" />
+                                                                            <TextBlock Text="{Binding TakenAtText}" FontSize="10.5" Foreground="#80FFFFFF" />
+                                                                        </neg:NegiStackPanel>
+                                                                        <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                                                                            <Button Style="{StaticResource InstManageRowIconBtnStyle}" Width="26" Height="26"
+                                                                                    ToolTip="{Binding [instManage.ss.setWallpaper], Source={x:Static loc:Loc.Current}}"
+                                                                                    Command="{Binding DataContext.SetScreenshotAsWallpaperCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                    CommandParameter="{Binding .}">
+                                                                                <materialIcons:MaterialIcon Kind="Wallpaper" Width="13" Height="13"
+                                                                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                                                            </Button>
+                                                                            <Button Style="{StaticResource InstManageRowDangerIconBtnStyle}" Width="26" Height="26"
+                                                                                    ToolTip="{Binding [common.delete], Source={x:Static loc:Loc.Current}}"
+                                                                                    Command="{Binding DataContext.DeleteScreenshotCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                    CommandParameter="{Binding .}">
+                                                                                <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="13" Height="13"
+                                                                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                                                            </Button>
+                                                                        </neg:NegiStackPanel>
+                                                                    </neg:NegiGrid>
+                                                                </neg:NegiStackPanel>
+                                                            </Border>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </ScrollViewer>
+                                        </Grid>
+                                    </neg:NegiGrid>
+                                </Grid>
+
+                                <!-- 6. 多人服务器快捷管理与直连 -->
+                                <Grid controls:TabTransition.Enabled="True"
+                                      Visibility="{Binding ConfigTab, Converter={StaticResource Equals}, ConverterParameter=服务器}">
+                                    <neg:NegiGrid Rows="Auto 12 *">
+                                        <neg:NegiGrid Grid.Row="0" Columns="* Auto Auto" Height="34" Margin="0,2,0,0">
+                                            <TextBlock Grid.Column="0" Text="{Binding EditingServerCountText}" FontSize="12" Foreground="#B8FFFFFF"
+                                                       VerticalAlignment="Center" Margin="4,0,8,0" />
+                                            <Button Grid.Column="1" Style="{StaticResource InstManageToolbarBtnStyle}" Padding="9,0,12,0" Margin="0,0,8,0"
+                                                    Command="{Binding PingAllServersCommand}">
+                                                <neg:NegiStackPanel Orientation="Horizontal" Spacing="5">
+                                                    <materialIcons:MaterialIcon Kind="Refresh" Width="14" Height="14"
+                                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                                    <TextBlock Text="{Binding [instManage.srv.pingAll], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
+                                                </neg:NegiStackPanel>
+                                            </Button>
+                                            <Button Grid.Column="2" Style="{StaticResource InstManageToolbarBtnStyle}" Width="32" Padding="0"
+                                                    Command="{Binding RefreshInstanceManageDataCommand}">
+                                                <materialIcons:MaterialIcon Kind="Refresh" Width="14" Height="14"
+                                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                            </Button>
+                                        </neg:NegiGrid>
+
+                                        <Grid Grid.Row="2">
+                                            <Border Visibility="{Binding HasEditingServers, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                                                    Background="{DynamicResource InstCardBaseBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}" BorderThickness="1" CornerRadius="18"
+                                                    Padding="32,44" VerticalAlignment="Top">
+                                                <neg:NegiStackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+                                                    <Border Width="48" Height="48" CornerRadius="14" Background="#12FFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1"
+                                                            HorizontalAlignment="Center">
+                                                        <materialIcons:MaterialIcon Kind="ServerNetwork" Width="24" Height="24" Foreground="#80FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Border>
+                                                    <TextBlock Text="{Binding [instManage.srv.empty], Source={x:Static loc:Loc.Current}}" FontSize="14" FontWeight="Medium" Foreground="#F2FFFFFF" HorizontalAlignment="Center" />
+                                                    <TextBlock Text="{Binding [instManage.srv.emptyDesc], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#8CFFFFFF" HorizontalAlignment="Center" />
+                                                </neg:NegiStackPanel>
+                                            </Border>
+
+                                            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                                          Visibility="{Binding HasEditingServers, Converter={StaticResource BoolToVis}}">
+                                                <Border Background="{DynamicResource InstCardBaseBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
+                                                        BorderThickness="1" CornerRadius="18" Padding="10,2" ClipToBounds="True" VerticalAlignment="Top">
+                                                    <ItemsControl ItemsSource="{Binding EditingServers}" Margin="0,0,0,-1">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <Border x:Name="SrvRow" Background="Transparent" Padding="0,4"
+                                                                        BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1">
+                                                                    <Border x:Name="SrvRowBg" CornerRadius="10" Background="Transparent"
+                                                                            BorderBrush="Transparent" BorderThickness="1" Padding="10,8">
+                                                                        <neg:NegiGrid Columns="Auto * Auto Auto">
+                                                                            <Border Grid.Column="0" Width="38" Height="38" CornerRadius="10" Background="#18FFFFFF" BorderBrush="#1EFFFFFF" BorderThickness="1" Margin="0,0,12,0" ClipToBounds="True">
+                                                                                <Grid>
+                                                                                    <materialIcons:MaterialIcon Kind="Server" Width="18" Height="18" Foreground="#9EFFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                                                                Visibility="{Binding HasIcon, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                                                                    <Image Source="{Binding IconBitmap, Converter={StaticResource PixelsToBitmap}}"
+                                                                                           Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"
+                                                                                           Visibility="{Binding HasIcon, Converter={StaticResource BoolToVis}}" />
+                                                                                </Grid>
+                                                                            </Border>
+                                                                            <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2" Margin="0,0,12,0">
+                                                                                <neg:NegiStackPanel Orientation="Horizontal" Spacing="8">
+                                                                                    <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="Medium" Foreground="#F2FFFFFF" TextTrimming="CharacterEllipsis" />
+                                                                                    <TextBlock Text="{Binding Address}" FontSize="11.5" Foreground="#80FFFFFF" VerticalAlignment="Center" />
+                                                                                </neg:NegiStackPanel>
+                                                                                <TextBlock Text="{Binding Motd}" FontSize="11.5" Foreground="#99FFFFFF" TextTrimming="CharacterEllipsis"
+                                                                                           Visibility="{Binding HasStatusText, Converter={StaticResource BoolToVis}}" />
+                                                                            </neg:NegiStackPanel>
+                                                                            <neg:NegiStackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,0,12,0"
+                                                                                                Visibility="{Binding IsOnline, Converter={StaticResource BoolToVis}}">
+                                                                                <TextBlock Text="{Binding PlayersText}" FontSize="11.5" Foreground="#D4D4D8" VerticalAlignment="Center" />
+                                                                                <TextBlock Text="{Binding LatencyText}" FontSize="11.5" Foreground="#6EE7B7" VerticalAlignment="Center" />
+                                                                            </neg:NegiStackPanel>
+                                                                            <Button Grid.Column="3" Style="{StaticResource BtnSmPrimaryStyle}" Height="30" Padding="12,0"
+                                                                                    neg:Negi.CornerRadius="8" VerticalAlignment="Center"
+                                                                                    Content="{Binding [instManage.srv.connect], Source={x:Static loc:Loc.Current}}"
+                                                                                    Command="{Binding DataContext.ConnectToServerCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                    CommandParameter="{Binding .}" />
+                                                                        </neg:NegiGrid>
+                                                                    </Border>
+                                                                </Border>
+                                                                <DataTemplate.Triggers>
+                                                                    <Trigger SourceName="SrvRow" Property="IsMouseOver" Value="True">
+                                                                        <Setter TargetName="SrvRowBg" Property="Background" Value="#0CFFFFFF" />
                                                                     </Trigger>
                                                                 </DataTemplate.Triggers>
                                                             </DataTemplate>
@@ -3775,27 +4118,82 @@
                 <Border Background="{DynamicResource InstPopSurfaceBrush}" BorderBrush="{DynamicResource InstPopBorderBrush}" BorderThickness="1"
                         CornerRadius="18" Padding="6">
                 <neg:NegiStackPanel Spacing="2">
+                    <TextBox x:Name="InstPopSearchBox"
+                             Style="{StaticResource InstToolbarSearchStyle}"
+                             Height="32" MinHeight="32"
+                             Margin="2,2,2,4"
+                             neg:Negi.CornerRadius="9"
+                             Background="#0EFFFFFF"
+                             BorderBrush="#1AFFFFFF"
+                             neg:Negi.Placeholder="{Binding [instances.searchPlaceholder], Source={x:Static loc:Loc.Current}}"
+                             Text="{Binding InstPopSearch, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             Visibility="{Binding HasInstances, Converter={StaticResource BoolToVis}}" />
+
+                    <TextBlock Text="{Binding [instances.empty.noMatch], Source={x:Static loc:Loc.Current}}"
+                               FontSize="12" Foreground="{DynamicResource InstPopSubtitleBrush}"
+                               HorizontalAlignment="Center" Margin="0,18,0,18">
+                        <TextBlock.Style>
+                            <Style TargetType="{x:Type TextBlock}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding HasInstances}" Value="True" />
+                                            <Condition Binding="{Binding HasFilteredPopInstances}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
                     <!-- ⚠️ 本项目 ScrollViewer 模板把滚动条叠在内容上（ColumnSpan=2），
                          必须用 Padding 右侧留出 14px 走廊（滚动条 8px 落在最右，行右缘留 6px 空隙），否则滚动条压在行上。 -->
-                    <ScrollViewer MaxHeight="238" Padding="0,0,14,0"
-                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <ItemsControl ItemsSource="{Binding Instances}">
+                    <ScrollViewer x:Name="InstPopScrollViewer" MaxHeight="238" Padding="0,0,14,0"
+                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                  Visibility="{Binding HasFilteredPopInstances, Converter={StaticResource BoolToVis}}">
+                        <ItemsControl x:Name="InstPopItemsControl" ItemsSource="{Binding FilteredPopInstances}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Style="{StaticResource InstPopRowStyle}"
-                                            Command="{Binding DataContext.SelectInstanceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                            CommandParameter="{Binding .}">
-                                        <neg:NegiGrid Columns="Auto *">
-                                            <!-- 32x32 方块图标，圆角 7 -->
-                                            <Border Grid.Column="0" Width="32" Height="32" CornerRadius="7" ClipToBounds="True" Margin="0,0,10,0">
-                                                <Image Source="{Binding IconBitmap, Converter={StaticResource PixelsToBitmap}}" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality" />
-                                            </Border>
-                                            <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource ForegroundBrush}" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{Binding MetaText}" ToolTip="{Binding MetaText}" FontSize="12" Foreground="{DynamicResource InstPopSubtitleBrush}" TextTrimming="CharacterEllipsis" />
-                                            </neg:NegiStackPanel>
-                                        </neg:NegiGrid>
-                                    </Button>
+                                    <Grid x:Name="InstPopRowHost" Background="Transparent">
+                                        <Button x:Name="InstPopRowBtn"
+                                                Style="{StaticResource InstPopRowStyle}"
+                                                Padding="10,0,42,0"
+                                                Command="{Binding DataContext.SelectInstanceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding .}">
+                                            <neg:NegiGrid Columns="Auto *">
+                                                <!-- 32x32 方块图标，圆角 7 -->
+                                                <Border Grid.Column="0" Width="32" Height="32" CornerRadius="7" ClipToBounds="True" Margin="0,0,10,0">
+                                                    <Image Source="{Binding IconBitmap, Converter={StaticResource PixelsToBitmap}}" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality" />
+                                                </Border>
+                                                <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource ForegroundBrush}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding MetaText}" ToolTip="{Binding MetaText}" FontSize="12" Foreground="{DynamicResource InstPopSubtitleBrush}" TextTrimming="CharacterEllipsis" />
+                                                </neg:NegiStackPanel>
+                                            </neg:NegiGrid>
+                                        </Button>
+                                        <Button x:Name="InstPopSettingsBtn"
+                                                Style="{StaticResource WinCtrlStyle}"
+                                                Width="30" Height="30"
+                                                neg:Negi.CornerRadius="8"
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Center"
+                                                Margin="0,0,8,0"
+                                                Visibility="Collapsed"
+                                                ToolTip="{Binding [instances.menu.config], Source={x:Static loc:Loc.Current}}"
+                                                Command="{Binding DataContext.OpenInstanceConfigCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding .}">
+                                            <materialIcons:MaterialIcon Kind="CogOutline" Width="15" Height="15"
+                                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                        </Button>
+                                    </Grid>
+                                    <DataTemplate.Triggers>
+                                        <Trigger SourceName="InstPopRowHost" Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="InstPopSettingsBtn" Property="Visibility" Value="Visible" />
+                                            <Setter TargetName="InstPopRowBtn" Property="Background" Value="{DynamicResource InstPopRowHoverBrush}" />
+                                        </Trigger>
+                                    </DataTemplate.Triggers>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -5025,6 +5423,57 @@
                                             Visibility="{Binding HasCrashPrimaryAction, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
                                             Command="{Binding CloseCrashDialogCommand}" />
                                 </Grid>
+                            </neg:NegiGrid>
+                        </neg:NegiStackPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <!-- ========================================== -->
+            <!-- 10.3.6 截图放大预览弹窗                      -->
+            <!-- ========================================== -->
+            <Grid Panel.ZIndex="75">
+                <Border Background="#CC000000"
+                        Visibility="Collapsed"
+                        pop:Pop.ScrimIsOpen="{Binding IsScreenshotPreviewOpen}" />
+
+                <Grid HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="860" MaxHeight="580"
+                        Style="{StaticResource PopoverStyle}"
+                        Visibility="Collapsed"
+                        pop:Pop.Anchor="Center"
+                        pop:Pop.IsOpen="{Binding IsScreenshotPreviewOpen}">
+                    <Border Background="#FF18181D" BorderBrush="#26FFFFFF" BorderThickness="1"
+                            CornerRadius="16" Padding="18,16">
+                        <neg:NegiStackPanel Spacing="12">
+                            <neg:NegiGrid Columns="* Auto">
+                                <neg:NegiStackPanel Grid.Column="0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding SelectedScreenshotPreview.FileName}" FontSize="14" FontWeight="SemiBold" Foreground="#FAFAFA" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding SelectedScreenshotPreview.TakenAtText}" FontSize="11.5" Foreground="#A1A1AA" />
+                                </neg:NegiStackPanel>
+                                <Button Grid.Column="1" Style="{StaticResource WinCtrlStyle}" Width="28" Height="28"
+                                        neg:Negi.CornerRadius="8" Command="{Binding CloseScreenshotPreviewCommand}">
+                                    <Path Data="M 0,0 L 10,10 M 10,0 L 0,10" Width="10" Height="10"
+                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                          StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Button>
+                            </neg:NegiGrid>
+                            <Border CornerRadius="10" Background="#FF0E0E12" ClipToBounds="True" MaxHeight="440">
+                                <Image Source="{Binding SelectedScreenshotPreview.FilePath}" Stretch="Uniform"
+                                       RenderOptions.BitmapScalingMode="HighQuality" />
+                            </Border>
+                            <neg:NegiGrid Columns="Auto * Auto">
+                                <neg:NegiStackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
+                                    <Button Style="{StaticResource BtnSmOutlineStyle}" Height="32" Padding="12,0" neg:Negi.CornerRadius="8"
+                                            Content="{Binding [common.open], Source={x:Static loc:Loc.Current}}"
+                                            Command="{Binding OpenScreenshotFileCommand}" CommandParameter="{Binding SelectedScreenshotPreview}" />
+                                    <Button Style="{StaticResource BtnSmDangerStyle}" Height="32" Padding="12,0" neg:Negi.CornerRadius="8"
+                                            Content="{Binding [common.delete], Source={x:Static loc:Loc.Current}}"
+                                            Command="{Binding DeleteScreenshotCommand}" CommandParameter="{Binding SelectedScreenshotPreview}" />
+                                </neg:NegiStackPanel>
+                                <Button Grid.Column="2" Style="{StaticResource BtnSmPrimaryStyle}" Height="32" Padding="14,0" neg:Negi.CornerRadius="8"
+                                        Content="{Binding [instManage.ss.setWallpaper], Source={x:Static loc:Loc.Current}}"
+                                        Command="{Binding SetScreenshotAsWallpaperCommand}" CommandParameter="{Binding SelectedScreenshotPreview}" />
                             </neg:NegiGrid>
                         </neg:NegiStackPanel>
                     </Border>
