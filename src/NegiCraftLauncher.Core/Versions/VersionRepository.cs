@@ -45,6 +45,7 @@ public sealed class ResolvedVersion
             // The date test exists purely as a guard against a hand-written profile omitting it.
             if (Profile.ReleaseTime is { } released)
             {
+                if (released >= new DateTimeOffset(2025, 12, 16, 0, 0, 0, TimeSpan.Zero)) return 25;
                 if (released >= new DateTimeOffset(2024, 4, 1, 0, 0, 0, TimeSpan.Zero)) return 21;
                 if (released >= new DateTimeOffset(2021, 5, 1, 0, 0, 0, TimeSpan.Zero)) return 17;
             }

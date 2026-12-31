@@ -5673,6 +5673,7 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsGameEmpty));
         OnPropertyChanged(nameof(IsGameListVisible));
         OnPropertyChanged(nameof(IsGameEmptyVisible));
+        WarmVisibleJavaVersions();
     }
 
     public bool HasGameLoadError => !IsGameLoading && _gameLoadError is not null;
@@ -9557,6 +9558,7 @@ public partial class MainWindowViewModel : ViewModelBase
             var goldIcon = BlockAssets.Load("gold", 64) ?? grassIcon;
             var cobbleIcon = BlockAssets.Load("cobble", 64) ?? grassIcon;
 
+            _gameDownloadSource = source;
             _gameLoadError = null;
             _allGameVersions.Clear();
             foreach (var version in manifest.Versions)
@@ -9584,6 +9586,7 @@ public partial class MainWindowViewModel : ViewModelBase
                     ReleasedAt = version.EffectiveDate,
                     ReleaseText = version.EffectiveDate.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"),
                     ReleaseDateText = version.EffectiveDate.ToLocalTime().ToString("yyyy-MM-dd"),
+                    ManifestUrl = version.Url,
                     JavaText = RequiredJavaText(version),
                     Icon = icon,
                     IsLatest = version.Id == manifest.Latest.Release,
@@ -9612,35 +9615,91 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(GameRailCount));
     }
 
+    private IDownloadSource? _gameDownloadSource;
+    private readonly HashSet<string> _javaFetchInFlight = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _javaFetchFailed = new(StringComparer.OrdinalIgnoreCase);
+    private CancellationTokenSource? _javaWarmCts;
+
     /// <summary>
-    /// The Java major a version launches with, for the list's tag only — the actual runtime still
-    /// comes from the version JSON. Release numbers are exact; snapshots fall back to the era they
-    /// shipped in, which is what their manifests declared too.
+    /// Prefers the real <c>javaVersion.majorVersion</c> cached from the version JSON; falls back to
+    /// the instant local rule (including Java 25 for 26.x / 2025-12-16+) until fetched.
     /// </summary>
     private static string RequiredJavaText(VersionSummary version)
     {
-        if (version.Type == "release" && version.Id.StartsWith("1.", StringComparison.Ordinal))
-        {
-            var parts = version.Id[2..].Split('.');
-            if (parts.Length > 0 && int.TryParse(parts[0], out var minor))
-            {
-                if (minor >= 21) return "Java 21";
-                if (minor == 20 && parts.Length > 1 && int.TryParse(parts[1], out var patch))
-                {
-                    return patch >= 5 ? "Java 21" : "Java 17";
-                }
+        if (VersionJavaCache.TryGet(version.Id, out var cached))
+            return $"Java {cached}";
+        return $"Java {VersionJavaCache.FallbackMajor(version)}";
+    }
 
-                if (minor >= 18) return "Java 17";
-                if (minor == 17) return "Java 16";
-                return "Java 8";
+    /// <summary>
+    /// Lazily fetches real <c>javaVersion.majorVersion</c> values from each visible version's JSON
+    /// (up to 40 uncached rows per filter view, max 4 concurrent) and updates row tags in place.
+    /// </summary>
+    private void WarmVisibleJavaVersions()
+    {
+        var source = _gameDownloadSource;
+        if (source is null || GameVersions.Count == 0) return;
+
+        var targets = new List<GameVersionModel>(40);
+        foreach (var v in GameVersions)
+        {
+            if (targets.Count >= 40) break;
+            if (string.IsNullOrWhiteSpace(v.ManifestUrl)) continue;
+            if (VersionJavaCache.TryGet(v.Id, out var cached))
+            {
+                var label = $"Java {cached}";
+                if (v.JavaText != label) v.JavaText = label;
+                continue;
             }
+            lock (_javaFetchInFlight)
+            {
+                if (_javaFetchInFlight.Contains(v.Id) || _javaFetchFailed.Contains(v.Id)) continue;
+                _javaFetchInFlight.Add(v.Id);
+            }
+            targets.Add(v);
         }
 
-        var released = version.EffectiveDate.UtcDateTime;
-        if (released >= new DateTime(2024, 4, 1)) return "Java 21";
-        if (released >= new DateTime(2021, 11, 1)) return "Java 17";
-        if (released >= new DateTime(2021, 6, 1)) return "Java 16";
-        return "Java 8";
+        if (targets.Count == 0) return;
+
+        _javaWarmCts?.Cancel();
+        var cts = new CancellationTokenSource();
+        _javaWarmCts = cts;
+        var ct = cts.Token;
+
+        _ = Task.Run(async () =>
+        {
+            using var gate = new SemaphoreSlim(4);
+            var tasks = targets.Select(async model =>
+            {
+                await gate.WaitAsync(ct).ConfigureAwait(false);
+                try
+                {
+                    var major = await VersionJavaCache.FetchMajorAsync(
+                        model.Id, model.ManifestUrl, source, NclHttp.Shared, ct).ConfigureAwait(false);
+                    if (major is { } resolved)
+                    {
+                        var text = $"Java {resolved}";
+                        _ = AppDispatcher.Current.InvokeAsync(() =>
+                        {
+                            if (model.JavaText != text) model.JavaText = text;
+                        });
+                    }
+                    else
+                    {
+                        lock (_javaFetchInFlight) _javaFetchFailed.Add(model.Id);
+                    }
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                }
+                finally
+                {
+                    lock (_javaFetchInFlight) _javaFetchInFlight.Remove(model.Id);
+                    gate.Release();
+                }
+            });
+            await Task.WhenAll(tasks).ConfigureAwait(false);
+        }, ct);
     }
 
     private static string BuildResCacheKey(ResTabState st) =>

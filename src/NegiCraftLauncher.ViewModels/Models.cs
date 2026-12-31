@@ -1108,8 +1108,14 @@ public sealed partial class GameVersionModel : ObservableObject
     /// <summary>日期短文本（列表右侧展示，完整时间放 ToolTip）。</summary>
     public string ReleaseDateText { get; init; } = "";
 
+    /// <summary>版本清单 JSON 地址，用于按需读取真实的 javaVersion.majorVersion。</summary>
+    public string ManifestUrl { get; init; } = "";
+
     /// <summary>启动这个版本需要的 Java 主版本；旧版本或认不出来时为空。</summary>
-    public required string JavaText { get; init; }
+    [ObservableProperty]
+    private string _javaText = "";
+
+    partial void OnJavaTextChanged(string value) => OnPropertyChanged(nameof(ShowJava));
 
     public required PixelBuffer Icon { get; init; }
 
