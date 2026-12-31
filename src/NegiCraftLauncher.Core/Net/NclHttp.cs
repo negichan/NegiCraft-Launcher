@@ -2,7 +2,6 @@ using System;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
-using System.Reflection;
 using System.Security.Authentication;
 
 namespace NegiCraftLauncher.Core.Net;
@@ -102,16 +101,9 @@ public static class NclHttp
             Timeout = Timeout.InfiniteTimeSpan,
         };
 
-        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("NegiCraftLauncher", ResolveAppVersion()));
+        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("NegiCraftLauncher", Launcher.AppVersion));
         client.DefaultRequestHeaders.Accept.ParseAdd("*/*");
         return client;
-    }
-
-    private static string ResolveAppVersion()
-    {
-        var v = Assembly.GetEntryAssembly()?.GetName().Version;
-        if (v is null) return "0.9.5";
-        return v.Build >= 0 ? $"{v.Major}.{v.Minor}.{v.Build}" : $"{v.Major}.{v.Minor}";
     }
 
     private sealed class ConfigurableWebProxy : IWebProxy

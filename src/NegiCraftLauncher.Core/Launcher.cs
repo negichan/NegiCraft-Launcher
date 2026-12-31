@@ -40,8 +40,12 @@ public sealed class Launcher
     /// </summary>
     public ScreenSize? PrimaryScreen { get; set; }
 
-    public string Version { get; } =
-        Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) is { } v ? v : "0.9.5";
+    public static string AppVersion { get; } =
+        (Assembly.GetEntryAssembly()?.GetName().Version
+         ?? typeof(Launcher).Assembly.GetName().Version)?.ToString(3)
+        ?? "0.0.0";
+
+    public string Version => AppVersion;
 
     public Launcher()
     {

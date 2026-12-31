@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- 全仓库统一版本号（WPF / Avalonia / Core 共用）。发版时只需修改这里。 -->
+    <Version>0.9.5</Version>
+  </PropertyGroup>
+</Project>

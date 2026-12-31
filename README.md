@@ -7,7 +7,7 @@
 **A modern, lightweight, open-source launcher for Minecraft: Java Edition.**
 
 ![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)
-![Version](https://img.shields.io/badge/version-0.9.5-informational?style=flat-square)
+![Version](https://img.shields.io/github/v/release/negichan/NegiCraft-Launcher?style=flat-square&label=version&color=informational)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20(x64)-blue?style=flat-square)
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4?style=flat-square&logo=dotnet&logoColor=white)
 
@@ -51,13 +51,13 @@ NegiCraft Launcher is designed with user privacy and account safety as first pri
 
 ## Release Scope & System Requirements
 
-The **`v0.9.5`** release targets **Windows WPF only** as a **framework-dependent single-file executable** (no standalone desktop pet package is released in `v0.9.5`).
+Current releases target **Windows WPF only** as a **framework-dependent single-file executable** (no standalone desktop pet package is released separately).
 
 - **Requirement:** [.NET 10 Desktop Runtime (x64)](https://get.dot.net/10)
 
 | Platform | OS Versions | Architecture | Status |
 |----------|-------------|--------------|--------|
-| Windows | 10 / 11 | `x64` | ✅ Supported (`v0.9.5` WPF Release) |
+| Windows | 10 / 11 | `x64` | ✅ Supported (WPF Release) |
 | macOS | Untested | `x64`, `arm64` | ⚠️ Experimental Avalonia source branch only |
 | Linux | Untested | `x64`, `arm64` | ⚠️ Experimental Avalonia source branch only |
 
