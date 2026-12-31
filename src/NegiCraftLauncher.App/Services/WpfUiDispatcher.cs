@@ -18,5 +18,7 @@ public sealed class WpfUiDispatcher : IUiDispatcher
 
     public void Post(Action action) => _dispatcher.BeginInvoke(action);
 
+    public void PostBackground(Action action) => _dispatcher.BeginInvoke(DispatcherPriority.Background, action);
+
     public Task InvokeAsync(Action action) => _dispatcher.InvokeAsync(action).Task;
 }

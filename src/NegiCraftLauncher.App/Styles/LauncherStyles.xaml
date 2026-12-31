@@ -3458,6 +3458,16 @@
                             </neg:NegiGrid>
                         </Border>
 
+                        <Border Style="{StaticResource SetRowStyle}">
+                            <neg:NegiGrid Columns="* Auto">
+                                <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
+                                    <TextBlock Text="{Binding [world.autoBackupExit.title], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetTitleStyle}" />
+                                    <TextBlock Text="{Binding [world.autoBackupExit.desc], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetDescStyle}" />
+                                </neg:NegiStackPanel>
+                                <CheckBox Grid.Column="1" IsChecked="{Binding AutoBackupWorldsOnExit}" />
+                            </neg:NegiGrid>
+                        </Border>
+
                         <Border Style="{StaticResource SetRowLastStyle}">
                             <neg:NegiGrid Columns="* Auto">
                                 <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
@@ -3489,7 +3499,7 @@
                             </neg:NegiGrid>
                         </Border>
 
-                        <Border Style="{StaticResource SetRowLastStyle}">
+                        <Border Style="{StaticResource SetRowStyle}">
                             <neg:NegiGrid Columns="* Auto">
                                 <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
                                     <TextBlock Text="{Binding [general.cache.usage.title], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetTitleStyle}" />
@@ -3503,6 +3513,18 @@
                                     <Button Style="{StaticResource SetActionBtnStyle}" Content="{Binding [general.cache.action.clear], Source={x:Static loc:Loc.Current}}"
                                             Command="{Binding ClearImageCacheCommand}" />
                                 </neg:NegiStackPanel>
+                            </neg:NegiGrid>
+                        </Border>
+
+                        <Border Style="{StaticResource SetRowLastStyle}">
+                            <neg:NegiGrid Columns="* Auto">
+                                <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
+                                    <TextBlock Text="{Binding [general.storage.title], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetTitleStyle}" />
+                                    <TextBlock Text="{Binding StorageUsageText}" Style="{StaticResource SetDescStyle}" TextWrapping="Wrap" />
+                                </neg:NegiStackPanel>
+                                <Button Grid.Column="1" Style="{StaticResource SetActionBtnStyle}"
+                                        Content="{Binding [general.storage.cleanBtn], Source={x:Static loc:Loc.Current}}"
+                                        Command="{Binding CleanAllCacheCommand}" />
                             </neg:NegiGrid>
                         </Border>
                     </neg:NegiStackPanel>
@@ -4910,6 +4932,31 @@
                                         IsEnabled="{Binding CanCheckUpdate}"
                                         Command="{Binding CheckLauncherUpdateCommand}" />
                             </neg:NegiStackPanel>
+                        </neg:NegiGrid>
+                        <Border Height="1" Background="{DynamicResource GlassRowDividerBrush}" />
+                        <neg:NegiGrid Columns="* Auto">
+                            <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
+                                <TextBlock Text="{Binding [about.repo.title], Source={x:Static loc:Loc.Current}}"
+                                           Style="{StaticResource SetTitleStyle}" />
+                                <TextBlock Text="negichan/NegiCraft-Launcher"
+                                           Style="{StaticResource SetDescStyle}" />
+                            </neg:NegiStackPanel>
+                            <Button Grid.Column="1" Style="{StaticResource SetActionBtnStyle}"
+                                    VerticalAlignment="Center"
+                                    Command="{Binding OpenResDetailLinkCommand}"
+                                    CommandParameter="https://github.com/negichan/NegiCraft-Launcher"
+                                    ToolTip="https://github.com/negichan/NegiCraft-Launcher">
+                                <neg:NegiStackPanel Orientation="Horizontal" Spacing="6">
+                                    <materialIcons:MaterialIcon Kind="Github" Width="15" Height="15"
+                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                                VerticalAlignment="Center" />
+                                    <TextBlock Text="GitHub" VerticalAlignment="Center" />
+                                    <materialIcons:MaterialIcon Kind="OpenInNew" Width="12" Height="12"
+                                                                Opacity="0.7"
+                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                                VerticalAlignment="Center" />
+                                </neg:NegiStackPanel>
+                            </Button>
                         </neg:NegiGrid>
                         <Border Height="1" Background="{DynamicResource GlassRowDividerBrush}" />
                         <TextBlock Style="{StaticResource SetDescStyle}"

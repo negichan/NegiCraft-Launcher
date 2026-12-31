@@ -548,6 +548,11 @@ public partial class MainWindowViewModel
         _lastGameSession = session;
         _lastGameInstance = instance;
         _lastGameDirectory = _launcher.Instances.GameDirectoryFor(instance);
+        var sessionStartedUtc = DateTime.UtcNow;
+        if (EditingInstance is { } editing && string.Equals(editing.Id, instance.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            editing.Refresh();
+        }
 
         lock (_gameLogBufferLock)
         {
@@ -565,10 +570,30 @@ public partial class MainWindowViewModel
 
         RebuildFilteredGameLogs();
         session.LogEntryReceived += OnGameLogEntryReceived;
+        var exitBackupGameDir = _lastGameDirectory;
         session.Exited += code =>
         {
+            var elapsed = DateTime.UtcNow - sessionStartedUtc;
+            if (AutoBackupWorldsOnExit && !string.IsNullOrWhiteSpace(exitBackupGameDir))
+            {
+                var maxCount = AutoBackupMaxCount;
+                var maxBytes = AutoBackupMaxSizeMb > 0 ? AutoBackupMaxSizeMb * 1024L * 1024L : 0;
+                _ = Task.Run(() => WorldBackupManager.BackupAllWorldsAsync(exitBackupGameDir, maxCount, maxBytes));
+            }
+
             AppDispatcher.Current.InvokeAsync(() =>
             {
+                try
+                {
+                    _launcher.Instances.RecordPlaytime(instance, elapsed);
+                }
+                catch { }
+
+                if (EditingInstance is { } editing && string.Equals(editing.Id, instance.Id, StringComparison.OrdinalIgnoreCase))
+                {
+                    editing.Refresh();
+                }
+
                 if (ReferenceEquals(_lastGameSession, session))
                 {
                     HasGameSession = false;

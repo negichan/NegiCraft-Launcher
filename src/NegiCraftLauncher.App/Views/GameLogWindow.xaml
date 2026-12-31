@@ -184,7 +184,7 @@
                 Effect="{StaticResource ShadowLg}"
                 IsHitTestVisible="False" />
 
-        <!-- 壳体内容层：WPF 的 Border.ClipToBounds 只裁矩形，圆角在 code-behind 用抗锯齿 OpacityMask 裁 -->
+        <!-- 壳体内容层：用轻量 RectangleGeometry Clip 裁圆角，避免整窗 OpacityMask 强制离屏光栅化 -->
         <Border x:Name="WindowShell"
                 CornerRadius="16"
                 Background="#FF18181D"
@@ -400,7 +400,7 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- 3. 日志主体：只读 RichTextBox 支持跨行拖选、Ctrl+C 复制、Ctrl+A 全选 -->
+                <!-- 3. 日志主体：只读 RichTextBox 支持跨行拖选、Ctrl+C 复制、Ctrl+A 全选（且天然不被 DragScroll 抢占） -->
                 <Border x:Name="LogSurfaceBorder" Grid.Row="2" Margin="18,0,18,18"
                         Background="#FF0E0E12" BorderBrush="#1CFFFFFF" BorderThickness="1"
                         CornerRadius="12" Padding="4">
@@ -422,6 +422,7 @@
                                      Padding="8,4"
                                      VerticalScrollBarVisibility="Auto"
                                      HorizontalScrollBarVisibility="Auto"
+                                     SelectionChanged="OnLogSelectionChanged"
                                      SizeChanged="OnLogRichTextBoxSizeChanged">
                             <RichTextBox.Template>
                                 <ControlTemplate TargetType="{x:Type RichTextBox}">
@@ -464,13 +465,83 @@
                                        FontSize="12" Foreground="#8A8A96"
                                        HorizontalAlignment="Center" />
                         </StackPanel>
+
+                        <!-- 检测到全选大量日志时提示改用直接复制（不阻止原生全选） -->
+                        <Border x:Name="SelectAllHintBanner"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Bottom"
+                                Margin="0,0,16,14"
+                                Padding="12,7,8,7"
+                                CornerRadius="10"
+                                Background="#EB1B1B23"
+                                BorderBrush="#2EFFFFFF"
+                                BorderThickness="1"
+                                Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <materialIcons:MaterialIcon Kind="InformationOutline" Width="14" Height="14"
+                                                            Foreground="#FCD34D"
+                                                            Margin="0,0,8,0"
+                                                            VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding [log.selectAllHint], Source={x:Static loc:Loc.Current}}"
+                                           FontSize="12"
+                                           Foreground="#E4E4E7"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,10,0" />
+                                <Button Width="26" Height="24"
+                                        Cursor="Hand"
+                                        FocusVisualStyle="{x:Null}"
+                                        ToolTip="{Binding [log.selectAllCopyBtn], Source={x:Static loc:Loc.Current}}"
+                                        Click="OnSelectAllCopyClick">
+                                    <Button.Style>
+                                        <Style TargetType="{x:Type Button}">
+                                            <Setter Property="Background" Value="#3360A5FA" />
+                                            <Setter Property="BorderBrush" Value="#5960A5FA" />
+                                            <Setter Property="BorderThickness" Value="1" />
+                                            <Setter Property="Foreground" Value="#BFDBFE" />
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="{x:Type Button}">
+                                                        <Border Background="{TemplateBinding Background}"
+                                                                BorderBrush="{TemplateBinding BorderBrush}"
+                                                                BorderThickness="{TemplateBinding BorderThickness}"
+                                                                CornerRadius="6">
+                                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        </Border>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                            <Style.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter Property="Background" Value="#4D60A5FA" />
+                                                    <Setter Property="BorderBrush" Value="#8093C5FD" />
+                                                    <Setter Property="Foreground" Value="#FFFFFF" />
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                    <materialIcons:MaterialIcon Kind="ContentCopy" Width="13" Height="13"
+                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                </Button>
+                                <Button Style="{StaticResource WinCtrlStyle}"
+                                        Width="22" Height="22"
+                                        Margin="4,0,0,0"
+                                        neg:Negi.CornerRadius="6"
+                                        Click="OnDismissSelectAllHintClick"
+                                        ToolTip="{Binding [common.close], Source={x:Static loc:Loc.Current}}">
+                                    <Path Data="M 0,0 L 8,8 M 8,0 L 0,8" Width="8" Height="8"
+                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                          StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Button>
+                            </StackPanel>
+                        </Border>
                     </Grid>
                 </Border>
                 </Grid>
             </Grid>
         </Border>
 
-        <!-- 顶层 1px 圆角描边：始终清晰盖在壁纸层与 OpacityMask 之上 -->
+        <!-- 顶层 1px 圆角描边：始终清晰盖在壁纸层与 Clip 之上 -->
         <Border x:Name="WindowBorderOverlay"
                 CornerRadius="16"
                 BorderBrush="#26FFFFFF"

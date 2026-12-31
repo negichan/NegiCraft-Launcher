@@ -24,8 +24,8 @@ namespace NegiCraftLauncher.App.Controls;
 public static class DragScroll
 {
     private const double DragThreshold = 6.0;
-    private const double WheelStep = 72.0;
-    private const double WheelSmoothSpeed = 14.0;
+    private const double WheelStep = 96.0;
+    private const double WheelSmoothSpeed = 10.5;
     private const double InertiaDecay = 5.5;
     private const double MinVelocity = 12.0;
     private const double MinReleaseSpeed = 60.0;
@@ -277,10 +277,13 @@ public static class DragScroll
 
         private bool _animating;
         private long _lastFrameTicks;
+        private TimeSpan _lastRenderingTime = TimeSpan.MinValue;
         private double _velocityX;
         private double _velocityY;
         private double _wheelTargetX = double.NaN;
         private double _wheelTargetY = double.NaN;
+        private double _wheelCurrentX = double.NaN;
+        private double _wheelCurrentY = double.NaN;
         private double _prevOffsetX;
         private double _prevOffsetY;
         private double _lastWrittenX;
@@ -419,10 +422,12 @@ public static class DragScroll
                 if (!MotionEngine.Enabled)
                 {
                     _wheelTargetX = double.NaN;
+                    _wheelCurrentX = double.NaN;
                     _sv.ScrollToHorizontalOffset(next);
                     _lastWrittenX = next;
                     return;
                 }
+                if (double.IsNaN(_wheelCurrentX)) _wheelCurrentX = _sv.HorizontalOffset;
                 _wheelTargetX = next;
                 _prevOffsetX = _sv.HorizontalOffset;
                 _lastWrittenX = _sv.HorizontalOffset;
@@ -435,11 +440,14 @@ public static class DragScroll
                 if (!MotionEngine.Enabled)
                 {
                     _wheelTargetY = double.NaN;
-                    _sv.ScrollToVerticalOffset(next);
+                    _wheelCurrentY = double.NaN;
+                    if (next <= 0.5) _sv.ScrollToTop();
+                    else _sv.ScrollToVerticalOffset(next);
                     _prevOffsetY = next;
                     _lastWrittenY = next;
                     return;
                 }
+                if (double.IsNaN(_wheelCurrentY)) _wheelCurrentY = _sv.VerticalOffset;
                 _wheelTargetY = next;
                 _prevOffsetY = _sv.VerticalOffset;
                 _lastWrittenY = _sv.VerticalOffset;
@@ -454,6 +462,8 @@ public static class DragScroll
             _velocityY = 0;
             _wheelTargetX = double.NaN;
             _wheelTargetY = double.NaN;
+            _wheelCurrentX = double.NaN;
+            _wheelCurrentY = double.NaN;
             if (_animating)
             {
                 _animating = false;
@@ -472,6 +482,7 @@ public static class DragScroll
             if (_animating) return;
             _animating = true;
             _lastFrameTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+            _lastRenderingTime = TimeSpan.MinValue;
             _prevOffsetX = _lastWrittenX = _sv.HorizontalOffset;
             _prevOffsetY = _lastWrittenY = _sv.VerticalOffset;
             CompositionTarget.Rendering += OnRendering;
@@ -485,6 +496,13 @@ public static class DragScroll
                 return;
             }
 
+            // WPF 同一 vsync 帧内可能多次触发 Rendering，按 RenderingTime 去重避免帧步长抖动。
+            if (e is RenderingEventArgs args)
+            {
+                if (args.RenderingTime == _lastRenderingTime) return;
+                _lastRenderingTime = args.RenderingTime;
+            }
+
             var now = System.Diagnostics.Stopwatch.GetTimestamp();
             var dt = (double)(now - _lastFrameTicks) / System.Diagnostics.Stopwatch.Frequency;
             _lastFrameTicks = now;
@@ -495,9 +513,11 @@ public static class DragScroll
             var curY = _sv.VerticalOffset;
 
             // 外部直接改了滚动位置（比如拖滚动条 / ScrollToTop），立刻让路，绝不跟它打架；
-            // 虚拟化列表 ScrollTo* 可能延迟到下次布局才更新 VerticalOffset，所以落在 [prev, written] 内不算外部跳转
-            if (IsExternalJump(curX, _prevOffsetX, _lastWrittenX) ||
-                IsExternalJump(curY, _prevOffsetY, _lastWrittenY))
+            // 虚拟化列表 ScrollTo* 可能延迟到下次布局且行高重估会修正 VerticalOffset，
+            // 不能因为几像素~几十像素的布局修正就把平滑滚轮动画杀掉（否则滚到顶部会卡住一点点挪）。
+            var jumpTolerance = _sv.CanContentScroll ? Math.Max(120.0, _sv.ViewportHeight * 0.35) : 1.5;
+            if (IsExternalJump(curX, _prevOffsetX, _lastWrittenX, jumpTolerance) ||
+                IsExternalJump(curY, _prevOffsetY, _lastWrittenY, jumpTolerance))
             {
                 StopAnimation();
                 return;
@@ -507,18 +527,22 @@ public static class DragScroll
             var maxY = Math.Max(0, _sv.ScrollableHeight);
             var active = false;
 
-            // 1. 滚轮平滑逼近
+            // 1. 滚轮平滑逼近：使用内部浮点游标推进，避免虚拟化列表异步/取整后的 VerticalOffset
+            // 反过来拖慢或抖动缓动曲线；到达目标后立即复位。
             if (!double.IsNaN(_wheelTargetX))
             {
                 _wheelTargetX = Math.Clamp(_wheelTargetX, 0, maxX);
-                var nextX = Approach(curX, _wheelTargetX, WheelSmoothSpeed, dt);
-                if (Math.Abs(_wheelTargetX - nextX) < 0.5)
+                var cur = double.IsNaN(_wheelCurrentX) ? curX : _wheelCurrentX;
+                var nextX = Approach(cur, _wheelTargetX, WheelSmoothSpeed, dt);
+                if (Math.Abs(_wheelTargetX - nextX) < 0.5 || (_wheelTargetX <= 0.5 && nextX < 1.5))
                 {
-                    nextX = _wheelTargetX;
+                    nextX = _wheelTargetX <= 0.5 ? 0 : _wheelTargetX;
                     _wheelTargetX = double.NaN;
+                    _wheelCurrentX = double.NaN;
                 }
                 else
                 {
+                    _wheelCurrentX = nextX;
                     active = true;
                 }
                 _prevOffsetX = curX;
@@ -528,18 +552,22 @@ public static class DragScroll
             if (!double.IsNaN(_wheelTargetY))
             {
                 _wheelTargetY = Math.Clamp(_wheelTargetY, 0, maxY);
-                var nextY = Approach(curY, _wheelTargetY, WheelSmoothSpeed, dt);
-                if (Math.Abs(_wheelTargetY - nextY) < 0.5)
+                var cur = double.IsNaN(_wheelCurrentY) ? curY : _wheelCurrentY;
+                var nextY = Approach(cur, _wheelTargetY, WheelSmoothSpeed, dt);
+                if (Math.Abs(_wheelTargetY - nextY) < 0.5 || (_wheelTargetY <= 0.5 && nextY < 1.5))
                 {
-                    nextY = _wheelTargetY;
+                    nextY = _wheelTargetY <= 0.5 ? 0 : _wheelTargetY;
                     _wheelTargetY = double.NaN;
+                    _wheelCurrentY = double.NaN;
                 }
                 else
                 {
+                    _wheelCurrentY = nextY;
                     active = true;
                 }
                 _prevOffsetY = curY;
-                _sv.ScrollToVerticalOffset(nextY);
+                if (nextY == 0) _sv.ScrollToTop();
+                else _sv.ScrollToVerticalOffset(nextY);
                 _lastWrittenY = nextY;
             }
 
@@ -576,10 +604,10 @@ public static class DragScroll
             if (!active) StopAnimation();
         }
 
-        private static bool IsExternalJump(double current, double prev, double written)
+        private static bool IsExternalJump(double current, double prev, double written, double tolerance)
         {
-            var lo = Math.Min(prev, written) - 1.5;
-            var hi = Math.Max(prev, written) + 1.5;
+            var lo = Math.Min(prev, written) - tolerance;
+            var hi = Math.Max(prev, written) + tolerance;
             return current < lo || current > hi;
         }
 

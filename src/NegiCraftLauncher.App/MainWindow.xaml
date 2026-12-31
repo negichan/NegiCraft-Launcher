@@ -755,26 +755,71 @@
                             </Border>
                         </neg:NegiGrid>
 
-                        <Grid Grid.Row="2">
-                            <!-- 卡片模式 -->
+                        <Grid x:Name="InstListHost" Grid.Row="2">
+                            <Grid.RenderTransform>
+                                <TranslateTransform x:Name="InstListHostShift" />
+                            </Grid.RenderTransform>
+                            <!-- 卡片模式（按行回收虚拟化，UI 与间距与原版像素级一致） -->
                             <Grid Visibility="{Binding IsGridView, Converter={StaticResource BoolToVis}}" Style="{StaticResource PageAnimStyle}">
                             <!-- 卡片模式：右侧外扩 18 进 MainContent 右留白（28），让 6px 滚动条居中落在卡片右缘与窗口右缘之间（11 | 6 | 11），避免压在卡片边框上 -->
-                            <ScrollViewer Focusable="False" Margin="-4,-4,-18,0"
-                                          HorizontalScrollBarVisibility="Disabled"
-                                          Visibility="{Binding HasInstances, Converter={StaticResource BoolToVis}}">
-                                <StackPanel Margin="4,4,18,32"
-                                            Visibility="{Binding HasNoInstanceMatches, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
-                                <ItemsControl Focusable="False" VerticalAlignment="Top"
-                                              ItemsSource="{Binding VisibleInstances}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <controls:HoverRoomUniformGrid Columns="{Binding InstanceColumns}"
-                                                                           Margin="0,0,-14,0" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Grid Margin="0,0,14,14">
+                            <ListBox x:Name="InstGridListBox"
+                                     Margin="-4,-4,-18,0"
+                                     Padding="0"
+                                     UseLayoutRounding="True"
+                                     SnapsToDevicePixels="True"
+                                     TextOptions.TextFormattingMode="Display"
+                                     Background="Transparent" BorderThickness="0"
+                                     ItemContainerStyle="{StaticResource InstManageModListItemStyle}"
+                                     VirtualizingPanel.IsVirtualizing="True"
+                                     VirtualizingPanel.VirtualizationMode="Recycling"
+                                     VirtualizingPanel.ScrollUnit="Pixel"
+                                     VirtualizingPanel.CacheLength="2,2"
+                                     VirtualizingPanel.CacheLengthUnit="Page"
+                                     ScrollViewer.CanContentScroll="True"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                     Visibility="{Binding HasInstances, Converter={StaticResource BoolToVis}}">
+                                <ListBox.Style>
+                                    <Style TargetType="{x:Type ListBox}">
+                                        <Setter Property="ItemsSource" Value="{x:Null}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsGridView}" Value="True">
+                                                <Setter Property="ItemsSource" Value="{Binding VisibleInstanceGridRows}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ListBox.Style>
+                                <ListBox.Template>
+                                    <ControlTemplate TargetType="{x:Type ListBox}">
+                                        <!-- ScrollViewer.Padding 必须为 0：避免 VirtualizingStackPanel + ScrollUnit=Pixel 滚到顶部时偏移/裁切错乱。 -->
+                                        <ScrollViewer CanContentScroll="True"
+                                                      Focusable="False"
+                                                      HorizontalScrollBarVisibility="Disabled"
+                                                      VerticalScrollBarVisibility="Auto"
+                                                      Visibility="{Binding HasNoInstanceMatches, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                                            <ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                                        </ScrollViewer>
+                                    </ControlTemplate>
+                                </ListBox.Template>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <ItemsControl Focusable="False" VerticalAlignment="Top"
+                                                          Margin="4,4,18,0"
+                                                          ItemsSource="{Binding Items}"
+                                                          Visibility="{Binding IsDataRow, Converter={StaticResource BoolToVis}}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <controls:HoverRoomUniformGrid Columns="{Binding DataContext.InstanceColumns, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                       Margin="0,0,-14,0" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                            <Grid Margin="0,0,14,10">
+                                                <Grid.CacheMode>
+                                                    <BitmapCache />
+                                                </Grid.CacheMode>
                                                 <Button Style="{StaticResource InstCardStyle}"
                                                         neg:Negi.Current="{Binding IsCurrent}"
                                                         Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -923,6 +968,13 @@
                                                                                Foreground="{DynamicResource InstTagModsFgBrush}" />
                                                                 </Border>
                                                             </WrapPanel>
+                                                            <TextBlock Text="{Binding PlayStatsShortText}"
+                                                                       FontSize="11.5"
+                                                                       Foreground="#80FAFAFA"
+                                                                       Margin="1,1,0,0"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       ToolTip="{Binding PlayStatsText}"
+                                                                       Visibility="{Binding HasPlayStats, Converter={StaticResource BoolToVis}}" />
                                                         </neg:NegiStackPanel>
                                                         <Button Grid.Column="2" Style="{StaticResource InstCardIconBtnStyle}" Width="34" Height="34"
                                                                 Margin="0,-5,0,0" VerticalAlignment="Top" ToolTip="{Binding [instances.action.moreTip], Source={x:Static loc:Loc.Current}}" Click="OnRowMoreClick">
@@ -968,53 +1020,99 @@
                                                 </neg:NegiGrid>
                                                 </Button>
                                             </Grid>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
 
-                                <!-- 虚线「新建实例」磁贴 -->
-                                <controls:HoverRoomUniformGrid Columns="{Binding InstanceColumns}" Margin="0,0,-14,0">
-                                    <Button Style="{StaticResource InstNewTileStyle}" Margin="0,0,14,14"
-                                            Command="{Binding NewInstanceCommand}">
-                                        <Grid>
-                                            <Rectangle Stroke="#47FFFFFF" StrokeThickness="1.5" StrokeDashArray="4 3"
-                                                       RadiusX="16" RadiusY="16" IsHitTestVisible="False" />
-                                            <neg:NegiStackPanel Orientation="Horizontal" Spacing="12" Margin="16,0" VerticalAlignment="Center">
-                                                <Border Width="32" Height="32" CornerRadius="9" Background="#1AFFFFFF" VerticalAlignment="Center">
-                                                    <materialIcons:MaterialIcon Kind="Plus" Width="16" Height="16" Foreground="#FAFAFA"
-                                                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                </Border>
-                                                <neg:NegiStackPanel Spacing="2" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding [instances.new.title], Source={x:Static loc:Loc.Current}}" FontSize="13.5" FontWeight="SemiBold" Foreground="#FAFAFA" />
-                                                    <TextBlock Text="{Binding [instances.new.desc], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#B3FAFAFA" />
-                                                </neg:NegiStackPanel>
-                                            </neg:NegiStackPanel>
+                                            <!-- 虚线「新建实例」磁贴（作为列表末尾行跟随虚拟化滚动） -->
+                                            <controls:HoverRoomUniformGrid Columns="{Binding DataContext.InstanceColumns, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                           Margin="4,4,4,32"
+                                                                           Visibility="{Binding IsFooter, Converter={StaticResource BoolToVis}}">
+                                                <Button Style="{StaticResource InstNewTileStyle}" Margin="0,0,14,14"
+                                                        Command="{Binding DataContext.NewInstanceCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                                                    <Grid>
+                                                        <Rectangle Stroke="#47FFFFFF" StrokeThickness="1.5" StrokeDashArray="4 3"
+                                                                   RadiusX="16" RadiusY="16" IsHitTestVisible="False" />
+                                                        <neg:NegiStackPanel Orientation="Horizontal" Spacing="12" Margin="16,0" VerticalAlignment="Center">
+                                                            <Border Width="32" Height="32" CornerRadius="9" Background="#1AFFFFFF" VerticalAlignment="Center">
+                                                                <materialIcons:MaterialIcon Kind="Plus" Width="16" Height="16" Foreground="#FAFAFA"
+                                                                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                            </Border>
+                                                            <neg:NegiStackPanel Spacing="2" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding [instances.new.title], Source={x:Static loc:Loc.Current}}" FontSize="13.5" FontWeight="SemiBold" Foreground="#FAFAFA" />
+                                                                <TextBlock Text="{Binding [instances.new.desc], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#B3FAFAFA" />
+                                                            </neg:NegiStackPanel>
+                                                        </neg:NegiStackPanel>
+                                                    </Grid>
+                                                </Button>
+                                            </controls:HoverRoomUniformGrid>
                                         </Grid>
-                                    </Button>
-                                </controls:HoverRoomUniformGrid>
-                                </StackPanel>
-                            </ScrollViewer>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
                             </Grid>
 
-                            <!-- 列表模式 -->
+                            <!-- 列表模式（回收虚拟化，UI 与间距与原版像素级一致） -->
                             <Grid Visibility="{Binding IsListView, Converter={StaticResource BoolToVis}}" Style="{StaticResource PageAnimStyle}">
                                 <!-- 列表模式：同卡片模式，右侧外扩 18 让滚动条居中落在 28px 右留白内 -->
-                                <ScrollViewer Focusable="False" Margin="-4,-4,-18,0"
-                                              HorizontalScrollBarVisibility="Disabled"
-                                              Visibility="{Binding HasInstances, Converter={StaticResource BoolToVis}}">
-                                    <StackPanel Margin="4,4,18,32"
-                                                Visibility="{Binding HasNoInstanceMatches, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
-                                    <ItemsControl Focusable="False" VerticalAlignment="Top"
-                                                  ItemsSource="{Binding VisibleInstances}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
+                                <ListBox x:Name="InstListListBox"
+                                         Margin="-4,-4,-18,0"
+                                         Padding="0"
+                                         UseLayoutRounding="True"
+                                         SnapsToDevicePixels="True"
+                                         TextOptions.TextFormattingMode="Display"
+                                         Background="Transparent" BorderThickness="0"
+                                         ItemContainerStyle="{StaticResource InstManageModListItemStyle}"
+                                         VirtualizingPanel.IsVirtualizing="True"
+                                         VirtualizingPanel.VirtualizationMode="Recycling"
+                                         VirtualizingPanel.ScrollUnit="Pixel"
+                                         VirtualizingPanel.CacheLength="2,2"
+                                         VirtualizingPanel.CacheLengthUnit="Page"
+                                         ScrollViewer.CanContentScroll="True"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                         Visibility="{Binding HasInstances, Converter={StaticResource BoolToVis}}">
+                                    <ListBox.Style>
+                                        <Style TargetType="{x:Type ListBox}">
+                                            <Setter Property="ItemsSource" Value="{x:Null}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsListView}" Value="True">
+                                                    <Setter Property="ItemsSource" Value="{Binding VisibleInstanceListEntries}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ListBox.Style>
+                                    <ListBox.Template>
+                                        <ControlTemplate TargetType="{x:Type ListBox}">
+                                            <ScrollViewer CanContentScroll="True"
+                                                          Focusable="False"
+                                                          HorizontalScrollBarVisibility="Disabled"
+                                                          VerticalScrollBarVisibility="Auto"
+                                                          Visibility="{Binding HasNoInstanceMatches, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                                                <ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                                            </ScrollViewer>
+                                        </ControlTemplate>
+                                    </ListBox.Template>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <ContentControl DataContext="{Binding Instance}"
+                                                                Margin="4,4,18,0"
+                                                                HorizontalContentAlignment="Stretch"
+                                                                Focusable="False"
+                                                                Visibility="{Binding DataContext.IsDataRow, RelativeSource={RelativeSource AncestorType=Grid}, Converter={StaticResource BoolToVis}}">
+                                                    <ContentControl.ContentTemplate>
+                                                        <DataTemplate>
                                                 <Button Style="{StaticResource InstRowStyle}"
                                                         neg:Negi.Current="{Binding IsCurrent}"
-                                                        Margin="0,0,0,8"
+                                                        Margin="0,0,0,4"
                                                         Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         Command="{Binding DataContext.MakeCurrentInstanceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding .}"
                                                         MouseDoubleClick="OnInstanceRowDoubleClick">
+                                                    <Button.CacheMode>
+                                                        <BitmapCache />
+                                                    </Button.CacheMode>
                                                     <Button.ContextMenu>
                                                         <ContextMenu>
                                                             <MenuItem Header="{Binding [instances.menu.setCurrent], Source={x:Static loc:Loc.Current}}" Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
@@ -1163,6 +1261,14 @@
                                                             <TextBlock Text="{Binding LastPlayedShortText}" FontSize="12"
                                                                        Foreground="#B3FAFAFA" VerticalAlignment="Center"
                                                                        TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="·" FontSize="11.5" Foreground="#66FAFAFA"
+                                                                       VerticalAlignment="Center"
+                                                                       Visibility="{Binding HasPlayStats, Converter={StaticResource BoolToVis}}" />
+                                                            <TextBlock Text="{Binding PlayStatsShortText}" FontSize="11.5"
+                                                                       Foreground="#8CFAFAFA" VerticalAlignment="Center"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       ToolTip="{Binding PlayStatsText}"
+                                                                       Visibility="{Binding HasPlayStats, Converter={StaticResource BoolToVis}}" />
                                                         </neg:NegiStackPanel>
 
                                                         <neg:NegiStackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
@@ -1196,28 +1302,31 @@
                                                         </neg:NegiStackPanel>
                                                     </neg:NegiGrid>
                                                 </Button>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                    <Button Style="{StaticResource InstNewTileStyle}" Margin="0,4,0,14"
-                                            Command="{Binding NewInstanceCommand}">
-                                        <Grid>
-                                            <Rectangle Stroke="#47FFFFFF" StrokeThickness="1.5" StrokeDashArray="4 3"
-                                                       RadiusX="16" RadiusY="16" IsHitTestVisible="False" />
-                                            <neg:NegiStackPanel Orientation="Horizontal" Spacing="12" Margin="16,0" VerticalAlignment="Center">
-                                                <Border Width="32" Height="32" CornerRadius="9" Background="#1AFFFFFF" VerticalAlignment="Center">
-                                                    <materialIcons:MaterialIcon Kind="Plus" Width="16" Height="16" Foreground="#FAFAFA"
-                                                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                </Border>
-                                                <neg:NegiStackPanel Spacing="2" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding [instances.new.title], Source={x:Static loc:Loc.Current}}" FontSize="13.5" FontWeight="SemiBold" Foreground="#FAFAFA" />
-                                                    <TextBlock Text="{Binding [instances.new.desc], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#B3FAFAFA" />
-                                                </neg:NegiStackPanel>
-                                            </neg:NegiStackPanel>
-                                        </Grid>
-                                    </Button>
-                                    </StackPanel>
-                                </ScrollViewer>
+                                                        </DataTemplate>
+                                                    </ContentControl.ContentTemplate>
+                                                </ContentControl>
+                                                <Button Style="{StaticResource InstNewTileStyle}" Margin="4,8,18,32"
+                                                        Visibility="{Binding IsFooter, Converter={StaticResource BoolToVis}}"
+                                                        Command="{Binding DataContext.NewInstanceCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                                                    <Grid>
+                                                        <Rectangle Stroke="#47FFFFFF" StrokeThickness="1.5" StrokeDashArray="4 3"
+                                                                   RadiusX="16" RadiusY="16" IsHitTestVisible="False" />
+                                                        <neg:NegiStackPanel Orientation="Horizontal" Spacing="12" Margin="16,0" VerticalAlignment="Center">
+                                                            <Border Width="32" Height="32" CornerRadius="9" Background="#1AFFFFFF" VerticalAlignment="Center">
+                                                                <materialIcons:MaterialIcon Kind="Plus" Width="16" Height="16" Foreground="#FAFAFA"
+                                                                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                            </Border>
+                                                            <neg:NegiStackPanel Spacing="2" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding [instances.new.title], Source={x:Static loc:Loc.Current}}" FontSize="13.5" FontWeight="SemiBold" Foreground="#FAFAFA" />
+                                                                <TextBlock Text="{Binding [instances.new.desc], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#B3FAFAFA" />
+                                                            </neg:NegiStackPanel>
+                                                        </neg:NegiStackPanel>
+                                                    </Grid>
+                                                </Button>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
                             </Grid>
 
                             <neg:NegiStackPanel Visibility="{Binding HasInstances, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
@@ -1523,6 +1632,15 @@
                                             </neg:NegiStackPanel>
 
                                             <neg:NegiStackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                <Button Style="{StaticResource InstManageActionBtnStyle}" Height="36" Padding="10,0,14,0"
+                                                        ToolTip="{Binding [instManage.upgradePack.tip], Source={x:Static loc:Loc.Current}}"
+                                                        Command="{Binding UpgradeEditingInstanceModpackCommand}">
+                                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                        <materialIcons:MaterialIcon Kind="Update" Width="15" Height="15"
+                                                                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                                        <TextBlock Text="{Binding [instManage.upgradePack], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
+                                                    </neg:NegiStackPanel>
+                                                </Button>
                                                 <Button Style="{StaticResource InstManageActionBtnStyle}" Height="36" Padding="10,0,14,0"
                                                         Command="{Binding ExportInstanceCommand}" CommandParameter="{Binding EditingInstance}">
                                                     <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
@@ -2439,22 +2557,28 @@
                                                 </neg:NegiStackPanel>
                                             </Border>
 
-                                            <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                                          Visibility="{Binding HasFilteredEditingResourcePacks, Converter={StaticResource BoolToVis}}">
-                                                <Border Background="{DynamicResource InstCardBaseBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
-                                                        BorderThickness="1" CornerRadius="18" Padding="10,2" ClipToBounds="True" VerticalAlignment="Top">
-                                                    <ItemsControl Margin="0,0,0,-1">
-                                                        <ItemsControl.Style>
-                                                            <Style TargetType="{x:Type ItemsControl}">
-                                                                <Setter Property="ItemsSource" Value="{x:Null}" />
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding ConfigTab}" Value="资源包">
-                                                                        <Setter Property="ItemsSource" Value="{Binding FilteredEditingResourcePacks}" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </ItemsControl.Style>
-                                                        <ItemsControl.ItemTemplate>
+                                            <Border Background="{DynamicResource InstCardBaseBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
+                                                    BorderThickness="1" CornerRadius="18" Padding="10,2" ClipToBounds="True" VerticalAlignment="Top"
+                                                    Visibility="{Binding HasFilteredEditingResourcePacks, Converter={StaticResource BoolToVis}}">
+                                                <ListBox Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,-1"
+                                                         ItemContainerStyle="{StaticResource InstManageModListItemStyle}"
+                                                         VirtualizingPanel.IsVirtualizing="True"
+                                                         VirtualizingPanel.VirtualizationMode="Recycling"
+                                                         VirtualizingPanel.ScrollUnit="Pixel"
+                                                         ScrollViewer.CanContentScroll="True"
+                                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                                         ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                                    <ListBox.Style>
+                                                        <Style TargetType="{x:Type ListBox}">
+                                                            <Setter Property="ItemsSource" Value="{x:Null}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding ConfigTab}" Value="资源包">
+                                                                    <Setter Property="ItemsSource" Value="{Binding FilteredEditingResourcePacks}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </ListBox.Style>
+                                                    <ListBox.ItemTemplate>
                                                             <DataTemplate>
                                                                 <Border x:Name="RpRow" Background="Transparent" Padding="0,4"
                                                                         BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1">
@@ -2509,10 +2633,9 @@
                                                                     </Trigger>
                                                                 </DataTemplate.Triggers>
                                                             </DataTemplate>
-                                                        </ItemsControl.ItemTemplate>
-                                                    </ItemsControl>
-                                                </Border>
-                                            </ScrollViewer>
+                                                    </ListBox.ItemTemplate>
+                                                </ListBox>
+                                            </Border>
                                         </Grid>
                                     </neg:NegiGrid>
                                 </Grid>
@@ -2577,24 +2700,39 @@
                                                 </neg:NegiStackPanel>
                                             </Border>
 
-                                            <ScrollViewer Style="{StaticResource DropdownScrollViewerStyle}"
-                                                          VerticalScrollBarVisibility="Auto"
-                                                          HorizontalScrollBarVisibility="Disabled"
-                                                          Visibility="{Binding HasFilteredEditingShaderPacks, Converter={StaticResource BoolToVis}}">
-                                                <Border Background="{DynamicResource InstCardBaseBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
-                                                        BorderThickness="1" CornerRadius="18" Padding="10,2" ClipToBounds="True" VerticalAlignment="Top">
-                                                    <ItemsControl Margin="0,0,0,-1">
-                                                        <ItemsControl.Style>
-                                                            <Style TargetType="{x:Type ItemsControl}">
-                                                                <Setter Property="ItemsSource" Value="{x:Null}" />
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding ConfigTab}" Value="光影">
-                                                                        <Setter Property="ItemsSource" Value="{Binding FilteredEditingShaderPacks}" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </ItemsControl.Style>
-                                                        <ItemsControl.ItemTemplate>
+                                            <Border Background="{DynamicResource InstCardBaseBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
+                                                    BorderThickness="1" CornerRadius="18" Padding="10,2" ClipToBounds="True" VerticalAlignment="Top"
+                                                    Visibility="{Binding HasFilteredEditingShaderPacks, Converter={StaticResource BoolToVis}}">
+                                                <ListBox Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,-1"
+                                                         ItemContainerStyle="{StaticResource InstManageModListItemStyle}"
+                                                         VirtualizingPanel.IsVirtualizing="True"
+                                                         VirtualizingPanel.VirtualizationMode="Recycling"
+                                                         VirtualizingPanel.ScrollUnit="Pixel"
+                                                         ScrollViewer.CanContentScroll="True"
+                                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                                         ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                                    <ListBox.Template>
+                                                        <ControlTemplate TargetType="{x:Type ListBox}">
+                                                            <ScrollViewer Style="{StaticResource DropdownScrollViewerStyle}"
+                                                                          CanContentScroll="True"
+                                                                          Focusable="False"
+                                                                          HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                                                          VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+                                                                <ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                                                            </ScrollViewer>
+                                                        </ControlTemplate>
+                                                    </ListBox.Template>
+                                                    <ListBox.Style>
+                                                        <Style TargetType="{x:Type ListBox}">
+                                                            <Setter Property="ItemsSource" Value="{x:Null}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding ConfigTab}" Value="光影">
+                                                                    <Setter Property="ItemsSource" Value="{Binding FilteredEditingShaderPacks}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </ListBox.Style>
+                                                    <ListBox.ItemTemplate>
                                                             <DataTemplate>
                                                                 <Border x:Name="SpRow" Background="Transparent" Padding="0,4"
                                                                         BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1">
@@ -2650,10 +2788,9 @@
                                                                     </Trigger>
                                                                 </DataTemplate.Triggers>
                                                             </DataTemplate>
-                                                        </ItemsControl.ItemTemplate>
-                                                    </ItemsControl>
-                                                </Border>
-                                            </ScrollViewer>
+                                                    </ListBox.ItemTemplate>
+                                                </ListBox>
+                                            </Border>
                                         </Grid>
                                     </neg:NegiGrid>
                                 </Grid>
@@ -2719,22 +2856,28 @@
                                                 </neg:NegiStackPanel>
                                             </Border>
 
-                                            <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                                          Visibility="{Binding HasFilteredEditingWorlds, Converter={StaticResource BoolToVis}}">
-                                                <Border Background="{DynamicResource InstCardBaseBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
-                                                        BorderThickness="1" CornerRadius="18" Padding="10,2" ClipToBounds="True" VerticalAlignment="Top">
-                                                    <ItemsControl Margin="0,0,0,-1">
-                                                        <ItemsControl.Style>
-                                                            <Style TargetType="{x:Type ItemsControl}">
-                                                                <Setter Property="ItemsSource" Value="{x:Null}" />
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding ConfigTab}" Value="世界">
-                                                                        <Setter Property="ItemsSource" Value="{Binding FilteredEditingWorlds}" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </ItemsControl.Style>
-                                                        <ItemsControl.ItemTemplate>
+                                            <Border Background="{DynamicResource InstCardBaseBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
+                                                    BorderThickness="1" CornerRadius="18" Padding="10,2" ClipToBounds="True" VerticalAlignment="Top"
+                                                    Visibility="{Binding HasFilteredEditingWorlds, Converter={StaticResource BoolToVis}}">
+                                                <ListBox Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,-1"
+                                                         ItemContainerStyle="{StaticResource InstManageModListItemStyle}"
+                                                         VirtualizingPanel.IsVirtualizing="True"
+                                                         VirtualizingPanel.VirtualizationMode="Recycling"
+                                                         VirtualizingPanel.ScrollUnit="Pixel"
+                                                         ScrollViewer.CanContentScroll="True"
+                                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                                         ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                                    <ListBox.Style>
+                                                        <Style TargetType="{x:Type ListBox}">
+                                                            <Setter Property="ItemsSource" Value="{x:Null}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding ConfigTab}" Value="世界">
+                                                                    <Setter Property="ItemsSource" Value="{Binding FilteredEditingWorlds}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </ListBox.Style>
+                                                    <ListBox.ItemTemplate>
                                                             <DataTemplate>
                                                                 <Border x:Name="WorldRow" Background="Transparent" Padding="0,4"
                                                                         BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1">
@@ -2777,6 +2920,12 @@
                                                                                     <materialIcons:MaterialIcon Kind="ContentCopy" Width="14" Height="14"
                                                                                                                 Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                                                                                 </Button>
+                                                                                <Button Style="{StaticResource InstManageRowIconBtnStyle}" ToolTip="{Binding [world.datapacks.openTip], Source={x:Static loc:Loc.Current}}"
+                                                                                        Command="{Binding DataContext.OpenWorldDatapacksCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                        CommandParameter="{Binding .}">
+                                                                                    <materialIcons:MaterialIcon Kind="PackageVariantClosed" Width="15" Height="15"
+                                                                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                                                                </Button>
                                                                                 <Button Style="{StaticResource InstManageRowIconBtnStyle}" ToolTip="{Binding [world.backup], Source={x:Static loc:Loc.Current}}"
                                                                                         Command="{Binding DataContext.BackupWorldCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                                         CommandParameter="{Binding .}">
@@ -2805,10 +2954,9 @@
                                                                     </Trigger>
                                                                 </DataTemplate.Triggers>
                                                             </DataTemplate>
-                                                        </ItemsControl.ItemTemplate>
-                                                    </ItemsControl>
-                                                </Border>
-                                            </ScrollViewer>
+                                                    </ListBox.ItemTemplate>
+                                                </ListBox>
+                                            </Border>
                                         </Grid>
                                     </neg:NegiGrid>
                                 </Grid>
@@ -3056,14 +3204,29 @@
                                                 </neg:NegiStackPanel>
                                             </Border>
 
-                                            <ScrollViewer Style="{StaticResource DropdownScrollViewerStyle}"
-                                                          VerticalScrollBarVisibility="Auto"
-                                                          HorizontalScrollBarVisibility="Disabled"
-                                                          Visibility="{Binding HasEditingServers, Converter={StaticResource BoolToVis}}">
-                                                <Border Background="{DynamicResource InstCardBaseBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
-                                                        BorderThickness="1" CornerRadius="18" Padding="10,2" ClipToBounds="True" VerticalAlignment="Top">
-                                                    <ItemsControl ItemsSource="{Binding EditingServers}" Margin="0,0,0,-1">
-                                                        <ItemsControl.ItemTemplate>
+                                            <Border Background="{DynamicResource InstCardBaseBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
+                                                    BorderThickness="1" CornerRadius="18" Padding="10,2" ClipToBounds="True" VerticalAlignment="Top"
+                                                    Visibility="{Binding HasEditingServers, Converter={StaticResource BoolToVis}}">
+                                                <ListBox ItemsSource="{Binding EditingServers}" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,-1"
+                                                         ItemContainerStyle="{StaticResource InstManageModListItemStyle}"
+                                                         VirtualizingPanel.IsVirtualizing="True"
+                                                         VirtualizingPanel.VirtualizationMode="Recycling"
+                                                         VirtualizingPanel.ScrollUnit="Pixel"
+                                                         ScrollViewer.CanContentScroll="True"
+                                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                                         ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                                    <ListBox.Template>
+                                                        <ControlTemplate TargetType="{x:Type ListBox}">
+                                                            <ScrollViewer Style="{StaticResource DropdownScrollViewerStyle}"
+                                                                          CanContentScroll="True"
+                                                                          Focusable="False"
+                                                                          HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                                                          VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+                                                                <ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                                                            </ScrollViewer>
+                                                        </ControlTemplate>
+                                                    </ListBox.Template>
+                                                    <ListBox.ItemTemplate>
                                                             <DataTemplate>
                                                                 <Border x:Name="SrvRow" Background="Transparent" Padding="0,3"
                                                                         BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1">
@@ -3222,10 +3385,9 @@
                                                                     </Trigger>
                                                                 </DataTemplate.Triggers>
                                                             </DataTemplate>
-                                                        </ItemsControl.ItemTemplate>
-                                                    </ItemsControl>
-                                                </Border>
-                                            </ScrollViewer>
+                                                    </ListBox.ItemTemplate>
+                                                </ListBox>
+                                            </Border>
                                         </Grid>
                                     </neg:NegiGrid>
                                 </Grid>
@@ -4908,12 +5070,31 @@
                         </neg:NegiGrid>
                     </Border>
 
-                    <ScrollViewer Grid.Row="1" Style="{StaticResource DropdownScrollViewerStyle}" MaxHeight="440" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                  Padding="8,6,8,8"
-                                  Visibility="{Binding HasDownloads, Converter={StaticResource BoolToVis}}">
-                        <ItemsControl ItemsSource="{Binding Downloads}"
-                                      ItemTemplate="{StaticResource DownloadRowTemplate}" />
-                    </ScrollViewer>
+                    <ListBox Grid.Row="1" MaxHeight="440" Padding="8,6,8,8"
+                             Background="Transparent" BorderThickness="0"
+                             ItemsSource="{Binding Downloads}"
+                             ItemTemplate="{StaticResource DownloadRowTemplate}"
+                             ItemContainerStyle="{StaticResource InstManageModListItemStyle}"
+                             VirtualizingPanel.IsVirtualizing="True"
+                             VirtualizingPanel.VirtualizationMode="Recycling"
+                             VirtualizingPanel.ScrollUnit="Pixel"
+                             ScrollViewer.CanContentScroll="True"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             Visibility="{Binding HasDownloads, Converter={StaticResource BoolToVis}}">
+                        <ListBox.Template>
+                            <ControlTemplate TargetType="{x:Type ListBox}">
+                                <ScrollViewer Style="{StaticResource DropdownScrollViewerStyle}"
+                                              Padding="{TemplateBinding Padding}"
+                                              CanContentScroll="True"
+                                              Focusable="False"
+                                              HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                              VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+                                    <ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                                </ScrollViewer>
+                            </ControlTemplate>
+                        </ListBox.Template>
+                    </ListBox>
 
                     <TextBlock Grid.Row="1" Text="{Binding [dl.task.empty], Source={x:Static loc:Loc.Current}}" Visibility="{Binding HasDownloads, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
                                FontSize="12.5" Foreground="#8CFFFFFF"
@@ -6582,6 +6763,90 @@
 
             <!-- 拖进来时的整窗提示：只要"松手就导入"这一句，别在用户还没松手时就开始解析。
                  这层不参与命中测试，鼠标的事全部交给窗口那套 DragOver / Drop 处理。 -->
+            <!-- 世界数据包管理弹窗 -->
+            <Grid Panel.ZIndex="92" Background="#99000000"
+                  Visibility="{Binding IsDatapacksModalOpen, Converter={StaticResource BoolToVis}}">
+                <Border Width="520" MaxHeight="520"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Background="#F218181D" BorderBrush="#26FFFFFF" BorderThickness="1"
+                        CornerRadius="18" Padding="20,18">
+                    <neg:NegiGrid Rows="Auto 12 * 12 Auto">
+                        <neg:NegiGrid Grid.Row="0" Columns="* Auto Auto Auto">
+                            <neg:NegiStackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,12,0">
+                                <TextBlock Text="{Binding [world.datapacks.title], Source={x:Static loc:Loc.Current}}"
+                                           FontSize="16" FontWeight="SemiBold" Foreground="#FAFAFA" />
+                                <TextBlock Text="{Binding SelectedDatapackWorldName}"
+                                           FontSize="12" Foreground="#99FFFFFF" TextTrimming="CharacterEllipsis" />
+                            </neg:NegiStackPanel>
+                            <Button Grid.Column="1" Style="{StaticResource InstManageToolbarBtnStyle}" Height="30" Padding="10,0" Margin="0,0,6,0"
+                                    Content="{Binding [world.datapacks.import], Source={x:Static loc:Loc.Current}}"
+                                    Command="{Binding TriggerImportDatapackCommand}" />
+                            <Button Grid.Column="2" Style="{StaticResource InstManageToolbarBtnStyle}" Height="30" Padding="10,0" Margin="0,0,6,0"
+                                    Content="{Binding [world.datapacks.openFolder], Source={x:Static loc:Loc.Current}}"
+                                    Command="{Binding OpenWorldDatapacksFolderCommand}" />
+                            <Button Grid.Column="3" Style="{StaticResource WinCtrlStyle}" Width="30" Height="30"
+                                    neg:Negi.CornerRadius="8"
+                                    Command="{Binding CloseWorldDatapacksCommand}">
+                                <Path Data="M 0,0 L 10,10 M 10,0 L 0,10" Width="10" Height="10"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Button>
+                        </neg:NegiGrid>
+
+                        <Grid Grid.Row="2">
+                            <TextBlock Text="{Binding [world.datapacks.empty], Source={x:Static loc:Loc.Current}}"
+                                       FontSize="12.5" Foreground="#8CFFFFFF"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,36"
+                                       Visibility="{Binding HasEditingWorldDatapacks, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                            <ListBox ItemsSource="{Binding EditingWorldDatapacks}"
+                                     MaxHeight="340"
+                                     Background="Transparent" BorderThickness="0" Padding="0"
+                                     ItemContainerStyle="{StaticResource InstManageModListItemStyle}"
+                                     VirtualizingPanel.IsVirtualizing="True"
+                                     VirtualizingPanel.VirtualizationMode="Recycling"
+                                     VirtualizingPanel.ScrollUnit="Pixel"
+                                     VirtualizingPanel.CacheLength="2,2"
+                                     VirtualizingPanel.CacheLengthUnit="Page"
+                                     ScrollViewer.CanContentScroll="True"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                     Visibility="{Binding HasEditingWorldDatapacks, Converter={StaticResource BoolToVis}}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Padding="10,8" Margin="0,0,0,4" CornerRadius="10"
+                                                Background="#0DFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1">
+                                            <neg:NegiGrid Columns="* Auto Auto">
+                                                <neg:NegiStackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,10,0">
+                                                    <TextBlock Text="{Binding FileName}" FontSize="13" FontWeight="Medium"
+                                                               Foreground="#F2FFFFFF" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding SizeText}" FontSize="11" Foreground="#80FFFFFF" />
+                                                </neg:NegiStackPanel>
+                                                <CheckBox Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0"
+                                                          IsChecked="{Binding IsEnabled, Mode=OneWay}"
+                                                          Command="{Binding DataContext.ToggleWorldDatapackCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                          CommandParameter="{Binding .}" />
+                                                <Button Grid.Column="2" Style="{StaticResource InstManageRowDangerIconBtnStyle}"
+                                                        Command="{Binding DataContext.DeleteWorldDatapackCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding .}">
+                                                    <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="15" Height="15"
+                                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                                </Button>
+                                            </neg:NegiGrid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+
+                        <Button Grid.Row="4" Style="{StaticResource BtnSmOutlineStyle}" Height="32" Padding="16,0"
+                                HorizontalAlignment="Right"
+                                Content="{Binding [common.close], Source={x:Static loc:Loc.Current}}"
+                                Command="{Binding CloseWorldDatapacksCommand}" />
+                    </neg:NegiGrid>
+                </Border>
+            </Grid>
+
             <Grid Panel.ZIndex="90" Background="#B8000000" IsHitTestVisible="False"
                   Visibility="{Binding IsDropOverlayVisible, Converter={StaticResource BoolToVis}}">
                 <Border HorizontalAlignment="Center" VerticalAlignment="Center"

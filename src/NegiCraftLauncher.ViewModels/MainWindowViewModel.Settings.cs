@@ -475,19 +475,54 @@ public partial class MainWindowViewModel
         }
     }
 
+    [ObservableProperty]
+    private string _storageUsageText = "";
+
     [RelayCommand]
     private void RefreshImageCacheStats()
     {
         _ = Task.Run(() =>
         {
+            var l = NegiCraftLauncher.Core.Localization.Loc.Current;
             var (bytes, files) = NegiCraftLauncher.Core.Net.ImageDiskCache.GetStats();
             var label = files == 0
-                ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("general.cache.empty")
+                ? l.Get("general.cache.empty")
                 : string.Format(
-                    NegiCraftLauncher.Core.Localization.Loc.Current.Get("cache.usageFmt"),
+                    l.Get("cache.usageFmt"),
                     NegiCraftLauncher.Core.Net.ImageDiskCache.FormatBytes(bytes),
                     files);
-            AppDispatcher.Current.Post(() => ImageCacheUsageText = label);
+
+            var snap = NegiCraftLauncher.Core.Settings.CacheStorageManager.Scan();
+            var storageLabel = snap.TotalBytes == 0
+                ? l.Get("general.storage.empty")
+                : string.Format(
+                    l.Get("general.storage.summary"),
+                    NegiCraftLauncher.Core.Net.ImageDiskCache.FormatBytes(snap.TotalBytes),
+                    NegiCraftLauncher.Core.Net.ImageDiskCache.FormatBytes(snap.ImageCacheBytes),
+                    NegiCraftLauncher.Core.Net.ImageDiskCache.FormatBytes(snap.VideoCacheBytes),
+                    NegiCraftLauncher.Core.Net.ImageDiskCache.FormatBytes(snap.TempDownloadBytes),
+                    NegiCraftLauncher.Core.Net.ImageDiskCache.FormatBytes(snap.LogsBytes));
+
+            AppDispatcher.Current.Post(() =>
+            {
+                ImageCacheUsageText = label;
+                StorageUsageText = storageLabel;
+            });
+        });
+    }
+
+    [RelayCommand]
+    private void CleanAllCache()
+    {
+        OnImageCacheCleared?.Invoke();
+        _ = Task.Run(() =>
+        {
+            var freed = NegiCraftLauncher.Core.Settings.CacheStorageManager.CleanAll();
+            RefreshImageCacheStats();
+            AppDispatcher.Current.Post(() =>
+                ShowBanner(string.Format(
+                    NegiCraftLauncher.Core.Localization.Loc.Current.Get("general.storage.cleaned"),
+                    NegiCraftLauncher.Core.Net.ImageDiskCache.FormatBytes(freed))));
         });
     }
 

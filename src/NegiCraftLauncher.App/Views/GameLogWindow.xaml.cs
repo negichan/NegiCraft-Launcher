@@ -3,6 +3,7 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -19,6 +20,8 @@ public partial class GameLogWindow : Window
     private double _lastMaskHeight;
     private double _lastMaskRadius = -1;
     private const double ShellCornerRadius = 16;
+    private const int SelectAllHintThreshold = 200;
+    private bool _selectAllHintDismissed;
 
     private static readonly Brush SolidShellBrush = FreezeBrush(0xFF, 0x18, 0x18, 0x1D);
     private static readonly Brush SolidSurfaceBrush = FreezeBrush(0xFF, 0x0E, 0x0E, 0x12);
@@ -34,6 +37,8 @@ public partial class GameLogWindow : Window
     private static readonly Brush WarnBrush = FreezeBrush(0xFF, 0xFC, 0xD3, 0x4D);
     private static readonly Brush ErrorBrush = FreezeBrush(0xFF, 0xFD, 0xA4, 0xAF);
     private double _maxLineWidth;
+    private double _appliedPageWidth;
+    private ScrollViewer? _logScrollViewer;
 
     public GameLogWindow()
     {
@@ -76,7 +81,7 @@ public partial class GameLogWindow : Window
         var r = WindowState == WindowState.Maximized ? 0 : ShellCornerRadius;
         if (r <= 0 || width <= 0 || height <= 0)
         {
-            if (WindowShell.OpacityMask is not null) WindowShell.OpacityMask = null;
+            if (WindowShell.Clip is not null) WindowShell.Clip = null;
             _lastMaskWidth = 0;
             _lastMaskHeight = 0;
             _lastMaskRadius = 0;
@@ -90,24 +95,10 @@ public partial class GameLogWindow : Window
             return;
         }
 
-        // 透明窗模式下改用 8-bit alpha OpacityMask，真正把壁纸/暗罩裁进圆角并保持平滑抗锯齿。
-        var rect = new Rect(0, 0, width, height);
-        var geom = new RectangleGeometry(rect, r, r);
+        // 用几何 Clip 裁圆角，避免整窗 OpacityMask 强制整棵子树离屏光栅化。
+        var geom = new RectangleGeometry(new Rect(0, 0, width, height), r, r);
         geom.Freeze();
-        var drawing = new GeometryDrawing(Brushes.Black, null, geom);
-        drawing.Freeze();
-        var mask = new DrawingBrush(drawing)
-        {
-            Stretch = Stretch.None,
-            ViewportUnits = BrushMappingMode.Absolute,
-            Viewport = rect,
-            ViewboxUnits = BrushMappingMode.Absolute,
-            Viewbox = rect,
-            AlignmentX = AlignmentX.Left,
-            AlignmentY = AlignmentY.Top,
-        };
-        mask.Freeze();
-        WindowShell.OpacityMask = mask;
+        WindowShell.Clip = geom;
         _lastMaskWidth = width;
         _lastMaskHeight = height;
         _lastMaskRadius = r;
@@ -205,14 +196,17 @@ public partial class GameLogWindow : Window
 
     private static ImageSource? LoadWallpaperSource(string? customPath)
     {
+        const int maxLongEdge = MainWindowViewModel.BackgroundMaxLongEdge;
         try
         {
             if (!string.IsNullOrWhiteSpace(customPath) && File.Exists(customPath))
             {
+                var uri = new Uri(customPath, UriKind.Absolute);
                 var bmp = new BitmapImage();
                 bmp.BeginInit();
                 bmp.CacheOption = BitmapCacheOption.OnLoad;
-                bmp.UriSource = new Uri(customPath, UriKind.Absolute);
+                ApplyDecodeCap(bmp, BitmapFrame.Create(uri, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None), maxLongEdge);
+                bmp.UriSource = uri;
                 bmp.EndInit();
                 bmp.Freeze();
                 return bmp;
@@ -227,10 +221,16 @@ public partial class GameLogWindow : Window
         {
             using var stream = typeof(DefaultWallpaper).Assembly.GetManifestResourceStream("default_wallpaper.jpg");
             if (stream is null) return null;
+            using var ms = new MemoryStream();
+            stream.CopyTo(ms);
+            ms.Position = 0;
+            var meta = BitmapFrame.Create(ms, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
+            ms.Position = 0;
             var bmp = new BitmapImage();
             bmp.BeginInit();
             bmp.CacheOption = BitmapCacheOption.OnLoad;
-            bmp.StreamSource = stream;
+            ApplyDecodeCap(bmp, meta, maxLongEdge);
+            bmp.StreamSource = ms;
             bmp.EndInit();
             bmp.Freeze();
             return bmp;
@@ -241,6 +241,16 @@ public partial class GameLogWindow : Window
         }
     }
 
+    private static void ApplyDecodeCap(BitmapImage target, BitmapSource meta, int maxLongEdge)
+    {
+        var w = meta.PixelWidth;
+        var h = meta.PixelHeight;
+        if (w <= 0 || h <= 0 || Math.Max(w, h) <= maxLongEdge) return;
+        // 只设置较长边，保持原始宽高比不变形。
+        if (w >= h) target.DecodePixelWidth = maxLongEdge;
+        else target.DecodePixelHeight = maxLongEdge;
+    }
+
     private void OnLogCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         Dispatcher.BeginInvoke(() =>
@@ -248,6 +258,7 @@ public partial class GameLogWindow : Window
             if (e.Action == NotifyCollectionChangedAction.Add && e.NewItems is not null)
             {
                 var stickToBottom = IsNearBottom();
+                var widthGrew = false;
                 LogRichTextBox.BeginChange();
                 try
                 {
@@ -255,10 +266,10 @@ public partial class GameLogWindow : Window
                     {
                         if (item is GameLogLineModel line)
                         {
-                            AppendLogParagraph(line);
+                            if (AppendLogParagraph(line)) widthGrew = true;
                         }
                     }
-                    UpdateDocumentPageWidth();
+                    if (widthGrew) UpdateDocumentPageWidth();
                 }
                 finally
                 {
@@ -279,6 +290,7 @@ public partial class GameLogWindow : Window
     private void RebuildLogDocument()
     {
         _maxLineWidth = 0;
+        _appliedPageWidth = 0;
         LogRichTextBox.BeginChange();
         try
         {
@@ -299,7 +311,7 @@ public partial class GameLogWindow : Window
         ScrollToEnd();
     }
 
-    private void AppendLogParagraph(GameLogLineModel line)
+    private bool AppendLogParagraph(GameLogLineModel line)
     {
         var p = new Paragraph
         {
@@ -314,7 +326,12 @@ public partial class GameLogWindow : Window
         LogDocument.Blocks.Add(p);
 
         var width = EstimateLineWidth(line.TimeText.Length + 2, line.Text);
-        if (width > _maxLineWidth) _maxLineWidth = width;
+        if (width > _maxLineWidth)
+        {
+            _maxLineWidth = width;
+            return true;
+        }
+        return false;
     }
 
     private static double EstimateLineWidth(int prefixChars, string text)
@@ -331,8 +348,9 @@ public partial class GameLogWindow : Window
     {
         var viewport = Math.Max(0, LogRichTextBox.ActualWidth - 28);
         var target = Math.Max(viewport, _maxLineWidth);
-        if (target > 0)
+        if (target > 0 && Math.Abs(target - _appliedPageWidth) > 1.0)
         {
+            _appliedPageWidth = target;
             LogDocument.PageWidth = target;
         }
     }
@@ -340,9 +358,56 @@ public partial class GameLogWindow : Window
     private void OnLogRichTextBoxSizeChanged(object sender, SizeChangedEventArgs e) =>
         UpdateDocumentPageWidth();
 
+    private void OnLogSelectionChanged(object sender, RoutedEventArgs e)
+    {
+        if (IsWholeDocumentSelected())
+        {
+            if (!_selectAllHintDismissed)
+            {
+                SelectAllHintBanner.Visibility = Visibility.Visible;
+            }
+            return;
+        }
+
+        _selectAllHintDismissed = false;
+        SelectAllHintBanner.Visibility = Visibility.Collapsed;
+    }
+
+    private bool IsWholeDocumentSelected()
+    {
+        if (LogDocument.Blocks.Count < SelectAllHintThreshold) return false;
+        var sel = LogRichTextBox.Selection;
+        if (sel.IsEmpty) return false;
+        var startLimit = LogDocument.ContentStart.GetPositionAtOffset(2);
+        var endLimit = LogDocument.ContentEnd.GetPositionAtOffset(-2);
+        if (startLimit is null || endLimit is null) return false;
+        return sel.Start.CompareTo(startLimit) <= 0 && sel.End.CompareTo(endLimit) >= 0;
+    }
+
+    private void OnSelectAllCopyClick(object sender, RoutedEventArgs e)
+    {
+        _vm?.CopyGameLogCommand.Execute(null);
+        // 复制后取消全选高亮，避免后续滚动继续卡顿。
+        LogRichTextBox.Selection.Select(LogDocument.ContentEnd, LogDocument.ContentEnd);
+        _selectAllHintDismissed = false;
+        SelectAllHintBanner.Visibility = Visibility.Collapsed;
+    }
+
+    private void OnDismissSelectAllHintClick(object sender, RoutedEventArgs e)
+    {
+        _selectAllHintDismissed = true;
+        SelectAllHintBanner.Visibility = Visibility.Collapsed;
+    }
+
+    private ScrollViewer? GetLogScrollViewer()
+    {
+        _logScrollViewer ??= LogRichTextBox.Template?.FindName("PART_ContentHost", LogRichTextBox) as ScrollViewer;
+        return _logScrollViewer;
+    }
+
     private bool IsNearBottom()
     {
-        var sv = LogRichTextBox.Template?.FindName("PART_ContentHost", LogRichTextBox) as System.Windows.Controls.ScrollViewer;
+        var sv = GetLogScrollViewer();
         if (sv is null) return true;
         return sv.VerticalOffset >= sv.ScrollableHeight - 24;
     }

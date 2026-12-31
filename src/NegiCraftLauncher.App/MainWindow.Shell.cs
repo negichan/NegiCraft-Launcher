@@ -152,8 +152,9 @@ public partial class MainWindow
                 StringComparison.OrdinalIgnoreCase);
             if (hostedByDotnet)
             {
-                var entry = typeof(App).Assembly.Location;
-                if (string.IsNullOrEmpty(entry)) return false;
+                var entry = Environment.GetCommandLineArgs().FirstOrDefault();
+                if (string.IsNullOrEmpty(entry) || !entry.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+                    return false;
                 start.ArgumentList.Add(entry);
             }
 

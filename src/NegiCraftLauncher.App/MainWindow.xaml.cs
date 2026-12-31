@@ -618,6 +618,41 @@ public partial class MainWindow : Window
     /// 按页宽算列数交给 UniformGrid：卡片既要等宽（自适应拉伸）又要等高
     /// （底行那句「最近游玩」是贴底摆的），WrapPanel 两样都给不了。
     /// </summary>
+    private void OnInstancesFolderSwitched()
+    {
+        // 切换目录后立即复位虚拟化滚动位置，避免沿用上一目录的滚动偏移。
+        FindVisual<ScrollViewer>(InstGridListBox)?.ScrollToTop();
+        FindVisual<ScrollViewer>(InstListListBox)?.ScrollToTop();
+
+        InstListHost.BeginAnimation(UIElement.OpacityProperty, null);
+        InstListHostShift.BeginAnimation(TranslateTransform.YProperty, null);
+
+        if (!MotionEngine.Enabled || !PageInstances.IsVisible)
+        {
+            InstListHost.Opacity = 1;
+            InstListHostShift.Y = 0;
+            return;
+        }
+
+        // 用更柔和的曲线和略长时长做淡入 + 轻上移，避免从全透明闪切造成的生硬感。
+        var fade = new System.Windows.Media.Animation.DoubleAnimation
+        {
+            From = 0.28,
+            To = 1.0,
+            Duration = TimeSpan.FromMilliseconds(280),
+            EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
+        };
+        var move = new System.Windows.Media.Animation.DoubleAnimation
+        {
+            From = 6,
+            To = 0,
+            Duration = TimeSpan.FromMilliseconds(320),
+            EasingFunction = new System.Windows.Media.Animation.QuarticEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
+        };
+        InstListHost.BeginAnimation(UIElement.OpacityProperty, fade);
+        InstListHostShift.BeginAnimation(TranslateTransform.YProperty, move);
+    }
+
     private void UpdateInstanceColumns()
     {
         var w = PageInstances.ActualWidth;
@@ -707,6 +742,9 @@ public partial class MainWindow : Window
             _vm.RequestAddResourcePackFile -= OnRequestAddResourcePackFile;
             _vm.RequestAddShaderPackFile -= OnRequestAddShaderPackFile;
             _vm.RequestExportInstance -= OnRequestExportInstance;
+            _vm.RequestImportDatapack -= OnRequestImportDatapack;
+            _vm.RequestUpgradeModpack -= OnRequestUpgradeModpack;
+            _vm.InstancesFolderSwitched -= OnInstancesFolderSwitched;
             _vm.RequestOpenGameLogWindow -= OnRequestOpenGameLogWindow;
             _vm.RequestBringMainWindowToFront -= OnRequestBringMainWindowToFront;
             _vm.ServerDetailMotdChanged -= OnServerDetailMotdChanged;
@@ -739,6 +777,9 @@ public partial class MainWindow : Window
             _vm.RequestAddResourcePackFile += OnRequestAddResourcePackFile;
             _vm.RequestAddShaderPackFile += OnRequestAddShaderPackFile;
             _vm.RequestExportInstance += OnRequestExportInstance;
+            _vm.RequestImportDatapack += OnRequestImportDatapack;
+            _vm.RequestUpgradeModpack += OnRequestUpgradeModpack;
+            _vm.InstancesFolderSwitched += OnInstancesFolderSwitched;
             _vm.RequestOpenGameLogWindow += OnRequestOpenGameLogWindow;
             _vm.RequestBringMainWindowToFront += OnRequestBringMainWindowToFront;
             _vm.ServerDetailMotdChanged += OnServerDetailMotdChanged;

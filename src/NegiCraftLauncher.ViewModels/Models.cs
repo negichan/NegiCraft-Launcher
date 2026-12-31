@@ -8,6 +8,32 @@ using NegiCraftLauncher.Raster;
 namespace NegiCraftLauncher.ViewModels;
 
 /// <summary>A card on the instances page and in the dock selector, backed by a real instance.</summary>
+public sealed class InstanceGridRow
+{
+    public InstanceGridRow(IReadOnlyList<InstanceModel> items, bool isFooter = false)
+    {
+        Items = items;
+        IsFooter = isFooter;
+    }
+
+    public IReadOnlyList<InstanceModel> Items { get; }
+    public bool IsFooter { get; }
+    public bool IsDataRow => !IsFooter;
+}
+
+public sealed class InstanceListEntry
+{
+    public InstanceListEntry(InstanceModel? instance, bool isFooter = false)
+    {
+        Instance = instance;
+        IsFooter = isFooter;
+    }
+
+    public InstanceModel? Instance { get; }
+    public bool IsFooter { get; }
+    public bool IsDataRow => !IsFooter;
+}
+
 public partial class InstanceModel : ObservableObject
 {
     public InstanceModel(Instance source) => Source = source;
@@ -108,6 +134,53 @@ public partial class InstanceModel : ObservableObject
         ? string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("inst.lastPlayed.tooltip"), $"{played:yyyy-MM-dd HH:mm}")
         : NegiCraftLauncher.Core.Localization.Loc.Current.Get("inst.lastPlayed.tooltipNever");
 
+    public string PlayStatsText
+    {
+        get
+        {
+            var l = NegiCraftLauncher.Core.Localization.Loc.Current;
+            var playtime = FormatPlaytime(Source.TotalPlaySeconds);
+            return string.Format(l.Get("instManage.stat.playSummary"), playtime, Source.LaunchCount);
+        }
+    }
+
+    public string PlayStatsShortText
+    {
+        get
+        {
+            var l = NegiCraftLauncher.Core.Localization.Loc.Current;
+            var playtime = FormatPlaytimeShort(Source.TotalPlaySeconds);
+            return string.Format(l.Get("inst.stat.playShort"), playtime, Source.LaunchCount);
+        }
+    }
+
+    public bool HasPlayStats => Source.LaunchCount > 0 || Source.TotalPlaySeconds > 0;
+
+    private static string FormatPlaytimeShort(long totalSeconds)
+    {
+        if (totalSeconds <= 0) return "0m";
+        if (totalSeconds < 60) return "<1m";
+        var totalMinutes = totalSeconds / 60;
+        var hours = totalMinutes / 60;
+        var minutes = totalMinutes % 60;
+        if (hours == 0) return $"{minutes}m";
+        if (minutes == 0) return $"{hours}h";
+        return $"{hours}h{minutes}m";
+    }
+
+    private static string FormatPlaytime(long totalSeconds)
+    {
+        var l = NegiCraftLauncher.Core.Localization.Loc.Current;
+        if (totalSeconds <= 0) return l.Get("instManage.stat.playNone");
+        if (totalSeconds < 60) return l.Get("instManage.stat.playLessMin");
+        var totalMinutes = totalSeconds / 60;
+        var hours = totalMinutes / 60;
+        var minutes = totalMinutes % 60;
+        if (hours == 0) return string.Format(l.Get("instManage.stat.playMinutes"), minutes);
+        if (minutes == 0) return string.Format(l.Get("instManage.stat.playHours"), hours);
+        return string.Format(l.Get("instManage.stat.playHoursMinutes"), hours, minutes);
+    }
+
     /// <summary>按自然日对齐的相对时间。</summary>
     private static string RelativeTime(DateTime when)
     {
@@ -131,6 +204,9 @@ public partial class InstanceModel : ObservableObject
         OnPropertyChanged(nameof(LastPlayedShortText));
         OnPropertyChanged(nameof(LastPlayedText));
         OnPropertyChanged(nameof(LastPlayedTooltip));
+        OnPropertyChanged(nameof(PlayStatsText));
+        OnPropertyChanged(nameof(PlayStatsShortText));
+        OnPropertyChanged(nameof(HasPlayStats));
     }
 
     /// <summary>平台中立像素；由视图层转成自己的 Bitmap。</summary>
@@ -161,6 +237,9 @@ public partial class InstanceModel : ObservableObject
         OnPropertyChanged(nameof(LastPlayedShortText));
         OnPropertyChanged(nameof(LastPlayedText));
         OnPropertyChanged(nameof(LastPlayedTooltip));
+        OnPropertyChanged(nameof(PlayStatsText));
+        OnPropertyChanged(nameof(PlayStatsShortText));
+        OnPropertyChanged(nameof(HasPlayStats));
         OnPropertyChanged(nameof(Isolated));
         OnPropertyChanged(nameof(IsPinned));
         OnPropertyChanged(nameof(PinActionText));
@@ -1214,6 +1293,40 @@ public partial class InstallVersionRowModel : ObservableObject
 /// <summary>安装弹窗底部汇总栏的一枚实心 Tag。</summary>
 public sealed record InstallTagModel(string Text, string ColorKey);
 
+
+public partial class WorldDatapackItemModel : ObservableObject
+{
+    public WorldDatapackItemModel(WorldDatapackEntry entry)
+    {
+        Entry = entry;
+        FileName = entry.FileName;
+        FilePath = entry.FilePath;
+        SizeText = FormatSize(entry.SizeBytes);
+        _isEnabled = entry.IsEnabled;
+        IsDirectory = entry.IsDirectory;
+    }
+
+    public WorldDatapackEntry Entry { get; private set; }
+    public string FileName { get; }
+    public string FilePath { get; private set; }
+    public string SizeText { get; }
+    public bool IsDirectory { get; }
+
+    [ObservableProperty]
+    private bool _isEnabled;
+
+    public void UpdateLocation(string newPath, bool enabled)
+    {
+        FilePath = newPath;
+        IsEnabled = enabled;
+        Entry = Entry with { FilePath = newPath, IsEnabled = enabled };
+    }
+
+    private static string FormatSize(long bytes) =>
+        bytes < 1024 ? $"{bytes} B"
+        : bytes < 1024 * 1024 ? $"{bytes / 1024.0:F1} KB"
+        : $"{bytes / (1024.0 * 1024.0):F1} MB";
+}
 
 public partial class ScreenshotItemModel : ObservableObject
 {

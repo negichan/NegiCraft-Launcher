@@ -125,10 +125,18 @@ public partial class MainWindowViewModel
                               !string.IsNullOrWhiteSpace(info.DownloadUrl) &&
                               info.DownloadUrl.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
 
+                var message = string.Format(
+                    l.Get(canAuto ? "update.foundMessageAuto" : "update.foundMessage"),
+                    _launcher.Version, info.LatestVersion);
+                var highlights = UpdateChecker.ExtractReleaseHighlights(info.ReleaseNotes);
+                if (!string.IsNullOrWhiteSpace(highlights))
+                {
+                    message = $"{message}\n\n{highlights}";
+                }
+
                 var go = await ShowDialogAsync(
                     l.Get("update.foundTitle"),
-                    string.Format(l.Get(canAuto ? "update.foundMessageAuto" : "update.foundMessage"),
-                        _launcher.Version, info.LatestVersion),
+                    message,
                     null, null,
                     l.Get(canAuto ? "update.installNowBtn" : "update.foundBtn"));
                 if (go is null) return;

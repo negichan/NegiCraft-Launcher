@@ -283,6 +283,39 @@ public partial class MainWindow
         if (dialog.ShowDialog(this) == true && _vm is { } vm) _ = vm.ExportInstanceAsync(instance, dialog.FileName);
     }
 
+    private void OnRequestImportDatapack(string worldFolder)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.datapackTitle"),
+            Filter = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.datapackFilter"),
+            Multiselect = true,
+        };
+
+        if (dialog.ShowDialog(this) == true && _vm is { } vm)
+        {
+            foreach (var file in dialog.FileNames)
+            {
+                vm.ImportWorldDatapackFile(worldFolder, file);
+            }
+        }
+    }
+
+    private void OnRequestUpgradeModpack(InstanceModel instance)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.upgradePackTitle"),
+            Filter = NegiCraftLauncher.Core.Localization.Loc.Current.Get("picker.upgradePackFilter"),
+            Multiselect = false,
+        };
+
+        if (dialog.ShowDialog(this) == true && _vm is { } vm)
+        {
+            _ = vm.UpgradeInstanceModpackAsync(instance, dialog.FileName);
+        }
+    }
+
     private void OnRequestExportDiagnostics(string defaultFileName)
     {
         var dialog = new Microsoft.Win32.SaveFileDialog

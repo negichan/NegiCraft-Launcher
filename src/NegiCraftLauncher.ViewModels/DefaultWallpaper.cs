@@ -34,7 +34,9 @@ public static class DefaultWallpaper
                 {
                     using var ms = new MemoryStream();
                     stream.CopyTo(ms);
-                    loaded = decoder.DecodeBytes(ms.ToArray());
+                    loaded = PixelBuffer.Downsample(
+                        decoder.DecodeBytes(ms.ToArray()),
+                        MainWindowViewModel.BackgroundMaxLongEdge);
                 }
             }
             catch

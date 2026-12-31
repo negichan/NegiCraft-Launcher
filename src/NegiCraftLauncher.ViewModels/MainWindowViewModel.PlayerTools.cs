@@ -11,7 +11,10 @@ using NegiCraftLauncher.Core;
 using NegiCraftLauncher.Core.Instances;
 using NegiCraftLauncher.Core.Launch;
 using NegiCraftLauncher.Core.Localization;
+using NegiCraftLauncher.Core.Modpacks;
+using NegiCraftLauncher.Core.Modrinth;
 using NegiCraftLauncher.Core.Multiplayer;
+using NegiCraftLauncher.Core.Net;
 using NegiCraftLauncher.Raster;
 
 namespace NegiCraftLauncher.ViewModels;
@@ -24,12 +27,16 @@ public partial class MainWindowViewModel
     private bool _autoBackupWorldsOnLaunch;
 
     [ObservableProperty]
+    private bool _autoBackupWorldsOnExit;
+
+    [ObservableProperty]
     private int _autoBackupMaxCount = 5;
 
     [ObservableProperty]
     private int _autoBackupMaxSizeMb = 1024;
 
     partial void OnAutoBackupWorldsOnLaunchChanged(bool value) => PersistSettings();
+    partial void OnAutoBackupWorldsOnExitChanged(bool value) => PersistSettings();
     partial void OnAutoBackupMaxCountChanged(int value) => PersistSettings();
     partial void OnAutoBackupMaxSizeMbChanged(int value) => PersistSettings();
 
@@ -220,6 +227,333 @@ public partial class MainWindowViewModel
             OpenFolder(dir);
         }
         catch { }
+    }
+
+    // ---- 世界数据包管理 ----
+
+    public event Action<string>? RequestImportDatapack;
+    public event Action<InstanceModel>? RequestUpgradeModpack;
+
+    public ObservableCollection<WorldDatapackItemModel> EditingWorldDatapacks { get; } = new();
+
+    [ObservableProperty]
+    private bool _isDatapacksModalOpen;
+
+    [ObservableProperty]
+    private string _selectedDatapackWorldName = "";
+
+    [ObservableProperty]
+    private string _selectedDatapackWorldFolder = "";
+
+    public bool HasEditingWorldDatapacks => EditingWorldDatapacks.Count > 0;
+
+    [RelayCommand]
+    private void OpenWorldDatapacks(WorldItemModel? item)
+    {
+        if (item is null || string.IsNullOrWhiteSpace(item.FolderPath)) return;
+        SelectedDatapackWorldName = item.Name;
+        SelectedDatapackWorldFolder = item.FolderPath;
+        RefreshWorldDatapacks();
+        IsDatapacksModalOpen = true;
+    }
+
+    [RelayCommand]
+    private void CloseWorldDatapacks() => IsDatapacksModalOpen = false;
+
+    [RelayCommand]
+    private void TriggerImportDatapack()
+    {
+        if (string.IsNullOrWhiteSpace(SelectedDatapackWorldFolder)) return;
+        RequestImportDatapack?.Invoke(SelectedDatapackWorldFolder);
+    }
+
+    public void ImportWorldDatapackFile(string worldFolder, string zipPath)
+    {
+        try
+        {
+            var dest = WorldDatapackManager.ImportZip(worldFolder, zipPath);
+            RefreshWorldDatapacks();
+            ShowBanner(string.Format(Loc.Current.Get("world.datapacks.imported"), Path.GetFileName(dest)));
+        }
+        catch (Exception ex)
+        {
+            ShowBanner(ex.Message);
+        }
+    }
+
+    [RelayCommand]
+    private void OpenWorldDatapacksFolder()
+    {
+        if (string.IsNullOrWhiteSpace(SelectedDatapackWorldFolder)) return;
+        var dir = WorldDatapackManager.DatapacksDirectory(SelectedDatapackWorldFolder);
+        try
+        {
+            Directory.CreateDirectory(dir);
+            OpenFolder(dir);
+        }
+        catch { }
+    }
+
+    [RelayCommand]
+    private void ToggleWorldDatapack(WorldDatapackItemModel? item)
+    {
+        if (item is null) return;
+        var targetEnabled = !item.IsEnabled;
+        if (WorldDatapackManager.SetEnabled(item.Entry, targetEnabled, out var updatedPath))
+        {
+            item.UpdateLocation(updatedPath, targetEnabled);
+            return;
+        }
+        ShowBanner(Loc.Current.Get("world.datapacks.toggleFailed"));
+    }
+
+    [RelayCommand]
+    private void DeleteWorldDatapack(WorldDatapackItemModel? item)
+    {
+        if (item is null) return;
+        if (!WorldDatapackManager.Delete(item.Entry)) return;
+        EditingWorldDatapacks.Remove(item);
+        OnPropertyChanged(nameof(HasEditingWorldDatapacks));
+        ShowBanner(string.Format(Loc.Current.Get("world.datapacks.deleted"), item.FileName));
+    }
+
+    private void RefreshWorldDatapacks()
+    {
+        EditingWorldDatapacks.Clear();
+        if (!string.IsNullOrWhiteSpace(SelectedDatapackWorldFolder))
+        {
+            foreach (var dp in WorldDatapackManager.ListDatapacks(SelectedDatapackWorldFolder))
+            {
+                EditingWorldDatapacks.Add(new WorldDatapackItemModel(dp));
+            }
+        }
+        OnPropertyChanged(nameof(HasEditingWorldDatapacks));
+    }
+
+    // ---- 整合包安全升级（保留存档、配置与自装模组） ----
+
+    private static readonly string[] UpgradeProtectedTopEntries =
+    {
+        "saves",
+        "options.txt",
+        "servers.dat",
+        "screenshots",
+        "resourcepacks",
+        "shaderpacks",
+        "backups",
+    };
+
+    [RelayCommand]
+    private async Task UpgradeEditingInstanceModpackAsync()
+    {
+        if (EditingInstance is not { } instance) return;
+        var l = Loc.Current;
+
+        if (string.Equals(instance.Source.ModpackSource, "modrinth", StringComparison.OrdinalIgnoreCase) &&
+            !string.IsNullOrWhiteSpace(instance.Source.ModpackProjectId))
+        {
+            await TryUpgradeModrinthInstanceAsync(instance);
+            return;
+        }
+
+        RequestUpgradeModpack?.Invoke(instance);
+    }
+
+    private async Task TryUpgradeModrinthInstanceAsync(InstanceModel instance)
+    {
+        var l = Loc.Current;
+        var projectId = instance.Source.ModpackProjectId!;
+        try
+        {
+            ShowBanner(l.Get("instManage.upgradePack.checking"));
+            var versions = await _modrinth.ListVersionsAsync(projectId);
+            if (versions.Count == 0)
+            {
+                RequestUpgradeModpack?.Invoke(instance);
+                return;
+            }
+
+            var currentMc = instance.Source.VersionId;
+            var latest = versions
+                .FirstOrDefault(v => string.Equals(v.VersionType, "release", StringComparison.OrdinalIgnoreCase) &&
+                                     v.GameVersions is { } gvs &&
+                                     gvs.Contains(currentMc, StringComparer.OrdinalIgnoreCase))
+                ?? versions.FirstOrDefault(v => string.Equals(v.VersionType, "release", StringComparison.OrdinalIgnoreCase))
+                ?? versions[0];
+
+            if (string.Equals(latest.Id, instance.Source.ModpackVersionId, StringComparison.OrdinalIgnoreCase))
+            {
+                ShowBanner(string.Format(l.Get("instManage.upgradePack.upToDate"), latest.VersionNumber));
+                return;
+            }
+
+            var latestGameVersions = latest.GameVersions ?? Array.Empty<string>();
+            var mcMismatch = !string.IsNullOrWhiteSpace(currentMc) &&
+                             latestGameVersions.Count > 0 &&
+                             !latestGameVersions.Contains(currentMc, StringComparer.OrdinalIgnoreCase);
+
+            var prompt = string.Format(
+                l.Get("instManage.upgradePack.onlineFound"),
+                instance.Source.ModpackVersionName ?? instance.VersionId,
+                latest.VersionNumber);
+            if (mcMismatch)
+            {
+                prompt += "\n" + string.Format(
+                    l.Get("instManage.upgradePack.mcMismatchWarn"),
+                    currentMc,
+                    string.Join(", ", latestGameVersions.Take(3)));
+            }
+
+            var go = await ShowDialogAsync(
+                l.Get("instManage.upgradePack.dialogTitle"),
+                prompt,
+                null,
+                null,
+                l.Get("instManage.upgradePack.downloadAndUpgradeBtn"));
+            if (go is null) return;
+
+            var source = await ResolveSourceWithHintAsync(CancellationToken.None);
+            var mrpackPath = await _modrinthInstaller.DownloadModpackAsync(latest, source, progress: null, CancellationToken.None);
+            await UpgradeInstanceModpackAsync(instance, mrpackPath, "modrinth", projectId, latest.Id, latest.VersionNumber);
+        }
+        catch (Exception ex)
+        {
+            ShowBanner(string.Format(l.Get("instManage.upgradePack.failed"), ex.Message));
+        }
+    }
+
+    public async Task UpgradeInstanceModpackAsync(
+        InstanceModel instance,
+        string archivePath,
+        string? source = null,
+        string? projectId = null,
+        string? versionId = null,
+        string? versionName = null)
+    {
+        var l = Loc.Current;
+        if (string.IsNullOrWhiteSpace(archivePath) || !File.Exists(archivePath)) return;
+
+        var gameDir = _launcher.Instances.GameDirectoryFor(instance.Source);
+        try
+        {
+            using var arc = ModpackArchive.Open(archivePath);
+            var fallbackName = Path.GetFileNameWithoutExtension(archivePath);
+            var manifest = ModpackParser.Parse(arc, fallbackName);
+
+            List<string> previousManagedMods;
+            if (instance.Source.ModpackManagedModFiles.Count > 0)
+            {
+                // 有受管记录时精确只比对整合包自带模组，绝不误删用户自装模组。
+                previousManagedMods = instance.Source.ModpackManagedModFiles.ToList();
+            }
+            else
+            {
+                previousManagedMods = new List<string>();
+                var modsDir = Path.Combine(gameDir, "mods");
+                if (Directory.Exists(modsDir))
+                {
+                    previousManagedMods.AddRange(Directory.EnumerateFiles(modsDir, "*", SearchOption.TopDirectoryOnly)
+                        .Select(Path.GetFileName)
+                        .Where(n => !string.IsNullOrWhiteSpace(n))!);
+                }
+            }
+
+            var nextMods = manifest.Files
+                .Where(f => f.RelativePath.StartsWith("mods/", StringComparison.OrdinalIgnoreCase))
+                .Select(f => Path.GetFileName(f.RelativePath))
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var plan = ModpackUpgrader.BuildPlan(gameDir, previousManagedMods, nextMods);
+            var ok = await ShowDialogAsync(
+                l.Get("instManage.upgradePack.dialogTitle"),
+                string.Format(
+                    l.Get("instManage.upgradePack.confirmMsg"),
+                    manifest.Name,
+                    plan.ModsToAdd.Count,
+                    plan.ModsToRemove.Count,
+                    plan.PreservedUserPaths.Count),
+                null,
+                null,
+                l.Get("instManage.upgradePack.confirmBtn"));
+            if (ok is null) return;
+
+            var removed = ModpackUpgrader.ApplyRemovals(gameDir, plan);
+            var written = 0;
+
+            await Task.Run(async () =>
+            {
+                // 1. 解压覆盖层到临时目录，跳过用户存档/配置等受保护项。
+                if (manifest.OverrideFolders.Count > 0)
+                {
+                    var stage = Path.Combine(NclPaths.CacheDirectory, "upgrade-stage-" + Guid.NewGuid().ToString("N"));
+                    try
+                    {
+                        foreach (var folder in manifest.OverrideFolders)
+                        {
+                            arc.ExtractFolder(folder, stage);
+                        }
+
+                        foreach (var srcFile in Directory.EnumerateFiles(stage, "*", SearchOption.AllDirectories))
+                        {
+                            var rel = Path.GetRelativePath(stage, srcFile);
+                            var top = rel.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0];
+                            if (UpgradeProtectedTopEntries.Contains(top, StringComparer.OrdinalIgnoreCase))
+                                continue;
+
+                            var dest = Path.Combine(gameDir, rel);
+                            Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+                            File.Copy(srcFile, dest, overwrite: true);
+                            written++;
+                        }
+                    }
+                    finally
+                    {
+                        try { if (Directory.Exists(stage)) Directory.Delete(stage, recursive: true); } catch { }
+                    }
+                }
+
+                // 2. 下载/更新清单中带直链的文件（Modrinth mrpack 等）。
+                foreach (var entry in manifest.Files)
+                {
+                    if (entry.Urls.Count == 0) continue;
+                    var top = entry.RelativePath.Split('/', '\\')[0];
+                    if (UpgradeProtectedTopEntries.Contains(top, StringComparer.OrdinalIgnoreCase))
+                        continue;
+
+                    var dest = Path.Combine(gameDir, entry.RelativePath.Replace('/', Path.DirectorySeparatorChar));
+                    Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+                    foreach (var url in entry.Urls)
+                    {
+                        try
+                        {
+                            using var resp = await NclHttp.Shared.GetAsync(url);
+                            if (!resp.IsSuccessStatusCode) continue;
+                            var bytes = await resp.Content.ReadAsByteArrayAsync();
+                            await File.WriteAllBytesAsync(dest, bytes);
+                            written++;
+                            break;
+                        }
+                        catch { }
+                    }
+                }
+            });
+
+            if (!string.IsNullOrWhiteSpace(source)) instance.Source.ModpackSource = source;
+            if (!string.IsNullOrWhiteSpace(projectId)) instance.Source.ModpackProjectId = projectId;
+            if (!string.IsNullOrWhiteSpace(versionId)) instance.Source.ModpackVersionId = versionId;
+            if (!string.IsNullOrWhiteSpace(versionName)) instance.Source.ModpackVersionName = versionName;
+            instance.Source.ModpackManagedModFiles = nextMods;
+            _launcher.Instances.Save();
+
+            RefreshInstanceManageData();
+            ShowBanner(string.Format(l.Get("instManage.upgradePack.done"), written, removed));
+        }
+        catch (Exception ex)
+        {
+            ShowBanner(string.Format(l.Get("instManage.upgradePack.failed"), ex.Message));
+        }
     }
 
     // ---- 截图相册 ----

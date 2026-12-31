@@ -8,6 +8,12 @@ public interface IUiDispatcher
 {
     void Post(Action action);
 
+    /// <summary>
+    /// 在低于渲染与输入的后台优先级派发（用于分帧/逐行渐进渲染，避免卡住当前帧）。
+    /// 未覆写的平台默认退回 <see cref="Post"/>。
+    /// </summary>
+    void PostBackground(Action action) => Post(action);
+
     Task InvokeAsync(Action action);
 }
 

@@ -603,10 +603,10 @@ public partial class MainWindowViewModel : ViewModelBase
     public IBitmapDecoder? Decoder { get; }
 
     /// <summary>
-    /// 壁纸解码的长边上限。窗口只有 1180×720，缩到 2560 在 200% 缩放下仍然够锐；
-    /// 按 4K 原尺寸解要多养 18MB 像素，每次调色还白烧一倍时间。
+    /// 壁纸解码的长边上限。窗口只有 1180×720，缩到 1920 在 150%+ 缩放下仍然足够清晰；
+    /// 相比 2560/4K 可显著降低常驻像素缓冲内存与首帧调色耗时（单张 2560 约 16MB，1920 约 9MB）。
     /// </summary>
-    public const int BackgroundMaxLongEdge = 2560;
+    public const int BackgroundMaxLongEdge = 1920;
 
     /// <summary>解码出来的原图（直通 alpha 已在 <c>PixelBuffer.FromBgra</c> 里预乘过）。</summary>
     private PixelBuffer? _bgSource;
@@ -1764,7 +1764,14 @@ public partial class MainWindowViewModel : ViewModelBase
     public ObservableCollection<InstanceModel> Instances { get; } = new();
 
     /// <summary>The instances page grid, narrowed by the search box.</summary>
-    public ObservableCollection<InstanceModel> VisibleInstances { get; } = new();
+    [ObservableProperty]
+    private ObservableCollection<InstanceModel> _visibleInstances = new();
+
+    [ObservableProperty]
+    private ObservableCollection<InstanceGridRow> _visibleInstanceGridRows = new();
+
+    [ObservableProperty]
+    private ObservableCollection<InstanceListEntry> _visibleInstanceListEntries = new();
 
     [ObservableProperty]
     private InstanceModel? _currentInstance;
@@ -1829,6 +1836,8 @@ public partial class MainWindowViewModel : ViewModelBase
     /// </summary>
     [ObservableProperty]
     private int _instanceColumns = 3;
+
+    partial void OnInstanceColumnsChanged(int value) => RebuildVisibleInstanceGridRows();
 
     public bool HasInstances => Instances.Count > 0;
 
@@ -2294,34 +2303,103 @@ public partial class MainWindowViewModel : ViewModelBase
         IsInstSortPopOpen = false;
     }
 
-    /// <summary>切目录 = 换一份实例列表；当前实例跟着这个目录自己记的那一个走。</summary>
+    private int _folderSwitchVersion;
+
+    public event Action? InstancesFolderSwitched;
+
+    /// <summary>切目录 = 换一份实例列表；后台扫描与图标预解码完成后再回 UI 线程刷新，避免切目录卡顿。</summary>
     [RelayCommand]
-    private void SelectFolder(string path)
+    private async Task SelectFolderAsync(string path)
     {
         if (string.IsNullOrEmpty(path)) return;
-
-        _launcher.SelectFolder(path);
         IsFolderPopOpen = false;
-        RefreshInstances();
+        await SwitchFolderAsync(path, setDefault: false);
     }
 
     /// <summary>设置页里点击目录行：合并「设为当前」与「设为默认」。</summary>
     [RelayCommand]
-    private void ActivateFolder(string path)
+    private async Task ActivateFolderAsync(string path)
     {
         if (string.IsNullOrEmpty(path)) return;
-        var changed = false;
-        if (!string.Equals(_launcher.ActiveFolder.Path, path, StringComparison.OrdinalIgnoreCase))
+
+        var needsSwitch = !string.Equals(_launcher.ActiveFolder.Path, path, StringComparison.OrdinalIgnoreCase);
+        var needsDefault = _launcher.Settings.FindFolder(path) is { IsDefault: false };
+        if (!needsSwitch && !needsDefault) return;
+
+        if (!needsSwitch)
         {
-            _launcher.SelectFolder(path);
-            changed = true;
+            if (_launcher.TrySetDefaultFolder(path)) RefreshFolders();
+            return;
         }
-        if (_launcher.Settings.FindFolder(path) is { IsDefault: false })
+
+        await SwitchFolderAsync(path, setDefault: needsDefault);
+    }
+
+    private async Task SwitchFolderAsync(string path, bool setDefault)
+    {
+        var normalised = NclPaths.NormaliseGameRoot(path);
+        if (string.IsNullOrEmpty(normalised)) return;
+        if (_launcher.Settings.FindFolder(normalised) is null) return;
+
+        var version = ++_folderSwitchVersion;
+        if (string.Equals(_launcher.ActiveFolder.Path, normalised, StringComparison.OrdinalIgnoreCase))
         {
-            _launcher.TrySetDefaultFolder(path);
-            changed = true;
+            if (setDefault && _launcher.TrySetDefaultFolder(normalised)) RefreshFolders();
+            return;
         }
-        if (changed) RefreshInstances();
+
+        // 先即时更新选中态，后台扫完目录再切换实例列表。
+        foreach (var f in Folders)
+        {
+            f.IsCurrent = string.Equals(f.Path, normalised, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // 快照已知图标指纹，后台只解码新增或变动的自定义图标（避免多线程读写 _iconCache）。
+        var knownStamps = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in _iconCache) knownStamps[pair.Key] = pair.Value.Stamp;
+
+        InstanceManager manager;
+        Dictionary<string, (string Stamp, PixelBuffer Bitmap)> preloadedIcons;
+        try
+        {
+            (manager, preloadedIcons) = await Task.Run(() =>
+            {
+                var mgr = _launcher.PrepareFolder(normalised);
+                var icons = new Dictionary<string, (string Stamp, PixelBuffer Bitmap)>(StringComparer.OrdinalIgnoreCase);
+                foreach (var inst in mgr.Instances)
+                {
+                    if (!string.IsNullOrEmpty(inst.IconPreset) || string.IsNullOrEmpty(inst.IconPath)) continue;
+                    var stamp = InstanceManager.IconStamp(inst.IconPath);
+                    if (stamp is null) continue;
+                    if (knownStamps.TryGetValue(inst.IconPath, out var cachedStamp) && cachedStamp == stamp) continue;
+                    try
+                    {
+                        icons[inst.IconPath] = (stamp, LoadIconFile(inst.IconPath));
+                    }
+                    catch
+                    {
+                        // 损坏或不可解码图标交回 IconFor 走默认回落链。
+                    }
+                }
+                return (mgr, icons);
+            });
+        }
+        catch
+        {
+            if (version == _folderSwitchVersion) RefreshFolders();
+            return;
+        }
+
+        if (version != _folderSwitchVersion) return;
+
+        foreach (var pair in preloadedIcons)
+        {
+            _iconCache[pair.Key] = pair.Value;
+        }
+
+        _launcher.ApplyPreparedFolder(normalised, manager, setDefault);
+        RefreshInstances();
+        InstancesFolderSwitched?.Invoke();
     }
 
     [RelayCommand]
@@ -2787,14 +2865,44 @@ public partial class MainWindowViewModel : ViewModelBase
     private void RefreshFolders()
     {
         var active = _launcher.ActiveFolder.Path;
+        var source = _launcher.Folders;
 
-        Folders.Clear();
-        foreach (GameFolder folder in _launcher.Folders)
+        var sameShape = Folders.Count == source.Count;
+        if (sameShape)
         {
-            Folders.Add(new GameFolderModel(folder)
+            for (var i = 0; i < source.Count; i++)
             {
-                IsCurrent = string.Equals(folder.Path, active, StringComparison.OrdinalIgnoreCase),
-            });
+                var existing = Folders[i];
+                var next = source[i];
+                if (!string.Equals(existing.Path, next.Path, StringComparison.OrdinalIgnoreCase) ||
+                    !string.Equals(existing.Name, next.Name, StringComparison.Ordinal) ||
+                    existing.IsDefault != next.IsDefault ||
+                    existing.IsOfficial != next.IsOfficial)
+                {
+                    sameShape = false;
+                    break;
+                }
+            }
+        }
+
+        if (sameShape)
+        {
+            // 仅切换当前目录时就地更新选中态，避免重建整列触发所有目录的 Directory.Exists。
+            foreach (var folder in Folders)
+            {
+                folder.IsCurrent = string.Equals(folder.Path, active, StringComparison.OrdinalIgnoreCase);
+            }
+        }
+        else
+        {
+            Folders.Clear();
+            foreach (GameFolder folder in source)
+            {
+                Folders.Add(new GameFolderModel(folder)
+                {
+                    IsCurrent = string.Equals(folder.Path, active, StringComparison.OrdinalIgnoreCase),
+                });
+            }
         }
 
         OnPropertyChanged(nameof(ActiveFolderName));
@@ -5111,16 +5219,55 @@ public partial class MainWindowViewModel : ViewModelBase
              m.MetaText.Contains(query, StringComparison.OrdinalIgnoreCase)));
 
         // 置顶实例始终排在最前，组内按当前排序规则（默认最近游玩，没启动过的沉底）。
-        var sorted = InstanceSort == "名称"
+        var ordered = (InstanceSort == "名称"
             ? hits.OrderByDescending(m => m.IsPinned).ThenBy(m => m.Name, StringComparer.CurrentCulture)
-            : hits.OrderByDescending(m => m.IsPinned).ThenByDescending(m => m.Source.LastPlayed ?? DateTime.MinValue);
+            : hits.OrderByDescending(m => m.IsPinned).ThenByDescending(m => m.Source.LastPlayed ?? DateTime.MinValue))
+            .ToList();
 
-        VisibleInstances.Clear();
-        foreach (var model in sorted) VisibleInstances.Add(model);
+        VisibleInstances = new ObservableCollection<InstanceModel>(ordered);
+        RebuildVisibleInstanceGridRows();
+        RebuildVisibleInstanceListEntries();
 
         OnPropertyChanged(nameof(HasInstanceFilter));
         OnPropertyChanged(nameof(HasNoInstanceMatches));
         OnPropertyChanged(nameof(InstanceEmptyHint));
+    }
+
+    private void RebuildVisibleInstanceGridRows()
+    {
+        var cols = Math.Max(1, InstanceColumns);
+        var rows = new List<InstanceGridRow>();
+        var items = VisibleInstances;
+        for (var i = 0; i < items.Count; i += cols)
+        {
+            var count = Math.Min(cols, items.Count - i);
+            var rowItems = new List<InstanceModel>(count);
+            for (var j = 0; j < count; j++) rowItems.Add(items[i + j]);
+            rows.Add(new InstanceGridRow(rowItems));
+        }
+
+        if (HasInstances)
+        {
+            rows.Add(new InstanceGridRow(Array.Empty<InstanceModel>(), isFooter: true));
+        }
+
+        VisibleInstanceGridRows = new ObservableCollection<InstanceGridRow>(rows);
+    }
+
+    private void RebuildVisibleInstanceListEntries()
+    {
+        var entries = new List<InstanceListEntry>(VisibleInstances.Count + 1);
+        foreach (var item in VisibleInstances)
+        {
+            entries.Add(new InstanceListEntry(item));
+        }
+
+        if (HasInstances)
+        {
+            entries.Add(new InstanceListEntry(null, isFooter: true));
+        }
+
+        VisibleInstanceListEntries = new ObservableCollection<InstanceListEntry>(entries);
     }
 
     private PixelBuffer IconFor(Instance instance)
@@ -9879,6 +10026,23 @@ public partial class MainWindowViewModel : ViewModelBase
                 _launcher.ReloadInstances();
             }
 
+            // 记录 Modrinth 整合包来源与受管模组列表，后续升级可在线检查并保留自装模组。
+            if (result.Instance is { } installedInst)
+            {
+                var tracked = _launcher.Instances.Find(installedInst.Id) ?? installedInst;
+                tracked.ModpackSource = "modrinth";
+                tracked.ModpackProjectId = version.ProjectId;
+                tracked.ModpackVersionId = version.Id;
+                tracked.ModpackVersionName = version.VersionNumber;
+                tracked.ModpackManagedModFiles = result.Manifest.Files
+                    .Where(f => f.RelativePath.StartsWith("mods/", StringComparison.OrdinalIgnoreCase))
+                    .Select(f => Path.GetFileName(f.RelativePath))
+                    .Where(n => !string.IsNullOrWhiteSpace(n))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                _launcher.Instances.Save();
+            }
+
             RefreshInstances();
             ShowBanner(result.NewGameFolder is { } folder
                 ? $"整合包已解压为新目录：{Path.GetFileName(folder)}"
@@ -11430,6 +11594,7 @@ public partial class MainWindowViewModel : ViewModelBase
             HideOnLaunch = settings.HideOnLaunch;
             LogWindowUseWallpaper = settings.LogWindowUseWallpaper;
             AutoBackupWorldsOnLaunch = settings.AutoBackupWorldsOnLaunch;
+            AutoBackupWorldsOnExit = settings.AutoBackupWorldsOnExit;
             AutoBackupMaxCount = settings.AutoBackupMaxCount;
             AutoBackupMaxSizeMb = settings.AutoBackupMaxSizeMb;
             CloseWindowBehavior = settings.CloseWindowBehavior;
@@ -11575,6 +11740,7 @@ public partial class MainWindowViewModel : ViewModelBase
         settings.HideOnLaunch = HideOnLaunch;
         settings.LogWindowUseWallpaper = LogWindowUseWallpaper;
         settings.AutoBackupWorldsOnLaunch = AutoBackupWorldsOnLaunch;
+        settings.AutoBackupWorldsOnExit = AutoBackupWorldsOnExit;
         settings.AutoBackupMaxCount = AutoBackupMaxCount;
         settings.AutoBackupMaxSizeMb = AutoBackupMaxSizeMb;
         settings.CloseWindowBehavior = CloseWindowBehavior;
