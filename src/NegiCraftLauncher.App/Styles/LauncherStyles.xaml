@@ -2912,6 +2912,16 @@
                 </neg:NegiGrid>
             </Button>
             <Button Style="{StaticResource SetNavBtnStyle}"
+                    neg:Negi.On="{Binding CurrentSettingsTab, Converter={StaticResource Equals}, ConverterParameter=日志}"
+                    Command="{Binding SelectSettingsTabCommand}" CommandParameter="日志">
+                <neg:NegiGrid Columns="Auto *">
+                    <materialIcons:MaterialIcon Kind="FileDocumentOutline" Width="16" Height="16" Opacity="0.85"
+                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="{Binding [settings.tab.logs], Source={x:Static loc:Loc.Current}}" Margin="10,0,0,0" VerticalAlignment="Center" />
+                </neg:NegiGrid>
+            </Button>
+            <Button Style="{StaticResource SetNavBtnStyle}"
                     neg:Negi.On="{Binding CurrentSettingsTab, Converter={StaticResource Equals}, ConverterParameter=关于}"
                     Command="{Binding SelectSettingsTabCommand}" CommandParameter="关于">
                 <neg:NegiGrid Columns="Auto *">
@@ -3902,6 +3912,178 @@
                                            Style="{StaticResource SetDescStyle}" VerticalAlignment="Center" />
                             </neg:NegiStackPanel>
                         </Border>
+                    </neg:NegiStackPanel>
+                </Border>
+            </neg:NegiStackPanel>
+
+            <!-- 日志 -->
+            <neg:NegiStackPanel Spacing="12"
+                                controls:TabTransition.Enabled="True"
+                                Visibility="{Binding CurrentSettingsTab, Converter={StaticResource Equals}, ConverterParameter=日志}">
+                <Border Style="{StaticResource SetCardStyle}">
+                    <Border Style="{StaticResource SetRowLastStyle}">
+                        <neg:NegiGrid Columns="* Auto">
+                            <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
+                                <TextBlock Text="{Binding [settings.logs.live.title], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetTitleStyle}" />
+                                <TextBlock Text="{Binding [settings.logs.live.desc], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetDescStyle}" />
+                            </neg:NegiStackPanel>
+                            <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <Button Style="{StaticResource SetActionBtnStyle}"
+                                        Content="{Binding [crash.viewLog], Source={x:Static loc:Loc.Current}}"
+                                        Command="{Binding OpenGameLogCommand}" />
+                                <Button Style="{StaticResource SetActionBtnStyle}"
+                                        Content="{Binding [log.openFolder], Source={x:Static loc:Loc.Current}}"
+                                        Command="{Binding OpenGameLogFolderCommand}" />
+                                <Button Style="{StaticResource SetActionBtnStyle}"
+                                        Content="{Binding [crash.exportDiag], Source={x:Static loc:Loc.Current}}"
+                                        Command="{Binding RequestDiagnosticExportCommand}" />
+                            </neg:NegiStackPanel>
+                        </neg:NegiGrid>
+                    </Border>
+                </Border>
+
+                <Border Style="{StaticResource SetCardStyle}" Padding="0,16">
+                    <neg:NegiStackPanel Spacing="10">
+                        <neg:NegiGrid Columns="* Auto" Margin="20,0,20,0">
+                            <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Text="{Binding [settings.logs.history.title], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetTitleStyle}" />
+                                <TextBlock Text="{Binding [settings.logs.history.desc], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetDescStyle}" />
+                            </neg:NegiStackPanel>
+                            <Button Grid.Column="1" Style="{StaticResource SetActionBtnStyle}"
+                                    Content="{Binding [log.clear], Source={x:Static loc:Loc.Current}}"
+                                    Visibility="{Binding HasCrashHistory, Converter={StaticResource BoolToVis}}"
+                                    Command="{Binding ClearCrashHistoryCommand}" />
+                        </neg:NegiGrid>
+
+                        <TextBlock Text="{Binding [settings.logs.history.empty], Source={x:Static loc:Loc.Current}}"
+                                   Style="{StaticResource SetDescStyle}"
+                                   Margin="20,8,20,6"
+                                   Visibility="{Binding HasCrashHistory, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+
+                        <ScrollViewer MaxHeight="396"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      Margin="0,0,6,0"
+                                      Visibility="{Binding HasCrashHistory, Converter={StaticResource BoolToVis}}">
+                        <ItemsControl ItemsSource="{Binding CrashHistory}" Margin="20,0,6,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{DynamicResource GlassRowDividerBrush}" BorderThickness="0,1,0,0">
+                                        <!-- 一体式整行容器：悬停整行高亮并淡入右侧操作（复制 / 删除） -->
+                                        <Grid x:Name="RowHost" Margin="0,2,0,2">
+                                            <Border x:Name="RowBg" CornerRadius="10" Background="Transparent" />
+
+                                            <Button Padding="10,10,88,10"
+                                                    HorizontalContentAlignment="Stretch"
+                                                    Cursor="Hand" FocusVisualStyle="{x:Null}"
+                                                    Background="Transparent" BorderThickness="0"
+                                                    Command="{Binding DataContext.OpenCrashHistoryItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    CommandParameter="{Binding}">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="{x:Type Button}">
+                                                        <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                                                            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                                                        </Border>
+                                                    </ControlTemplate>
+                                                </Button.Template>
+                                                <neg:NegiGrid Columns="Auto *">
+                                                    <Border Grid.Column="0" Width="32" Height="32" CornerRadius="9"
+                                                            Background="#12FFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1"
+                                                            Margin="0,0,12,0" VerticalAlignment="Center">
+                                                        <materialIcons:MaterialIcon Width="16" Height="16"
+                                                                                    Foreground="{DynamicResource GlassTextSecondaryBrush}"
+                                                                                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                            <materialIcons:MaterialIcon.Style>
+                                                                <Style TargetType="{x:Type materialIcons:MaterialIcon}">
+                                                                    <Setter Property="Kind" Value="AlertCircleOutline" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IconKindName}" Value="PuzzleOutline">
+                                                                            <Setter Property="Kind" Value="PuzzleOutline" />
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding IconKindName}" Value="LayersOutline">
+                                                                            <Setter Property="Kind" Value="LayersOutline" />
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding IconKindName}" Value="CubeOutline">
+                                                                            <Setter Property="Kind" Value="CubeOutline" />
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding IconKindName}" Value="MonitorSmall">
+                                                                            <Setter Property="Kind" Value="MonitorSmall" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </materialIcons:MaterialIcon.Style>
+                                                        </materialIcons:MaterialIcon>
+                                                    </Border>
+                                                    <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                                                        <TextBlock FontSize="13.5" TextTrimming="CharacterEllipsis"><Run Text="{Binding HeadlinePrefix, Mode=OneWay}" Foreground="{DynamicResource GlassTextPrimaryBrush}" /><Run Text="{Binding HeadlineAccent, Mode=OneWay}" FontWeight="SemiBold" Foreground="#FFFFFF" /></TextBlock>
+                                                        <TextBlock Text="{Binding MetaText}"
+                                                                   FontSize="12" Foreground="{DynamicResource GlassTextSecondaryBrush}"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                    </neg:NegiStackPanel>
+                                                </neg:NegiGrid>
+                                            </Button>
+
+                                            <!-- 悬停整行才显示的操作按钮：复制 + 删除 -->
+                                            <neg:NegiStackPanel x:Name="RowActions"
+                                                                Orientation="Horizontal" Spacing="4"
+                                                                HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                                Margin="0,0,10,0"
+                                                                Opacity="0" IsHitTestVisible="False">
+                                                <Button Style="{StaticResource WinCtrlStyle}" Width="30" Height="30"
+                                                        neg:Negi.CornerRadius="8"
+                                                        ToolTip="{Binding [settings.logs.history.copyTip], Source={x:Static loc:Loc.Current}}"
+                                                        Command="{Binding DataContext.CopyCrashHistoryItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                        CommandParameter="{Binding}">
+                                                    <materialIcons:MaterialIcon Kind="ContentCopy" Width="14" Height="14"
+                                                                                Foreground="{DynamicResource GlassTextSecondaryBrush}"
+                                                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Button>
+                                                <Button Width="30" Height="30"
+                                                        neg:Negi.CornerRadius="8"
+                                                        Cursor="Hand" FocusVisualStyle="{x:Null}"
+                                                        ToolTip="{Binding [settings.logs.history.deleteTip], Source={x:Static loc:Loc.Current}}"
+                                                        Command="{Binding DataContext.DeleteCrashHistoryItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                        CommandParameter="{Binding}">
+                                                    <Button.Style>
+                                                        <Style TargetType="{x:Type Button}">
+                                                            <Setter Property="Background" Value="Transparent" />
+                                                            <Setter Property="BorderThickness" Value="0" />
+                                                            <Setter Property="Foreground" Value="{DynamicResource GlassTextSecondaryBrush}" />
+                                                            <Setter Property="Template">
+                                                                <Setter.Value>
+                                                                    <ControlTemplate TargetType="{x:Type Button}">
+                                                                        <Border Background="{TemplateBinding Background}" CornerRadius="8">
+                                                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                                        </Border>
+                                                                    </ControlTemplate>
+                                                                </Setter.Value>
+                                                            </Setter>
+                                                            <Style.Triggers>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter Property="Background" Value="#26FDA4AF" />
+                                                                    <Setter Property="Foreground" Value="#FDA4AF" />
+                                                                </Trigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Button.Style>
+                                                    <materialIcons:MaterialIcon Kind="DeleteOutline" Width="15" Height="15"
+                                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Button>
+                                            </neg:NegiStackPanel>
+                                        </Grid>
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <Trigger SourceName="RowHost" Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="RowBg" Property="Background" Value="#0FFFFFFF" />
+                                            <Setter TargetName="RowActions" Property="Opacity" Value="1" />
+                                            <Setter TargetName="RowActions" Property="IsHitTestVisible" Value="True" />
+                                        </Trigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        </ScrollViewer>
                     </neg:NegiStackPanel>
                 </Border>
             </neg:NegiStackPanel>

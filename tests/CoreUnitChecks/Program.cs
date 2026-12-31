@@ -248,8 +248,12 @@ Assert(GameLauncher.BuildGcArguments("zgc", 11).Count == 0, "BuildGcArguments sk
 // 12. Upgraded CrashAnalyzer structured diagnostics & localization
 var dupDiag = CrashAnalyzer.Analyze("DuplicateModsFoundException: sodium-fabric-0.5.8.jar");
 Assert(dupDiag?.RuleId == "duplicateMod" && dupDiag.SuspectMods.Contains("sodium-fabric-0.5.8.jar"), "CrashAnalyzer detects duplicate mod and jar");
-var missingDiag = CrashAnalyzer.Analyze("Mod 'Iris' requires version 0.5.8 or later of mod 'sodium' (sodium)");
-Assert(missingDiag?.RuleId == "missingDep" && missingDiag.MissingDependency == "sodium" && missingDiag.PrimaryAction == CrashActionKind.SearchModrinth, "CrashAnalyzer extracts Fabric missing dependency");
+var missingDiag = CrashAnalyzer.Analyze("net.fabricmc.loader.impl.FormattedException: Mod 'Iris' (iris) 1.7.0 requires version 0.5.8 or later of mod 'sodium' (sodium), which is missing!");
+Assert(missingDiag?.RuleId == "missingDep" && missingDiag.MissingDependency == "sodium" &&
+       missingDiag.RequiredVersion == "0.5.8" && missingDiag.RequiringMod == "Iris 1.7.0" &&
+       missingDiag.PrimaryAction == CrashActionKind.SearchModrinth &&
+       missingDiag.KeyLines.Count > 0 && !missingDiag.KeyLines[0].StartsWith("net.fabricmc"),
+       "CrashAnalyzer extracts Fabric dependency, version, requiring mod, and trims prefix");
 var shaderDiag = CrashAnalyzer.Analyze("Shader compilation failed in net.irisshaders.iris");
 Assert(shaderDiag?.RuleId == "shader", "CrashAnalyzer detects shader crash");
 var enLoc = new Loc();

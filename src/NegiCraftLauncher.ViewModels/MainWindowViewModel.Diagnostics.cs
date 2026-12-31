@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -12,6 +13,127 @@ using NegiCraftLauncher.Core.Launch;
 using NegiCraftLauncher.Core.Localization;
 
 namespace NegiCraftLauncher.ViewModels;
+
+public sealed class CrashHistoryEntry : ObservableObject
+{
+    public DateTime Timestamp { get; set; } = DateTime.Now;
+    public string InstanceName { get; set; } = "";
+    public int ExitCode { get; set; }
+    public string RuleId { get; set; } = "unknown";
+    public string? Detail { get; set; }
+    public string? RequiredVersion { get; set; }
+    public List<string> Mods { get; set; } = new();
+    public List<string> KeyLines { get; set; } = new();
+
+    public void NotifyLocalizationChanged()
+    {
+        OnPropertyChanged(nameof(HeadlinePrefix));
+        OnPropertyChanged(nameof(HeadlineAccent));
+        OnPropertyChanged(nameof(DisplayHeadline));
+        OnPropertyChanged(nameof(DisplaySummary));
+        OnPropertyChanged(nameof(DisplaySuggestion));
+        OnPropertyChanged(nameof(DisplayModsLabel));
+        OnPropertyChanged(nameof(FriendlyTimeText));
+        OnPropertyChanged(nameof(MetaText));
+    }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string HeadlinePrefix =>
+        RuleId == "missingDep" && !string.IsNullOrWhiteSpace(Detail)
+            ? Loc.Current.Get("crash.missingDep.prefix")
+            : "";
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string HeadlineAccent
+    {
+        get
+        {
+            var l = Loc.Current;
+            if (RuleId == "missingDep" && !string.IsNullOrWhiteSpace(Detail))
+                return CrashDiagnosis.FormatModDisplayName(Detail);
+            if (RuleId == "unknown")
+                return l.Get("crash.unknown.category");
+            var key = $"crash.{RuleId}.category";
+            var val = l.Get(key);
+            return val == key ? l.Get("crash.unknown.category") : val;
+        }
+    }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string DisplayHeadline => HeadlinePrefix + HeadlineAccent;
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string DisplaySummary
+    {
+        get
+        {
+            var l = Loc.Current;
+            if (RuleId == "missingDep")
+            {
+                return !string.IsNullOrWhiteSpace(RequiredVersion)
+                    ? string.Format(l.Get("crash.missingDep.versionReqFmt"), RequiredVersion)
+                    : l.Get("crash.missingDep.versionAny");
+            }
+            if (RuleId == "unknown") return l.Get("crash.unknown.summary");
+            var key = $"crash.{RuleId}.summary";
+            var tpl = l.Get(key);
+            if (tpl == key) return l.Get("crash.unknown.summary");
+            return tpl.Contains("{0}", StringComparison.Ordinal)
+                ? string.Format(tpl, Detail ?? "")
+                : tpl;
+        }
+    }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string DisplaySuggestion
+    {
+        get
+        {
+            var l = Loc.Current;
+            if (RuleId == "missingDep") return "";
+            if (RuleId == "unknown") return l.Get("crash.unknown.suggestion");
+            var key = $"crash.{RuleId}.suggestion";
+            var val = l.Get(key);
+            return val == key ? "" : val;
+        }
+    }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string DisplayModsLabel =>
+        Loc.Current.Get(RuleId == "missingDep" ? "crash.requiredByLabel" : "crash.suspectModsLabel");
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string IconKindName => RuleId switch
+    {
+        "missingDep" or "duplicateMod" or "modConflict" or "mixin" => "PuzzleOutline",
+        "oom" => "LayersOutline",
+        "javaVersion" or "bootLayer" => "CubeOutline",
+        "opengl" or "shader" or "nativeCrash" or "natives" => "MonitorSmall",
+        _ => "AlertCircleOutline",
+    };
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string FriendlyTimeText
+    {
+        get
+        {
+            var l = Loc.Current;
+            var local = Timestamp.Kind == DateTimeKind.Utc ? Timestamp.ToLocalTime() : Timestamp;
+            var today = DateTime.Now.Date;
+            var time = local.ToString("HH:mm");
+            if (local.Date == today)
+                return string.Format(l.Get("settings.logs.time.todayFmt"), time);
+            if (local.Date == today.AddDays(-1))
+                return string.Format(l.Get("settings.logs.time.yesterdayFmt"), time);
+            return l.CurrentCulture == Loc.EnUs
+                ? local.ToString("MMM d HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+                : local.ToString("MM-dd HH:mm");
+        }
+    }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string MetaText => $"{FriendlyTimeText} · {InstanceName}";
+}
 
 public sealed class GameLogLineModel
 {
@@ -44,6 +166,13 @@ public partial class MainWindowViewModel
     // ==========================================================
 
     private const int MaxLiveLogRows = 2000;
+    private const int MaxCrashHistoryItems = 50;
+    private static string CrashHistoryFile => Path.Combine(NclPaths.LogDirectory, "crash-history.json");
+
+    public ObservableCollection<CrashHistoryEntry> CrashHistory { get; } = new();
+    private bool _crashHistoryLoaded;
+
+    public bool HasCrashHistory => CrashHistory.Count > 0;
 
     private GameSession? _lastGameSession;
     private Instance? _lastGameInstance;
@@ -83,6 +212,9 @@ public partial class MainWindowViewModel
     private string _crashDialogCategory = "";
 
     [ObservableProperty]
+    private string _crashDialogCategoryAccent = "";
+
+    [ObservableProperty]
     private string _crashDialogSummary = "";
 
     [ObservableProperty]
@@ -90,6 +222,9 @@ public partial class MainWindowViewModel
 
     [ObservableProperty]
     private string _crashDialogExitCodeText = "";
+
+    [ObservableProperty]
+    private string _crashDialogModsLabel = "";
 
     [ObservableProperty]
     private string _crashDialogSuspectModsText = "";
@@ -100,85 +235,198 @@ public partial class MainWindowViewModel
     [ObservableProperty]
     private string _crashDialogPrimaryActionText = "";
 
+    [ObservableProperty]
+    private bool _isCrashDetailsExpanded;
+
     private CrashDiagnosis? _currentCrashDiagnosis;
     private Instance? _crashInstance;
     private string? _crashGameDirectory;
 
-    public bool HasCrashSuspectMods => !string.IsNullOrWhiteSpace(CrashDialogSuspectModsText);
+    public ObservableCollection<string> CrashDialogModChips { get; } = new();
+
+    public bool HasCrashSummary => !string.IsNullOrWhiteSpace(CrashDialogSummary);
+    public bool HasCrashSuggestion => !string.IsNullOrWhiteSpace(CrashDialogSuggestion);
+    public bool HasCrashSuspectMods => CrashDialogModChips.Count > 0;
     public bool HasCrashKeyLines => !string.IsNullOrWhiteSpace(CrashDialogKeyLinesText);
+    public string CrashDetailsToggleText => string.Format(
+        Loc.Current.Get("crash.detailsToggleFmt"),
+        CrashDialogExitCodeText);
     public bool HasCrashPrimaryAction =>
         _currentCrashDiagnosis is { PrimaryAction: not CrashActionKind.None } &&
         !string.IsNullOrWhiteSpace(CrashDialogPrimaryActionText);
 
+    partial void OnCrashDialogSummaryChanged(string value) =>
+        OnPropertyChanged(nameof(HasCrashSummary));
+
+    partial void OnCrashDialogSuggestionChanged(string value) =>
+        OnPropertyChanged(nameof(HasCrashSuggestion));
+
+    partial void OnCrashDialogExitCodeTextChanged(string value) =>
+        OnPropertyChanged(nameof(CrashDetailsToggleText));
+
+    partial void OnIsCrashDetailsExpandedChanged(bool value) =>
+        OnPropertyChanged(nameof(CrashDetailsToggleText));
+
+    partial void OnCrashDialogSuspectModsTextChanged(string value) =>
+        OnPropertyChanged(nameof(HasCrashSuspectMods));
+
+    partial void OnCrashDialogKeyLinesTextChanged(string value) =>
+        OnPropertyChanged(nameof(HasCrashKeyLines));
+
+    partial void OnCrashDialogPrimaryActionTextChanged(string value) =>
+        OnPropertyChanged(nameof(HasCrashPrimaryAction));
+
+    [RelayCommand]
+    private void ToggleCrashDetails() => IsCrashDetailsExpanded = !IsCrashDetailsExpanded;
+
+    [RelayCommand]
+    private void CopyCrashDetails()
+    {
+        var parts = new List<string>();
+        var headline = CrashDialogCategory + CrashDialogCategoryAccent;
+        if (!string.IsNullOrWhiteSpace(headline)) parts.Add(headline);
+        if (!string.IsNullOrWhiteSpace(CrashDialogSummary)) parts.Add(CrashDialogSummary);
+        if (CrashDialogModChips.Count > 0) parts.Add($"{CrashDialogModsLabel}{string.Join(", ", CrashDialogModChips)}");
+        if (!string.IsNullOrWhiteSpace(CrashDialogExitCodeText)) parts.Add(CrashDialogExitCodeText);
+        if (!string.IsNullOrWhiteSpace(CrashDialogKeyLinesText))
+        {
+            parts.Add("");
+            parts.Add(CrashDialogKeyLinesText);
+        }
+
+        var text = string.Join(Environment.NewLine, parts);
+        if (string.IsNullOrWhiteSpace(text)) return;
+        CopyTextRequested?.Invoke(text);
+        ShowBanner(Loc.Current.Get("crash.copied"));
+    }
+
+    private void ApplyCrashDiagnosisToView(CrashDiagnosis? diagnosis, int exitCode, IReadOnlyList<string>? fallbackKeyLines = null)
+    {
+        var l = Loc.Current;
+        _currentCrashDiagnosis = diagnosis;
+        IsCrashDetailsExpanded = false;
+        CrashDialogExitCodeText = string.Format(l.Get("crash.exitCodeFmt"), exitCode);
+        CrashDialogModChips.Clear();
+
+        if (diagnosis is not null)
+        {
+            if (diagnosis.RuleId == "missingDep" && !string.IsNullOrWhiteSpace(diagnosis.MissingDependency))
+            {
+                var displayMod = CrashDiagnosis.FormatModDisplayName(diagnosis.MissingDependency);
+                CrashDialogCategory = l.Get("crash.missingDep.prefix");
+                CrashDialogCategoryAccent = displayMod;
+                CrashDialogSummary = !string.IsNullOrWhiteSpace(diagnosis.RequiredVersion)
+                    ? string.Format(l.Get("crash.missingDep.versionReqFmt"), diagnosis.RequiredVersion)
+                    : l.Get("crash.missingDep.versionAny");
+                CrashDialogSuggestion = "";
+                CrashDialogModsLabel = l.Get("crash.requiredByLabel");
+                CrashDialogPrimaryActionText = string.Format(l.Get("crash.action.searchModFmt"), displayMod);
+            }
+            else
+            {
+                CrashDialogCategory = "";
+                CrashDialogCategoryAccent = diagnosis.GetLocalizedCategory(l);
+                CrashDialogSummary = diagnosis.GetLocalizedSummary(l);
+                CrashDialogSuggestion = diagnosis.GetLocalizedSuggestion(l);
+                CrashDialogModsLabel = l.Get("crash.suspectModsLabel");
+                CrashDialogPrimaryActionText = diagnosis.PrimaryAction switch
+                {
+                    CrashActionKind.AdjustMemory => l.Get("crash.action.adjustMemory"),
+                    CrashActionKind.OpenJavaSettings => l.Get("crash.action.openJava"),
+                    CrashActionKind.OpenModsFolder => l.Get("crash.action.openMods"),
+                    CrashActionKind.SearchModrinth => l.Get("crash.action.searchModrinth"),
+                    CrashActionKind.RepairInstance => l.Get("crash.action.repairInstance"),
+                    CrashActionKind.DisableSuspectMods => l.Get("crash.action.openMods"),
+                    CrashActionKind.CheckDrivers => l.Get("crash.action.checkDrivers"),
+                    _ => "",
+                };
+            }
+
+            foreach (var mod in diagnosis.SuspectMods)
+            {
+                CrashDialogModChips.Add(mod);
+            }
+            CrashDialogSuspectModsText = string.Join(", ", diagnosis.SuspectMods);
+            CrashDialogKeyLinesText = diagnosis.KeyLines.Count > 0
+                ? string.Join(Environment.NewLine, diagnosis.KeyLines)
+                : "";
+        }
+        else
+        {
+            CrashDialogCategory = "";
+            CrashDialogCategoryAccent = l.Get("crash.unknown.category");
+            CrashDialogSummary = l.Get("crash.unknown.summary");
+            CrashDialogSuggestion = l.Get("crash.unknown.suggestion");
+            CrashDialogModsLabel = l.Get("crash.suspectModsLabel");
+            CrashDialogSuspectModsText = "";
+            CrashDialogKeyLinesText = fallbackKeyLines is { Count: > 0 }
+                ? string.Join(Environment.NewLine, fallbackKeyLines)
+                : "";
+            CrashDialogPrimaryActionText = "";
+        }
+
+        OnPropertyChanged(nameof(HasCrashSuspectMods));
+        OnPropertyChanged(nameof(HasCrashPrimaryAction));
+        OnPropertyChanged(nameof(CrashDetailsToggleText));
+        IsCrashDialogOpen = true;
+    }
+
     [RelayCommand]
     private void PreviewCrashDialog(string? preset)
     {
-        var l = Loc.Current;
+        CrashDiagnosis? diagnosis;
+        var exitCode = 1;
+        IReadOnlyList<string>? fallback = null;
+
         switch (preset)
         {
             case "oom":
-                _currentCrashDiagnosis = new CrashDiagnosis(
+                exitCode = -1;
+                diagnosis = new CrashDiagnosis(
                     "内存不足",
                     "JVM 堆内存耗尽（OutOfMemoryError）。",
-                    "请在设置或实例设置中适当调高最大内存分配，或减少大型模组/高分辨率材质包。")
+                    "请在设置中适当调高最大内存分配，或减少大型模组/高分辨率材质包。")
                 {
                     RuleId = "oom",
                     PrimaryAction = CrashActionKind.AdjustMemory,
-                    KeyLines = ["java.lang.OutOfMemoryError: Java heap space", "at java.base/java.util.Arrays.copyOf(Arrays.java:3512)"],
+                    KeyLines = [
+                        "java.lang.OutOfMemoryError: Java heap space",
+                        "at java.base/java.util.Arrays.copyOf(Arrays.java:3512)",
+                    ],
                 };
-                CrashDialogExitCodeText = string.Format(l.Get("crash.exitCodeFmt"), -1);
-                CrashDialogCategory = _currentCrashDiagnosis.GetLocalizedCategory(l);
-                CrashDialogSummary = _currentCrashDiagnosis.GetLocalizedSummary(l);
-                CrashDialogSuggestion = _currentCrashDiagnosis.GetLocalizedSuggestion(l);
-                CrashDialogSuspectModsText = "";
-                CrashDialogKeyLinesText = string.Join(Environment.NewLine, _currentCrashDiagnosis.KeyLines);
-                CrashDialogPrimaryActionText = l.Get("crash.action.adjustMemory");
                 break;
 
             case "unknown":
-                _currentCrashDiagnosis = null;
-                CrashDialogExitCodeText = string.Format(l.Get("crash.exitCodeFmt"), 1);
-                CrashDialogCategory = l.Get("crash.unknown.category");
-                CrashDialogSummary = l.Get("crash.unknown.summary");
-                CrashDialogSuggestion = l.Get("crash.unknown.suggestion");
-                CrashDialogSuspectModsText = "";
-                CrashDialogKeyLinesText = string.Join(Environment.NewLine, [
+                diagnosis = null;
+                fallback = [
                     "[10:00:12] [Render thread/FATAL]: Reported exception thrown!",
                     "java.lang.IllegalStateException: Sample unexpected crash preview",
-                ]);
-                CrashDialogPrimaryActionText = "";
+                ];
                 break;
 
             default:
-                _currentCrashDiagnosis = new CrashDiagnosis(
+                diagnosis = new CrashDiagnosis(
                     "缺少前置模组",
-                    "模组加载器报告依赖缺失：sodium",
-                    "请点击下方按钮前往 Modrinth 搜索并安装对应的前置模组或匹配版本。")
+                    "模组加载器报告依赖缺失：Sodium",
+                    "")
                 {
                     RuleId = "missingDep",
-                    Detail = "sodium",
+                    Detail = "Sodium",
                     MissingDependency = "sodium",
-                    SuspectMods = ["iris-1.7.0.jar", "indium-1.0.34.jar"],
+                    RequiredVersion = "0.5.8",
+                    SuspectMods = ["Iris 1.7.0", "Indium 1.0.34"],
                     PrimaryAction = CrashActionKind.SearchModrinth,
                     KeyLines = [
-                        "net.fabricmc.loader.impl.FormattedException: Mod resolution encountered an incompatible mod set!",
                         "Mod 'Iris' (iris) 1.7.0 requires version 0.5.8 or later of mod 'sodium' (sodium), which is missing!",
+                        "Mod 'Indium' (indium) 1.0.34 requires version 0.5.8 or later of mod 'sodium' (sodium), which is missing!",
                     ],
                 };
-                CrashDialogExitCodeText = string.Format(l.Get("crash.exitCodeFmt"), 1);
-                CrashDialogCategory = _currentCrashDiagnosis.GetLocalizedCategory(l);
-                CrashDialogSummary = _currentCrashDiagnosis.GetLocalizedSummary(l);
-                CrashDialogSuggestion = _currentCrashDiagnosis.GetLocalizedSuggestion(l);
-                CrashDialogSuspectModsText = string.Join(", ", _currentCrashDiagnosis.SuspectMods);
-                CrashDialogKeyLinesText = string.Join(Environment.NewLine, _currentCrashDiagnosis.KeyLines);
-                CrashDialogPrimaryActionText = l.Get("crash.action.searchModrinth");
                 break;
         }
 
         _crashInstance = CurrentInstance?.Source;
         _crashGameDirectory = _crashInstance is null ? null : _launcher.Instances.GameDirectoryFor(_crashInstance);
-        OnPropertyChanged(nameof(HasCrashPrimaryAction));
-        IsCrashDialogOpen = true;
+        ApplyCrashDiagnosisToView(diagnosis, exitCode, fallback);
     }
 
     [RelayCommand]
@@ -222,15 +470,6 @@ public partial class MainWindowViewModel
             GameLogStatusText = string.Format(Loc.Current.Get("log.status.running"), 12345);
         }
     }
-
-    partial void OnCrashDialogSuspectModsTextChanged(string value) =>
-        OnPropertyChanged(nameof(HasCrashSuspectMods));
-
-    partial void OnCrashDialogKeyLinesTextChanged(string value) =>
-        OnPropertyChanged(nameof(HasCrashKeyLines));
-
-    partial void OnCrashDialogPrimaryActionTextChanged(string value) =>
-        OnPropertyChanged(nameof(HasCrashPrimaryAction));
 
     partial void OnGameLogFilterLevelChanged(string value) => RebuildFilteredGameLogs();
     partial void OnGameLogSearchQueryChanged(string value) => RebuildFilteredGameLogs();
@@ -360,54 +599,183 @@ public partial class MainWindowViewModel
 
     private void PresentCrashDialog(GameSession session, Instance instance, int exitCode)
     {
-        var l = Loc.Current;
         var diagnosis = session.AnalyzeCrash();
-        _currentCrashDiagnosis = diagnosis;
         _crashInstance = instance;
         _crashGameDirectory = _launcher.Instances.GameDirectoryFor(instance);
 
-        CrashDialogExitCodeText = string.Format(l.Get("crash.exitCodeFmt"), exitCode);
-        if (diagnosis is not null)
-        {
-            CrashDialogCategory = diagnosis.GetLocalizedCategory(l);
-            CrashDialogSummary = diagnosis.GetLocalizedSummary(l);
-            CrashDialogSuggestion = diagnosis.GetLocalizedSuggestion(l);
-            CrashDialogSuspectModsText = diagnosis.SuspectMods.Count > 0
-                ? string.Join(", ", diagnosis.SuspectMods)
-                : "";
-            CrashDialogKeyLinesText = diagnosis.KeyLines.Count > 0
-                ? string.Join(Environment.NewLine, diagnosis.KeyLines)
-                : "";
-            CrashDialogPrimaryActionText = diagnosis.PrimaryAction switch
-            {
-                CrashActionKind.AdjustMemory => l.Get("crash.action.adjustMemory"),
-                CrashActionKind.OpenJavaSettings => l.Get("crash.action.openJava"),
-                CrashActionKind.OpenModsFolder => l.Get("crash.action.openMods"),
-                CrashActionKind.SearchModrinth => l.Get("crash.action.searchModrinth"),
-                CrashActionKind.RepairInstance => l.Get("crash.action.repairInstance"),
-                CrashActionKind.DisableSuspectMods => l.Get("crash.action.openMods"),
-                CrashActionKind.CheckDrivers => l.Get("crash.action.checkDrivers"),
-                _ => "",
-            };
-        }
-        else
-        {
-            CrashDialogCategory = l.Get("crash.unknown.category");
-            CrashDialogSummary = l.Get("crash.unknown.summary");
-            CrashDialogSuggestion = l.Get("crash.unknown.suggestion");
-            CrashDialogSuspectModsText = "";
-            var fallbackLines = session.Tail
+        var fallbackLines = diagnosis is null
+            ? session.Tail
                 .Where(line => line.Contains("Exception", StringComparison.OrdinalIgnoreCase) ||
                                line.Contains("FATAL", StringComparison.OrdinalIgnoreCase) ||
                                line.Contains("ERROR", StringComparison.OrdinalIgnoreCase))
                 .TakeLast(6)
-                .ToArray();
-            CrashDialogKeyLinesText = string.Join(Environment.NewLine, fallbackLines);
-            CrashDialogPrimaryActionText = "";
+                .ToArray()
+            : null;
+        ApplyCrashDiagnosisToView(diagnosis, exitCode, fallbackLines);
+        RecordCrashHistory(instance, exitCode, diagnosis);
+    }
+
+    private void EnsureCrashHistoryLoaded()
+    {
+        if (_crashHistoryLoaded) return;
+        _crashHistoryLoaded = true;
+        Loc.Current.LanguageChanged += OnLanguageChangedForCrashHistory;
+        LoadCrashHistory();
+    }
+
+    private void OnLanguageChangedForCrashHistory(object? sender, string culture)
+    {
+        foreach (var item in CrashHistory)
+        {
+            item.NotifyLocalizationChanged();
+        }
+    }
+
+    private void LoadCrashHistory()
+    {
+        if (!_crashHistoryLoaded)
+        {
+            _crashHistoryLoaded = true;
+            Loc.Current.LanguageChanged += OnLanguageChangedForCrashHistory;
+        }
+        CrashHistory.Clear();
+        try
+        {
+            if (File.Exists(CrashHistoryFile))
+            {
+                var json = File.ReadAllText(CrashHistoryFile);
+                var items = JsonSerializer.Deserialize<List<CrashHistoryEntry>>(json);
+                if (items is not null)
+                {
+                    foreach (var item in items.Take(MaxCrashHistoryItems))
+                    {
+                        CrashHistory.Add(item);
+                    }
+                }
+            }
+        }
+        catch
+        {
+        }
+        OnPropertyChanged(nameof(HasCrashHistory));
+    }
+
+    private void RecordCrashHistory(Instance instance, int exitCode, CrashDiagnosis? diagnosis)
+    {
+        EnsureCrashHistoryLoaded();
+        var entry = new CrashHistoryEntry
+        {
+            Timestamp = DateTime.Now,
+            InstanceName = string.IsNullOrWhiteSpace(instance.DisplayName) ? instance.Id : instance.DisplayName,
+            ExitCode = exitCode,
+            RuleId = diagnosis?.RuleId ?? "unknown",
+            Detail = diagnosis?.RuleId == "missingDep"
+                ? diagnosis.MissingDependency
+                : diagnosis?.Detail,
+            RequiredVersion = diagnosis?.RequiredVersion,
+            Mods = CrashDialogModChips.ToList(),
+            KeyLines = string.IsNullOrWhiteSpace(CrashDialogKeyLinesText)
+                ? new List<string>()
+                : CrashDialogKeyLinesText
+                    .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(DiagnosticExporter.Redact)
+                    .ToList(),
+        };
+
+        CrashHistory.Insert(0, entry);
+        while (CrashHistory.Count > MaxCrashHistoryItems)
+        {
+            CrashHistory.RemoveAt(CrashHistory.Count - 1);
         }
 
+        SaveCrashHistory();
+        OnPropertyChanged(nameof(HasCrashHistory));
+    }
+
+    private void SaveCrashHistory()
+    {
+        try
+        {
+            Directory.CreateDirectory(NclPaths.LogDirectory);
+            var json = JsonSerializer.Serialize(CrashHistory.ToList(), new JsonSerializerOptions { WriteIndented = true });
+            File.WriteAllText(CrashHistoryFile, json);
+        }
+        catch
+        {
+        }
+    }
+
+    [RelayCommand]
+    private void OpenCrashHistoryItem(CrashHistoryEntry? entry)
+    {
+        if (entry is null) return;
+        _currentCrashDiagnosis = null;
+        IsCrashDetailsExpanded = false;
+        CrashDialogExitCodeText = string.Format(Loc.Current.Get("crash.exitCodeFmt"), entry.ExitCode);
+        CrashDialogCategory = entry.HeadlinePrefix;
+        CrashDialogCategoryAccent = entry.HeadlineAccent;
+        CrashDialogSummary = entry.DisplaySummary;
+        CrashDialogSuggestion = entry.DisplaySuggestion;
+        CrashDialogModsLabel = entry.DisplayModsLabel;
+        CrashDialogModChips.Clear();
+        foreach (var mod in entry.Mods) CrashDialogModChips.Add(mod);
+        CrashDialogSuspectModsText = string.Join(", ", entry.Mods);
+        CrashDialogKeyLinesText = string.Join(Environment.NewLine, entry.KeyLines);
+        CrashDialogPrimaryActionText = "";
+        OnPropertyChanged(nameof(HasCrashSuspectMods));
         OnPropertyChanged(nameof(HasCrashPrimaryAction));
+        OnPropertyChanged(nameof(CrashDetailsToggleText));
         IsCrashDialogOpen = true;
+    }
+
+    [RelayCommand]
+    private void CopyCrashHistoryItem(CrashHistoryEntry? entry)
+    {
+        if (entry is null) return;
+        var parts = new List<string> { entry.DisplayHeadline, entry.MetaText };
+        if (!string.IsNullOrWhiteSpace(entry.DisplaySummary)) parts.Add(entry.DisplaySummary);
+        if (entry.Mods.Count > 0) parts.Add($"{entry.DisplayModsLabel}{string.Join(", ", entry.Mods)}");
+        if (entry.KeyLines.Count > 0)
+        {
+            parts.Add("");
+            parts.AddRange(entry.KeyLines);
+        }
+        CopyTextRequested?.Invoke(string.Join(Environment.NewLine, parts));
+        ShowBanner(Loc.Current.Get("crash.copied"));
+    }
+
+    [RelayCommand]
+    private void DeleteCrashHistoryItem(CrashHistoryEntry? entry)
+    {
+        if (entry is null) return;
+        if (CrashHistory.Remove(entry))
+        {
+            SaveCrashHistory();
+            OnPropertyChanged(nameof(HasCrashHistory));
+        }
+    }
+
+    [RelayCommand]
+    private async Task ClearCrashHistoryAsync()
+    {
+        var l = Loc.Current;
+        var ok = await ShowDialogAsync(
+            l.Get("settings.logs.history.clearConfirmTitle"),
+            l.Get("settings.logs.history.clearConfirmMsg"),
+            null,
+            null,
+            l.Get("settings.logs.history.clear"));
+        if (ok is null) return;
+
+        CrashHistory.Clear();
+        try
+        {
+            if (File.Exists(CrashHistoryFile)) File.Delete(CrashHistoryFile);
+        }
+        catch
+        {
+        }
+        OnPropertyChanged(nameof(HasCrashHistory));
     }
 
     [RelayCommand]
@@ -472,7 +840,6 @@ public partial class MainWindowViewModel
     [RelayCommand]
     private void OpenCrashLogWindow()
     {
-        IsCrashDialogOpen = false;
         RequestOpenGameLogWindow?.Invoke();
     }
 

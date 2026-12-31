@@ -10411,6 +10411,7 @@ public partial class MainWindowViewModel : ViewModelBase
         if (value == "常规") RefreshImageCacheStats();
         if (value == "游戏") RefreshSystemMemory();
         if (value == "Java") RefreshJavaOptions(refresh: false);
+        if (value == "日志") LoadCrashHistory();
     }
 
     partial void OnMaxMemoryGbChanged(int value)

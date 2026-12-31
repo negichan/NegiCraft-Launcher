@@ -4768,7 +4768,7 @@
             <!-- 10.3.5 崩溃诊断弹窗                          -->
             <!-- ========================================== -->
             <Grid Panel.ZIndex="74">
-                <Border Background="{DynamicResource ModalScrimBrush}"
+                <Border Background="#B8000000"
                         Visibility="Collapsed"
                         pop:Pop.ScrimIsOpen="{Binding IsCrashDialogOpen}"
                         MouseLeftButtonDown="OnCrashDialogBackdropMouseDown" />
@@ -4778,24 +4778,20 @@
                       Visibility="Collapsed"
                       pop:Pop.Anchor="Center"
                       pop:Pop.IsOpen="{Binding IsCrashDialogOpen}">
-                    <Border Background="{DynamicResource InstPopGlassBrush}" BorderBrush="#33FDA4AF" BorderThickness="1"
-                            CornerRadius="18" Padding="22,20">
-                        <neg:NegiStackPanel Spacing="12">
+                    <Border Background="#FF18181D" BorderBrush="#26FFFFFF" BorderThickness="1"
+                            CornerRadius="16" Padding="28,24"
+                            Effect="{StaticResource ShadowLg}">
+                        <neg:NegiStackPanel Spacing="16">
+                            <!-- 1. 头部：直接用错误名称作为主标题 -->
                             <neg:NegiGrid Columns="Auto * Auto">
-                                <Border Grid.Column="0" Width="34" Height="34" CornerRadius="10"
-                                        Background="#26FDA4AF" BorderBrush="#44FDA4AF" BorderThickness="1"
-                                        Margin="0,0,12,0" VerticalAlignment="Center">
-                                    <materialIcons:MaterialIcon Kind="AlertCircleOutline" Width="18" Height="18"
-                                                                Foreground="#FDA4AF" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Border>
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding [crash.title], Source={x:Static loc:Loc.Current}}"
-                                               FontSize="15.5" FontWeight="SemiBold" Foreground="#F5FFFFFF" />
-                                    <TextBlock Text="{Binding CrashDialogExitCodeText}"
-                                               FontSize="11.5" Foreground="#A1FFFFFF" />
-                                </StackPanel>
+                                <materialIcons:MaterialIcon Grid.Column="0" Kind="AlertCircleOutline"
+                                                            Width="20" Height="20"
+                                                            Foreground="#F87171"
+                                                            Margin="0,0,10,0"
+                                                            VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" FontSize="17" TextWrapping="Wrap" VerticalAlignment="Center"><Run Text="{Binding CrashDialogCategory, Mode=OneWay}" FontWeight="Normal" Foreground="#FAFAFA" /><Run Text="{Binding CrashDialogCategoryAccent, Mode=OneWay}" FontWeight="SemiBold" Foreground="#FFFFFF" /></TextBlock>
                                 <Button Grid.Column="2" Style="{StaticResource WinCtrlStyle}" Width="28" Height="28"
-                                        neg:Negi.CornerRadius="8" VerticalAlignment="Center"
+                                        neg:Negi.CornerRadius="8" VerticalAlignment="Center" Margin="8,0,0,0"
                                         Command="{Binding CloseCrashDialogCommand}" ToolTip="{Binding [common.close], Source={x:Static loc:Loc.Current}}">
                                     <Path Data="M 0,0 L 10,10 M 10,0 L 0,10" Width="10" Height="10"
                                           Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
@@ -4804,57 +4800,143 @@
                                 </Button>
                             </neg:NegiGrid>
 
-                            <Border Background="#18FFFFFF" CornerRadius="12" Padding="14,12">
-                                <neg:NegiStackPanel Spacing="6">
-                                    <TextBlock Text="{Binding CrashDialogCategory}"
-                                               FontSize="13.5" FontWeight="SemiBold" Foreground="#FDA4AF" />
-                                    <TextBlock Text="{Binding CrashDialogSummary}"
-                                               FontSize="12.5" Foreground="#F0FFFFFF" TextWrapping="Wrap" />
+                            <!-- 2. 正文：原因说明 → 涉及/需要的模组芯片 → 竖线建议 -->
+                            <neg:NegiStackPanel Spacing="11">
+                                <TextBlock Text="{Binding CrashDialogSummary}"
+                                           FontSize="13" LineHeight="19" Foreground="#B4B4BE"
+                                           TextWrapping="Wrap"
+                                           Visibility="{Binding HasCrashSummary, Converter={StaticResource BoolToVis}}" />
+
+                                <WrapPanel Visibility="{Binding HasCrashSuspectMods, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{Binding CrashDialogModsLabel}"
+                                               FontSize="12" Foreground="#9E9EA8"
+                                               VerticalAlignment="Center" Margin="0,2,4,2" />
+                                    <ItemsControl ItemsSource="{Binding CrashDialogModChips}" VerticalAlignment="Center">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="#14FFFFFF" BorderBrush="#22FFFFFF" BorderThickness="1"
+                                                        CornerRadius="6" Padding="8,2" Margin="0,2,6,2">
+                                                    <TextBlock Text="{Binding}" FontSize="11.5" Foreground="#E4E4E7" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </WrapPanel>
+
+                                <Border BorderBrush="#38FFFFFF" BorderThickness="2,0,0,0"
+                                        Padding="11,1,0,1" Margin="0,1,0,0"
+                                        Visibility="{Binding HasCrashSuggestion, Converter={StaticResource BoolToVis}}">
                                     <TextBlock Text="{Binding CrashDialogSuggestion}"
-                                               FontSize="12" Foreground="#BBFFFFFF" TextWrapping="Wrap" />
-                                </neg:NegiStackPanel>
-                            </Border>
+                                               FontSize="12.5" LineHeight="19" Foreground="#C4C4CC"
+                                               TextWrapping="Wrap" />
+                                </Border>
+                            </neg:NegiStackPanel>
 
-                            <StackPanel Visibility="{Binding HasCrashSuspectMods, Converter={StaticResource BoolToVis}}">
-                                <TextBlock FontSize="11.5" Foreground="#E4E4E7" TextWrapping="Wrap">
-                                    <Run Text="{Binding [crash.suspectModsLabel], Source={x:Static loc:Loc.Current}, Mode=OneWay}" Foreground="#A1FFFFFF" />
-                                    <Run Text=" " />
-                                    <Run Text="{Binding CrashDialogSuspectModsText, Mode=OneWay}" Foreground="#FCD34D" />
-                                </TextBlock>
-                            </StackPanel>
+                            <!-- 3. 轻底折叠条：错误详情 + 复制 -->
+                            <neg:NegiStackPanel Spacing="8">
+                                <Border Background="#0DFFFFFF" BorderBrush="#18FFFFFF" BorderThickness="1"
+                                        CornerRadius="10" Padding="12,8">
+                                    <neg:NegiGrid Columns="* Auto">
+                                        <Button Grid.Column="0" HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Left"
+                                                Background="Transparent" BorderThickness="0" Padding="0,2"
+                                                Cursor="Hand" FocusVisualStyle="{x:Null}"
+                                                Command="{Binding ToggleCrashDetailsCommand}">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <materialIcons:MaterialIcon Kind="ChevronDown"
+                                                                            Width="15" Height="15"
+                                                                            Foreground="#B4B4BE"
+                                                                            Margin="0,0,5,0"
+                                                                            VerticalAlignment="Center"
+                                                                            RenderTransformOrigin="0.5,0.5">
+                                                    <materialIcons:MaterialIcon.Style>
+                                                        <Style TargetType="{x:Type materialIcons:MaterialIcon}">
+                                                            <Setter Property="RenderTransform">
+                                                                <Setter.Value>
+                                                                    <RotateTransform Angle="-90" />
+                                                                </Setter.Value>
+                                                            </Setter>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsCrashDetailsExpanded}" Value="True">
+                                                                    <Setter Property="RenderTransform">
+                                                                        <Setter.Value>
+                                                                            <RotateTransform Angle="0" />
+                                                                        </Setter.Value>
+                                                                    </Setter>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </materialIcons:MaterialIcon.Style>
+                                                </materialIcons:MaterialIcon>
+                                                <TextBlock Text="{Binding CrashDetailsToggleText}"
+                                                           FontSize="12" Foreground="#C4C4CC"
+                                                           VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Grid.Column="1" HorizontalAlignment="Right"
+                                                Background="Transparent" BorderThickness="0" Padding="8,2,2,2"
+                                                Cursor="Hand" FocusVisualStyle="{x:Null}"
+                                                Visibility="{Binding HasCrashKeyLines, Converter={StaticResource BoolToVis}}"
+                                                Command="{Binding CopyCrashDetailsCommand}">
+                                            <TextBlock Text="{Binding [crash.copy], Source={x:Static loc:Loc.Current}}"
+                                                       FontSize="12" Foreground="#D4D4D8"
+                                                       VerticalAlignment="Center" />
+                                        </Button>
+                                    </neg:NegiGrid>
+                                </Border>
 
-                            <StackPanel Visibility="{Binding HasCrashKeyLines, Converter={StaticResource BoolToVis}}">
-                                <TextBlock Text="{Binding [crash.keyLinesLabel], Source={x:Static loc:Loc.Current}}"
-                                           FontSize="11.5" Foreground="#A1FFFFFF" Margin="0,0,0,4" />
                                 <Border Background="#40000000" BorderBrush="#1AFFFFFF" BorderThickness="1"
-                                        CornerRadius="8" Padding="10,8" MaxHeight="130">
+                                        CornerRadius="10" Padding="12,10" MaxHeight="130"
+                                        Visibility="{Binding IsCrashDetailsExpanded, Converter={StaticResource BoolToVis}}">
                                     <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                        <TextBlock Text="{Binding CrashDialogKeyLinesText}"
-                                                   FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI"
-                                                   FontSize="11" Foreground="#D4D4D8" TextWrapping="Wrap" />
+                                        <TextBox Text="{Binding CrashDialogKeyLinesText, Mode=OneWay}"
+                                                 IsReadOnly="True"
+                                                 Background="Transparent"
+                                                 BorderThickness="0"
+                                                 Padding="0"
+                                                 Margin="0"
+                                                 CaretBrush="Transparent"
+                                                 SelectionBrush="#55FFFFFF"
+                                                 FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI"
+                                                 FontSize="11.5"
+                                                 Foreground="#D4D4D8"
+                                                 TextWrapping="Wrap"
+                                                 AcceptsReturn="True"
+                                                 FocusVisualStyle="{x:Null}" />
                                     </ScrollViewer>
                                 </Border>
-                            </StackPanel>
+                            </neg:NegiStackPanel>
 
-                            <neg:NegiGrid Columns="Auto * Auto" Margin="0,4,0,0">
-                                <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                    <Button Style="{StaticResource BtnSmOutlineStyle}" Height="34" Padding="12,0" Margin="0,0,8,0"
+                            <!-- 4. 底栏：次要左、主操作右（无主操作时补齐关闭按钮，避免左重右空） -->
+                            <neg:NegiGrid Columns="Auto * Auto" Margin="0,2,0,0">
+                                <neg:NegiStackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
+                                    <Button Style="{StaticResource BtnSmOutlineStyle}" Height="34" Padding="14,0"
                                             neg:Negi.CornerRadius="9"
                                             Content="{Binding [crash.viewLog], Source={x:Static loc:Loc.Current}}"
                                             Command="{Binding OpenCrashLogWindowCommand}" />
-                                    <Button Style="{StaticResource BtnSmOutlineStyle}" Height="34" Padding="12,0"
+                                    <Button Style="{StaticResource BtnSmOutlineStyle}" Height="34" Padding="14,0"
                                             neg:Negi.CornerRadius="9"
                                             Content="{Binding [crash.exportDiag], Source={x:Static loc:Loc.Current}}"
                                             Command="{Binding RequestDiagnosticExportCommand}" />
-                                </StackPanel>
+                                </neg:NegiStackPanel>
 
-                                <StackPanel Grid.Column="2" Orientation="Horizontal">
-                                    <Button Style="{StaticResource BtnSmPrimaryStyle}" Height="34" Padding="16,0"
+                                <Grid Grid.Column="2">
+                                    <Button Style="{StaticResource BtnSmPrimaryStyle}" Height="34" Padding="18,0"
                                             neg:Negi.CornerRadius="9"
                                             Content="{Binding CrashDialogPrimaryActionText}"
                                             Visibility="{Binding HasCrashPrimaryAction, Converter={StaticResource BoolToVis}}"
                                             Command="{Binding RunCrashPrimaryActionCommand}" />
-                                </StackPanel>
+                                    <Button Style="{StaticResource BtnSmOutlineStyle}" Height="34" Padding="18,0"
+                                            neg:Negi.CornerRadius="9"
+                                            Content="{Binding [common.close], Source={x:Static loc:Loc.Current}}"
+                                            Visibility="{Binding HasCrashPrimaryAction, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                                            Command="{Binding CloseCrashDialogCommand}" />
+                                </Grid>
                             </neg:NegiGrid>
                         </neg:NegiStackPanel>
                     </Border>

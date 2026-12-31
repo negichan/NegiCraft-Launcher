@@ -26,6 +26,8 @@ public sealed record CrashDiagnosis(
     public string RuleId { get; init; } = "generic";
     public string? Detail { get; init; }
     public string? MissingDependency { get; init; }
+    public string? RequiredVersion { get; init; }
+    public string? RequiringMod { get; init; }
     public IReadOnlyList<string> SuspectMods { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> KeyLines { get; init; } = Array.Empty<string>();
     public CrashActionKind PrimaryAction { get; init; } = CrashActionKind.None;
@@ -56,6 +58,16 @@ public sealed record CrashDiagnosis(
         var l = loc ?? Loc.Current;
         var text = l.Get(SuggestionKey);
         return text == SuggestionKey ? Suggestion : text;
+    }
+
+    public static string FormatModDisplayName(string raw)
+    {
+        var trimmed = raw.Trim();
+        if (trimmed.Length == 0) return "";
+        if (trimmed.Any(char.IsUpper)) return trimmed;
+        return string.Join(' ', trimmed
+            .Split(new[] { '_', '-' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(p => char.ToUpperInvariant(p[0]) + (p.Length > 1 ? p[1..] : "")));
     }
 }
 
@@ -124,17 +136,23 @@ public static partial class CrashAnalyzer
         var missingDep = ExtractMissingDependency(logText);
         if (missingDep is not null)
         {
-            var modName = missingDep.Value.Display;
-            var searchId = missingDep.Value.SearchTerm;
+            var depInfo = missingDep.Value;
+            var modName = depInfo.Display;
+            var searchId = depInfo.SearchTerm;
+            var requiringMods = !string.IsNullOrWhiteSpace(depInfo.RequiringMod)
+                ? new[] { depInfo.RequiringMod! }
+                : suspects;
             return new CrashDiagnosis(
                 "缺少前置模组",
                 $"模组加载器报告依赖缺失：{modName}",
-                "请根据提示安装对应的前置模组或匹配的版本。")
+                "安装对应的前置模组或匹配版本后重新启动。")
             {
                 RuleId = "missingDep",
                 Detail = modName,
                 MissingDependency = searchId,
-                SuspectMods = suspects,
+                RequiredVersion = depInfo.RequiredVersion,
+                RequiringMod = depInfo.RequiringMod,
+                SuspectMods = requiringMods,
                 KeyLines = keyLines,
                 PrimaryAction = !string.IsNullOrWhiteSpace(searchId)
                     ? CrashActionKind.SearchModrinth
@@ -322,14 +340,41 @@ public static partial class CrashAnalyzer
         return null;
     }
 
-    private static (string Display, string SearchTerm)? ExtractMissingDependency(string logText)
+    private readonly record struct MissingDependencyInfo(
+        string Display,
+        string SearchTerm,
+        string? RequiredVersion,
+        string? RequiringMod);
+
+    private static MissingDependencyInfo? ExtractMissingDependency(string logText)
     {
+        // Fabric / Quilt full form: "Mod 'Iris' (iris) 1.7.0 requires version 0.5.8 or later of mod 'sodium' (sodium)"
+        var fabricFull = FabricFullRequiresPattern().Match(logText);
+        if (fabricFull.Success)
+        {
+            var reqModName = fabricFull.Groups[1].Value.Trim();
+            var reqModVer = fabricFull.Groups[2].Value.Trim();
+            var reqVer = fabricFull.Groups[3].Value.Trim();
+            var depId = fabricFull.Groups[4].Value.Trim();
+            var requiring = string.IsNullOrWhiteSpace(reqModVer) ? reqModName : $"{reqModName} {reqModVer}";
+            return new MissingDependencyInfo(
+                CrashDiagnosis.FormatModDisplayName(depId),
+                CleanModSearchTerm(depId),
+                string.IsNullOrWhiteSpace(reqVer) ? null : reqVer,
+                string.IsNullOrWhiteSpace(requiring) ? null : requiring);
+        }
+
         // Fabric / Quilt style: "Mod 'Foo' requires version ... of mod 'bar' (bar)"
         var fabricMatch = FabricRequiresPattern().Match(logText);
         if (fabricMatch.Success)
         {
             var dep = (fabricMatch.Groups[1].Success ? fabricMatch.Groups[1].Value : fabricMatch.Groups[2].Value).Trim();
-            return (dep, CleanModSearchTerm(dep));
+            var verMatch = RequiredVersionPattern().Match(fabricMatch.Value);
+            return new MissingDependencyInfo(
+                dep,
+                CleanModSearchTerm(dep),
+                verMatch.Success ? verMatch.Groups[1].Value.Trim() : null,
+                null);
         }
 
         // Forge / NeoForge style: "Mod foo requires bar 1.0 or above"
@@ -338,7 +383,12 @@ public static partial class CrashAnalyzer
         {
             var dep = forgeMatch.Groups[1].Value.Trim();
             var full = forgeMatch.Groups[0].Value.Trim();
-            return (full, CleanModSearchTerm(dep));
+            var verMatch = RequiredVersionPattern().Match(full);
+            return new MissingDependencyInfo(
+                full,
+                CleanModSearchTerm(dep),
+                verMatch.Success ? verMatch.Groups[1].Value.Trim() : null,
+                null);
         }
 
         // Generic fallback
@@ -346,7 +396,7 @@ public static partial class CrashAnalyzer
         if (generic.Success)
         {
             var detail = generic.Groups[1].Value.Trim();
-            return (detail, CleanModSearchTerm(detail));
+            return new MissingDependencyInfo(detail, CleanModSearchTerm(detail), null, null);
         }
 
         return null;
@@ -400,24 +450,43 @@ public static partial class CrashAnalyzer
     private static IReadOnlyList<string> ExtractKeyLines(string logText)
     {
         var lines = logText.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-        var hits = new List<string>();
+        var highPriority = new List<string>();
+        var normalPriority = new List<string>();
         foreach (var raw in lines)
         {
-            var line = raw.Trim();
+            var line = TrimJavaExceptionPrefix(raw.Trim());
             if (line.Length == 0) continue;
-            if (line.Contains("Exception", StringComparison.OrdinalIgnoreCase) ||
-                line.Contains("Error:", StringComparison.OrdinalIgnoreCase) ||
-                line.Contains("FATAL", StringComparison.OrdinalIgnoreCase) ||
-                line.Contains("Caused by:", StringComparison.OrdinalIgnoreCase) ||
-                line.Contains("requires ", StringComparison.OrdinalIgnoreCase) ||
-                line.Contains("Incompatible", StringComparison.OrdinalIgnoreCase))
+            if (line.Contains("requires ", StringComparison.OrdinalIgnoreCase) ||
+                line.Contains("which is missing", StringComparison.OrdinalIgnoreCase) ||
+                line.Contains("OutOfMemoryError", StringComparison.OrdinalIgnoreCase) ||
+                line.Contains("UnsupportedClassVersionError", StringComparison.OrdinalIgnoreCase) ||
+                line.Contains("DuplicateModsFoundException", StringComparison.OrdinalIgnoreCase))
             {
-                hits.Add(line.Length > 240 ? line[..240] + "…" : line);
-                if (hits.Count >= 8) break;
+                highPriority.Add(line.Length > 240 ? line[..240] + "…" : line);
+            }
+            else if (line.Contains("Exception", StringComparison.OrdinalIgnoreCase) ||
+                     line.Contains("Error:", StringComparison.OrdinalIgnoreCase) ||
+                     line.Contains("FATAL", StringComparison.OrdinalIgnoreCase) ||
+                     line.Contains("Caused by:", StringComparison.OrdinalIgnoreCase) ||
+                     line.Contains("Incompatible", StringComparison.OrdinalIgnoreCase))
+            {
+                normalPriority.Add(line.Length > 240 ? line[..240] + "…" : line);
             }
         }
-        return hits;
+        return highPriority.Concat(normalPriority).Distinct().Take(8).ToList();
     }
+
+    private static string TrimJavaExceptionPrefix(string line) =>
+        JavaExceptionPrefixPattern().Replace(line, "");
+
+    [GeneratedRegex(@"^(?:net\.fabricmc\.loader\.impl\.FormattedException|java\.lang\.RuntimeException|java\.lang\.IllegalStateException):\s*", RegexOptions.IgnoreCase)]
+    private static partial Regex JavaExceptionPrefixPattern();
+
+    [GeneratedRegex(@"Mod\s+['""]([^'""]+)['""](?:\s*\([^)]*\))?(?:\s+([0-9][^\s]*))?\s+requires\s+version\s+([0-9][^\s]*)\s+(?:or\s+later\s+)?of\s+mod\s+['""]([^'""]+)['""]", RegexOptions.IgnoreCase)]
+    private static partial Regex FabricFullRequiresPattern();
+
+    [GeneratedRegex(@"(?:version\s+|requires\s+[A-Za-z0-9_.-]+\s+)([0-9]+(?:\.[0-9A-Za-z+-]+)*)", RegexOptions.IgnoreCase)]
+    private static partial Regex RequiredVersionPattern();
 
     [GeneratedRegex(@"requires\s+(?:[^\r\n]{0,80}?\bof\s+mod\s+['""]?([A-Za-z0-9_.-]+)['""]?|(?:any\s+version\s+of\s+)?(?:mod\s+)?['""]?([A-Za-z0-9_.-]+)['""]?)", RegexOptions.IgnoreCase)]
     private static partial Regex FabricRequiresPattern();
