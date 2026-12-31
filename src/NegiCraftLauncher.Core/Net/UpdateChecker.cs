@@ -416,6 +416,77 @@ public sealed class UpdateChecker
         return parts.Length == 2 ? s + ".0" : s;
     }
 
+    /// <summary>
+    /// Extracts only the concise user-facing highlights from GitHub/CNB release notes.
+    /// Priority: explicit <c>&lt;!-- ncl-notes:start --&gt;...&lt;!-- ncl-notes:end --&gt;</c> block,
+    /// otherwise a recognized heading (<c>更新内容</c>/<c>更新日志</c>/<c>Highlights</c>/<c>What's Changed</c>/<c>Changelog</c>),
+    /// always stripping Checksum tables and Full Changelog links.
+    /// </summary>
+    public static string ExtractReleaseHighlights(string? rawNotes, int maxChars = 800)
+    {
+        if (string.IsNullOrWhiteSpace(rawNotes)) return "";
+
+        var text = rawNotes.Replace("\r\n", "\n").Trim();
+
+        const string startMarker = "<!-- ncl-notes:start -->";
+        const string endMarker = "<!-- ncl-notes:end -->";
+        var startIdx = text.IndexOf(startMarker, StringComparison.OrdinalIgnoreCase);
+        if (startIdx >= 0)
+        {
+            var bodyStart = startIdx + startMarker.Length;
+            var endIdx = text.IndexOf(endMarker, bodyStart, StringComparison.OrdinalIgnoreCase);
+            var block = endIdx >= 0 ? text[bodyStart..endIdx] : text[bodyStart..];
+            return TrimHighlights(block, maxChars);
+        }
+
+        string[] targetHeadings = { "更新内容", "更新日志", "highlights", "what's changed", "changelog" };
+        var lines = text.Split('\n');
+        var capturing = false;
+        var captureLevel = 0;
+        var selected = new System.Collections.Generic.List<string>();
+
+        foreach (var rawLine in lines)
+        {
+            var trimmed = rawLine.Trim();
+            if (trimmed.StartsWith('#'))
+            {
+                var level = 0;
+                while (level < trimmed.Length && trimmed[level] == '#') level++;
+                var headingText = trimmed[level..].Trim().TrimEnd(':', '：').ToLowerInvariant();
+
+                if (capturing && level <= captureLevel) break;
+                if (!capturing && targetHeadings.Any(h => headingText == h || headingText.StartsWith(h + " ", StringComparison.Ordinal)))
+                {
+                    capturing = true;
+                    captureLevel = level;
+                    continue;
+                }
+            }
+
+            if (!capturing) continue;
+            if (trimmed.StartsWith("### Checksum", StringComparison.OrdinalIgnoreCase) ||
+                trimmed.StartsWith("**Full Changelog**", StringComparison.OrdinalIgnoreCase))
+            {
+                break;
+            }
+
+            selected.Add(rawLine);
+        }
+
+        return capturing ? TrimHighlights(string.Join('\n', selected), maxChars) : "";
+    }
+
+    private static string TrimHighlights(string block, int maxChars)
+    {
+        var cleaned = block.Trim();
+        if (cleaned.Length == 0) return "";
+        if (maxChars > 0 && cleaned.Length > maxChars)
+        {
+            cleaned = cleaned[..maxChars].TrimEnd() + "…";
+        }
+        return cleaned;
+    }
+
     private static string? GetString(JsonElement el, string name) =>
         el.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.String ? prop.GetString() : null;
 }

@@ -155,6 +155,32 @@ public sealed class Launcher
         return manager.Instances.Count;
     }
 
+    /// <summary>在后台线程预扫描目标游戏目录，避免切换目录时阻塞 UI 线程。</summary>
+    public InstanceManager PrepareFolder(string path)
+    {
+        var manager = CreateManager(NclPaths.NormaliseGameRoot(path));
+        manager.Load();
+        return manager;
+    }
+
+    /// <summary>将后台预扫描好的目录状态原子应用到当前启动器，并合并保存设置。</summary>
+    public bool ApplyPreparedFolder(string path, InstanceManager manager, bool setDefault = false)
+    {
+        var changed = false;
+        if (Settings.TrySetActiveFolder(path)) changed = true;
+        if (setDefault && Settings.TrySetDefaultFolder(path)) changed = true;
+
+        var rootChanged = !string.Equals(Instances.GameRoot, manager.GameRoot, StringComparison.OrdinalIgnoreCase);
+        if (rootChanged)
+        {
+            Instances = manager;
+            changed = true;
+        }
+
+        if (changed) Settings.Save();
+        return changed;
+    }
+
     /// <summary>切到另一个游戏目录：重扫它自己的 <c>versions/</c>，并带出它记住的那个当前实例。</summary>
     public void SelectFolder(string path)
     {

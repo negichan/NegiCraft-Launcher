@@ -65,9 +65,16 @@ public sealed class InstanceManager
 
         _instances.Sort((a, b) => string.Compare(a.DisplayName, b.DisplayName, StringComparison.CurrentCulture));
 
+        var modCountCache = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var instance in _instances)
         {
-            instance.ModCount = CountMods(GameDirectoryFor(instance));
+            var gameDir = GameDirectoryFor(instance);
+            if (!modCountCache.TryGetValue(gameDir, out var count))
+            {
+                count = CountMods(gameDir);
+                modCountCache[gameDir] = count;
+            }
+            instance.ModCount = count;
         }
     }
 
@@ -245,6 +252,15 @@ public sealed class InstanceManager
     public void Touch(Instance instance)
     {
         instance.LastPlayed = DateTime.Now;
+        instance.LaunchCount++;
+        Save();
+    }
+
+    public void RecordPlaytime(Instance instance, TimeSpan elapsed)
+    {
+        var seconds = (long)Math.Round(elapsed.TotalSeconds);
+        if (seconds <= 0) return;
+        instance.TotalPlaySeconds += seconds;
         Save();
     }
 
@@ -424,6 +440,14 @@ public sealed class InstanceManager
     /// </summary>
     private void RefreshStaleVersionTags(Instance existing)
     {
+        var versionLooksLikeId = string.Equals(existing.VersionId, existing.Id, StringComparison.OrdinalIgnoreCase);
+        var loaderHasPrefixedVersion =
+            (!string.IsNullOrWhiteSpace(existing.VersionId) &&
+             existing.Loader.Contains(" " + existing.VersionId + "-", StringComparison.OrdinalIgnoreCase)) ||
+            (!string.IsNullOrWhiteSpace(existing.Id) &&
+             existing.Loader.Contains(" " + existing.Id + "-", StringComparison.OrdinalIgnoreCase));
+        if (!versionLooksLikeId && !loaderHasPrefixedVersion) return;
+
         try
         {
             var resolved = _repository.Load(existing.Id);
@@ -542,7 +566,7 @@ public sealed class InstanceManager
 
         try
         {
-            return Directory.GetFiles(mods, "*", SearchOption.TopDirectoryOnly)
+            return Directory.EnumerateFiles(mods, "*", SearchOption.TopDirectoryOnly)
                 .Count(file => ModFileExtensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase));
         }
         catch (Exception)

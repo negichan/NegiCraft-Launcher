@@ -140,6 +140,9 @@ public sealed class LauncherSettings
     /// <summary>启动游戏前是否自动备份该实例下的存档。</summary>
     public bool AutoBackupWorldsOnLaunch { get; set; }
 
+    /// <summary>游戏退出后是否自动备份该实例下的存档。</summary>
+    public bool AutoBackupWorldsOnExit { get; set; }
+
     /// <summary>自动存档备份最多保留份数（0 表示不限）。</summary>
     public int AutoBackupMaxCount { get; set; } = 5;
 

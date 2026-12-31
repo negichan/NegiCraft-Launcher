@@ -60,7 +60,16 @@ public sealed class Instance
 
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public DateTime? LastPlayed { get; set; }
+    public int LaunchCount { get; set; }
+    public long TotalPlaySeconds { get; set; }
     public bool Pinned { get; set; }
+
+    /// <summary>整合包来源元数据（由下载页安装时写入，用于在线检测与安全升级）。</summary>
+    public string? ModpackSource { get; set; }
+    public string? ModpackProjectId { get; set; }
+    public string? ModpackVersionId { get; set; }
+    public string? ModpackVersionName { get; set; }
+    public List<string> ModpackManagedModFiles { get; set; } = new();
 
     /// <summary>
     ///     实例自己的一套 JVM 附加参数；空则跟随全局设置。
