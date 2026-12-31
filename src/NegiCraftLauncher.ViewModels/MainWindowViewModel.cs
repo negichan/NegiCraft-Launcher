@@ -231,6 +231,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         _ = LoadGameVersionsAsync();
         StartRegionProbe();
+        _ = ApplySmartDefaultSourcesAsync();
     }
 
     public string LauncherVersion => _launcher.Version;
@@ -3686,6 +3687,8 @@ public partial class MainWindowViewModel : ViewModelBase
             OnPropertyChanged(nameof(RegionLabel));
             OnPropertyChanged(nameof(RegionHint));
             OnPropertyChanged(nameof(IsMainlandChina));
+            if (IsMainlandChina && !_launcher.Settings.UserSelectedSources)
+                ApplyAutoSelectedSource(SourceKind.Bmclapi);
         }
 #else
         // Release 里这块功能整个关着（见 RegionFeature）。命令本身留着，免得 XAML 里的
@@ -5978,7 +5981,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         try
         {
-            var source = await ResolveSourceWithHintAsync(sheetToken);
+            var source = _launcher.ResolveVersionListSource();
             if (sheetToken.IsCancellationRequested || !IsInstallSheetOpen || InstallVersionId != version.Id)
             {
                 return;
@@ -6039,7 +6042,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         try
         {
-            var source = await ResolveSourceWithHintAsync(sheetToken);
+            var source = _launcher.ResolveVersionListSource();
             if (sheetToken.IsCancellationRequested || !IsInstallSheetOpen || InstallVersionId != version.Id) return;
 
             foreach (var kind in retryKinds)
@@ -8188,6 +8191,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool IsResDetailMod => ResDetailCategory == "mod";
 
+    public bool IsResDetailShader => ResDetailCategory == "shader";
+
     public bool IsResDetailPack => ResDetailCategory == "pack";
 
     public bool IsResDetailDatapack => ResDetailCategory == "datapack";
@@ -8270,9 +8275,13 @@ public partial class MainWindowViewModel : ViewModelBase
                 ? (l.Get("res.hint.noVersions"), "warn", "")
                 : (string.Format(l.Get("res.hint.noMatchedVersion"), target.VersionId), "info", "versions");
         }
-        if (IsResDetailMod && target is not null && string.IsNullOrEmpty(target.LoaderFacet))
+        if (IsResDetailMod && target is not null && !SupportsModsForLoader(target.Loader))
         {
             return (l.Get("res.hint.vanillaMod"), "warn", "target");
+        }
+        if (IsResDetailShader && target is not null && !SupportsShadersForLoader(target.Loader))
+        {
+            return (l.Get("res.hint.vanillaShader"), "warn", "target");
         }
         return ("", "", "");
     }
@@ -8339,6 +8348,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private void NotifyResDetailComputed()
     {
         OnPropertyChanged(nameof(IsResDetailMod));
+        OnPropertyChanged(nameof(IsResDetailShader));
         OnPropertyChanged(nameof(IsResDetailPack));
         OnPropertyChanged(nameof(IsResDetailDatapack));
         OnPropertyChanged(nameof(IsResDetailNeedsInstance));
@@ -8380,6 +8390,30 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
+    private static string NormalizeGameVersionForMatch(string? versionId)
+    {
+        if (string.IsNullOrWhiteSpace(versionId)) return "";
+        var s = versionId.Trim();
+        foreach (var marker in new[] { "-neoforge", "-fabric", "-quilt", "-forge", "-optifine", "_optifine" })
+        {
+            var idx = s.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+            if (idx > 0)
+            {
+                s = s[..idx].TrimEnd('-', '_', ' ');
+                break;
+            }
+        }
+        return s;
+    }
+
+    private static bool GameVersionMatches(ISet<string> supported, string? versionId)
+    {
+        if (string.IsNullOrWhiteSpace(versionId)) return false;
+        if (supported.Contains(versionId)) return true;
+        var normalized = NormalizeGameVersionForMatch(versionId);
+        return normalized.Length > 0 && supported.Contains(normalized);
+    }
+
     private void BuildResTargetInstances(IReadOnlyList<string> supportedGameVersions)
     {
         var supported = supportedGameVersions.Count > 0
@@ -8391,7 +8425,7 @@ public partial class MainWindowViewModel : ViewModelBase
         foreach (var inst in Instances)
         {
             var facet = LoaderFacet(inst.Source.Loader) ?? "";
-            var matched = supported is null || supported.Contains(inst.Source.VersionId);
+            var matched = supported is null || GameVersionMatches(supported, inst.Source.VersionId);
             ResTargetInstances.Add(new ResTargetInstanceModel
             {
                 Id = inst.Id,
@@ -8406,36 +8440,62 @@ public partial class MainWindowViewModel : ViewModelBase
             });
         }
 
+        UpdateResTargetInstanceFit();
+
         ResTargetInstanceModel? pick = null;
         if (!string.IsNullOrEmpty(prevId))
             pick = ResTargetInstances.FirstOrDefault(i => i.Id == prevId);
         if (pick is null && CurrentInstance is { } cur)
-            pick = ResTargetInstances.FirstOrDefault(i => i.Id == cur.Id && i.IsMatched);
+            pick = ResTargetInstances.FirstOrDefault(i => i.Id == cur.Id && i.FitTone == "ok");
+        pick ??= ResTargetInstances.FirstOrDefault(i => i.FitTone == "ok");
+        if (pick is null && CurrentInstance is { } curMatched)
+            pick = ResTargetInstances.FirstOrDefault(i => i.Id == curMatched.Id && i.IsMatched);
         pick ??= ResTargetInstances.FirstOrDefault(i => i.IsMatched);
         pick ??= CurrentInstance is { } c ? ResTargetInstances.FirstOrDefault(i => i.Id == c.Id) : null;
         pick ??= ResTargetInstances.FirstOrDefault();
 
         ApplySelectedResTargetInstance(pick);
-        UpdateResTargetInstanceFit();
     }
 
-    // 实例菜单每一项右侧的适配标签：模组装到原版实例上不会生效，单独标「原版」；
-    // 其余看游戏版本对不对得上，模组还要加载器也对得上。版本列表读回来之后再算一遍（之前只知道项目支持哪些游戏版本）。
+    // 实例菜单每一项右侧的适配标签：模组与光影装到纯原版实例上都不会生效，单独标「原版」
+    // （光影兼容 OptiFine 与各类模组加载器）；其余看游戏版本对不对得上，模组还要加载器也对得上。
     private void UpdateResTargetInstanceFit()
     {
         var loaders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var loader in _allResDetailVersions.SelectMany(v => v.Loaders ?? Array.Empty<string>()))
+        var versionGameVersions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var hasVersions = _allResDetailVersions.Count > 0;
+        var anyVersionUnrestricted = false;
+        foreach (var v in _allResDetailVersions)
         {
-            if (LoaderFacet(loader) is { } facet) loaders.Add(facet);
+            foreach (var loader in v.Loaders ?? Array.Empty<string>())
+            {
+                if (LoaderFacet(loader) is { } facet) loaders.Add(facet);
+            }
+            if (v.GameVersions is null || v.GameVersions.Count == 0)
+            {
+                anyVersionUnrestricted = true;
+            }
+            else
+            {
+                foreach (var gv in v.GameVersions) versionGameVersions.Add(gv);
+            }
         }
 
         foreach (var inst in ResTargetInstances)
         {
-            if (IsResDetailMod && string.IsNullOrEmpty(inst.LoaderFacet))
+            var versionMatched = hasVersions
+                ? anyVersionUnrestricted || GameVersionMatches(versionGameVersions, inst.VersionId)
+                : inst.IsMatched;
+
+            if (IsResDetailMod && !SupportsModsForLoader(inst.Loader))
             {
                 (inst.FitTone, inst.FitLabel) = ("warn", NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.fit.vanilla"));
             }
-            else if (!inst.IsMatched || (IsResDetailMod && loaders.Count > 0 && !loaders.Contains(inst.LoaderFacet)))
+            else if (IsResDetailShader && !SupportsShadersForLoader(inst.Loader))
+            {
+                (inst.FitTone, inst.FitLabel) = ("warn", NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.fit.vanilla"));
+            }
+            else if (!versionMatched || (IsResDetailMod && loaders.Count > 0 && !loaders.Contains(inst.LoaderFacet)))
             {
                 (inst.FitTone, inst.FitLabel) = ("bad", NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.fit.mismatch"));
             }
@@ -8444,6 +8504,20 @@ public partial class MainWindowViewModel : ViewModelBase
                 (inst.FitTone, inst.FitLabel) = ("ok", NegiCraftLauncher.Core.Localization.Loc.Current.Get("res.fit.matched"));
             }
         }
+    }
+
+    private void EnsurePreferredResTargetInstance()
+    {
+        if (_userPickedResVersion) return;
+        var current = SelectedResTargetInstance();
+        if (current is not null && current.FitTone == "ok") return;
+
+        ResTargetInstanceModel? pick = null;
+        if (CurrentInstance is { } cur)
+            pick = ResTargetInstances.FirstOrDefault(i => i.Id == cur.Id && i.FitTone == "ok");
+        pick ??= ResTargetInstances.FirstOrDefault(i => i.FitTone == "ok");
+        if (pick is not null && !ReferenceEquals(pick, current))
+            ApplySelectedResTargetInstance(pick);
     }
 
     private void ApplySelectedResTargetInstance(ResTargetInstanceModel? pick)
@@ -8607,6 +8681,8 @@ public partial class MainWindowViewModel : ViewModelBase
             _allResDetailVersions.Clear();
             _allResDetailVersions.AddRange(mappedVersions);
             PopulateResDetailFilterOptions(mappedVersions);
+            UpdateResTargetInstanceFit();
+            EnsurePreferredResTargetInstance();
             ApplyResDetailVersionFilters();
             if (!_userPickedResVersion) AutoSelectResDetailVersion();
         }
@@ -8685,6 +8761,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
             PopulateResDetailFilterOptions(versions);
             UpdateResTargetInstanceFit();
+            EnsurePreferredResTargetInstance();
             ApplyResDetailVersionFilters();
             if (!_userPickedResVersion) AutoSelectResDetailVersion();
         }
@@ -9090,8 +9167,10 @@ public partial class MainWindowViewModel : ViewModelBase
             bool Compatible(ModrinthVersion v, bool requireRelease)
             {
                 if (requireRelease && !string.Equals(v.VersionType, "release", StringComparison.OrdinalIgnoreCase)) return false;
+                var targetBaseVer = NormalizeGameVersionForMatch(target.VersionId);
                 var gvOk = v.GameVersions is null || v.GameVersions.Count == 0 ||
-                           v.GameVersions.Any(g => string.Equals(g, target.VersionId, StringComparison.OrdinalIgnoreCase));
+                           v.GameVersions.Any(g => string.Equals(g, target.VersionId, StringComparison.OrdinalIgnoreCase)
+                                                   || (targetBaseVer.Length > 0 && string.Equals(g, targetBaseVer, StringComparison.OrdinalIgnoreCase)));
                 if (!gvOk) return false;
                 if (needLoader && v.Loaders is not null && v.Loaders.Count > 0)
                 {
@@ -9560,7 +9639,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         try
         {
-            var source = await ResolveSourceWithHintAsync();
+            var source = _launcher.ResolveVersionListSource();
             // 目录太旧就在后台刷新（带上次的验证头，没变只回 304）；够新就什么都不做。不等它。
             _ = LoaderCatalog.EnsureFreshAsync(source, NclHttp.Shared);
             var manifest = await _launcher.Manifests.GetAsync(source, force).ConfigureAwait(true);
@@ -10454,7 +10533,10 @@ public partial class MainWindowViewModel : ViewModelBase
     private string _closeWindowBehavior = "ask";
 
     [ObservableProperty]
-    private string _downloadSource = "自动";
+    private string _versionListSource = "镜像源";
+
+    [ObservableProperty]
+    private string _downloadSource = "镜像源";
 
     [ObservableProperty]
     private int _downloadThreads = 16;
@@ -10492,27 +10574,13 @@ public partial class MainWindowViewModel : ViewModelBase
         ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("dl.source.probing")
         : NegiCraftLauncher.Core.Localization.Loc.Current.Get("dl.source.probe");
 
-    public string SourceHint
-    {
-        get
-        {
-            var loc = NegiCraftLauncher.Core.Localization.Loc.Current;
-            var summary = BuildProbeSummary();
-            return DownloadSource switch
-            {
-                "官方" => summary is null
-                    ? loc.Get("dl.source.hint.official")
-                    : $"{loc.Get("dl.source.hint.official")} ({summary})",
-                "BMCLAPI" => summary is null
-                    ? loc.Get("dl.source.hint.bmclapi")
-                    : $"{loc.Get("dl.source.hint.bmclapi")} ({summary})",
-                _ when _launcher.CachedSource is { } resolved => summary is null
-                    ? $"{resolved.DisplayName}"
-                    : $"{resolved.DisplayName} ({summary})",
-                _ => loc.Get("dl.source.hint.auto"),
-            };
-        }
-    }
+    public string VersionListSourceHint => VersionListSource == "官方源"
+        ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("dl.versionSource.hint.official")
+        : NegiCraftLauncher.Core.Localization.Loc.Current.Get("dl.versionSource.hint.mirror");
+
+    public string SourceHint => DownloadSource == "官方源"
+        ? NegiCraftLauncher.Core.Localization.Loc.Current.Get("dl.source.hint.official")
+        : NegiCraftLauncher.Core.Localization.Loc.Current.Get("dl.source.hint.mirror");
 
     private static string? BuildProbeSummary()
     {
@@ -10695,6 +10763,18 @@ public partial class MainWindowViewModel : ViewModelBase
         PersistSettings();
     }
 
+    partial void OnVersionListSourceChanged(string value)
+    {
+        OnPropertyChanged(nameof(VersionListSourceHint));
+        OnPropertyChanged(nameof(SelectedVersionListSourceChoice));
+        if (_applyingSettings) return;
+
+        _launcher.Settings.VersionListSource = ParseSource(value);
+        _launcher.Settings.UserSelectedSources = true;
+        _launcher.SyncMirrorFlags();
+        PersistSettings();
+    }
+
     partial void OnDownloadSourceChanged(string value)
     {
         OnPropertyChanged(nameof(SourceHint));
@@ -10702,6 +10782,8 @@ public partial class MainWindowViewModel : ViewModelBase
         if (_applyingSettings) return;
 
         _launcher.Settings.DownloadSource = ParseSource(value);
+        _launcher.Settings.UserSelectedSources = true;
+        _launcher.SyncMirrorFlags();
         _launcher.InvalidateSource();
         PersistSettings();
     }
@@ -11000,12 +11082,9 @@ public partial class MainWindowViewModel : ViewModelBase
             ProxyUrl = settings.ProxyUrl;
             RefreshSystemMemory();
             _modrinthInstaller = new ModrinthInstaller(concurrency: settings.DownloadThreads);
-            DownloadSource = settings.DownloadSource switch
-            {
-                SourceKind.Official => "官方",
-                SourceKind.Bmclapi => "BMCLAPI",
-                _ => "自动",
-            };
+            VersionListSource = settings.VersionListSource == SourceKind.Official ? "官方源" : "镜像源";
+            DownloadSource = settings.DownloadSource == SourceKind.Official ? "官方源" : "镜像源";
+            _launcher.SyncMirrorFlags();
             IsDark = true;
             PerformanceMode = settings.PerformanceMode;
             MotionPreference = MotionPreferenceExtensions.Parse(settings.MotionPreference);
@@ -11053,16 +11132,67 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         ApplyTheme();
+        OnPropertyChanged(nameof(VersionListSourceHint));
         OnPropertyChanged(nameof(SourceHint));
         JavaLabel = settings.JavaPath is null ? "自动" : Path.GetFileName(settings.JavaPath);
     }
 
     private static SourceKind ParseSource(string label) => label switch
     {
-        "官方" => SourceKind.Official,
-        "BMCLAPI" => SourceKind.Bmclapi,
-        _ => SourceKind.Auto,
+        "官方" or "官方源" => SourceKind.Official,
+        _ => SourceKind.Bmclapi,
     };
+
+    /// <summary>
+    /// 未手动选过源时：简体中文或检测到中国大陆 IP 直接优先镜像源；
+    /// 否则并发测延迟，哪边低优先哪边（不可达时回退镜像源）。
+    /// </summary>
+    private async Task ApplySmartDefaultSourcesAsync()
+    {
+        if (_launcher.Settings.UserSelectedSources) return;
+
+        var isZhCn = string.Equals(NegiCraftLauncher.Core.Localization.Loc.Current.CurrentCulture,
+            NegiCraftLauncher.Core.Localization.Loc.ZhCn, StringComparison.OrdinalIgnoreCase);
+
+        if (isZhCn || IsMainlandChina)
+        {
+            ApplyAutoSelectedSource(SourceKind.Bmclapi);
+            return;
+        }
+
+        try
+        {
+            var best = await _launcher.ReprobeSourceAsync().ConfigureAwait(true);
+            if (_launcher.Settings.UserSelectedSources) return;
+            ApplyAutoSelectedSource(best is OfficialDownloadSource ? SourceKind.Official : SourceKind.Bmclapi);
+        }
+        catch
+        {
+            // 探测失败保持镜像源兜底，不影响启动。
+        }
+    }
+
+    private void ApplyAutoSelectedSource(SourceKind kind)
+    {
+        var label = kind == SourceKind.Official ? "官方源" : "镜像源";
+        var prev = _applyingSettings;
+        _applyingSettings = true;
+        try
+        {
+            VersionListSource = label;
+            DownloadSource = label;
+            _launcher.Settings.VersionListSource = kind;
+            _launcher.Settings.DownloadSource = kind;
+            _launcher.SyncMirrorFlags();
+            _launcher.InvalidateSource();
+        }
+        finally
+        {
+            _applyingSettings = prev;
+        }
+        OnPropertyChanged(nameof(VersionListSourceHint));
+        OnPropertyChanged(nameof(SourceHint));
+    }
 
     private void PersistSettings()
     {
@@ -11077,6 +11207,8 @@ public partial class MainWindowViewModel : ViewModelBase
         settings.GlobalGameArguments = GlobalGameArguments?.Trim() ?? "";
         settings.GlobalPreLaunchCommand = GlobalPreLaunchCommand?.Trim() ?? "";
         settings.VersionIsolation = VersionIsolation;
+        settings.VersionListSource = ParseSource(VersionListSource);
+        settings.DownloadSource = ParseSource(DownloadSource);
         settings.SmartDetectModAndShaderSupport = SmartDetectModAndShaderSupport;
         settings.HideOnLaunch = HideOnLaunch;
         settings.LogWindowUseWallpaper = LogWindowUseWallpaper;

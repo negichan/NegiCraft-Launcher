@@ -95,7 +95,14 @@ public sealed class LauncherSettings
     public string GlobalGameArguments { get; set; } = "";
     public string GlobalPreLaunchCommand { get; set; } = "";
 
-    public DownloadSource DownloadSource { get; set; } = DownloadSource.Auto;
+    /// <summary>版本列表与模组信息 API 源（官方源 / 镜像源）。</summary>
+    public DownloadSource VersionListSource { get; set; } = DownloadSource.Bmclapi;
+
+    /// <summary>资源与游戏文件下载源（官方源 / 镜像源）。</summary>
+    public DownloadSource DownloadSource { get; set; } = DownloadSource.Bmclapi;
+
+    /// <summary>用户是否已手动调整过版本列表源或下载源；未手动调整时按语言/地区/延迟智能默认。</summary>
+    public bool UserSelectedSources { get; set; }
 
     /// <summary>
     ///     Open download connections: shared across files, and a single large file is split into

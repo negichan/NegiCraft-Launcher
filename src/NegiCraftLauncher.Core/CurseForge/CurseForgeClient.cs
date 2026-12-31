@@ -186,18 +186,32 @@ public sealed class CurseForgeClient
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeoutCts.CancelAfter(TimeSpan.FromSeconds(20));
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.Add("x-api-key", _apiKey);
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-
-        using var response = await _http.SendAsync(request, timeoutCts.Token).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode)
+        Exception? lastError = null;
+        foreach (var candidateUrl in NegiCraftLauncher.Core.Net.McimMirror.CurseForgeApiCandidates(url))
         {
-            throw new HttpRequestException($"CurseForge API 请求失败（HTTP {(int)response.StatusCode}）。");
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, candidateUrl);
+                request.Headers.Add("x-api-key", _apiKey);
+                request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+                using var response = await _http.SendAsync(request, timeoutCts.Token).ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode)
+                {
+                    lastError = new HttpRequestException($"CurseForge API 请求失败（HTTP {(int)response.StatusCode}）。");
+                    continue;
+                }
+
+                var body = await response.Content.ReadAsStringAsync(timeoutCts.Token).ConfigureAwait(false);
+                return JsonDocument.Parse(body);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                lastError = ex;
+            }
         }
 
-        var body = await response.Content.ReadAsStringAsync(timeoutCts.Token).ConfigureAwait(false);
-        return JsonDocument.Parse(body);
+        throw lastError ?? new HttpRequestException("CurseForge API 请求失败。");
     }
 
     private static CurseForgeProject ParseProject(JsonElement item)

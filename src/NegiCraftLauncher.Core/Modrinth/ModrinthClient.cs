@@ -74,7 +74,7 @@ public sealed class ModrinthClient
             url += "&query=" + Uri.EscapeDataString(query.Trim());
         }
 
-        var json = await HttpText.FetchAsync(_http, new[] { url }, ct).ConfigureAwait(false);
+        var json = await HttpText.FetchAsync(_http, McimMirror.ModrinthApiCandidates(url), ct).ConfigureAwait(false);
         var page = JsonSerializer.Deserialize<SearchPage>(json, NclJson.Options);
         if (page is null) return new ModrinthSearchPage(Array.Empty<ModrinthProject>(), 0);
 
@@ -272,24 +272,39 @@ public sealed class ModrinthClient
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeoutCts.CancelAfter(TimeSpan.FromSeconds(20));
 
-            using var request = new HttpRequestMessage(HttpMethod.Post, ApiRoot + "/version_files")
+            HttpResponseMessage? response = null;
+            foreach (var candidateUrl in McimMirror.ModrinthApiCandidates(ApiRoot + "/version_files"))
             {
-                Content = new StringContent(bodyJson, System.Text.Encoding.UTF8, "application/json"),
-            };
-
-            using var response = await _http.SendAsync(request, timeoutCts.Token).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode) continue;
-
-            var json = await response.Content.ReadAsStringAsync(timeoutCts.Token).ConfigureAwait(false);
-            var map = JsonSerializer.Deserialize<Dictionary<string, VersionEntry>>(json, NclJson.Options);
-            if (map is null) continue;
-
-            foreach (var (hash, entry) in map)
-            {
-                var mapped = MapVersion(entry);
-                if (mapped is not null)
+                try
                 {
-                    result[hash.ToLowerInvariant()] = mapped;
+                    using var request = new HttpRequestMessage(HttpMethod.Post, candidateUrl)
+                    {
+                        Content = new StringContent(bodyJson, System.Text.Encoding.UTF8, "application/json"),
+                    };
+                    var candidateResp = await _http.SendAsync(request, timeoutCts.Token).ConfigureAwait(false);
+                    if (candidateResp.IsSuccessStatusCode)
+                    {
+                        response = candidateResp;
+                        break;
+                    }
+                    candidateResp.Dispose();
+                }
+                catch when (!timeoutCts.IsCancellationRequested) { }
+            }
+            if (response is null) continue;
+            using (response)
+            {
+                var json = await response.Content.ReadAsStringAsync(timeoutCts.Token).ConfigureAwait(false);
+                var map = JsonSerializer.Deserialize<Dictionary<string, VersionEntry>>(json, NclJson.Options);
+                if (map is null) continue;
+
+                foreach (var (hash, entry) in map)
+                {
+                    var mapped = MapVersion(entry);
+                    if (mapped is not null)
+                    {
+                        result[hash.ToLowerInvariant()] = mapped;
+                    }
                 }
             }
         }
@@ -301,7 +316,7 @@ public sealed class ModrinthClient
     {
         try
         {
-            return await HttpText.FetchAsync(_http, new[] { url }, ct).ConfigureAwait(false);
+            return await HttpText.FetchAsync(_http, McimMirror.ModrinthApiCandidates(url), ct).ConfigureAwait(false);
         }
         catch (IOException ex) when (ex.InnerException is HttpRequestException { StatusCode: HttpStatusCode.NotFound })
         {

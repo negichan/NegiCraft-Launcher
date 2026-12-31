@@ -264,7 +264,8 @@ public partial class MainWindowViewModel
     public System.Collections.ObjectModel.ObservableCollection<ChoiceOption> CloseBehaviorChoices { get; } = new(BuildCloseBehaviorChoices());
     public System.Collections.ObjectModel.ObservableCollection<ChoiceOption> ProcessPriorityChoices { get; } = new(BuildProcessPriorityChoices());
     public System.Collections.ObjectModel.ObservableCollection<ChoiceOption> GcStrategyChoices { get; } = new(BuildGcStrategyChoices());
-    public System.Collections.ObjectModel.ObservableCollection<ChoiceOption> DownloadSourceChoices { get; } = new(BuildDownloadSourceChoices());
+    public System.Collections.ObjectModel.ObservableCollection<ChoiceOption> VersionListSourceChoices { get; } = new(BuildSourceChoices());
+    public System.Collections.ObjectModel.ObservableCollection<ChoiceOption> DownloadSourceChoices { get; } = new(BuildSourceChoices());
     public System.Collections.ObjectModel.ObservableCollection<ChoiceOption> MotionPreferenceChoices { get; } = new(BuildMotionPreferenceChoices());
     public System.Collections.ObjectModel.ObservableCollection<ChoiceOption> VideoQualityChoices { get; } = new(BuildVideoQualityChoices());
 
@@ -293,10 +294,10 @@ public partial class MainWindowViewModel
         return [new("default", l.Get("game.gc.default")), new("g1gc", l.Get("game.gc.g1gc")), new("zgc", l.Get("game.gc.zgc"))];
     }
 
-    private static ChoiceOption[] BuildDownloadSourceChoices()
+    private static ChoiceOption[] BuildSourceChoices()
     {
         var l = NegiCraftLauncher.Core.Localization.Loc.Current;
-        return [new("官方", l.Get("dl.source.official")), new("BMCLAPI", "BMCLAPI"), new("自动", l.Get("dl.source.auto"))];
+        return [new("官方源", l.Get("dl.source.official")), new("镜像源", l.Get("dl.source.mirror"))];
     }
 
     private static ChoiceOption[] BuildMotionPreferenceChoices()
@@ -327,6 +328,12 @@ public partial class MainWindowViewModel
     {
         get => GcStrategyChoices.FirstOrDefault(c => c.Value == GcStrategy) ?? GcStrategyChoices.FirstOrDefault();
         set { if (value is not null && GcStrategy != value.Value) GcStrategy = value.Value; }
+    }
+
+    public ChoiceOption? SelectedVersionListSourceChoice
+    {
+        get => VersionListSourceChoices.FirstOrDefault(c => c.Value == VersionListSource) ?? VersionListSourceChoices.FirstOrDefault();
+        set { if (value is not null && VersionListSource != value.Value) VersionListSource = value.Value; }
     }
 
     public ChoiceOption? SelectedDownloadSourceChoice
@@ -364,7 +371,8 @@ public partial class MainWindowViewModel
         Refill(CloseBehaviorChoices, BuildCloseBehaviorChoices());
         Refill(ProcessPriorityChoices, BuildProcessPriorityChoices());
         Refill(GcStrategyChoices, BuildGcStrategyChoices());
-        Refill(DownloadSourceChoices, BuildDownloadSourceChoices());
+        Refill(VersionListSourceChoices, BuildSourceChoices());
+        Refill(DownloadSourceChoices, BuildSourceChoices());
         Refill(MotionPreferenceChoices, BuildMotionPreferenceChoices());
         Refill(VideoQualityChoices, BuildVideoQualityChoices());
 
@@ -373,6 +381,7 @@ public partial class MainWindowViewModel
         OnPropertyChanged(nameof(SelectedCloseBehaviorChoice));
         OnPropertyChanged(nameof(SelectedProcessPriorityChoice));
         OnPropertyChanged(nameof(SelectedGcStrategyChoice));
+        OnPropertyChanged(nameof(SelectedVersionListSourceChoice));
         OnPropertyChanged(nameof(SelectedDownloadSourceChoice));
         OnPropertyChanged(nameof(SelectedMotionPreferenceChoice));
         OnPropertyChanged(nameof(SelectedVideoQualityChoice));

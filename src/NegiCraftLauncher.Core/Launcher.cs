@@ -201,25 +201,35 @@ public sealed class Launcher
     /// <summary>当前已解析的下载源（未探测时为 null）。</summary>
     public IDownloadSource? CachedSource => _source;
 
-    /// <summary>"自动" resolves by timing both sources; explicit choices skip the probe.</summary>
-    public async Task<IDownloadSource> ResolveSourceAsync(CancellationToken ct = default)
+    /// <summary>将设置里的版本列表源与下载源同步到 MCIM 镜像开关。</summary>
+    public void SyncMirrorFlags()
     {
-        if (_source is not null) return _source;
-
-        _source = Settings.DownloadSource == DownloadSource.Auto
-            ? await AutoDownloadSource.ProbeAsync(NclHttp.Shared, ct).ConfigureAwait(false)
-            : DownloadSources.Resolve(Settings.DownloadSource);
-
-        return _source;
+        McimMirror.UseMirrorForMetadata = Settings.VersionListSource != DownloadSource.Official;
+        McimMirror.UseMirrorForDownloads = Settings.DownloadSource != DownloadSource.Official;
     }
 
-    /// <summary>重新并发测速所有下载源；处于「自动」模式时同步更新缓存的下载源。</summary>
-    public async Task<IDownloadSource> ReprobeSourceAsync(CancellationToken ct = default)
+    /// <summary>解析版本列表与模组信息 API 源（官方源 / 镜像源）。</summary>
+    public IDownloadSource ResolveVersionListSource()
     {
-        var best = await AutoDownloadSource.ProbeAsync(NclHttp.Shared, ct).ConfigureAwait(false);
-        if (Settings.DownloadSource == DownloadSource.Auto) _source = best;
-        return best;
+        SyncMirrorFlags();
+        return Settings.VersionListSource == DownloadSource.Official
+            ? OfficialDownloadSource.Instance
+            : BmclapiDownloadSource.Instance;
     }
+
+    /// <summary>解析资源与游戏文件下载源（官方源 / 镜像源；历史配置中的 Auto 默认视作镜像源）。</summary>
+    public Task<IDownloadSource> ResolveSourceAsync(CancellationToken ct = default)
+    {
+        SyncMirrorFlags();
+        _source = Settings.DownloadSource == DownloadSource.Official
+            ? OfficialDownloadSource.Instance
+            : BmclapiDownloadSource.Instance;
+        return Task.FromResult(_source);
+    }
+
+    /// <summary>重新并发测速所有下载源。</summary>
+    public async Task<IDownloadSource> ReprobeSourceAsync(CancellationToken ct = default) =>
+        await AutoDownloadSource.ProbeAsync(NclHttp.Shared, ct).ConfigureAwait(false);
 
     /// <summary>Drops the resolved source so a settings change takes effect immediately.</summary>
     public void InvalidateSource() => _source = null;

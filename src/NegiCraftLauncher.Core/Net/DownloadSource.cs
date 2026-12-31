@@ -28,7 +28,7 @@ public sealed class OfficialDownloadSource : IDownloadSource
 {
     public static readonly OfficialDownloadSource Instance = new();
 
-    public string DisplayName => "官方";
+    public string DisplayName => "官方源";
 
     public string VersionManifestUrl => "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
 
@@ -65,7 +65,7 @@ public sealed class BmclapiDownloadSource : IDownloadSource
         ["maven.quiltmc.org"] = Host + "/maven",
     };
 
-    public string DisplayName => "BMCLAPI";
+    public string DisplayName => "镜像源";
 
     public string VersionManifestUrl => $"https://{Host}/mc/game/version_manifest_v2.json";
 
@@ -94,7 +94,54 @@ public sealed class BmclapiDownloadSource : IDownloadSource
     public IReadOnlyList<string> Candidates(string url)
     {
         var mapped = Map(url);
-        return mapped == url ? new[] { url } : new[] { mapped, url };
+        if (mapped != url) return new[] { mapped, url };
+        return McimMirror.FileCandidates(url);
+    }
+}
+
+/// <summary>
+/// MCIM (mcimirror.top) 镜像：为 Modrinth / CurseForge 的 API 与文件 CDN 提供国内加速。
+/// 失败时自动回退至官方地址。
+/// </summary>
+public static class McimMirror
+{
+    public const string Host = "mod.mcimirror.top";
+    public const string ModrinthApiRoot = "https://mod.mcimirror.top/modrinth/v2";
+    public const string CurseForgeApiRoot = "https://mod.mcimirror.top/curseforge/v1";
+
+    /// <summary>由设置层同步：版本列表源（含模组/光影/资源包信息 API）是否使用镜像源。</summary>
+    public static bool UseMirrorForMetadata { get; set; } = true;
+
+    /// <summary>由设置层同步：下载源（含模组/光影/资源包 CDN）是否使用镜像源。</summary>
+    public static bool UseMirrorForDownloads { get; set; } = true;
+
+    public static IReadOnlyList<string> ModrinthApiCandidates(string officialUrl)
+    {
+        if (!UseMirrorForMetadata) return new[] { officialUrl };
+        var mirrored = officialUrl.Replace("https://api.modrinth.com/v2", ModrinthApiRoot, StringComparison.OrdinalIgnoreCase);
+        return mirrored == officialUrl ? new[] { officialUrl } : new[] { mirrored, officialUrl };
+    }
+
+    public static IReadOnlyList<string> CurseForgeApiCandidates(string officialUrl)
+    {
+        if (!UseMirrorForMetadata) return new[] { officialUrl };
+        var mirrored = officialUrl.Replace("https://api.curseforge.com/v1", CurseForgeApiRoot, StringComparison.OrdinalIgnoreCase);
+        return mirrored == officialUrl ? new[] { officialUrl } : new[] { mirrored, officialUrl };
+    }
+
+    public static IReadOnlyList<string> FileCandidates(string url)
+    {
+        if (!UseMirrorForDownloads) return new[] { url };
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return new[] { url };
+        // mediafilez.forgecdn.net 不替换，仅替换 cdn.modrinth.com 与 edge.forgecdn.net。
+        if (!uri.Host.Equals("cdn.modrinth.com", StringComparison.OrdinalIgnoreCase) &&
+            !uri.Host.Equals("edge.forgecdn.net", StringComparison.OrdinalIgnoreCase))
+        {
+            return new[] { url };
+        }
+        var builder = new UriBuilder(uri) { Host = Host, Port = -1 };
+        var mirrored = builder.Uri.AbsoluteUri;
+        return mirrored == url ? new[] { url } : new[] { mirrored, url };
     }
 }
 
@@ -103,15 +150,13 @@ public static class DownloadSources
     public static IDownloadSource Resolve(DownloadSource source) => source switch
     {
         DownloadSource.Official => OfficialDownloadSource.Instance,
-        DownloadSource.Bmclapi => BmclapiDownloadSource.Instance,
-        _ => AutoDownloadSource.Current,
+        _ => BmclapiDownloadSource.Instance,
     };
 
     public static IEnumerable<(DownloadSource Value, string Label)> Selectable { get; } = new[]
     {
         (DownloadSource.Official, OfficialDownloadSource.Instance.DisplayName),
         (DownloadSource.Bmclapi, BmclapiDownloadSource.Instance.DisplayName),
-        (DownloadSource.Auto, "自动"),
     };
 }
 

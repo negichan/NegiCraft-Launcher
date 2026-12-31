@@ -62,15 +62,33 @@ public sealed class ModrinthUpdateChecker
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeoutCts.CancelAfter(TimeSpan.FromSeconds(20));
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, UpdateUrl)
+        HttpResponseMessage? response = null;
+        Exception? lastError = null;
+        foreach (var candidateUrl in NegiCraftLauncher.Core.Net.McimMirror.ModrinthApiCandidates(UpdateUrl))
         {
-            Content = new StringContent(payload, Encoding.UTF8, "application/json"),
-        };
-        using var response = await _http.SendAsync(request, timeoutCts.Token).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode)
-        {
-            throw new HttpRequestException($"Modrinth 更新检查失败（HTTP {(int)response.StatusCode}）。");
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Post, candidateUrl)
+                {
+                    Content = new StringContent(payload, Encoding.UTF8, "application/json"),
+                };
+                var resp = await _http.SendAsync(request, timeoutCts.Token).ConfigureAwait(false);
+                if (resp.IsSuccessStatusCode)
+                {
+                    response = resp;
+                    break;
+                }
+                lastError = new HttpRequestException($"Modrinth 更新检查失败（HTTP {(int)resp.StatusCode}）。");
+                resp.Dispose();
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                lastError = ex;
+            }
         }
+        if (response is null)
+            throw lastError ?? new HttpRequestException("Modrinth 更新检查失败。");
+        using var _ = response;
 
         var body = await response.Content.ReadAsStringAsync(timeoutCts.Token).ConfigureAwait(false);
         using var doc = JsonDocument.Parse(body);

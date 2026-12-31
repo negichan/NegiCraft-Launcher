@@ -3941,21 +3941,30 @@
                         <Border Style="{StaticResource SetRowStyle}">
                             <neg:NegiGrid Columns="* Auto">
                                 <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
+                                    <TextBlock Text="{Binding [dl.versionSource.title], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetTitleStyle}" />
+                                    <TextBlock Text="{Binding VersionListSourceHint}" Style="{StaticResource SetDescStyle}" />
+                                </neg:NegiStackPanel>
+                                <ComboBox Grid.Column="1" Style="{StaticResource DlVersionComboStyle}" Width="140" Height="34"
+                                          ItemsSource="{Binding VersionListSourceChoices}"
+                                          SelectedItem="{Binding SelectedVersionListSourceChoice, Mode=TwoWay}"
+                                          DisplayMemberPath="Label"
+                                          VerticalAlignment="Center" />
+                            </neg:NegiGrid>
+                        </Border>
+
+                        <Border Style="{StaticResource SetRowStyle}">
+                            <neg:NegiGrid Columns="* Auto">
+                                <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
                                     <TextBlock Text="{Binding [dl.source.title], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetTitleStyle}" />
                                     <TextBlock Text="{Binding SourceHint}" Style="{StaticResource SetDescStyle}" />
-                                    <!-- BMCLAPI 的条款要求凡提供镜像处都要署名赞助方，所以这行常驻。 -->
-                                    <TextBlock Text="{Binding [dl.source.bmclapi], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetDescStyle}" Opacity="0.78" />
+                                    <!-- 镜像源条款要求凡提供镜像处都要署名提供方。 -->
+                                    <TextBlock Text="{Binding [dl.source.credit], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetDescStyle}" Opacity="0.78" />
                                 </neg:NegiStackPanel>
-                                <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                    <Button Style="{StaticResource SetActionBtnStyle}" Content="{Binding ProbeDownloadSourceButtonText}"
-                                            Height="32" Padding="12,0" FontSize="12"
-                                            Command="{Binding TestDownloadSourceCommand}" />
-                                    <ComboBox Style="{StaticResource DlVersionComboStyle}" Width="140" Height="34"
-                                              ItemsSource="{Binding DownloadSourceChoices}"
-                                              SelectedItem="{Binding SelectedDownloadSourceChoice, Mode=TwoWay}"
-                                              DisplayMemberPath="Label"
-                                              VerticalAlignment="Center" />
-                                </neg:NegiStackPanel>
+                                <ComboBox Grid.Column="1" Style="{StaticResource DlVersionComboStyle}" Width="140" Height="34"
+                                          ItemsSource="{Binding DownloadSourceChoices}"
+                                          SelectedItem="{Binding SelectedDownloadSourceChoice, Mode=TwoWay}"
+                                          DisplayMemberPath="Label"
+                                          VerticalAlignment="Center" />
                             </neg:NegiGrid>
                         </Border>
 
