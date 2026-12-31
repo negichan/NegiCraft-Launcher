@@ -34,6 +34,40 @@ public partial class MainWindowViewModel
     [ObservableProperty]
     private bool _isDownloadingFfmpeg;
 
+    /// <summary>用户当前会话手动暂停视频壁纸（不落盘；启动与切换视频默认自动播放）。</summary>
+    [ObservableProperty]
+    private bool _videoBackgroundPaused;
+
+    /// <summary>以下播放位置/时长/音轨信息只由视图侧播放器回写，不落盘。</summary>
+    [ObservableProperty]
+    private double _videoPositionSeconds;
+
+    [ObservableProperty]
+    private double _videoDurationSeconds;
+
+    [ObservableProperty]
+    private bool _videoBackgroundHasAudio = true;
+
+    public string VideoTimeText =>
+        $"{FormatVideoTime(VideoPositionSeconds)} / {FormatVideoTime(VideoDurationSeconds)}";
+
+    partial void OnVideoPositionSecondsChanged(double value) => OnPropertyChanged(nameof(VideoTimeText));
+    partial void OnVideoDurationSecondsChanged(double value) => OnPropertyChanged(nameof(VideoTimeText));
+
+    private static string FormatVideoTime(double seconds)
+    {
+        var ts = TimeSpan.FromSeconds(double.IsFinite(seconds) ? Math.Max(0, seconds) : 0);
+        return ts.TotalHours >= 1
+            ? $"{(int)ts.TotalHours}:{ts.Minutes:00}:{ts.Seconds:00}"
+            : $"{ts.Minutes:00}:{ts.Seconds:00}";
+    }
+
+    [RelayCommand]
+    private void ToggleVideoBackgroundPlayback() => VideoBackgroundPaused = !VideoBackgroundPaused;
+
+    [RelayCommand]
+    private void ToggleVideoBackgroundSound() => VideoBackgroundSound = !VideoBackgroundSound;
+
     partial void OnBackgroundVideoQualityChanged(string value)
     {
         OnPropertyChanged(nameof(SelectedVideoQualityChoice));

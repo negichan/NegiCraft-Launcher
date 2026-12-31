@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:loc="clr-namespace:NegiCraftLauncher.Core.Localization;assembly=NegiCraftLauncher.Core"
         xmlns:neg="clr-namespace:NegiCraftLauncher.Theme;assembly=NegiCraftLauncher.Theme"
+        xmlns:controls="clr-namespace:NegiCraftLauncher.App.Controls"
         xmlns:materialIcons="clr-namespace:NegiCraftLauncher.Icons;assembly=NegiCraftLauncher.Icons"
         Title="{Binding [log.title], Source={x:Static loc:Loc.Current}}"
         Width="920" Height="580"
@@ -11,7 +12,8 @@
         AllowsTransparency="True"
         Background="Transparent"
         Foreground="#F4F4F5"
-        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="True"
+        WindowStartupLocation="CenterScreen"
         UseLayoutRounding="True"
         TextOptions.TextFormattingMode="Ideal"
         FontFamily="Microsoft YaHei UI, Segoe UI"
@@ -61,6 +63,13 @@
                         <Setter Property="Background" Value="#24FFFFFF" />
                         <Setter Property="Foreground" Value="#FFFFFF" />
                     </Trigger>
+                    <MultiTrigger>
+                        <MultiTrigger.Conditions>
+                            <Condition Property="neg:Negi.On" Value="True" />
+                            <Condition Property="controls:ActivePillMotion.Managed" Value="True" />
+                        </MultiTrigger.Conditions>
+                        <Setter Property="Background" Value="Transparent" />
+                    </MultiTrigger>
                 </Style.Triggers>
             </Style>
 
@@ -262,8 +271,7 @@
                                     Background="#FF1C1C22"
                                     BorderBrush="#26FFFFFF"
                                     BorderThickness="1"
-                                    Padding="16,14"
-                                    Effect="{StaticResource ShadowToast}">
+                                    Padding="16,14">
                                 <neg:NegiStackPanel Spacing="12">
                                     <TextBlock Text="{Binding [log.settings.title], Source={x:Static loc:Loc.Current}}"
                                                FontSize="13.5" FontWeight="SemiBold" Foreground="#FAFAFA" />
@@ -320,7 +328,10 @@
                     <!-- 筛选分段控件 -->
                     <Border x:Name="FilterGroupBorder" Grid.Column="0" Height="34"
                             Background="#0DFFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="1"
-                            CornerRadius="9" Padding="3" Margin="0,0,10,0" VerticalAlignment="Center">
+                            CornerRadius="9" Padding="3" Margin="0,0,10,0" VerticalAlignment="Center"
+                            controls:ActivePillMotion.Enabled="True"
+                            controls:ActivePillMotion.PillBackground="#24FFFFFF"
+                            controls:ActivePillMotion.PillCornerRadius="6">
                         <StackPanel Orientation="Horizontal">
                             <Button Style="{StaticResource LogSegBtnStyle}"
                                     neg:Negi.On="{Binding GameLogFilterLevel, Converter={StaticResource Equals}, ConverterParameter=all}"
@@ -389,70 +400,43 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- 3. 日志主体 -->
+                <!-- 3. 日志主体：只读 RichTextBox 支持跨行拖选、Ctrl+C 复制、Ctrl+A 全选 -->
                 <Border x:Name="LogSurfaceBorder" Grid.Row="2" Margin="18,0,18,18"
                         Background="#FF0E0E12" BorderBrush="#1CFFFFFF" BorderThickness="1"
-                        CornerRadius="12" Padding="6,6,4,6">
+                        CornerRadius="12" Padding="4">
                     <Grid>
-                        <ListBox x:Name="LogListBox"
-                                 ItemsSource="{Binding FilteredGameLogLines}"
-                                 Background="Transparent"
-                                 BorderThickness="0"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
-                                 VirtualizingPanel.IsVirtualizing="True"
-                                 VirtualizingPanel.VirtualizationMode="Recycling">
-                            <ListBox.ItemContainerStyle>
-                                <Style TargetType="ListBoxItem">
-                                    <Setter Property="Padding" Value="8,2" />
-                                    <Setter Property="Background" Value="Transparent" />
-                                    <Setter Property="BorderThickness" Value="0" />
-                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                    <Setter Property="Template">
-                                        <Setter.Value>
-                                            <ControlTemplate TargetType="ListBoxItem">
-                                                <Border Background="{TemplateBinding Background}"
-                                                        CornerRadius="5"
-                                                        Padding="{TemplateBinding Padding}">
-                                                    <ContentPresenter />
-                                                </Border>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter Property="Background" Value="#0AFFFFFF" />
-                                                    </Trigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </Setter.Value>
-                                    </Setter>
-                                </Style>
-                            </ListBox.ItemContainerStyle>
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding TimeText, Mode=OneWay}"
-                                                   FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI"
-                                                   FontSize="11.5" Foreground="#71717A" Margin="0,0,10,0" />
-                                        <TextBlock Text="{Binding Text, Mode=OneWay}"
-                                                   FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI"
-                                                   FontSize="11.5" TextWrapping="NoWrap">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="Foreground" Value="#E4E4E7" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsWarn}" Value="True">
-                                                            <Setter Property="Foreground" Value="#FCD34D" />
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding IsError}" Value="True">
-                                                            <Setter Property="Foreground" Value="#FDA4AF" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
+                        <RichTextBox x:Name="LogRichTextBox"
+                                     IsReadOnly="True"
+                                     IsReadOnlyCaretVisible="False"
+                                     IsDocumentEnabled="False"
+                                     UndoLimit="0"
+                                     AcceptsReturn="False"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     FocusVisualStyle="{x:Null}"
+                                     CaretBrush="Transparent"
+                                     SelectionBrush="#5260A5FA"
+                                     Foreground="#E4E4E7"
+                                     FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI"
+                                     FontSize="11.5"
+                                     Padding="8,4"
+                                     VerticalScrollBarVisibility="Auto"
+                                     HorizontalScrollBarVisibility="Auto"
+                                     SizeChanged="OnLogRichTextBoxSizeChanged">
+                            <RichTextBox.Template>
+                                <ControlTemplate TargetType="{x:Type RichTextBox}">
+                                    <ScrollViewer x:Name="PART_ContentHost"
+                                                  Style="{StaticResource DropdownScrollViewerStyle}"
+                                                  Background="{TemplateBinding Background}"
+                                                  Focusable="False"
+                                                  HorizontalScrollBarVisibility="{TemplateBinding HorizontalScrollBarVisibility}"
+                                                  VerticalScrollBarVisibility="{TemplateBinding VerticalScrollBarVisibility}" />
+                                </ControlTemplate>
+                            </RichTextBox.Template>
+                            <FlowDocument x:Name="LogDocument"
+                                          PagePadding="0"
+                                          TextAlignment="Left" />
+                        </RichTextBox>
 
                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
                                     IsHitTestVisible="False">

@@ -7,7 +7,9 @@ namespace NegiCraftLauncher.App;
 public partial class MainWindow
 {
     private bool _settingsViewsInitialized;
-    private Panel SettingsNavPanel => (Panel)PageSettingsNavHost.Content;
+    // SettingsNavTemplate 根节点是 ActivePillMotion 用的 Border 外壳，按钮容器是内部的 NegiStackPanel。
+    private Panel SettingsNavPanel =>
+        (Panel)((FrameworkElement)PageSettingsNavHost.Content).FindName("SettingsNavList")!;
     private Panel SettingsCardsPanel => (Panel)PageSettingsCardsHost.Content;
 
     private void EnsureSettingsViews()

@@ -31,6 +31,27 @@ public partial class LauncherStyles : ResourceDictionary
 
     private void OnCancelFfmpegDownloadClick(object sender, RoutedEventArgs e) => ShellOf(sender)?.CancelFfmpegDownload();
 
+    private void OnVideoSeekSliderDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is Slider slider) ShellOf(slider)?.BeginVideoSeek(slider);
+    }
+
+    private void OnVideoSeekSliderUp(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is Slider slider) ShellOf(slider)?.CommitVideoSeek(slider);
+    }
+
+    private void OnVideoSeekSliderLostCapture(object sender, MouseEventArgs e)
+    {
+        if (sender is Slider slider) ShellOf(slider)?.CancelVideoSeek(slider);
+    }
+
+    private void OnVideoSeekSliderKeyUp(object sender, KeyEventArgs e)
+    {
+        if (sender is Slider slider && e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End)
+            ShellOf(slider)?.CommitVideoSeek(slider);
+    }
+
     private void OnSyncWallpaperEngineClick(object sender, RoutedEventArgs e) => ShellOf(sender)?.SyncWallpaperEngineFromTuning();
 
     private void OnPickJavaClick(object sender, RoutedEventArgs e) => ShellOf(sender)?.PickJava();

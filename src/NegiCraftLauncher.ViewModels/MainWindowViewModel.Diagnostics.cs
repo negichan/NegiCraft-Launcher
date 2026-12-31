@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -159,6 +160,45 @@ public sealed class GameLogLineModel
     public string FormattedLine => $"[{TimeText}] [{Level}] {Text}";
 }
 
+public sealed class LaunchLogFileEntry
+{
+    public string FullPath { get; init; } = "";
+    public string FileName { get; init; } = "";
+    public string DisplayTitle { get; init; } = "";
+    public string KindKey { get; init; } = "settings.logs.launch.kindOther";
+    public string IconKindName { get; init; } = "FileDocumentOutline";
+    public DateTime LastWriteTime { get; init; }
+    public long SizeBytes { get; init; }
+
+    public string KindLabel => Loc.Current.Get(KindKey);
+
+    public string FriendlyTimeText
+    {
+        get
+        {
+            var l = Loc.Current;
+            var today = DateTime.Today;
+            if (LastWriteTime.Date == today)
+                return string.Format(l.Get("settings.logs.time.todayFmt"), LastWriteTime.ToString("HH:mm"));
+            if (LastWriteTime.Date == today.AddDays(-1))
+                return string.Format(l.Get("settings.logs.time.yesterdayFmt"), LastWriteTime.ToString("HH:mm"));
+            return LastWriteTime.ToString("MM-dd HH:mm");
+        }
+    }
+
+    public string SizeText
+    {
+        get
+        {
+            if (SizeBytes < 1024) return $"{SizeBytes} B";
+            if (SizeBytes < 1024 * 1024) return $"{SizeBytes / 1024.0:0.#} KB";
+            return $"{SizeBytes / (1024.0 * 1024.0):0.##} MB";
+        }
+    }
+
+    public string MetaText => $"{FriendlyTimeText} · {SizeText} · {KindLabel}";
+}
+
 public partial class MainWindowViewModel
 {
     // ==========================================================
@@ -174,6 +214,16 @@ public partial class MainWindowViewModel
 
     public bool HasCrashHistory => CrashHistory.Count > 0;
 
+    public ObservableCollection<LaunchLogFileEntry> LaunchLogs { get; } = new();
+
+    public bool HasLaunchLogs => LaunchLogs.Count > 0;
+
+    [ObservableProperty]
+    private bool _isCrashHistoryExpanded;
+
+    [ObservableProperty]
+    private bool _isLaunchLogsExpanded;
+
     private GameSession? _lastGameSession;
     private Instance? _lastGameInstance;
     private string? _lastGameDirectory;
@@ -186,6 +236,9 @@ public partial class MainWindowViewModel
 
     /// <summary>请求视图打开/前置独立的非模态游戏实时日志窗口。</summary>
     public event Action? RequestOpenGameLogWindow;
+
+    /// <summary>请求视图将主窗口恢复显示并前置（例如从独立崩溃诊断窗跳转至设置/下载页时）。</summary>
+    public event Action? RequestBringMainWindowToFront;
 
     /// <summary>请求视图弹出保存框以导出脱敏诊断包 (.zip)。</summary>
     public event Action<string>? RequestExportDiagnostics;
@@ -518,6 +571,7 @@ public partial class MainWindowViewModel
             {
                 if (ReferenceEquals(_lastGameSession, session))
                 {
+                    HasGameSession = false;
                     GameLogStatusText = string.Format(Loc.Current.Get("log.status.exited"), code);
                 }
             });
@@ -586,7 +640,7 @@ public partial class MainWindowViewModel
         var levelOk = GameLogFilterLevel switch
         {
             "error" => row.Entry.Level == GameLogLevel.Error,
-            "warn" => row.Entry.Level is GameLogLevel.Warn or GameLogLevel.Error,
+            "warn" => row.Entry.Level == GameLogLevel.Warn,
             "info" => row.Entry.Level == GameLogLevel.Info,
             _ => true,
         };
@@ -790,6 +844,188 @@ public partial class MainWindowViewModel
     }
 
     [RelayCommand]
+    private void ToggleCrashHistoryExpanded() => IsCrashHistoryExpanded = !IsCrashHistoryExpanded;
+
+    [RelayCommand]
+    private void ToggleLaunchLogsExpanded() => IsLaunchLogsExpanded = !IsLaunchLogsExpanded;
+
+    [RelayCommand]
+    private void RefreshLaunchLogs() => LoadLaunchLogs();
+
+    private void LoadLaunchLogs()
+    {
+        var entries = new List<LaunchLogFileEntry>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        void AddFile(string path, string kindKey, string iconKindName)
+        {
+            try
+            {
+                var full = Path.GetFullPath(path);
+                if (!seen.Add(full) || !File.Exists(full)) return;
+                var info = new FileInfo(full);
+                var name = info.Name;
+                var displayTitle = FormatLogFileTitle(name, kindKey);
+                entries.Add(new LaunchLogFileEntry
+                {
+                    FullPath = full,
+                    FileName = name,
+                    DisplayTitle = displayTitle,
+                    KindKey = kindKey,
+                    IconKindName = iconKindName,
+                    LastWriteTime = info.LastWriteTime,
+                    SizeBytes = info.Length,
+                });
+            }
+            catch
+            {
+            }
+        }
+
+        try
+        {
+            var gameLogDir = Path.Combine(NclPaths.LogDirectory, "game");
+            if (Directory.Exists(gameLogDir))
+            {
+                foreach (var file in Directory.EnumerateFiles(gameLogDir, "*", SearchOption.TopDirectoryOnly))
+                {
+                    var ext = Path.GetExtension(file);
+                    if (ext.Equals(".log", StringComparison.OrdinalIgnoreCase) ||
+                        ext.Equals(".txt", StringComparison.OrdinalIgnoreCase))
+                    {
+                        AddFile(file, "settings.logs.launch.kindGame", "Console");
+                    }
+                }
+            }
+
+            if (Directory.Exists(NclPaths.LogDirectory))
+            {
+                foreach (var file in Directory.EnumerateFiles(NclPaths.LogDirectory, "*", SearchOption.AllDirectories))
+                {
+                    var ext = Path.GetExtension(file);
+                    if (!ext.Equals(".log", StringComparison.OrdinalIgnoreCase) &&
+                        !ext.Equals(".txt", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                    var isCrash = Path.GetFileName(file).Contains("crash", StringComparison.OrdinalIgnoreCase);
+                    AddFile(
+                        file,
+                        isCrash ? "settings.logs.launch.kindCrash" : "settings.logs.launch.kindOther",
+                        isCrash ? "AlertCircleOutline" : "FileDocumentOutline");
+                }
+            }
+
+            var appDataCrash = Path.Combine(NclPaths.AppDataRoot, "crash.log");
+            AddFile(appDataCrash, "settings.logs.launch.kindCrash", "AlertCircleOutline");
+        }
+        catch
+        {
+        }
+
+        entries.Sort((a, b) => b.LastWriteTime.CompareTo(a.LastWriteTime));
+        LaunchLogs.Clear();
+        foreach (var entry in entries)
+        {
+            LaunchLogs.Add(entry);
+        }
+        OnPropertyChanged(nameof(HasLaunchLogs));
+    }
+
+    private string FormatLogFileTitle(string fileName, string kindKey)
+    {
+        if (kindKey != "settings.logs.launch.kindGame") return fileName;
+
+        var stem = Path.GetFileNameWithoutExtension(fileName);
+        var sep = stem.LastIndexOf('_');
+        if (sep > 0)
+        {
+            var idPart = stem[..sep];
+            var inst = _launcher.Instances.Find(idPart);
+            if (inst is not null)
+            {
+                var label = string.IsNullOrWhiteSpace(inst.DisplayName) ? inst.Id : inst.DisplayName;
+                return $"{label} · {stem[(sep + 1)..]}";
+            }
+        }
+        return fileName;
+    }
+
+    [RelayCommand]
+    private async Task OpenLaunchLogItemAsync(LaunchLogFileEntry? entry)
+    {
+        if (entry is null) return;
+        try
+        {
+            var parsed = await Task.Run(() =>
+            {
+                using var fs = new FileStream(entry.FullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                using var sr = new StreamReader(fs, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+                var ring = new Queue<string>(MaxLiveLogRows);
+                while (sr.ReadLine() is { } line)
+                {
+                    if (ring.Count >= MaxLiveLogRows) ring.Dequeue();
+                    ring.Enqueue(line);
+                }
+                return GameLogEntry.ParseLines(ring, entry.LastWriteTime);
+            });
+
+            lock (_gameLogBufferLock)
+            {
+                _pendingGameLogLines.Clear();
+                _allGameLogLines.Clear();
+                foreach (var item in parsed)
+                {
+                    _allGameLogLines.Add(new GameLogLineModel(item));
+                }
+            }
+
+            GameLogInstanceName = entry.DisplayTitle;
+            GameLogStatusText = $"{entry.FriendlyTimeText} · {entry.SizeText}";
+            RebuildFilteredGameLogs();
+            RequestOpenGameLogWindow?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            ShowBanner(string.Format(Loc.Current.Get("settings.logs.launch.openFailed"), ex.Message));
+        }
+    }
+
+    [RelayCommand]
+    private void CopyLaunchLogPath(LaunchLogFileEntry? entry)
+    {
+        if (entry is null) return;
+        CopyTextRequested?.Invoke(entry.FullPath);
+        ShowBanner(Loc.Current.Get("settings.logs.launch.pathCopied"));
+    }
+
+    [RelayCommand]
+    private void OpenLaunchLogFolder(LaunchLogFileEntry? entry)
+    {
+        var dir = entry is not null ? Path.GetDirectoryName(entry.FullPath) : null;
+        if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir))
+            dir = NclPaths.LogDirectory;
+        OpenFolder(dir);
+    }
+
+    [RelayCommand]
+    private void DeleteLaunchLogItem(LaunchLogFileEntry? entry)
+    {
+        if (entry is null) return;
+        try
+        {
+            if (File.Exists(entry.FullPath)) File.Delete(entry.FullPath);
+            LaunchLogs.Remove(entry);
+            OnPropertyChanged(nameof(HasLaunchLogs));
+            ShowBanner(Loc.Current.Get("settings.logs.launch.deleted"));
+        }
+        catch (Exception ex)
+        {
+            ShowBanner(string.Format(Loc.Current.Get("settings.logs.launch.openFailed"), ex.Message));
+        }
+    }
+
+    [RelayCommand]
     private void OpenGameLog() => RequestOpenGameLogWindow?.Invoke();
 
     [RelayCommand]
@@ -865,10 +1101,12 @@ public partial class MainWindowViewModel
             case CrashActionKind.AdjustMemory:
                 CurrentSettingsTab = "游戏";
                 CurrentPage = "settings";
+                RequestBringMainWindowToFront?.Invoke();
                 break;
             case CrashActionKind.OpenJavaSettings:
                 CurrentSettingsTab = "Java";
                 CurrentPage = "settings";
+                RequestBringMainWindowToFront?.Invoke();
                 break;
             case CrashActionKind.OpenModsFolder:
             case CrashActionKind.DisableSuspectMods:
@@ -886,6 +1124,7 @@ public partial class MainWindowViewModel
                 {
                     ResourceSearch = diagnosis.MissingDependency;
                 }
+                RequestBringMainWindowToFront?.Invoke();
                 break;
             case CrashActionKind.RepairInstance:
                 if (_crashInstance is not null)
@@ -894,6 +1133,7 @@ public partial class MainWindowViewModel
                     _launcher.Instances.Save();
                     ShowBanner(Loc.Current.Get("crash.action.repairQueued"));
                 }
+                RequestBringMainWindowToFront?.Invoke();
                 break;
             case CrashActionKind.CheckDrivers:
                 OpenResDetailLink("https://www.minecraft.net/en-us/article/how-to-update-graphics-drivers");

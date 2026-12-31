@@ -62,6 +62,7 @@ internal sealed class VideoBackgroundController : IDisposable
     private bool _disposed;
     private bool _wanted = true;
     private bool _frozen;
+    private bool _userPaused;
     private Size _naturalSize = new(16, 9);
     private double _frameWidth, _frameHeight, _panX, _panY, _zoom = 100;
     private double _sidebarWidth, _sidebarHeight;
@@ -117,6 +118,78 @@ internal sealed class VideoBackgroundController : IDisposable
 
     public bool HasVideo => _path is not null;
     public Size NaturalSize => _naturalSize;
+
+    /// <summary>用户手动暂停（持久化由 VM 负责），与窗口最小化（_wanted）和拖动冻结（_frozen）独立叠加。</summary>
+    public bool IsPaused
+    {
+        get => _userPaused;
+        set
+        {
+            if (_userPaused == value) return;
+            _userPaused = value;
+            SetActive(_wanted);
+        }
+    }
+
+    public TimeSpan Position
+    {
+        get
+        {
+            try
+            {
+                if (_backend == VideoBackend.MediaFoundation) return _mfPlayer?.Position ?? TimeSpan.Zero;
+                if (_backend == VideoBackend.Ffmpeg) return _ffmpegPlayer?.Position ?? TimeSpan.Zero;
+                return _player.Position;
+            }
+            catch { return TimeSpan.Zero; }
+        }
+    }
+
+    public TimeSpan Duration
+    {
+        get
+        {
+            try
+            {
+                if (_backend == VideoBackend.MediaFoundation) return _mfPlayer?.Duration ?? TimeSpan.Zero;
+                if (_backend == VideoBackend.Ffmpeg) return _ffmpegPlayer?.Duration ?? TimeSpan.Zero;
+                return _player.NaturalDuration.HasTimeSpan ? _player.NaturalDuration.TimeSpan : TimeSpan.Zero;
+            }
+            catch { return TimeSpan.Zero; }
+        }
+    }
+
+    public bool HasAudio
+    {
+        get
+        {
+            try
+            {
+                if (_backend == VideoBackend.MediaFoundation) return _mfPlayer?.HasAudio ?? false;
+                if (_backend == VideoBackend.Ffmpeg) return _ffmpegPlayer?.HasAudio ?? false;
+                return _player.HasAudio;
+            }
+            catch { return false; }
+        }
+    }
+
+    public void Seek(TimeSpan position)
+    {
+        if (_disposed || _path is null) return;
+        var duration = Duration;
+        if (position < TimeSpan.Zero) position = TimeSpan.Zero;
+        if (duration > TimeSpan.Zero && position > duration) position = duration;
+
+        if (_backend == VideoBackend.MediaFoundation && _mfPlayer is not null)
+            _mfPlayer.Seek(position);
+        else if (_backend == VideoBackend.Ffmpeg && _ffmpegPlayer is not null)
+            _ffmpegPlayer.Seek(position);
+        else if (_backend == VideoBackend.Wmp)
+        {
+            try { _player.Position = position; }
+            catch { }
+        }
+    }
 
     /// <summary>播放失败且所有可用后端都已尝试过。第二个参数指示是否需要引导下载 ffmpeg。</summary>
     public event Action<string, bool>? Failed;
@@ -309,7 +382,7 @@ internal sealed class VideoBackgroundController : IDisposable
                 mf.Failed += OnFallbackPlayerFailed;
                 _mfPlayer = mf;
                 SetBackend(VideoBackend.MediaFoundation);
-                mf.SetActive(_wanted && !_frozen);
+                mf.SetActive(ShouldRun);
                 mf.Start();
                 return;
             }
@@ -329,7 +402,7 @@ internal sealed class VideoBackgroundController : IDisposable
                 ff.Failed += OnFallbackPlayerFailed;
                 _ffmpegPlayer = ff;
                 SetBackend(VideoBackend.Ffmpeg);
-                ff.SetActive(_wanted && !_frozen);
+                ff.SetActive(ShouldRun);
                 ff.Start();
                 return;
             }
@@ -377,12 +450,14 @@ internal sealed class VideoBackgroundController : IDisposable
         TryNextBackend();
     }
 
+    private bool ShouldRun => _wanted && !_frozen && !_userPaused;
+
     public void SetActive(bool active)
     {
         _wanted = active;
         if (_disposed || _path is null) return;
 
-        var shouldRun = active && !_frozen;
+        var shouldRun = ShouldRun;
         if (_backend == VideoBackend.MediaFoundation && _mfPlayer is not null)
             _mfPlayer.SetActive(shouldRun);
         else if (_backend == VideoBackend.Ffmpeg && _ffmpegPlayer is not null)
@@ -443,7 +518,7 @@ internal sealed class VideoBackgroundController : IDisposable
         try
         {
             _player.Position = TimeSpan.Zero;
-            if (_wanted && !_frozen) _player.Play();
+            if (ShouldRun) _player.Play();
         }
         catch (Exception) { }
     }

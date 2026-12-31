@@ -3,6 +3,7 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using System.IO;
 using System.Windows;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -27,6 +28,12 @@ public partial class GameLogWindow : Window
     private static readonly Brush GlassSurfaceBrush = FreezeBrush(0x94, 0x0B, 0x0B, 0x10);
     private static readonly Brush GlassPillBrush = FreezeBrush(0x52, 0x0E, 0x0E, 0x12);
     private static readonly Brush GlassBorderBrush = FreezeBrush(0x22, 0xFF, 0xFF, 0xFF);
+
+    private static readonly Brush TimeBrush = FreezeBrush(0xFF, 0x71, 0x71, 0x7A);
+    private static readonly Brush InfoBrush = FreezeBrush(0xFF, 0xE4, 0xE4, 0xE7);
+    private static readonly Brush WarnBrush = FreezeBrush(0xFF, 0xFC, 0xD3, 0x4D);
+    private static readonly Brush ErrorBrush = FreezeBrush(0xFF, 0xFD, 0xA4, 0xAF);
+    private double _maxLineWidth;
 
     public GameLogWindow()
     {
@@ -150,6 +157,7 @@ public partial class GameLogWindow : Window
             _subscribedCollection = vm.FilteredGameLogLines;
             _subscribedCollection.CollectionChanged += OnLogCollectionChanged;
             ApplyWallpaperAppearance();
+            RebuildLogDocument();
             ScrollToEnd();
         }
     }
@@ -235,17 +243,115 @@ public partial class GameLogWindow : Window
 
     private void OnLogCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (e.Action == NotifyCollectionChangedAction.Add)
+        Dispatcher.BeginInvoke(() =>
         {
-            Dispatcher.BeginInvoke(ScrollToEnd);
+            if (e.Action == NotifyCollectionChangedAction.Add && e.NewItems is not null)
+            {
+                var stickToBottom = IsNearBottom();
+                LogRichTextBox.BeginChange();
+                try
+                {
+                    foreach (var item in e.NewItems)
+                    {
+                        if (item is GameLogLineModel line)
+                        {
+                            AppendLogParagraph(line);
+                        }
+                    }
+                    UpdateDocumentPageWidth();
+                }
+                finally
+                {
+                    LogRichTextBox.EndChange();
+                }
+
+                if (stickToBottom)
+                {
+                    ScrollToEnd();
+                }
+                return;
+            }
+
+            RebuildLogDocument();
+        });
+    }
+
+    private void RebuildLogDocument()
+    {
+        _maxLineWidth = 0;
+        LogRichTextBox.BeginChange();
+        try
+        {
+            LogDocument.Blocks.Clear();
+            if (_vm is not null)
+            {
+                foreach (var line in _vm.FilteredGameLogLines)
+                {
+                    AppendLogParagraph(line);
+                }
+            }
+            UpdateDocumentPageWidth();
         }
+        finally
+        {
+            LogRichTextBox.EndChange();
+        }
+        ScrollToEnd();
+    }
+
+    private void AppendLogParagraph(GameLogLineModel line)
+    {
+        var p = new Paragraph
+        {
+            Margin = new Thickness(0, 1, 0, 1),
+            LineHeight = 17,
+        };
+        p.Inlines.Add(new Run($"{line.TimeText}  ") { Foreground = TimeBrush });
+        p.Inlines.Add(new Run(line.Text)
+        {
+            Foreground = line.IsError ? ErrorBrush : line.IsWarn ? WarnBrush : InfoBrush,
+        });
+        LogDocument.Blocks.Add(p);
+
+        var width = EstimateLineWidth(line.TimeText.Length + 2, line.Text);
+        if (width > _maxLineWidth) _maxLineWidth = width;
+    }
+
+    private static double EstimateLineWidth(int prefixChars, string text)
+    {
+        var cols = prefixChars;
+        foreach (var ch in text)
+        {
+            cols += ch > 0x7F ? 2 : 1;
+        }
+        return cols * 7.0 + 36;
+    }
+
+    private void UpdateDocumentPageWidth()
+    {
+        var viewport = Math.Max(0, LogRichTextBox.ActualWidth - 28);
+        var target = Math.Max(viewport, _maxLineWidth);
+        if (target > 0)
+        {
+            LogDocument.PageWidth = target;
+        }
+    }
+
+    private void OnLogRichTextBoxSizeChanged(object sender, SizeChangedEventArgs e) =>
+        UpdateDocumentPageWidth();
+
+    private bool IsNearBottom()
+    {
+        var sv = LogRichTextBox.Template?.FindName("PART_ContentHost", LogRichTextBox) as System.Windows.Controls.ScrollViewer;
+        if (sv is null) return true;
+        return sv.VerticalOffset >= sv.ScrollableHeight - 24;
     }
 
     private void ScrollToEnd()
     {
-        if (LogListBox.Items.Count > 0)
+        if (LogDocument.Blocks.Count > 0)
         {
-            LogListBox.ScrollIntoView(LogListBox.Items[^1]);
+            LogRichTextBox.ScrollToEnd();
         }
     }
 

@@ -91,12 +91,8 @@
             <Border Background="Transparent" Padding="16,13,12,12">
                 <neg:NegiGrid Columns="* Auto">
                     <Border Background="Transparent" Cursor="SizeAll" MouseLeftButtonDown="OnTitleBarMouseDown">
-                        <neg:NegiStackPanel Orientation="Horizontal" Spacing="8">
-                            <materialIcons:MaterialIcon Kind="DotsGrid" Width="14" Height="14"
-                                                        Foreground="{DynamicResource GlassTextSecondaryBrush}" VerticalAlignment="Center" />
-                            <TextBlock Text="背景调节" FontWeight="SemiBold" FontSize="13.5"
-                                       Foreground="{DynamicResource GlassTextPrimaryBrush}" VerticalAlignment="Center" />
-                        </neg:NegiStackPanel>
+                        <TextBlock Text="背景调节" FontWeight="SemiBold" FontSize="13.5"
+                                   Foreground="{DynamicResource GlassTextPrimaryBrush}" VerticalAlignment="Center" />
                     </Border>
                     <!-- 关闭走 VM 而不是 Window.Close：这扇窗的可见性由 IsBgTuningOpen 一处说了算，
                          自己关掉会让那个标志停在 true，下次主窗口以为它还开着。 -->

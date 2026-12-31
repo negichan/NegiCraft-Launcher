@@ -261,6 +261,9 @@ public sealed class LauncherSettings
     /// </summary>
     public int VideoBackgroundVolume { get; set; }
 
+    /// <summary>旧版视频壁纸暂停标记（保留兼容旧配置）。现在默认启动与切换视频均自动播放，不再跨启动记忆暂停。</summary>
+    public bool VideoBackgroundPaused { get; set; }
+
     /// <summary>
     ///     旧版那一个全局「当前实例」。<b>只在第一次读配置时用来给默认目录补上
     ///     <see cref="GameFolder.CurrentInstanceId"/></b>，之后不再写 —— 现在每个目录各记各的。

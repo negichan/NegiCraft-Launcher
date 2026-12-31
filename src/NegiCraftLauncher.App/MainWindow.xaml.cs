@@ -92,9 +92,11 @@ public partial class MainWindow : Window
             UpdateVideoStatusWithBackend();
             UpdateBackgroundShot();
             InvalidateWindowButtonTone();
+            SyncVideoPlaybackControls();
         };
         IsVisibleChanged += (_, _) => UpdateVideoPlayback();
         StateChanged += (_, _) => UpdateVideoPlayback();
+        InitVideoPlaybackUiTimer();
 
         // 音量浮层是"喇叭中心 − 浮层宽/2"算出来的，窗口一改尺寸那个中心就变了。
         // 只在鼠标进喇叭时算一次的话，改过窗口宽度后再悬停，箭头会指到别处去。
@@ -705,6 +707,7 @@ public partial class MainWindow : Window
             _vm.RequestAddResourcePackFile -= OnRequestAddResourcePackFile;
             _vm.RequestExportInstance -= OnRequestExportInstance;
             _vm.RequestOpenGameLogWindow -= OnRequestOpenGameLogWindow;
+            _vm.RequestBringMainWindowToFront -= OnRequestBringMainWindowToFront;
             _vm.RequestExportDiagnostics -= OnRequestExportDiagnostics;
             _vm.CopyTextRequested -= OnCopyTextRequested;
             _vm.CreateShortcutRequested -= OnCreateShortcutRequested;
@@ -734,6 +737,7 @@ public partial class MainWindow : Window
             _vm.RequestAddResourcePackFile += OnRequestAddResourcePackFile;
             _vm.RequestExportInstance += OnRequestExportInstance;
             _vm.RequestOpenGameLogWindow += OnRequestOpenGameLogWindow;
+            _vm.RequestBringMainWindowToFront += OnRequestBringMainWindowToFront;
             _vm.RequestExportDiagnostics += OnRequestExportDiagnostics;
             _vm.CopyTextRequested += OnCopyTextRequested;
             _vm.CreateShortcutRequested += OnCreateShortcutRequested;
@@ -754,6 +758,7 @@ public partial class MainWindow : Window
             ApplyWallpaperSurfaceTokens(_vm.WallpaperDominantRgb);
             UpdateDlTaskProgressRing(_vm.ActiveDownloadProgress);
             UpdateResDetailMarkdown(_vm.ResDetailBodyMarkdown);
+            SyncCrashDialogWindow();
         }
 
         if (_settingsViewsInitialized || _vm?.CurrentPage == "settings")
@@ -856,11 +861,23 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (e.PropertyName == nameof(MainWindowViewModel.VideoBackgroundPaused))
+        {
+            _videoBackground.IsPaused = _vm?.VideoBackgroundPaused ?? false;
+            return;
+        }
+
         // 音量浮层每次**开**都要重新对一次喇叭：它横向位置是算出来的，而"算"这件事不能只挂在
         // 鼠标进入那一下 —— 从别的路径打开（调试动词、以后加快捷键）就会停在右边框上。
         if (e.PropertyName == nameof(MainWindowViewModel.IsVolumePopOpen) && _vm?.IsVolumePopOpen == true)
         {
             RepositionVolumePanel();
+            return;
+        }
+
+        if (e.PropertyName == nameof(MainWindowViewModel.IsCrashDialogOpen))
+        {
+            SyncCrashDialogWindow();
             return;
         }
 
@@ -1072,9 +1089,9 @@ public partial class MainWindow : Window
     {
         if (_gameLogWindow is null || !_gameLogWindow.IsLoaded)
         {
+            // 不设 Owner：让实时日志成为完全独立的顶级窗口（独立 Alt+Tab / 任务栏预览，关闭时不联动主窗口）
             _gameLogWindow = new Views.GameLogWindow
             {
-                Owner = this,
                 DataContext = _vm,
             };
             _gameLogWindow.Closed += (_, _) => _gameLogWindow = null;
@@ -1088,8 +1105,50 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnCrashDialogBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
-        _vm?.CloseCrashDialogCommand.Execute(null);
+    private Views.CrashDialogWindow? _crashDialogWindow;
+
+    private void SyncCrashDialogWindow()
+    {
+        if (_vm?.IsCrashDialogOpen == true)
+        {
+            if (_crashDialogWindow is null || !_crashDialogWindow.IsLoaded)
+            {
+                // 不设 Owner：崩溃诊断为独立顶级窗口，游戏崩溃时主窗口隐藏/最小化也能直接弹出，并可与实时日志并行对照。
+                var window = new Views.CrashDialogWindow
+                {
+                    DataContext = _vm,
+                };
+                window.Closed += (_, _) =>
+                {
+                    if (ReferenceEquals(_crashDialogWindow, window))
+                        _crashDialogWindow = null;
+                    if (_vm?.IsCrashDialogOpen == true)
+                        _vm.CloseCrashDialogCommand.Execute(null);
+                };
+                _crashDialogWindow = window;
+                window.Show();
+            }
+            else
+            {
+                if (_crashDialogWindow.WindowState == WindowState.Minimized)
+                    _crashDialogWindow.WindowState = WindowState.Normal;
+                _crashDialogWindow.Activate();
+            }
+        }
+        else if (_crashDialogWindow is { } existing)
+        {
+            _crashDialogWindow = null;
+            if (existing.IsLoaded)
+                existing.Close();
+        }
+    }
+
+    private void OnRequestBringMainWindowToFront()
+    {
+        if (!IsVisible) Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+    }
 
     private bool _externalAuthPasswordVisible;
 
@@ -1816,12 +1875,7 @@ public partial class MainWindow : Window
         // 对话框开着时不动 —— 它有自己的 Esc（取消），这里抢了反而把确认流程打断。
         if (e.Key == Key.Escape && _vm is { IsDialogOpen: false } vm)
         {
-            if (vm.IsCrashDialogOpen)
-            {
-                vm.CloseCrashDialogCommand.Execute(null);
-                e.Handled = true;
-            }
-            else if (vm.IsExternalAuthDialogOpen)
+            if (vm.IsExternalAuthDialogOpen)
             {
                 vm.CancelExternalAuthCommand.Execute(null);
                 e.Handled = true;

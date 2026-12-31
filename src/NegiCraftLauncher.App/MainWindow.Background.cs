@@ -53,6 +53,7 @@ public partial class MainWindow
         var vm = _vm;
         var path = vm?.VideoBackgroundPath;
         _videoBackground.Load(null);
+        _videoSeekSlider = null;
         BgVideo.Fill = null;
         SidebarVideo.Fill = null;
         if (vm is null)
@@ -62,6 +63,9 @@ public partial class MainWindow
             return;
         }
         vm.IsPreparingBackgroundVideo = path is not null;
+        vm.VideoPositionSeconds = 0;
+        vm.VideoDurationSeconds = 0;
+        vm.VideoBackgroundHasAudio = true;
         vm.BackgroundVideoProgress = 0;
         vm.HasBackgroundVideoError = false;
         vm.NeedsFfmpegDownload = false;
@@ -82,6 +86,7 @@ public partial class MainWindow
             if (request.IsCancellationRequested || !ReferenceEquals(vm, _vm)) return;
 
             _videoBackground.Volume = vm.VideoBackgroundVolume;
+            _videoBackground.IsPaused = vm.VideoBackgroundPaused;
             _videoBackground.Load(prepared, forceReload);
             if (!_videoBackground.HasVideo) return;
             SyncVideoBrushes();
@@ -227,6 +232,55 @@ public partial class MainWindow
     }
 
     internal void RetryBackgroundVideo() => ApplyVideoBackground(forceReload: true);
+
+    // ==========================================================
+    // 视频壁纸播放控制（播放/暂停、进度跳转、音量；设置页「外观」卡片）
+    // ==========================================================
+
+    private readonly DispatcherTimer _videoPlaybackUiTimer = new()
+    {
+        Interval = TimeSpan.FromMilliseconds(250),
+    };
+    private Slider? _videoSeekSlider;
+
+    private void InitVideoPlaybackUiTimer()
+    {
+        _videoPlaybackUiTimer.Tick += (_, _) => SyncVideoPlaybackControls();
+        _videoPlaybackUiTimer.Start();
+    }
+
+    private void SyncVideoPlaybackControls()
+    {
+        if (_vm is not { IsVideoBackground: true } vm || !_videoBackground.HasVideo) return;
+        vm.VideoDurationSeconds = _videoBackground.Duration.TotalSeconds;
+        vm.VideoBackgroundHasAudio = _videoBackground.HasAudio;
+        // 用户正按住进度条时由 Slider 自己驱动 Value，轮询不抢手位。
+        if (_videoSeekSlider is null)
+            vm.VideoPositionSeconds = _videoBackground.Position.TotalSeconds;
+    }
+
+    internal void BeginVideoSeek(Slider slider) => _videoSeekSlider = slider;
+
+    internal void CancelVideoSeek(Slider slider)
+    {
+        if (ReferenceEquals(_videoSeekSlider, slider)) _videoSeekSlider = null;
+    }
+
+    internal void CommitVideoSeek(Slider slider)
+    {
+        CancelVideoSeek(slider);
+        SeekVideoBackground(slider.Value);
+    }
+
+    private void SeekVideoBackground(double seconds)
+    {
+        if (_vm is not { IsVideoBackground: true } vm || !_videoBackground.HasVideo) return;
+        seconds = double.IsFinite(seconds) ? Math.Max(0, seconds) : 0;
+        var duration = _videoBackground.Duration.TotalSeconds;
+        if (duration > 0) seconds = Math.Min(seconds, duration);
+        _videoBackground.Seek(TimeSpan.FromSeconds(seconds));
+        vm.VideoPositionSeconds = seconds;
+    }
     // ==========================================================
     // 背景取景（平移 + 缩放）
     // ==========================================================

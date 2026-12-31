@@ -277,6 +277,97 @@
         </Setter>
     </Style>
 
+    <!-- 横向视频进度条 / 音量条：与竖排 VolumeSliderStyle 同一套视觉 token，4px 细轨道 + 圆形手柄 -->
+    <Style x:Key="VideoSliderTrackFillStyle" TargetType="{x:Type RepeatButton}">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type RepeatButton}">
+                    <Border Height="4" CornerRadius="2"
+                            Background="{DynamicResource PrimaryBrush}"
+                            VerticalAlignment="Center" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="VideoSliderTrackRestStyle" TargetType="{x:Type RepeatButton}">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type RepeatButton}">
+                    <Border Height="4" CornerRadius="2"
+                            Background="{DynamicResource GlassSegActiveBrush}"
+                            VerticalAlignment="Center" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="VideoSliderThumbStyle" TargetType="{x:Type Thumb}">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="Width" Value="14" />
+        <Setter Property="Height" Value="14" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Thumb}">
+                    <Grid Background="Transparent">
+                        <Ellipse x:Name="Dot" Width="11" Height="11"
+                                 Fill="{DynamicResource PrimaryBrush}"
+                                 Stroke="{DynamicResource InstPopGlassBrush}"
+                                 StrokeThickness="1.5"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Dot" Property="Width" Value="13" />
+                            <Setter TargetName="Dot" Property="Height" Value="13" />
+                        </Trigger>
+                        <Trigger Property="IsDragging" Value="True">
+                            <Setter TargetName="Dot" Property="Width" Value="14" />
+                            <Setter TargetName="Dot" Property="Height" Value="14" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="VideoPlayerSliderStyle" TargetType="{x:Type Slider}">
+        <Setter Property="Height" Value="22" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="IsMoveToPointEnabled" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Slider}">
+                    <Grid Background="Transparent" Height="{TemplateBinding Height}">
+                        <Track x:Name="PART_Track" VerticalAlignment="Center">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Style="{StaticResource VideoSliderTrackFillStyle}"
+                                              Command="Slider.DecreaseLarge" />
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Style="{StaticResource VideoSliderTrackRestStyle}"
+                                              Command="Slider.IncreaseLarge" />
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb Style="{StaticResource VideoSliderThumbStyle}" />
+                            </Track.Thumb>
+                        </Track>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.35" />
+                            <Setter Property="Cursor" Value="Arrow" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- 页面仅在过渡期间缓存；结束后恢复文字的正常渲染。 -->
     <Style x:Key="PageAnimStyle" TargetType="{x:Type Grid}">
         <Setter Property="controls:PageTransition.Enabled" Value="True" />
@@ -354,6 +445,58 @@
                                 <Thumb Style="{StaticResource VolumeThumbStyle}" />
                             </Track.Thumb>
                         </Track>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 下拉 / 浮层专用 ScrollViewer：滚动条独立占右侧 Auto 列（不叠在内容上），无滚动条时自动归零无多余留白 -->
+    <Style x:Key="DropdownScrollViewerStyle" TargetType="{x:Type ScrollViewer}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ScrollViewer}">
+                    <Grid Background="{TemplateBinding Background}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <ScrollContentPresenter x:Name="PART_ScrollContentPresenter"
+                                                Grid.Row="0"
+                                                Grid.Column="0"
+                                                Margin="{TemplateBinding Padding}"
+                                                CanContentScroll="{TemplateBinding CanContentScroll}"
+                                                Content="{TemplateBinding Content}"
+                                                ContentTemplate="{TemplateBinding ContentTemplate}" />
+                        <ScrollBar x:Name="PART_HorizontalScrollBar"
+                                   Grid.Row="1"
+                                   Grid.Column="0"
+                                   VerticalAlignment="Bottom"
+                                   Orientation="Horizontal"
+                                   Margin="2,4,2,0"
+                                   Maximum="{TemplateBinding ScrollableWidth}"
+                                   ViewportSize="{TemplateBinding ViewportWidth}"
+                                   Value="{TemplateBinding HorizontalOffset}"
+                                   Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}" />
+                        <ScrollBar x:Name="PART_VerticalScrollBar"
+                                   Grid.Row="0"
+                                   Grid.Column="1"
+                                   HorizontalAlignment="Right"
+                                   Orientation="Vertical"
+                                   Margin="4,2,0,2"
+                                   Maximum="{TemplateBinding ScrollableHeight}"
+                                   ViewportSize="{TemplateBinding ViewportHeight}"
+                                   Value="{TemplateBinding VerticalOffset}"
+                                   Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}" />
+                        <Rectangle x:Name="PART_Corner"
+                                   Grid.Row="1"
+                                   Grid.Column="1"
+                                   Fill="Transparent" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
@@ -446,6 +589,14 @@
                 <Setter Property="Foreground" Value="#FFFFFF" />
                 <Setter Property="FontWeight" Value="SemiBold" />
             </Trigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="neg:Negi.On" Value="True" />
+                    <Condition Property="controls:ActivePillMotion.Managed" Value="True" />
+                </MultiTrigger.Conditions>
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+            </MultiTrigger>
         </Style.Triggers>
     </Style>
 
@@ -490,6 +641,7 @@
         <Setter Property="CornerRadius" Value="10" />
         <Setter Property="Padding" Value="3" />
         <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="controls:ActivePillMotion.Enabled" Value="True" />
     </Style>
 
     <Style x:Key="SetActionBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
@@ -608,6 +760,14 @@
                 <Setter Property="Foreground" Value="#FFFFFF" />
                 <Setter Property="FontWeight" Value="SemiBold" />
             </Trigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="neg:Negi.On" Value="True" />
+                    <Condition Property="controls:ActivePillMotion.Managed" Value="True" />
+                </MultiTrigger.Conditions>
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+            </MultiTrigger>
         </Style.Triggers>
     </Style>
 
@@ -794,6 +954,10 @@
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="Background" Value="{DynamicResource InstPopRowHoverBrush}" />
+            </Trigger>
+            <Trigger Property="neg:Negi.On" Value="True">
+                <Setter Property="Background" Value="{DynamicResource InstPopRowSelectedBrush}" />
+                <Setter Property="FontWeight" Value="SemiBold" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -1851,6 +2015,13 @@
                 <Setter Property="Foreground" Value="#FFFFFF" />
                 <Setter Property="FontWeight" Value="SemiBold" />
             </Trigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="neg:Negi.On" Value="True" />
+                    <Condition Property="controls:ActivePillMotion.Managed" Value="True" />
+                </MultiTrigger.Conditions>
+                <Setter Property="Background" Value="Transparent" />
+            </MultiTrigger>
         </Style.Triggers>
     </Style>
 
@@ -1877,6 +2048,13 @@
                 <Setter Property="Foreground" Value="{DynamicResource GlassTextPrimaryBrush}" />
                 <Setter Property="FontWeight" Value="SemiBold" />
             </Trigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="neg:Negi.On" Value="True" />
+                    <Condition Property="controls:ActivePillMotion.Managed" Value="True" />
+                </MultiTrigger.Conditions>
+                <Setter Property="Background" Value="Transparent" />
+            </MultiTrigger>
         </Style.Triggers>
     </Style>
 
@@ -2646,9 +2824,9 @@
                                     CornerRadius="10"
                                     Padding="3"
                                     MinWidth="116"
-                                    MaxHeight="{TemplateBinding MaxDropDownHeight}"
-                                    Effect="{StaticResource ShadowLg}">
-                                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                    MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                                <ScrollViewer Style="{StaticResource DropdownScrollViewerStyle}"
+                                              VerticalScrollBarVisibility="Auto"
                                               HorizontalScrollBarVisibility="Disabled"
                                               SnapsToDevicePixels="True">
                                     <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained" />
@@ -2743,9 +2921,9 @@
                                     CornerRadius="11"
                                     Padding="4"
                                     MinWidth="{TemplateBinding ActualWidth}"
-                                    MaxHeight="{TemplateBinding MaxDropDownHeight}"
-                                    Effect="{StaticResource ShadowLg}">
-                                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                    MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                                <ScrollViewer Style="{StaticResource DropdownScrollViewerStyle}"
+                                              VerticalScrollBarVisibility="Auto"
                                               HorizontalScrollBarVisibility="Disabled"
                                               SnapsToDevicePixels="True">
                                     <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained" />
@@ -3043,7 +3221,12 @@
         </Border>
     </DataTemplate>
     <DataTemplate x:Key="SettingsNavTemplate">
-        <neg:NegiStackPanel Spacing="2">
+        <Border controls:ActivePillMotion.Enabled="True"
+                controls:ActivePillMotion.PillBackground="{DynamicResource InstCardBaseBrush}"
+                controls:ActivePillMotion.PillBorderBrush="{DynamicResource InstSurfaceBorderBrush}"
+                controls:ActivePillMotion.PillBorderThickness="1"
+                controls:ActivePillMotion.PillCornerRadius="10">
+        <neg:NegiStackPanel x:Name="SettingsNavList" Spacing="2">
             <Button Style="{StaticResource SetNavBtnStyle}"
                     neg:Negi.On="{Binding CurrentSettingsTab, Converter={StaticResource Equals}, ConverterParameter=常规}"
                     Command="{Binding SelectSettingsTabCommand}" CommandParameter="常规">
@@ -3125,6 +3308,7 @@
                 </neg:NegiGrid>
             </Button>
         </neg:NegiStackPanel>
+        </Border>
     </DataTemplate>
     <DataTemplate x:Key="BackgroundPosterTemplate">
         <Grid x:Name="PosterHost">
@@ -3938,8 +4122,7 @@
                                            Visibility="{Binding HasCustomBackground, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
                                 <WrapPanel Margin="0,4,0,-8">
                                     <Button Style="{StaticResource SetActionBtnStyle}" Margin="0,0,8,8"
-                                            Command="{Binding OpenBgTuningCommand}"
-                                            Visibility="{Binding HasCustomBackground, Converter={StaticResource BoolToVis}}">
+                                            Command="{Binding OpenBgTuningCommand}">
                                         <neg:NegiStackPanel Orientation="Horizontal" Spacing="6">
                                             <materialIcons:MaterialIcon Kind="Tune" Width="14" Height="14"
                                                                         Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
@@ -3955,54 +4138,209 @@
                                 </WrapPanel>
                             </neg:NegiStackPanel>
                         </Grid>
-                        <neg:NegiStackPanel Spacing="8"
+                        <neg:NegiStackPanel Spacing="14"
                                             Visibility="{Binding IsVideoBackground, Converter={StaticResource BoolToVis}}">
-                            <neg:NegiGrid Columns="Auto *">
-                                <TextBlock Text="{Binding [appearance.bg.videoQuality], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="{DynamicResource GlassTextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,16,0" />
-                                <ComboBox Grid.Column="1" HorizontalAlignment="Left" Style="{StaticResource DlVersionComboStyle}" Width="160" Height="34"
+                            <Border Height="1" Background="{DynamicResource GlassRowDividerBrush}" />
+
+                            <!-- 第一行：视频画质 + 状态信息 / 重试 / ffmpeg 下载 -->
+                            <neg:NegiGrid Columns="Auto Auto *">
+                                <TextBlock Grid.Column="0"
+                                           Text="{Binding [appearance.bg.videoQuality], Source={x:Static loc:Loc.Current}}"
+                                           Style="{StaticResource SetTitleStyle}"
+                                           VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <ComboBox Grid.Column="1"
+                                          Style="{StaticResource DlVersionComboStyle}"
+                                          Width="132" Height="34"
                                           ItemsSource="{Binding VideoQualityChoices}"
                                           SelectedItem="{Binding SelectedVideoQualityChoice, Mode=TwoWay}"
                                           DisplayMemberPath="Label"
                                           VerticalAlignment="Center" />
+
+                                <neg:NegiStackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8"
+                                                    HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                    Margin="12,0,0,0">
+                                    <materialIcons:MaterialIcon Kind="Refresh" Width="13" Height="13"
+                                                                Foreground="{DynamicResource GlassTextSecondaryBrush}"
+                                                                VerticalAlignment="Center"
+                                                                Visibility="{Binding IsPreparingBackgroundVideo, Converter={StaticResource BoolToVis}}" />
+                                    <TextBlock Text="{Binding BackgroundVideoStatus}"
+                                               TextTrimming="CharacterEllipsis"
+                                               MaxWidth="240"
+                                               ToolTip="{Binding BackgroundVideoStatus}"
+                                               Foreground="{DynamicResource GlassTextSecondaryBrush}"
+                                               FontSize="12" VerticalAlignment="Center" />
+                                    <Button Style="{StaticResource WinCtrlStyle}" Width="28" Height="28" Padding="0"
+                                            neg:Negi.CornerRadius="8"
+                                            Click="OnRetryBackgroundVideoClick"
+                                            ToolTip="{Binding [appearance.bg.retryVideo], Source={x:Static loc:Loc.Current}}"
+                                            Visibility="{Binding HasBackgroundVideoError, Converter={StaticResource BoolToVis}}">
+                                        <materialIcons:MaterialIcon Kind="Refresh" Width="14" Height="14"
+                                                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                    </Button>
+                                    <Button Height="28" Padding="10,0" FontSize="11.5"
+                                            neg:Negi.CornerRadius="8"
+                                            Click="OnDownloadFfmpegClick">
+                                        <Button.Style>
+                                            <Style TargetType="{x:Type Button}" BasedOn="{StaticResource SetActionBtnStyle}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding NeedsFfmpegDownload}" Value="True" />
+                                                            <Condition Binding="{Binding IsDownloadingFfmpeg}" Value="False" />
+                                                        </MultiDataTrigger.Conditions>
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </MultiDataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                        <neg:NegiStackPanel Orientation="Horizontal" Spacing="5">
+                                            <materialIcons:MaterialIcon Kind="Download" Width="13" Height="13"
+                                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                            <TextBlock Text="{Binding [appearance.bg.downloadFfmpeg], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
+                                        </neg:NegiStackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource SetActionBtnStyle}" Height="28" Padding="10,0" FontSize="11.5"
+                                            neg:Negi.CornerRadius="8"
+                                            Click="OnCancelFfmpegDownloadClick"
+                                            Visibility="{Binding IsDownloadingFfmpeg, Converter={StaticResource BoolToVis}}">
+                                        <neg:NegiStackPanel Orientation="Horizontal" Spacing="5">
+                                            <materialIcons:MaterialIcon Kind="Close" Width="13" Height="13"
+                                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                            <TextBlock Text="{Binding [appearance.bg.cancelDownload], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
+                                        </neg:NegiStackPanel>
+                                    </Button>
+                                </neg:NegiStackPanel>
                             </neg:NegiGrid>
-                            <neg:NegiGrid Columns="Auto * Auto">
-                                <materialIcons:MaterialIcon Kind="Refresh" Width="14" Height="14" Margin="0,0,8,0"
-                                                            Foreground="{DynamicResource GlassTextSecondaryBrush}"
-                                                            Visibility="{Binding IsPreparingBackgroundVideo, Converter={StaticResource BoolToVis}}" />
-                                <TextBlock Grid.Column="1" Text="{Binding BackgroundVideoStatus}" TextWrapping="Wrap"
-                                           Foreground="{DynamicResource GlassTextSecondaryBrush}" FontSize="12" VerticalAlignment="Center" />
-                                <Button Grid.Column="2" Style="{StaticResource SetActionBtnStyle}" Width="32" Height="32" Padding="0"
-                                        Click="OnRetryBackgroundVideoClick" ToolTip="{Binding [appearance.bg.retryVideo], Source={x:Static loc:Loc.Current}}"
-                                        Visibility="{Binding HasBackgroundVideoError, Converter={StaticResource BoolToVis}}">
-                                    <materialIcons:MaterialIcon Kind="Refresh" Width="15" Height="15"
-                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                                </Button>
-                            </neg:NegiGrid>
+
+                            <!-- 转码 / 下载进度条（仅活动时出现） -->
                             <ProgressBar Minimum="0" Maximum="100" Height="3" Value="{Binding BackgroundVideoProgress}"
                                          Visibility="{Binding IsPreparingBackgroundVideo, Converter={StaticResource BoolToVis}}" />
                             <ProgressBar Minimum="0" Maximum="100" Height="3" Value="{Binding BackgroundVideoProgress}"
                                          Visibility="{Binding IsDownloadingFfmpeg, Converter={StaticResource BoolToVis}}" />
-                            <neg:NegiStackPanel Orientation="Horizontal" Spacing="8"
-                                                Visibility="{Binding NeedsFfmpegDownload, Converter={StaticResource BoolToVis}}">
-                                <Button Style="{StaticResource SetActionBtnStyle}" Click="OnDownloadFfmpegClick">
-                                    <Button.Visibility>
-                                        <Binding Path="IsDownloadingFfmpeg" Converter="{StaticResource BoolToVis}" ConverterParameter="invert" />
-                                    </Button.Visibility>
-                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="6">
-                                        <materialIcons:MaterialIcon Kind="Download" Width="14" Height="14"
-                                                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                                        <TextBlock Text="{Binding [appearance.bg.downloadFfmpeg], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
-                                    </neg:NegiStackPanel>
+
+                            <!-- 第二行：播放/暂停 + 进度条 + 时间 | 静音 + 紧凑音量条（直接落在设置卡片内，无额外外框） -->
+                            <neg:NegiGrid Columns="Auto * Auto Auto Auto Auto Auto">
+                                <Button Grid.Column="0"
+                                        Style="{StaticResource WinCtrlStyle}"
+                                        Width="32" Height="32" Padding="0"
+                                        neg:Negi.CornerRadius="9"
+                                        neg:ButtonMotion.PressScale="False"
+                                        VerticalAlignment="Center"
+                                        Command="{Binding ToggleVideoBackgroundPlaybackCommand}"
+                                        ToolTip="{Binding [appearance.bg.playback.toggleTip], Source={x:Static loc:Loc.Current}}">
+                                    <Grid Width="14" Height="14" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <!-- 已暂停 -> 显示播放三角（与下载任务行图标同源，右偏 1.5px 视觉居中） -->
+                                        <Path Data="M 2,1 L 10,6 L 2,11 Z"
+                                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                              Stretch="Uniform" Width="10" Height="11"
+                                              Margin="1.5,0,0,0"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <Path.Style>
+                                                <Style TargetType="Path">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding VideoBackgroundPaused}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Path.Style>
+                                        </Path>
+                                        <!-- 播放中 -> 显示圆角双竖暂停图标（与下载任务行图标同源） -->
+                                        <Path Data="M 2,1.5 L 2,10.5 M 7,1.5 L 7,10.5"
+                                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                              StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                              Stretch="Uniform" Width="9" Height="11"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <Path.Style>
+                                                <Style TargetType="Path">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding VideoBackgroundPaused}" Value="True">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Path.Style>
+                                        </Path>
+                                    </Grid>
                                 </Button>
-                                <Button Style="{StaticResource SetActionBtnStyle}" Click="OnCancelFfmpegDownloadClick"
-                                        Visibility="{Binding IsDownloadingFfmpeg, Converter={StaticResource BoolToVis}}">
-                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="6">
-                                        <materialIcons:MaterialIcon Kind="Close" Width="14" Height="14"
-                                                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                                        <TextBlock Text="{Binding [appearance.bg.cancelDownload], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
-                                    </neg:NegiStackPanel>
+
+                                <Slider Grid.Column="1"
+                                        Style="{StaticResource VideoPlayerSliderStyle}"
+                                        Minimum="0" Maximum="{Binding VideoDurationSeconds}"
+                                        Value="{Binding VideoPositionSeconds, Mode=TwoWay}"
+                                        Margin="12,0,10,0"
+                                        PreviewMouseLeftButtonDown="OnVideoSeekSliderDown"
+                                        PreviewMouseLeftButtonUp="OnVideoSeekSliderUp"
+                                        LostMouseCapture="OnVideoSeekSliderLostCapture"
+                                        KeyUp="OnVideoSeekSliderKeyUp" />
+
+                                <TextBlock Grid.Column="2"
+                                           Text="{Binding VideoTimeText}"
+                                           FontFamily="Consolas" FontSize="11.5"
+                                           Foreground="{DynamicResource GlassTextSecondaryBrush}"
+                                           VerticalAlignment="Center"
+                                           MinWidth="74" TextAlignment="Right" />
+
+                                <Border Grid.Column="3" Width="1" Height="16"
+                                        Background="{DynamicResource GlassRowDividerBrush}" Margin="12,0"
+                                        VerticalAlignment="Center" />
+
+                                <Button Grid.Column="4"
+                                        Style="{StaticResource WinCtrlStyle}"
+                                        Width="28" Height="28" neg:Negi.CornerRadius="8"
+                                        VerticalAlignment="Center"
+                                        IsEnabled="{Binding VideoBackgroundHasAudio}"
+                                        Command="{Binding ToggleVideoBackgroundSoundCommand}"
+                                        ToolTip="{Binding [appearance.bg.playback.muteTip], Source={x:Static loc:Loc.Current}}">
+                                    <materialIcons:MaterialIcon Width="15" Height="15"
+                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}">
+                                        <materialIcons:MaterialIcon.Style>
+                                            <Style TargetType="materialIcons:MaterialIcon">
+                                                <Setter Property="Kind" Value="VolumeOff" />
+                                                <Style.Triggers>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding VideoBackgroundSound}" Value="True" />
+                                                            <Condition Binding="{Binding VideoBackgroundHasAudio}" Value="True" />
+                                                        </MultiDataTrigger.Conditions>
+                                                        <Setter Property="Kind" Value="VolumeHigh" />
+                                                    </MultiDataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </materialIcons:MaterialIcon.Style>
+                                    </materialIcons:MaterialIcon>
                                 </Button>
-                            </neg:NegiStackPanel>
+
+                                <Slider Grid.Column="5"
+                                        Style="{StaticResource VideoPlayerSliderStyle}"
+                                        Width="72" Minimum="0" Maximum="100"
+                                        Value="{Binding VideoBackgroundVolume, Mode=TwoWay}"
+                                        IsEnabled="{Binding VideoBackgroundHasAudio}"
+                                        Margin="6,0,8,0" />
+
+                                <TextBlock Grid.Column="6"
+                                           FontFamily="Consolas" FontSize="11.5"
+                                           Foreground="{DynamicResource GlassTextSecondaryBrush}"
+                                           VerticalAlignment="Center"
+                                           MinWidth="34" TextAlignment="Right">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="{Binding VideoBackgroundVolume, StringFormat={}{0}%}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding VideoBackgroundHasAudio}" Value="False">
+                                                    <Setter Property="Text" Value="{Binding [appearance.bg.playback.noAudio], Source={x:Static loc:Loc.Current}}" />
+                                                    <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
+                                                    <Setter Property="FontSize" Value="11" />
+                                                    <Setter Property="Opacity" Value="0.65" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </neg:NegiGrid>
                         </neg:NegiStackPanel>
                         <Border Height="1" Background="{DynamicResource GlassRowDividerBrush}" />
                         <TextBlock Text="{Binding [appearance.bg.library], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetTitleStyle}" />
@@ -4145,148 +4483,374 @@
                     </Border>
                 </Border>
 
-                <Border Style="{StaticResource SetCardStyle}" Padding="0,16">
-                    <neg:NegiStackPanel Spacing="10">
-                        <neg:NegiGrid Columns="* Auto" Margin="20,0,20,0">
-                            <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2">
-                                <TextBlock Text="{Binding [settings.logs.history.title], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetTitleStyle}" />
-                                <TextBlock Text="{Binding [settings.logs.history.desc], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetDescStyle}" />
+                <Border Style="{StaticResource SetCardStyle}" Padding="0,14">
+                    <neg:NegiStackPanel Spacing="0">
+                        <neg:NegiGrid Columns="* Auto" Margin="14,0,14,0">
+                            <Button Grid.Column="0"
+                                    Padding="6,4" HorizontalContentAlignment="Left"
+                                    Background="Transparent" BorderThickness="0"
+                                    Cursor="Hand" FocusVisualStyle="{x:Null}"
+                                    neg:ButtonMotion.PressScale="False"
+                                    Command="{Binding ToggleCrashHistoryExpandedCommand}">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="{x:Type Button}">
+                                        <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                                            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                                        </Border>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2">
+                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Text="{Binding [settings.logs.history.title], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetTitleStyle}" VerticalAlignment="Center" />
+                                        <Border Background="{DynamicResource QuietTagBgBrush}" CornerRadius="6" Padding="6,1" VerticalAlignment="Center"
+                                                Visibility="{Binding HasCrashHistory, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="{Binding CrashHistory.Count}" FontSize="11" FontWeight="Medium"
+                                                       Foreground="{DynamicResource QuietTagFgBrush}" />
+                                        </Border>
+                                    </neg:NegiStackPanel>
+                                    <TextBlock Text="{Binding [settings.logs.history.desc], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetDescStyle}" />
+                                </neg:NegiStackPanel>
+                            </Button>
+                            <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <Button Style="{StaticResource SetActionBtnStyle}" Height="30" Padding="11,0" FontSize="12"
+                                        Content="{Binding [log.clear], Source={x:Static loc:Loc.Current}}"
+                                        Visibility="{Binding HasCrashHistory, Converter={StaticResource BoolToVis}}"
+                                        Command="{Binding ClearCrashHistoryCommand}" />
+                                <Button Style="{StaticResource WinCtrlStyle}" Width="30" Height="30"
+                                        neg:Negi.CornerRadius="8" neg:ButtonMotion.PressScale="False"
+                                        Command="{Binding ToggleCrashHistoryExpandedCommand}">
+                                    <materialIcons:MaterialIcon Kind="ChevronDown" Width="16" Height="16"
+                                                                Foreground="{DynamicResource GlassTextSecondaryBrush}"
+                                                                HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                pop:CollapseMotion.RotateOpen="{Binding IsCrashHistoryExpanded}" />
+                                </Button>
                             </neg:NegiStackPanel>
-                            <Button Grid.Column="1" Style="{StaticResource SetActionBtnStyle}"
-                                    Content="{Binding [log.clear], Source={x:Static loc:Loc.Current}}"
-                                    Visibility="{Binding HasCrashHistory, Converter={StaticResource BoolToVis}}"
-                                    Command="{Binding ClearCrashHistoryCommand}" />
                         </neg:NegiGrid>
 
-                        <TextBlock Text="{Binding [settings.logs.history.empty], Source={x:Static loc:Loc.Current}}"
-                                   Style="{StaticResource SetDescStyle}"
-                                   Margin="20,8,20,6"
-                                   Visibility="{Binding HasCrashHistory, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                        <Grid Margin="0,10,0,0"
+                              Visibility="{Binding IsCrashHistoryExpanded, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding [settings.logs.history.empty], Source={x:Static loc:Loc.Current}}"
+                                       Style="{StaticResource SetDescStyle}"
+                                       Margin="20,4,20,4"
+                                       Visibility="{Binding HasCrashHistory, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
 
-                        <ScrollViewer MaxHeight="396"
-                                      VerticalScrollBarVisibility="Auto"
-                                      HorizontalScrollBarVisibility="Disabled"
-                                      Margin="0,0,6,0"
-                                      Visibility="{Binding HasCrashHistory, Converter={StaticResource BoolToVis}}">
-                        <ItemsControl ItemsSource="{Binding CrashHistory}" Margin="20,0,6,0">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border BorderBrush="{DynamicResource GlassRowDividerBrush}" BorderThickness="0,1,0,0">
-                                        <!-- 一体式整行容器：悬停整行高亮并淡入右侧操作（复制 / 删除） -->
-                                        <Grid x:Name="RowHost" Margin="0,2,0,2">
-                                            <Border x:Name="RowBg" CornerRadius="10" Background="Transparent" />
+                            <ScrollViewer Style="{StaticResource DropdownScrollViewerStyle}"
+                                          MaxHeight="360"
+                                          VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled"
+                                          Margin="20,0,10,0"
+                                          Visibility="{Binding HasCrashHistory, Converter={StaticResource BoolToVis}}">
+                                <ItemsControl ItemsSource="{Binding CrashHistory}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderBrush="{DynamicResource GlassRowDividerBrush}" BorderThickness="0,1,0,0">
+                                                <!-- 一体式整行容器：悬停整行高亮并淡入右侧操作（复制 / 删除） -->
+                                                <Grid x:Name="RowHost" Margin="0,2,0,2">
+                                                    <Border x:Name="RowBg" CornerRadius="10" Background="Transparent" />
 
-                                            <Button Padding="10,10,88,10"
-                                                    HorizontalContentAlignment="Stretch"
-                                                    Cursor="Hand" FocusVisualStyle="{x:Null}"
-                                                    Background="Transparent" BorderThickness="0"
-                                                    Command="{Binding DataContext.OpenCrashHistoryItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                    CommandParameter="{Binding}">
-                                                <Button.Template>
-                                                    <ControlTemplate TargetType="{x:Type Button}">
-                                                        <Border Background="Transparent" Padding="{TemplateBinding Padding}">
-                                                            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
-                                                        </Border>
-                                                    </ControlTemplate>
-                                                </Button.Template>
-                                                <neg:NegiGrid Columns="Auto *">
-                                                    <Border Grid.Column="0" Width="32" Height="32" CornerRadius="9"
-                                                            Background="#12FFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1"
-                                                            Margin="0,0,12,0" VerticalAlignment="Center">
-                                                        <materialIcons:MaterialIcon Width="16" Height="16"
-                                                                                    Foreground="{DynamicResource GlassTextSecondaryBrush}"
-                                                                                    HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                            <materialIcons:MaterialIcon.Style>
-                                                                <Style TargetType="{x:Type materialIcons:MaterialIcon}">
-                                                                    <Setter Property="Kind" Value="AlertCircleOutline" />
+                                                    <Button Padding="10,10,88,10"
+                                                            HorizontalContentAlignment="Stretch"
+                                                            Cursor="Hand" FocusVisualStyle="{x:Null}"
+                                                            Background="Transparent" BorderThickness="0"
+                                                            Command="{Binding DataContext.OpenCrashHistoryItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                            CommandParameter="{Binding}">
+                                                        <Button.Template>
+                                                            <ControlTemplate TargetType="{x:Type Button}">
+                                                                <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                                                                    <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                                                                </Border>
+                                                            </ControlTemplate>
+                                                        </Button.Template>
+                                                        <neg:NegiGrid Columns="Auto *">
+                                                            <Border Grid.Column="0" Width="32" Height="32" CornerRadius="9"
+                                                                    Background="#12FFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1"
+                                                                    Margin="0,0,12,0" VerticalAlignment="Center">
+                                                                <materialIcons:MaterialIcon Width="16" Height="16"
+                                                                                            Foreground="{DynamicResource GlassTextSecondaryBrush}"
+                                                                                            HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                                    <materialIcons:MaterialIcon.Style>
+                                                                        <Style TargetType="{x:Type materialIcons:MaterialIcon}">
+                                                                            <Setter Property="Kind" Value="AlertCircleOutline" />
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding IconKindName}" Value="PuzzleOutline">
+                                                                                    <Setter Property="Kind" Value="PuzzleOutline" />
+                                                                                </DataTrigger>
+                                                                                <DataTrigger Binding="{Binding IconKindName}" Value="LayersOutline">
+                                                                                    <Setter Property="Kind" Value="LayersOutline" />
+                                                                                </DataTrigger>
+                                                                                <DataTrigger Binding="{Binding IconKindName}" Value="CubeOutline">
+                                                                                    <Setter Property="Kind" Value="CubeOutline" />
+                                                                                </DataTrigger>
+                                                                                <DataTrigger Binding="{Binding IconKindName}" Value="MonitorSmall">
+                                                                                    <Setter Property="Kind" Value="MonitorSmall" />
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </materialIcons:MaterialIcon.Style>
+                                                                </materialIcons:MaterialIcon>
+                                                            </Border>
+                                                            <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                                                                <TextBlock FontSize="13.5" TextTrimming="CharacterEllipsis"><Run Text="{Binding HeadlinePrefix, Mode=OneWay}" Foreground="{DynamicResource GlassTextPrimaryBrush}" /><Run Text="{Binding HeadlineAccent, Mode=OneWay}" FontWeight="SemiBold" Foreground="#FFFFFF" /></TextBlock>
+                                                                <TextBlock Text="{Binding MetaText}"
+                                                                           FontSize="12" Foreground="{DynamicResource GlassTextSecondaryBrush}"
+                                                                           TextTrimming="CharacterEllipsis" />
+                                                            </neg:NegiStackPanel>
+                                                        </neg:NegiGrid>
+                                                    </Button>
+
+                                                    <!-- 悬停整行才显示的操作按钮：复制 + 删除 -->
+                                                    <neg:NegiStackPanel x:Name="RowActions"
+                                                                        Orientation="Horizontal" Spacing="4"
+                                                                        HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                                        Margin="0,0,10,0"
+                                                                        Opacity="0" IsHitTestVisible="False">
+                                                        <Button Style="{StaticResource WinCtrlStyle}" Width="30" Height="30"
+                                                                neg:Negi.CornerRadius="8"
+                                                                ToolTip="{Binding [settings.logs.history.copyTip], Source={x:Static loc:Loc.Current}}"
+                                                                Command="{Binding DataContext.CopyCrashHistoryItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                CommandParameter="{Binding}">
+                                                            <materialIcons:MaterialIcon Kind="ContentCopy" Width="14" Height="14"
+                                                                                        Foreground="{DynamicResource GlassTextSecondaryBrush}"
+                                                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        </Button>
+                                                        <Button Width="30" Height="30"
+                                                                neg:Negi.CornerRadius="8"
+                                                                Cursor="Hand" FocusVisualStyle="{x:Null}"
+                                                                ToolTip="{Binding [settings.logs.history.deleteTip], Source={x:Static loc:Loc.Current}}"
+                                                                Command="{Binding DataContext.DeleteCrashHistoryItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                CommandParameter="{Binding}">
+                                                            <Button.Style>
+                                                                <Style TargetType="{x:Type Button}">
+                                                                    <Setter Property="Background" Value="Transparent" />
+                                                                    <Setter Property="BorderThickness" Value="0" />
+                                                                    <Setter Property="Foreground" Value="{DynamicResource GlassTextSecondaryBrush}" />
+                                                                    <Setter Property="Template">
+                                                                        <Setter.Value>
+                                                                            <ControlTemplate TargetType="{x:Type Button}">
+                                                                                <Border Background="{TemplateBinding Background}" CornerRadius="8">
+                                                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                                                </Border>
+                                                                            </ControlTemplate>
+                                                                        </Setter.Value>
+                                                                    </Setter>
                                                                     <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding IconKindName}" Value="PuzzleOutline">
-                                                                            <Setter Property="Kind" Value="PuzzleOutline" />
-                                                                        </DataTrigger>
-                                                                        <DataTrigger Binding="{Binding IconKindName}" Value="LayersOutline">
-                                                                            <Setter Property="Kind" Value="LayersOutline" />
-                                                                        </DataTrigger>
-                                                                        <DataTrigger Binding="{Binding IconKindName}" Value="CubeOutline">
-                                                                            <Setter Property="Kind" Value="CubeOutline" />
-                                                                        </DataTrigger>
-                                                                        <DataTrigger Binding="{Binding IconKindName}" Value="MonitorSmall">
-                                                                            <Setter Property="Kind" Value="MonitorSmall" />
-                                                                        </DataTrigger>
+                                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                                            <Setter Property="Background" Value="#26FDA4AF" />
+                                                                            <Setter Property="Foreground" Value="#FDA4AF" />
+                                                                        </Trigger>
                                                                     </Style.Triggers>
                                                                 </Style>
-                                                            </materialIcons:MaterialIcon.Style>
-                                                        </materialIcons:MaterialIcon>
-                                                    </Border>
-                                                    <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-                                                        <TextBlock FontSize="13.5" TextTrimming="CharacterEllipsis"><Run Text="{Binding HeadlinePrefix, Mode=OneWay}" Foreground="{DynamicResource GlassTextPrimaryBrush}" /><Run Text="{Binding HeadlineAccent, Mode=OneWay}" FontWeight="SemiBold" Foreground="#FFFFFF" /></TextBlock>
-                                                        <TextBlock Text="{Binding MetaText}"
-                                                                   FontSize="12" Foreground="{DynamicResource GlassTextSecondaryBrush}"
-                                                                   TextTrimming="CharacterEllipsis" />
+                                                            </Button.Style>
+                                                            <materialIcons:MaterialIcon Kind="DeleteOutline" Width="15" Height="15"
+                                                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        </Button>
                                                     </neg:NegiStackPanel>
-                                                </neg:NegiGrid>
-                                            </Button>
+                                                </Grid>
+                                            </Border>
+                                            <DataTemplate.Triggers>
+                                                <Trigger SourceName="RowHost" Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="RowBg" Property="Background" Value="#0FFFFFFF" />
+                                                    <Setter TargetName="RowActions" Property="Opacity" Value="1" />
+                                                    <Setter TargetName="RowActions" Property="IsHitTestVisible" Value="True" />
+                                                </Trigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Grid>
+                    </neg:NegiStackPanel>
+                </Border>
 
-                                            <!-- 悬停整行才显示的操作按钮：复制 + 删除 -->
-                                            <neg:NegiStackPanel x:Name="RowActions"
-                                                                Orientation="Horizontal" Spacing="4"
-                                                                HorizontalAlignment="Right" VerticalAlignment="Center"
-                                                                Margin="0,0,10,0"
-                                                                Opacity="0" IsHitTestVisible="False">
-                                                <Button Style="{StaticResource WinCtrlStyle}" Width="30" Height="30"
-                                                        neg:Negi.CornerRadius="8"
-                                                        ToolTip="{Binding [settings.logs.history.copyTip], Source={x:Static loc:Loc.Current}}"
-                                                        Command="{Binding DataContext.CopyCrashHistoryItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                        CommandParameter="{Binding}">
-                                                    <materialIcons:MaterialIcon Kind="ContentCopy" Width="14" Height="14"
-                                                                                Foreground="{DynamicResource GlassTextSecondaryBrush}"
-                                                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                </Button>
-                                                <Button Width="30" Height="30"
-                                                        neg:Negi.CornerRadius="8"
-                                                        Cursor="Hand" FocusVisualStyle="{x:Null}"
-                                                        ToolTip="{Binding [settings.logs.history.deleteTip], Source={x:Static loc:Loc.Current}}"
-                                                        Command="{Binding DataContext.DeleteCrashHistoryItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                        CommandParameter="{Binding}">
-                                                    <Button.Style>
-                                                        <Style TargetType="{x:Type Button}">
-                                                            <Setter Property="Background" Value="Transparent" />
-                                                            <Setter Property="BorderThickness" Value="0" />
-                                                            <Setter Property="Foreground" Value="{DynamicResource GlassTextSecondaryBrush}" />
-                                                            <Setter Property="Template">
-                                                                <Setter.Value>
-                                                                    <ControlTemplate TargetType="{x:Type Button}">
-                                                                        <Border Background="{TemplateBinding Background}" CornerRadius="8">
-                                                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                                        </Border>
-                                                                    </ControlTemplate>
-                                                                </Setter.Value>
-                                                            </Setter>
-                                                            <Style.Triggers>
-                                                                <Trigger Property="IsMouseOver" Value="True">
-                                                                    <Setter Property="Background" Value="#26FDA4AF" />
-                                                                    <Setter Property="Foreground" Value="#FDA4AF" />
-                                                                </Trigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </Button.Style>
-                                                    <materialIcons:MaterialIcon Kind="DeleteOutline" Width="15" Height="15"
-                                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                </Button>
-                                            </neg:NegiStackPanel>
-                                        </Grid>
-                                    </Border>
-                                    <DataTemplate.Triggers>
-                                        <Trigger SourceName="RowHost" Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="RowBg" Property="Background" Value="#0FFFFFFF" />
-                                            <Setter TargetName="RowActions" Property="Opacity" Value="1" />
-                                            <Setter TargetName="RowActions" Property="IsHitTestVisible" Value="True" />
-                                        </Trigger>
-                                    </DataTemplate.Triggers>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        </ScrollViewer>
+                <!-- 启动日志（查看所有本地启动与运行日志文件，可展开/收缩） -->
+                <Border Style="{StaticResource SetCardStyle}" Padding="0,14">
+                    <neg:NegiStackPanel Spacing="0">
+                        <neg:NegiGrid Columns="* Auto" Margin="14,0,14,0">
+                            <Button Grid.Column="0"
+                                    Padding="6,4" HorizontalContentAlignment="Left"
+                                    Background="Transparent" BorderThickness="0"
+                                    Cursor="Hand" FocusVisualStyle="{x:Null}"
+                                    neg:ButtonMotion.PressScale="False"
+                                    Command="{Binding ToggleLaunchLogsExpandedCommand}">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="{x:Type Button}">
+                                        <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                                            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                                        </Border>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <neg:NegiStackPanel VerticalAlignment="Center" Spacing="2">
+                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Text="{Binding [settings.logs.launch.title], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetTitleStyle}" VerticalAlignment="Center" />
+                                        <Border Background="{DynamicResource QuietTagBgBrush}" CornerRadius="6" Padding="6,1" VerticalAlignment="Center"
+                                                Visibility="{Binding HasLaunchLogs, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="{Binding LaunchLogs.Count}" FontSize="11" FontWeight="Medium"
+                                                       Foreground="{DynamicResource QuietTagFgBrush}" />
+                                        </Border>
+                                    </neg:NegiStackPanel>
+                                    <TextBlock Text="{Binding [settings.logs.launch.desc], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetDescStyle}" />
+                                </neg:NegiStackPanel>
+                            </Button>
+                            <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                <Button Style="{StaticResource WinCtrlStyle}" Width="30" Height="30"
+                                        neg:Negi.CornerRadius="8" neg:ButtonMotion.PressScale="False"
+                                        ToolTip="{Binding [settings.logs.launch.refreshTip], Source={x:Static loc:Loc.Current}}"
+                                        Command="{Binding RefreshLaunchLogsCommand}">
+                                    <materialIcons:MaterialIcon Kind="Refresh" Width="15" Height="15"
+                                                                Foreground="{DynamicResource GlassTextSecondaryBrush}"
+                                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Button>
+                                <Button Style="{StaticResource WinCtrlStyle}" Width="30" Height="30"
+                                        neg:Negi.CornerRadius="8" neg:ButtonMotion.PressScale="False"
+                                        Command="{Binding ToggleLaunchLogsExpandedCommand}">
+                                    <materialIcons:MaterialIcon Kind="ChevronDown" Width="16" Height="16"
+                                                                Foreground="{DynamicResource GlassTextSecondaryBrush}"
+                                                                HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                pop:CollapseMotion.RotateOpen="{Binding IsLaunchLogsExpanded}" />
+                                </Button>
+                            </neg:NegiStackPanel>
+                        </neg:NegiGrid>
+
+                        <Grid Margin="0,10,0,0"
+                              Visibility="{Binding IsLaunchLogsExpanded, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding [settings.logs.launch.empty], Source={x:Static loc:Loc.Current}}"
+                                       Style="{StaticResource SetDescStyle}"
+                                       Margin="20,4,20,4"
+                                       Visibility="{Binding HasLaunchLogs, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+
+                            <ScrollViewer Style="{StaticResource DropdownScrollViewerStyle}"
+                                          MaxHeight="360"
+                                          VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled"
+                                          Margin="20,0,10,0"
+                                          Visibility="{Binding HasLaunchLogs, Converter={StaticResource BoolToVis}}">
+                                <ItemsControl ItemsSource="{Binding LaunchLogs}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderBrush="{DynamicResource GlassRowDividerBrush}" BorderThickness="0,1,0,0">
+                                                <Grid x:Name="LogRowHost" Margin="0,2,0,2">
+                                                    <Border x:Name="LogRowBg" CornerRadius="10" Background="Transparent" />
+
+                                                    <Button Padding="10,10,120,10"
+                                                            HorizontalContentAlignment="Stretch"
+                                                            Cursor="Hand" FocusVisualStyle="{x:Null}"
+                                                            Background="Transparent" BorderThickness="0"
+                                                            ToolTip="{Binding FullPath}"
+                                                            Command="{Binding DataContext.OpenLaunchLogItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                            CommandParameter="{Binding}">
+                                                        <Button.Template>
+                                                            <ControlTemplate TargetType="{x:Type Button}">
+                                                                <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                                                                    <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                                                                </Border>
+                                                            </ControlTemplate>
+                                                        </Button.Template>
+                                                        <neg:NegiGrid Columns="Auto *">
+                                                            <Border Grid.Column="0" Width="32" Height="32" CornerRadius="9"
+                                                                    Background="#12FFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1"
+                                                                    Margin="0,0,12,0" VerticalAlignment="Center">
+                                                                <materialIcons:MaterialIcon Width="16" Height="16"
+                                                                                            Foreground="{DynamicResource GlassTextSecondaryBrush}"
+                                                                                            HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                                    <materialIcons:MaterialIcon.Style>
+                                                                        <Style TargetType="{x:Type materialIcons:MaterialIcon}">
+                                                                            <Setter Property="Kind" Value="FileDocumentOutline" />
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding IconKindName}" Value="Console">
+                                                                                    <Setter Property="Kind" Value="Console" />
+                                                                                </DataTrigger>
+                                                                                <DataTrigger Binding="{Binding IconKindName}" Value="AlertCircleOutline">
+                                                                                    <Setter Property="Kind" Value="AlertCircleOutline" />
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </materialIcons:MaterialIcon.Style>
+                                                                </materialIcons:MaterialIcon>
+                                                            </Border>
+                                                            <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                                                                <TextBlock Text="{Binding DisplayTitle}"
+                                                                           FontSize="13.5" FontWeight="Medium"
+                                                                           Foreground="{DynamicResource GlassTextPrimaryBrush}"
+                                                                           TextTrimming="CharacterEllipsis" />
+                                                                <TextBlock Text="{Binding MetaText}"
+                                                                           FontSize="12" Foreground="{DynamicResource GlassTextSecondaryBrush}"
+                                                                           TextTrimming="CharacterEllipsis" />
+                                                            </neg:NegiStackPanel>
+                                                        </neg:NegiGrid>
+                                                    </Button>
+
+                                                    <!-- 悬停整行显示操作：复制路径 / 打开目录 / 删除 -->
+                                                    <neg:NegiStackPanel x:Name="LogRowActions"
+                                                                        Orientation="Horizontal" Spacing="4"
+                                                                        HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                                        Margin="0,0,10,0"
+                                                                        Opacity="0" IsHitTestVisible="False">
+                                                        <Button Style="{StaticResource WinCtrlStyle}" Width="30" Height="30"
+                                                                neg:Negi.CornerRadius="8"
+                                                                ToolTip="{Binding [settings.logs.launch.copyPathTip], Source={x:Static loc:Loc.Current}}"
+                                                                Command="{Binding DataContext.CopyLaunchLogPathCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                CommandParameter="{Binding}">
+                                                            <materialIcons:MaterialIcon Kind="ContentCopy" Width="14" Height="14"
+                                                                                        Foreground="{DynamicResource GlassTextSecondaryBrush}"
+                                                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        </Button>
+                                                        <Button Style="{StaticResource WinCtrlStyle}" Width="30" Height="30"
+                                                                neg:Negi.CornerRadius="8"
+                                                                ToolTip="{Binding [settings.logs.launch.openFolderTip], Source={x:Static loc:Loc.Current}}"
+                                                                Command="{Binding DataContext.OpenLaunchLogFolderCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                CommandParameter="{Binding}">
+                                                            <materialIcons:MaterialIcon Kind="FolderOpenOutline" Width="15" Height="15"
+                                                                                        Foreground="{DynamicResource GlassTextSecondaryBrush}"
+                                                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        </Button>
+                                                        <Button Width="30" Height="30"
+                                                                neg:Negi.CornerRadius="8"
+                                                                Cursor="Hand" FocusVisualStyle="{x:Null}"
+                                                                ToolTip="{Binding [settings.logs.launch.deleteTip], Source={x:Static loc:Loc.Current}}"
+                                                                Command="{Binding DataContext.DeleteLaunchLogItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                CommandParameter="{Binding}">
+                                                            <Button.Style>
+                                                                <Style TargetType="{x:Type Button}">
+                                                                    <Setter Property="Background" Value="Transparent" />
+                                                                    <Setter Property="BorderThickness" Value="0" />
+                                                                    <Setter Property="Foreground" Value="{DynamicResource GlassTextSecondaryBrush}" />
+                                                                    <Setter Property="Template">
+                                                                        <Setter.Value>
+                                                                            <ControlTemplate TargetType="{x:Type Button}">
+                                                                                <Border Background="{TemplateBinding Background}" CornerRadius="8">
+                                                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                                                </Border>
+                                                                            </ControlTemplate>
+                                                                        </Setter.Value>
+                                                                    </Setter>
+                                                                    <Style.Triggers>
+                                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                                            <Setter Property="Background" Value="#26FDA4AF" />
+                                                                            <Setter Property="Foreground" Value="#FDA4AF" />
+                                                                        </Trigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Button.Style>
+                                                            <materialIcons:MaterialIcon Kind="DeleteOutline" Width="15" Height="15"
+                                                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        </Button>
+                                                    </neg:NegiStackPanel>
+                                                </Grid>
+                                            </Border>
+                                            <DataTemplate.Triggers>
+                                                <Trigger SourceName="LogRowHost" Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="LogRowBg" Property="Background" Value="#0FFFFFFF" />
+                                                    <Setter TargetName="LogRowActions" Property="Opacity" Value="1" />
+                                                    <Setter TargetName="LogRowActions" Property="IsHitTestVisible" Value="True" />
+                                                </Trigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Grid>
                     </neg:NegiStackPanel>
                 </Border>
             </neg:NegiStackPanel>

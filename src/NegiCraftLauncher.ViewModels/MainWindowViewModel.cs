@@ -341,6 +341,8 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         // 视频优先：一旦有视频就把背景图让出来（见 LauncherSettings.VideoBackgroundPath 的注释）。
         if (value is not null && CustomBackgroundPath is not null) CustomBackgroundPath = null;
+        // 切换或新选视频时默认自动播放。
+        if (value is not null && VideoBackgroundPaused) VideoBackgroundPaused = false;
 
         OnPropertyChanged(nameof(IsVideoBackground));
         OnPropertyChanged(nameof(HasCustomBackground));
@@ -10489,7 +10491,7 @@ public partial class MainWindowViewModel : ViewModelBase
         if (value == "常规") RefreshImageCacheStats();
         if (value == "游戏") RefreshSystemMemory();
         if (value == "Java") RefreshJavaOptions(refresh: false);
-        if (value == "日志") LoadCrashHistory();
+        if (value == "日志") { LoadCrashHistory(); LoadLaunchLogs(); }
     }
 
     partial void OnMaxMemoryGbChanged(int value)
@@ -10970,6 +10972,7 @@ public partial class MainWindowViewModel : ViewModelBase
             var storedVolume = Math.Clamp(settings.VideoBackgroundVolume, 0, 100);
             if (storedVolume > 0) _lastAudibleVolume = storedVolume;
             VideoBackgroundVolume = settings.VideoBackgroundSound ? storedVolume : 0;
+            VideoBackgroundPaused = false;
         }
         finally
         {
@@ -11042,6 +11045,7 @@ public partial class MainWindowViewModel : ViewModelBase
         // 也是新配置第一次读入时那个"照它压一次音量"的迁移依据。
         settings.VideoBackgroundSound = VideoBackgroundSound;
         settings.VideoBackgroundVolume = VideoBackgroundVolume;
+        settings.VideoBackgroundPaused = false;
 
         // Sliders fire on every tick; write once they settle.
         _saveDebounce?.Cancel();

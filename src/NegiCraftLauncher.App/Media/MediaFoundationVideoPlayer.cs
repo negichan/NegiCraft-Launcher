@@ -22,6 +22,7 @@ internal sealed unsafe class MediaFoundationVideoPlayer : IDisposable
     private const uint MfSourceReaderfError = 0x1;
     private const uint MfSourceReaderfEndOfStream = 0x2;
     private const uint MfSourceReaderfCurrentMediaTypeChanged = 0x20;
+    private const uint MfSourceReaderMediaSource = 0xFFFF_FFFF;
     private const int MfEMediaTypeChangedError = unchecked((int)0xC00D36B3);
     private const int MfEInvalidStreamNumber = unchecked((int)0xC00D36B5);
     private const int MfENotFound = unchecked((int)0xC00D36E6);
@@ -42,11 +43,14 @@ internal sealed unsafe class MediaFoundationVideoPlayer : IDisposable
     private static readonly Guid MfMtAudioBlockAlignment = new(0x322de230, 0x9eeb, 0x43bd, 0xab, 0x7a, 0xff, 0x41, 0x22, 0x51, 0x54, 0x1d);
     private static readonly Guid MfMtAudioBitsPerSample = new(0xf2deb57f, 0x40fa, 0x4764, 0xaa, 0x33, 0xed, 0x4f, 0x2d, 0x1f, 0xf6, 0x69);
     private static readonly Guid MfSourceReaderEnableVideoProcessing = new(0xfb394f3d, 0xccf1, 0x42ee, 0xbb, 0xb3, 0xf9, 0xb8, 0x45, 0xd5, 0x68, 0x1d);
+    // MF_PD_DURATION from Windows SDK 10.0.19041.0 mfidl.h.
+    private static readonly Guid MfPdDuration = new(0x6c990d33, 0xbb8e, 0x477a, 0x85, 0x98, 0x0d, 0x5d, 0x96, 0xfc, 0xd8, 0x8a);
 
     private readonly string _path;
     private readonly Dispatcher _dispatcher;
     private readonly CancellationTokenSource _cts = new();
     private readonly ManualResetEventSlim _resumeSignal = new(true);
+    private readonly AutoResetEvent _seekWake = new(false);
     private readonly object _frameSync = new();
 
     private Thread? _videoThread;
@@ -60,6 +64,9 @@ internal sealed unsafe class MediaFoundationVideoPlayer : IDisposable
     private volatile int _volume;
     private volatile bool _active = true;
     private long _positionTicks; // 100-ns Media Foundation units
+    private long _durationTicks;
+    private long _pendingSeekTicks = -1; // <0 = no pending seek
+    private int _seekVersion;
     private volatile bool _disposed;
 
     public WriteableBitmap? Bitmap => _bitmap;
@@ -67,6 +74,7 @@ internal sealed unsafe class MediaFoundationVideoPlayer : IDisposable
     public int NaturalHeight => _height;
     public bool HasAudio => _hasAudio;
     public TimeSpan Position => TimeSpan.FromTicks(Interlocked.Read(ref _positionTicks));
+    public TimeSpan Duration => TimeSpan.FromTicks(Interlocked.Read(ref _durationTicks));
 
     public int Volume
     {
@@ -117,6 +125,18 @@ internal sealed unsafe class MediaFoundationVideoPlayer : IDisposable
         else _resumeSignal.Reset();
     }
 
+    /// <summary>Thread-safe seek: the video thread applies it to its own reader before the next ReadSample,
+    /// and wakes it immediately even when paused so a single frame at the target is rendered.</summary>
+    public void Seek(TimeSpan position)
+    {
+        if (_disposed) return;
+        var ticks = Math.Max(0, position.Ticks);
+        Interlocked.Exchange(ref _positionTicks, ticks);
+        Interlocked.Exchange(ref _pendingSeekTicks, ticks);
+        Interlocked.Increment(ref _seekVersion);
+        _seekWake.Set();
+    }
+
     private void VideoLoop()
     {
         var mfStarted = false;
@@ -156,6 +176,7 @@ internal sealed unsafe class MediaFoundationVideoPlayer : IDisposable
                 RaiseFailed($"No video stream found (0x{hr:X8})");
                 return;
             }
+            Interlocked.Exchange(ref _durationTicks, ReadDurationTicks(reader));
 
             if (!ConfigureRgb32(reader, out var width, out var height, out var stride, out var fps))
             {
@@ -196,15 +217,30 @@ internal sealed unsafe class MediaFoundationVideoPlayer : IDisposable
             var hasAnchor = false;
             var frameIntervalMs = fps > 0.1 ? 1000.0 / fps : 33.33;
             var firstFrameShown = false;
+            var forceFrame = false;
 
             while (!ct.IsCancellationRequested)
             {
-                if (!_active && firstFrameShown)
+                if (!_active && firstFrameShown && !forceFrame)
                 {
-                    try { _resumeSignal.Wait(ct); }
-                    catch (OperationCanceledException) { break; }
+                    var wake = WaitHandle.WaitAny(new WaitHandle[] { _resumeSignal.WaitHandle, _seekWake });
+                    if (ct.IsCancellationRequested) break;
+                    if (wake == 0)
+                    {
+                        hasAnchor = false;
+                        continue;
+                    }
+                    // wake == 1: seek while paused → fall through to apply seek and draw one frame.
+                }
+
+                var requestedTicks = Interlocked.Read(ref _pendingSeekTicks);
+                if (requestedTicks >= 0 &&
+                    Interlocked.CompareExchange(ref _pendingSeekTicks, -1, requestedTicks) == requestedTicks)
+                {
+                    SeekTo(reader, requestedTicks);
+                    Interlocked.Exchange(ref _positionTicks, requestedTicks);
                     hasAnchor = false;
-                    continue;
+                    forceFrame = true;
                 }
 
                 hr = ReaderReadSample(reader, MfSourceReaderFirstVideoStream, 0,
@@ -279,14 +315,20 @@ internal sealed unsafe class MediaFoundationVideoPlayer : IDisposable
                         var waitMs = targetMs - watch.Elapsed.TotalMilliseconds;
                         if (waitMs > 1.5 && waitMs < 5000)
                         {
-                            // Sleep in small slices so pause/dispose reacts immediately.
-                            while (waitMs > 1.5 && !ct.IsCancellationRequested && _active)
+                            // Sleep in small slices so pause/seek/dispose reacts immediately.
+                            while (waitMs > 1.5 && !ct.IsCancellationRequested && _active &&
+                                   Interlocked.Read(ref _pendingSeekTicks) < 0)
                             {
                                 var slice = (int)Math.Min(waitMs, 15);
                                 if (slice > 0) ct.WaitHandle.WaitOne(slice);
                                 waitMs = targetMs - watch.Elapsed.TotalMilliseconds;
                             }
                             if (ct.IsCancellationRequested) break;
+                            if (Interlocked.Read(ref _pendingSeekTicks) >= 0)
+                            {
+                                hasAnchor = false;
+                                continue;
+                            }
                             if (!_active)
                             {
                                 hasAnchor = false;
@@ -304,6 +346,7 @@ internal sealed unsafe class MediaFoundationVideoPlayer : IDisposable
                     if (CopySampleToStaging(sample, width, height, stride))
                     {
                         firstFrameShown = true;
+                        forceFrame = false;
                         ScheduleBitmapUpload(width, height);
                     }
                 }
@@ -353,12 +396,15 @@ internal sealed unsafe class MediaFoundationVideoPlayer : IDisposable
             var pcmAccum = new byte[16384];
             var accumLen = 0;
             var wasPlaying = false;
+            var lastSeekVersion = Volatile.Read(ref _seekVersion);
 
             while (!ct.IsCancellationRequested)
             {
+                var seekVersion = Volatile.Read(ref _seekVersion);
                 var shouldPlay = _active && _volume > 0;
                 if (!shouldPlay)
                 {
+                    lastSeekVersion = seekVersion;
                     if (wasPlaying)
                     {
                         wasPlaying = false;
@@ -370,14 +416,17 @@ internal sealed unsafe class MediaFoundationVideoPlayer : IDisposable
                     continue;
                 }
 
-                if (!wasPlaying)
+                if (!wasPlaying || seekVersion != lastSeekVersion)
                 {
+                    lastSeekVersion = seekVersion;
                     wasPlaying = true;
                     if (waveOut is null)
                     {
                         try { waveOut = new WaveOutPlayer(sampleRate, channels); }
                         catch { return; }
                     }
+                    waveOut.Reset();
+                    accumLen = 0;
                     SeekTo(reader, Interlocked.Read(ref _positionTicks));
                     waveOut.SetPaused(false);
                 }
@@ -632,6 +681,19 @@ internal sealed unsafe class MediaFoundationVideoPlayer : IDisposable
         }
     }
 
+    private static long ReadDurationTicks(IntPtr reader)
+    {
+        var pv = new PropVariant();
+        try
+        {
+            if (ReaderGetPresentationAttribute(reader, MfSourceReaderMediaSource, in MfPdDuration, out pv) >= 0 &&
+                (pv.vt == 20 || pv.vt == 21) && pv.hVal > 0) // VT_I8 / VT_U8
+                return pv.hVal;
+        }
+        catch { }
+        return 0;
+    }
+
     private static void SeekToZero(IntPtr reader) => SeekTo(reader, 0);
 
     private static void SeekTo(IntPtr reader, long positionTicks)
@@ -658,6 +720,7 @@ internal sealed unsafe class MediaFoundationVideoPlayer : IDisposable
         _resumeSignal.Set();
         try { _videoThread?.Join(1500); } catch { }
         try { _audioThread?.Join(1000); } catch { }
+        _seekWake.Dispose();
         _resumeSignal.Dispose();
         _cts.Dispose();
     }
@@ -756,6 +819,15 @@ internal sealed unsafe class MediaFoundationVideoPlayer : IDisposable
         fixed (Guid* pFmt = &timeFormat)
         fixed (PropVariant* pPos = &position)
             return ((delegate* unmanaged[Stdcall]<IntPtr, Guid*, PropVariant*, int>)vtbl[8])(reader, pFmt, pPos);
+    }
+
+    private static int ReaderGetPresentationAttribute(IntPtr reader, uint streamIndex, in Guid key, out PropVariant value)
+    {
+        value = default;
+        var vtbl = *(IntPtr**)reader;
+        fixed (Guid* pKey = &key)
+        fixed (PropVariant* pVal = &value)
+            return ((delegate* unmanaged[Stdcall]<IntPtr, uint, Guid*, PropVariant*, int>)vtbl[12])(reader, streamIndex, pKey, pVal);
     }
 
     private static int ReaderReadSample(IntPtr reader, uint streamIndex, uint controlFlags,
