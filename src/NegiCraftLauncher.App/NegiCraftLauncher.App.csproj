@@ -15,7 +15,7 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <AssemblyName>NegiCraftLauncher</AssemblyName>
     <RootNamespace>NegiCraftLauncher.App</RootNamespace>
-    <Version>0.9.4</Version>
+    <Version>0.9.5</Version>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <!-- 托盘图标走 WinForms 的 NotifyIcon：WPF 自己没有托盘 API，而 System.Windows.Forms
          本来就随 Microsoft.WindowsDesktop.App 一起发布，框架依赖模式下不增加体积。 -->

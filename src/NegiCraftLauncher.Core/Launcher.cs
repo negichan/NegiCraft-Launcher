@@ -41,7 +41,7 @@ public sealed class Launcher
     public ScreenSize? PrimaryScreen { get; set; }
 
     public string Version { get; } =
-        Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) is { } v ? v : "0.9.4";
+        Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) is { } v ? v : "0.9.5";
 
     public Launcher()
     {

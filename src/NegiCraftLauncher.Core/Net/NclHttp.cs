@@ -110,7 +110,7 @@ public static class NclHttp
     private static string ResolveAppVersion()
     {
         var v = Assembly.GetEntryAssembly()?.GetName().Version;
-        if (v is null) return "0.9.4";
+        if (v is null) return "0.9.5";
         return v.Build >= 0 ? $"{v.Major}.{v.Minor}.{v.Build}" : $"{v.Major}.{v.Minor}";
     }
 

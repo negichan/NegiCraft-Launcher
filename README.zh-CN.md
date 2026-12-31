@@ -7,7 +7,7 @@
 **现代、轻量、开源的 Minecraft: Java Edition 启动器。**
 
 ![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)
-![Version](https://img.shields.io/badge/version-0.9.4-informational?style=flat-square)
+![Version](https://img.shields.io/badge/version-0.9.5-informational?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20(x64)-blue?style=flat-square)
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4?style=flat-square&logo=dotnet&logoColor=white)
 
@@ -49,13 +49,13 @@ NegiCraft Launcher（简称 NCL）是一款基于 **.NET 10** 与 **WPF**（另�
 
 ## 发布范围与环境要求
 
-**`v0.9.4`** 版本仅发布 **Windows WPF 启动器**，提供**非自包含单文件**版本（暂不单独发布独立桌宠程序）。
+**`v0.9.5`** 版本仅发布 **Windows WPF 启动器**，提供**非自包含单文件**版本（暂不单独发布独立桌宠程序）。
 
 - **运行环境要求：** [.NET 10 Desktop Runtime (x64)](https://get.dot.net/10)
 
 | 平台 | 系统版本 | 架构 | 支持情况 |
 |------|----------|------|----------|
-| Windows | 10 / 11 | `x64` | ✅ 支持（`v0.9.4` WPF 正式发布） |
+| Windows | 10 / 11 | `x64` | ✅ 支持（`v0.9.5` WPF 正式发布） |
 | macOS | 未验证 | `x64`、`arm64` | ⚠️ 仅有 Avalonia 实验源码分支 |
 | Linux | 未验证 | `x64`、`arm64` | ⚠️ 仅有 Avalonia 实验源码分支 |
 
