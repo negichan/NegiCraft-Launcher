@@ -49,13 +49,27 @@ jobs:
           $out = "dist"
           if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 
+          $nugetConfig = Join-Path $env:RUNNER_TEMP "nuget.ci.config"
+          $nugetXml = @(
+            '<?xml version="1.0" encoding="utf-8"?>'
+            '<configuration>'
+            '  <packageSources>'
+            '    <clear />'
+            '    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />'
+            '  </packageSources>'
+            '</configuration>'
+          ) -join "`n"
+          [System.IO.File]::WriteAllText($nugetConfig, $nugetXml, (New-Object System.Text.UTF8Encoding($false)))
+
           dotnet publish src/NegiCraftLauncher.App/NegiCraftLauncher.App.csproj `
             -c Release -r win-x64 --no-self-contained `
             -p:PublishSingleFile=true `
             -p:IncludeNativeLibrariesForSelfExtract=true `
             -p:DebugType=none -p:DebugSymbols=false `
             -p:SkipDotEnv=true `
+            -p:RestoreConfigFile="$nugetConfig" `
             -o $out --nologo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           $src = Join-Path $out "NegiCraftLauncher.exe"
           $assetName = "NegiCraftLauncher-$tag-win-x64.exe"
