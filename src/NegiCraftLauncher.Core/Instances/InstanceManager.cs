@@ -234,6 +234,19 @@ public sealed class InstanceManager
         return true;
     }
 
+    public bool SetGroupTag(string id, string? tag)
+    {
+        var instance = Find(id);
+        if (instance is null) return false;
+
+        var normalized = string.IsNullOrWhiteSpace(tag) ? null : tag.Trim();
+        if (string.Equals(instance.GroupTag, normalized, StringComparison.Ordinal)) return false;
+
+        instance.GroupTag = normalized;
+        Save();
+        return true;
+    }
+
     public bool Delete(string id)
     {
         var instance = Find(id);

@@ -134,6 +134,15 @@ public sealed class LauncherSettings
 
     public bool HideOnLaunch { get; set; }
 
+    /// <summary>启用启动后隐藏窗口时，游戏全部退出后是否自动恢复主窗口。</summary>
+    public bool RestoreWindowOnExit { get; set; } = true;
+
+    /// <summary>游戏正常退出（退出码 0）后是否自动关闭实时日志窗口。</summary>
+    public bool AutoCloseLogWindowOnCleanExit { get; set; }
+
+    /// <summary>游戏运行期间自动暂停视频壁纸解码/帧刷新以降低后台占用。</summary>
+    public bool PauseVideoWhileGameRunning { get; set; } = true;
+
     /// <summary>实时日志窗口是否使用模糊壁纸与毛玻璃外观（默认关闭，保持纯深色）。</summary>
     public bool LogWindowUseWallpaper { get; set; }
 

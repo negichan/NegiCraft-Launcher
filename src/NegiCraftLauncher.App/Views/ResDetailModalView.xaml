@@ -43,8 +43,30 @@
                                         </Border>
 
                                         <neg:NegiStackPanel Grid.Column="1" Margin="14,0,16,0" VerticalAlignment="Center" Spacing="5">
-                                            <TextBlock Text="{Binding ResDetailTitle}" FontSize="19" FontWeight="SemiBold"
-                                                       Foreground="#F5FFFFFF" TextTrimming="CharacterEllipsis" />
+                                            <neg:NegiStackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding ResDetailTitle}" FontSize="19" FontWeight="SemiBold"
+                                                           Foreground="#F5FFFFFF" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                <Border CornerRadius="5" Padding="6,2" VerticalAlignment="Center"
+                                                        Visibility="{Binding HasResDetailInstallState, Converter={StaticResource BoolToVis}}">
+                                                    <Border.Style>
+                                                        <Style TargetType="{x:Type Border}">
+                                                            <Setter Property="Background" Value="#2422C55E" />
+                                                            <Setter Property="TextElement.Foreground" Value="#86EFAC" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding ResDetailInstallState}" Value="update">
+                                                                    <Setter Property="Background" Value="#283B82F6" />
+                                                                    <Setter Property="TextElement.Foreground" Value="#93C5FD" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding ResDetailInstallState}" Value="disabled">
+                                                                    <Setter Property="Background" Value="#24F59E0B" />
+                                                                    <Setter Property="TextElement.Foreground" Value="#FCD34D" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <TextBlock Text="{Binding ResDetailInstallStateLabel}" FontSize="11" FontWeight="Medium" />
+                                                </Border>
+                                            </neg:NegiStackPanel>
                                             <neg:NegiStackPanel Orientation="Horizontal" Spacing="6">
                                                 <TextBlock Text="{Binding ResDetailAuthor}" FontSize="12.5" FontWeight="Medium"
                                                            Foreground="#D8FFFFFF" VerticalAlignment="Center" />
@@ -80,11 +102,31 @@
                                             </neg:NegiStackPanel>
                                         </neg:NegiStackPanel>
 
-                                        <Button Grid.Column="3" Style="{StaticResource ResCloseBtnStyle}"
-                                                Margin="4,-2,0,0" ToolTip="{Binding [common.close], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Top"
-                                                Command="{Binding CloseResDetailCommand}">
-                                            <materialIcons:MaterialIcon Kind="Close" Width="15" Height="15" />
-                                        </Button>
+                                        <neg:NegiStackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" Margin="4,-2,0,0" VerticalAlignment="Top">
+                                            <Button Style="{StaticResource ResCloseBtnStyle}"
+                                                    ToolTip="{Binding [fav.toggleTip], Source={x:Static loc:Loc.Current}}"
+                                                    Command="{Binding ToggleResDetailFavoriteCommand}">
+                                                <materialIcons:MaterialIcon Width="16" Height="16">
+                                                    <materialIcons:MaterialIcon.Style>
+                                                        <Style TargetType="{x:Type materialIcons:MaterialIcon}">
+                                                            <Setter Property="Kind" Value="StarOutline" />
+                                                            <Setter Property="Foreground" Value="#B3FFFFFF" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsCurrentResDetailFavorited}" Value="True">
+                                                                    <Setter Property="Kind" Value="Star" />
+                                                                    <Setter Property="Foreground" Value="#FACC15" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </materialIcons:MaterialIcon.Style>
+                                                </materialIcons:MaterialIcon>
+                                            </Button>
+                                            <Button Style="{StaticResource ResCloseBtnStyle}"
+                                                    ToolTip="{Binding [common.close], Source={x:Static loc:Loc.Current}}"
+                                                    Command="{Binding CloseResDetailCommand}">
+                                                <materialIcons:MaterialIcon Kind="Close" Width="15" Height="15" />
+                                            </Button>
+                                        </neg:NegiStackPanel>
                                     </neg:NegiGrid>
                                 </Border>
 

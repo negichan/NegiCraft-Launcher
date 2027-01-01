@@ -1796,6 +1796,16 @@ public partial class MainWindowViewModel
     }
 
     [RelayCommand]
+    private void PauseAllDownloads()
+    {
+        foreach (var task in Downloads.Where(t => t.IsRunning).ToList())
+        {
+            task.PauseRequested = true;
+            task.Cts?.Cancel();
+        }
+    }
+
+    [RelayCommand]
     private void ClearDownloads()
     {
         foreach (var task in Downloads.Where(t => t.IsSucceeded).ToList())

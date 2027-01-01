@@ -578,7 +578,31 @@ public partial class MainWindowViewModel
     /// <summary>把 .jar 拖进管理页窗口 = 加进 mods。复制语义与「添加模组」按钮一致，静默完成。</summary>
     public void AddModFilesFromDrop(IEnumerable<string> files)
     {
-        if (CopyIntoInstanceFolder(files, EditingModsDirectory, ".jar")) RefreshEditingMods();
+        _ = AddModFilesFromDropAsync(files.ToList());
+    }
+
+    private async Task AddModFilesFromDropAsync(List<string> files)
+    {
+        var jars = files.Where(f => f.EndsWith(".jar", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (jars.Count == 0) return;
+
+        var targetDir = EditingModsDirectory;
+        var duplicates = jars.Where(f => File.Exists(Path.Combine(targetDir, Path.GetFileName(f)))).ToList();
+        var overwrite = true;
+        if (duplicates.Count > 0)
+        {
+            var l = NegiCraftLauncher.Core.Localization.Loc.Current;
+            var answer = await ShowDialogAsync(
+                l.Get("instManage.mods.dupTitle"),
+                string.Format(l.Get("instManage.mods.dupMsg"), duplicates.Count, Path.GetFileName(duplicates[0])),
+                null, null,
+                l.Get("instManage.mods.dupReplace"),
+                l.Get("instManage.mods.dupSkip"));
+            overwrite = answer is not null;
+        }
+
+        if (CopyIntoInstanceFolder(jars, targetDir, ".jar", overwrite))
+            RefreshEditingMods();
     }
 
     /// <summary>资源包页里拖 .zip = 加进 resourcepacks。</summary>
@@ -587,7 +611,7 @@ public partial class MainWindowViewModel
         if (CopyIntoInstanceFolder(files, EditingResourcePacksDirectory, ".zip")) RefreshEditingResourcePacks();
     }
 
-    private bool CopyIntoInstanceFolder(IEnumerable<string> files, string targetDir, string extension)
+    private bool CopyIntoInstanceFolder(IEnumerable<string> files, string targetDir, string extension, bool overwrite = true)
     {
         var copied = false;
         try
@@ -596,7 +620,9 @@ public partial class MainWindowViewModel
             foreach (var file in files)
             {
                 if (!file.EndsWith(extension, StringComparison.OrdinalIgnoreCase)) continue;
-                File.Copy(file, Path.Combine(targetDir, Path.GetFileName(file)), overwrite: true);
+                var dest = Path.Combine(targetDir, Path.GetFileName(file));
+                if (!overwrite && File.Exists(dest)) continue;
+                File.Copy(file, dest, overwrite: true);
                 copied = true;
             }
         }

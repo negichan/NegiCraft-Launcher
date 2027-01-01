@@ -809,11 +809,38 @@ public static class ModMetaReader
 
     private static ModMeta? Read(ZipArchive zip)
     {
-        if (ReadFabric(zip) is { } fabric) return fabric;
-        if (ReadQuilt(zip) is { } quilt) return quilt;
-        if (ReadModsToml(zip) is { } toml) return toml;
-        if (ReadMcModInfo(zip) is { } legacy) return legacy;
-        return null;
+        var fabric = ReadFabric(zip);
+        if (fabric is not null && !IsWrongLoaderStub(fabric)) return fabric;
+
+        var quilt = ReadQuilt(zip);
+        if (quilt is not null && !IsWrongLoaderStub(quilt)) return quilt;
+
+        var toml = ReadModsToml(zip);
+        if (toml is not null && !IsWrongLoaderStub(toml)) return toml;
+
+        var legacy = ReadMcModInfo(zip);
+        if (legacy is not null && !IsWrongLoaderStub(legacy)) return legacy;
+
+        return fabric ?? quilt ?? toml ?? legacy;
+    }
+
+    private static bool IsWrongLoaderStub(ModMeta meta)
+    {
+        if (!string.IsNullOrEmpty(meta.Id) && meta.Id.Contains("wrongloader", StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (!string.IsNullOrEmpty(meta.Version))
+        {
+            var v = meta.Version;
+            if (v.Contains("not a fabric", StringComparison.OrdinalIgnoreCase)
+                || v.Contains("not a quilt", StringComparison.OrdinalIgnoreCase)
+                || v.Contains("not a forge", StringComparison.OrdinalIgnoreCase)
+                || v.Contains("not a neoforge", StringComparison.OrdinalIgnoreCase)
+                || v.Contains("wrong loader", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static ModMeta? ReadFabric(ZipArchive zip)
@@ -867,55 +894,101 @@ public static class ModMetaReader
 
     private static ModMeta? ReadModsToml(ZipArchive zip)
     {
-        var entry = zip.GetEntry("META-INF/mods.toml");
+        var entry = zip.GetEntry("META-INF/mods.toml") ?? zip.GetEntry("META-INF/neoforge.mods.toml");
         if (entry is null) return null;
         try
         {
             // 取第一个 [[mods]] 块里的 modId / displayName / version / logoFile，
-            // 同时兼容把 logoFile 写在文件顶层（[[mods]] 之前）的 Forge 模组。
+            // 同时解析 [[dependencies.*]] 中的必选依赖，兼容顶层 logoFile。
             string? id = null, displayName = null, version = null, topLogo = null, modLogo = null, description = null;
             List<string>? authorsList = null;
-            var inModsBlock = false;
+            var depends = new List<string>();
+            var depSeen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            var section = ""; // "", "mod", "modDone", "dep"
+            string? curDepId = null;
+            bool curDepRequired = true;
+
+            void FlushDep()
+            {
+                if (!string.IsNullOrWhiteSpace(curDepId) && curDepRequired && depSeen.Add(curDepId))
+                {
+                    depends.Add(curDepId);
+                }
+                curDepId = null;
+                curDepRequired = true;
+            }
+
             foreach (var raw in OpenText(entry).Split('\n'))
             {
                 var line = raw.Trim();
                 if (line.Length == 0 || line.StartsWith('#')) continue;
                 if (line.StartsWith("[[mods]]", StringComparison.Ordinal))
                 {
-                    if (inModsBlock) break;
-                    inModsBlock = true;
+                    FlushDep();
+                    section = string.IsNullOrEmpty(id) && string.IsNullOrEmpty(displayName) ? "mod" : "modDone";
                     continue;
                 }
-                if (line.StartsWith('[') && inModsBlock) break;
+                if (line.StartsWith("[[dependencies", StringComparison.Ordinal))
+                {
+                    FlushDep();
+                    section = "dep";
+                    continue;
+                }
+                if (line.StartsWith('['))
+                {
+                    FlushDep();
+                    section = "other";
+                    continue;
+                }
 
                 if (!line.Contains('=')) continue;
                 var value = TomlValue(line);
                 if (value is null) continue;
-
                 var key = TomlKey(line);
-                if (!inModsBlock)
+
+                if (section == "")
                 {
                     if (string.Equals(key, "logoFile", StringComparison.Ordinal)) topLogo ??= value;
                     continue;
                 }
 
-                if (string.Equals(key, "displayName", StringComparison.Ordinal)) displayName ??= value;
-                else if (string.Equals(key, "modId", StringComparison.Ordinal)) id ??= value;
-                else if (string.Equals(key, "version", StringComparison.Ordinal)) version ??= value;
-                else if (string.Equals(key, "logoFile", StringComparison.Ordinal)) modLogo ??= value;
-                else if (string.Equals(key, "description", StringComparison.Ordinal)) description ??= value;
-                else if (string.Equals(key, "authors", StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(value))
+                if (section == "mod")
                 {
-                    authorsList = value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+                    if (string.Equals(key, "displayName", StringComparison.Ordinal)) displayName ??= value;
+                    else if (string.Equals(key, "modId", StringComparison.Ordinal)) id ??= value;
+                    else if (string.Equals(key, "version", StringComparison.Ordinal)) version ??= value;
+                    else if (string.Equals(key, "logoFile", StringComparison.Ordinal)) modLogo ??= value;
+                    else if (string.Equals(key, "description", StringComparison.Ordinal)) description ??= value;
+                    else if (string.Equals(key, "authors", StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(value))
+                    {
+                        authorsList = value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+                    }
+                }
+                else if (section == "dep")
+                {
+                    if (string.Equals(key, "modId", StringComparison.Ordinal)) curDepId = value.Trim();
+                    else if (string.Equals(key, "mandatory", StringComparison.Ordinal))
+                        curDepRequired = !string.Equals(value, "false", StringComparison.OrdinalIgnoreCase);
+                    else if (string.Equals(key, "type", StringComparison.Ordinal))
+                        curDepRequired = string.Equals(value, "required", StringComparison.OrdinalIgnoreCase);
                 }
             }
+            FlushDep();
 
             var name = displayName ?? id;
             if (name is null) return null;
 
             var cleanVer = CleanVersion(version, zip);
             var icon = ExtractVerifiedIcon(zip, modLogo ?? topLogo, id);
-            return new ModMeta(name, cleanVer, icon, id, description, authorsList is { Count: > 0 } ? authorsList : null);
+            return new ModMeta(
+                name,
+                cleanVer,
+                icon,
+                id,
+                description,
+                authorsList is { Count: > 0 } ? authorsList : null,
+                depends.Count > 0 ? depends : null);
         }
         catch { return null; }
     }

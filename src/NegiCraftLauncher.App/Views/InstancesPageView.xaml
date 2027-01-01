@@ -12,7 +12,7 @@
                 <Grid x:Name="PageInstances" Style="{StaticResource PageAnimStyle}" Focusable="False" FocusVisualStyle="{x:Null}" KeyboardNavigation.TabNavigation="None"
                       neg:ButtonMotion.HoverScale="False"
                       Visibility="{Binding CurrentPage, Converter={StaticResource Equals}, ConverterParameter=instances}">
-                    <neg:NegiGrid Rows="Auto Auto *">
+                    <neg:NegiGrid Rows="Auto Auto Auto *">
                         <!-- 页头标题：实例 + 刷新 + 轻声目录胶囊，与右侧窗口按钮中线对齐 -->
                         <Grid Grid.Row="0" Height="36" Margin="0,0,96,14">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -115,7 +115,26 @@
                             </Border>
                         </neg:NegiGrid>
 
-                        <Grid x:Name="InstListHost" Grid.Row="2">
+                        <!-- 分组标签筛选栏：仅在至少有一个实例设置了分组时出现 -->
+                        <ItemsControl Grid.Row="2" ItemsSource="{Binding GroupChoices}" Margin="0,-6,0,12"
+                                      Visibility="{Binding HasGroupChoices, Converter={StaticResource BoolToVis}}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource InstToolbarChipStyle}" Height="28" Padding="11,0" Margin="0,0,6,4"
+                                            Command="{Binding DataContext.SelectInstanceGroupCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            CommandParameter="{Binding .}">
+                                        <TextBlock Text="{Binding .}" FontSize="12" Foreground="#E6FFFFFF" VerticalAlignment="Center" />
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Grid x:Name="InstListHost" Grid.Row="3">
                             <Grid.RenderTransform>
                                 <TranslateTransform x:Name="InstListHostShift" />
                             </Grid.RenderTransform>
@@ -281,6 +300,22 @@
                                                                   CommandParameter="{Binding .}">
                                                             <MenuItem.Icon>
                                                                 <materialIcons:MaterialIcon Kind="TrayArrowUp" Width="15" Height="15"
+                                                                                            Foreground="#D9FFFFFF" />
+                                                            </MenuItem.Icon>
+                                                        </MenuItem>
+                                                        <MenuItem Header="{Binding [instBackup.title], Source={x:Static loc:Loc.Current}}"
+                                                                  Command="{Binding PlacementTarget.Tag.BackupInstanceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                  CommandParameter="{Binding .}">
+                                                            <MenuItem.Icon>
+                                                                <materialIcons:MaterialIcon Kind="PackageVariantClosed" Width="15" Height="15"
+                                                                                            Foreground="#D9FFFFFF" />
+                                                            </MenuItem.Icon>
+                                                        </MenuItem>
+                                                        <MenuItem Header="{Binding [instances.menu.setGroup], Source={x:Static loc:Loc.Current}}"
+                                                                  Command="{Binding PlacementTarget.Tag.EditInstanceGroupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                  CommandParameter="{Binding .}">
+                                                            <MenuItem.Icon>
+                                                                <materialIcons:MaterialIcon Kind="TagOutline" Width="15" Height="15"
                                                                                             Foreground="#D9FFFFFF" />
                                                             </MenuItem.Icon>
                                                         </MenuItem>
@@ -647,6 +682,22 @@
                                                                       CommandParameter="{Binding .}">
                                                                 <MenuItem.Icon>
                                                                     <materialIcons:MaterialIcon Kind="TrayArrowUp" Width="15" Height="15"
+                                                                                                Foreground="#D9FFFFFF" />
+                                                                </MenuItem.Icon>
+                                                            </MenuItem>
+                                                            <MenuItem Header="{Binding [instBackup.title], Source={x:Static loc:Loc.Current}}"
+                                                                      Command="{Binding PlacementTarget.Tag.BackupInstanceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                      CommandParameter="{Binding .}">
+                                                                <MenuItem.Icon>
+                                                                    <materialIcons:MaterialIcon Kind="PackageVariantClosed" Width="15" Height="15"
+                                                                                                Foreground="#D9FFFFFF" />
+                                                                </MenuItem.Icon>
+                                                            </MenuItem>
+                                                            <MenuItem Header="{Binding [instances.menu.setGroup], Source={x:Static loc:Loc.Current}}"
+                                                                      Command="{Binding PlacementTarget.Tag.EditInstanceGroupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                      CommandParameter="{Binding .}">
+                                                                <MenuItem.Icon>
+                                                                    <materialIcons:MaterialIcon Kind="TagOutline" Width="15" Height="15"
                                                                                                 Foreground="#D9FFFFFF" />
                                                                 </MenuItem.Icon>
                                                             </MenuItem>

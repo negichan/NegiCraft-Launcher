@@ -1073,7 +1073,7 @@
                     Panel.ZIndex="50">
                 <Border Background="{DynamicResource InstPopGlassBrush}" BorderBrush="{DynamicResource InstPopBorderBrush}" BorderThickness="1"
                         CornerRadius="14" Padding="6">
-                    <neg:NegiStackPanel Spacing="2">
+                    <neg:NegiStackPanel Spacing="4">
                         <Button Style="{StaticResource MenuRowStyle}"
                                 neg:Negi.On="{Binding InstanceSort, Converter={StaticResource Equals}, ConverterParameter=最近游玩}"
                                 Command="{Binding SelectInstanceSortCommand}" CommandParameter="最近游玩">
@@ -1093,6 +1093,108 @@
                 </Border>
             </Grid>
 
+            <!-- 下载页目标实例选择弹层（对齐 FolderPop 动画与材质） -->
+            <Grid x:Name="DlTargetInstPop" HorizontalAlignment="Right" VerticalAlignment="Top"
+                  Margin="0,102,0,0" Width="264"
+                  Style="{StaticResource PopoverStyle}"
+                  pop:Pop.Anchor="TopRight"
+                  pop:Pop.Pin="UnderRight"
+                  pop:Pop.PinGap="6"
+                  pop:Pop.Trigger="{Binding TargetInstButton, ElementName=PageDownload}"
+                  pop:Pop.IsOpen="{Binding IsDownloadTargetPopOpen}"
+                  Panel.ZIndex="60">
+                <Border Background="{DynamicResource InstPopGlassBrush}" BorderBrush="{DynamicResource InstPopBorderBrush}" BorderThickness="1"
+                        CornerRadius="12" Padding="4">
+                    <ScrollViewer Style="{StaticResource DropdownScrollViewerStyle}" MaxHeight="300" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl HorizontalContentAlignment="Stretch" ItemsSource="{Binding DownloadTargetChoices}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <neg:NegiStackPanel Spacing="4" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource MenuRowStyle}" Padding="8,7"
+                                            neg:Negi.On="{Binding IsSelected}"
+                                            Command="{Binding DataContext.SelectDownloadTargetInstanceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            CommandParameter="{Binding Id}">
+                                        <neg:NegiGrid Columns="Auto *">
+                                            <Border Grid.Column="0" Width="26" Height="26" CornerRadius="6" Margin="0,0,10,0" ClipToBounds="True" VerticalAlignment="Center">
+                                                <Grid>
+                                                    <materialIcons:MaterialIcon Kind="CubeOutline" Width="14" Height="14" Foreground="#80FFFFFF"
+                                                                                HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                                Visibility="{Binding HasIcon, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                                    <Image Source="{Binding IconBitmap, Converter={StaticResource PixelsToBitmap}}"
+                                                           Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"
+                                                           Visibility="{Binding HasIcon, Converter={StaticResource BoolToVis}}" />
+                                                </Grid>
+                                            </Border>
+                                            <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                                                <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Medium"
+                                                           Foreground="{DynamicResource GlassTextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Subtitle}" FontSize="11" Foreground="#80FFFFFF"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </neg:NegiStackPanel>
+                                        </neg:NegiGrid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Border>
+            </Grid>
+
+            <!-- 下载页目标世界选择弹层（数据包 Tab 选定实例后显示，对齐 FolderPop 动画与材质） -->
+            <Grid x:Name="DlTargetWorldPop" HorizontalAlignment="Right" VerticalAlignment="Top"
+                  Margin="0,102,0,0" Width="264"
+                  Style="{StaticResource PopoverStyle}"
+                  pop:Pop.Anchor="TopRight"
+                  pop:Pop.Pin="UnderRight"
+                  pop:Pop.PinGap="6"
+                  pop:Pop.Trigger="{Binding TargetWorldButton, ElementName=PageDownload}"
+                  pop:Pop.IsOpen="{Binding IsDownloadTargetWorldPopOpen}"
+                  Panel.ZIndex="60">
+                <Border Background="{DynamicResource InstPopGlassBrush}" BorderBrush="{DynamicResource InstPopBorderBrush}" BorderThickness="1"
+                        CornerRadius="12" Padding="4">
+                    <ScrollViewer Style="{StaticResource DropdownScrollViewerStyle}" MaxHeight="300" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl HorizontalContentAlignment="Stretch" ItemsSource="{Binding DownloadTargetWorldChoices}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <neg:NegiStackPanel Spacing="4" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource MenuRowStyle}" Padding="8,7"
+                                            neg:Negi.On="{Binding IsSelected}"
+                                            Command="{Binding DataContext.SelectDownloadTargetWorldCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            CommandParameter="{Binding Id}">
+                                        <neg:NegiGrid Columns="Auto *">
+                                            <Border Grid.Column="0" Width="26" Height="26" CornerRadius="6" Margin="0,0,10,0" ClipToBounds="True" VerticalAlignment="Center">
+                                                <Grid>
+                                                    <materialIcons:MaterialIcon Kind="Earth" Width="14" Height="14" Foreground="#80FFFFFF"
+                                                                                HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                                Visibility="{Binding HasIcon, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                                    <Image Source="{Binding IconBitmap, Converter={StaticResource PixelsToBitmap}}"
+                                                           Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"
+                                                           Visibility="{Binding HasIcon, Converter={StaticResource BoolToVis}}" />
+                                                </Grid>
+                                            </Border>
+                                            <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                                                <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Medium"
+                                                           Foreground="{DynamicResource GlassTextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Subtitle}" FontSize="11" Foreground="#80FFFFFF"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </neg:NegiStackPanel>
+                                        </neg:NegiGrid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Border>
+            </Grid>
+
             <Grid x:Name="VersionFilterPop" HorizontalAlignment="Left" VerticalAlignment="Top"
                     Margin="0,102,0,0" Width="196"
                     Style="{StaticResource PopoverStyle}"
@@ -1106,6 +1208,11 @@
                         CornerRadius="14" Padding="6">
                     <ScrollViewer Style="{StaticResource DropdownScrollViewerStyle}" MaxHeight="280" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <ItemsControl HorizontalContentAlignment="Stretch" ItemsSource="{Binding VersionChoices}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <neg:NegiStackPanel Orientation="Vertical" Spacing="4" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Button Style="{StaticResource MenuRowStyle}"
@@ -1137,6 +1244,11 @@
                         CornerRadius="14" Padding="6">
                 <ScrollViewer Style="{StaticResource DropdownScrollViewerStyle}" MaxHeight="280" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <ItemsControl HorizontalContentAlignment="Stretch" ItemsSource="{Binding LoaderChoices}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <neg:NegiStackPanel Orientation="Vertical" Spacing="4" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Button Style="{StaticResource MenuRowStyle}"
@@ -1178,7 +1290,7 @@
                             <ItemsPanelTemplate>
                                 <!-- 稿子 .folder-pop-list{gap:2px}：行与行之间留缝，选中/hover 的底色
                                      才不会连成一整块看不出边界。 -->
-                                <neg:NegiStackPanel Orientation="Vertical" Spacing="2" />
+                                <neg:NegiStackPanel Orientation="Vertical" Spacing="4" />
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
@@ -1310,6 +1422,12 @@
                                                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Button>
                                 <Button Style="{StaticResource InstManageToolbarBtnStyle}"
+                                        Height="28" Padding="10,0" FontSize="12" neg:Negi.CornerRadius="8"
+                                        Content="{Binding [dl.task.pauseAll], Source={x:Static loc:Loc.Current}}"
+                                        IsEnabled="{Binding HasActiveDownloads}"
+                                        Visibility="{Binding HasActiveDownloads, Converter={StaticResource BoolToVis}}"
+                                        Command="{Binding PauseAllDownloadsCommand}" />
+                                <Button Style="{StaticResource InstManageToolbarBtnStyle}"
                                         Height="28" Padding="11,0" FontSize="12" neg:Negi.CornerRadius="8"
                                         Content="{Binding [dl.task.clearDone], Source={x:Static loc:Loc.Current}}"
                                         IsEnabled="{Binding HasCompletedDownloads}"
@@ -1365,7 +1483,7 @@
                     Panel.ZIndex="60">
                 <Border Background="{DynamicResource InstPopGlassBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}" BorderThickness="1"
                         CornerRadius="12" Padding="4">
-                    <neg:NegiStackPanel Spacing="2">
+                    <neg:NegiStackPanel Spacing="4">
                         <Button Style="{StaticResource DlSortItemStyle}" Content="{Binding [download.sort.newest], Source={x:Static loc:Loc.Current}}"
                                 neg:Negi.On="{Binding GameSort, Converter={StaticResource Equals}, ConverterParameter=date}"
                                 Command="{Binding SelectGameSortCommand}" CommandParameter="date" />
@@ -1389,7 +1507,7 @@
                     Panel.ZIndex="60">
                 <Border Background="{DynamicResource InstPopGlassBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}" BorderThickness="1"
                         CornerRadius="12" Padding="4">
-                    <neg:NegiStackPanel Spacing="2">
+                    <neg:NegiStackPanel Spacing="4">
                         <Button Style="{StaticResource DlSortItemStyle}" Content="{Binding [download.res.sort.relevance], Source={x:Static loc:Loc.Current}}"
                                 neg:Negi.On="{Binding ResSort, Converter={StaticResource Equals}, ConverterParameter=relevance}"
                                 Command="{Binding SelectResSortCommand}" CommandParameter="relevance" />
@@ -1418,6 +1536,11 @@
                         CornerRadius="12" Padding="4">
                     <ScrollViewer Style="{StaticResource DropdownScrollViewerStyle}" MaxHeight="280" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <ItemsControl ItemsSource="{Binding ResFilterPopOptions}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <neg:NegiStackPanel Orientation="Vertical" Spacing="4" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Button Style="{StaticResource DlSortItemStyle}"
@@ -1518,7 +1641,7 @@
                     Style="{StaticResource PopoverStyle}"
                     pop:Pop.Anchor="TopCenter"
                     pop:Pop.IsOpen="{Binding IsBannerOpen}"
-                    Panel.ZIndex="65">
+                    Panel.ZIndex="1000">
                 <Border Background="{DynamicResource InstPopGlassBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}" BorderThickness="1"
                         CornerRadius="14" Padding="14,10">
                 <neg:NegiGrid Columns="Auto * Auto">
@@ -1581,52 +1704,88 @@
                                 <Border Padding="0,10" BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1">
                                     <neg:NegiGrid Columns="76 *">
                                         <TextBlock Text="{Binding [modDetail.fileName], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#80FFFFFF" VerticalAlignment="Center" />
-                                        <TextBlock Grid.Column="1" Text="{Binding SelectedModDetail.FileName}" FontSize="12" FontFamily="Consolas"
-                                                   Foreground="#E6FFFFFF" TextTrimming="CharacterEllipsis" ToolTip="{Binding SelectedModDetail.FileName}" />
+                                        <TextBox Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}"
+                                                 Text="{Binding SelectedModDetail.FileName, Mode=OneWay}" FontFamily="Consolas"
+                                                 ToolTip="{Binding SelectedModDetail.FileName}" />
                                     </neg:NegiGrid>
                                 </Border>
                                 <Border Padding="0,10" BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1">
                                     <neg:NegiGrid Columns="76 *">
                                         <TextBlock Text="{Binding [modDetail.size], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#80FFFFFF" VerticalAlignment="Center" />
-                                        <TextBlock Grid.Column="1" Text="{Binding SelectedModDetail.FileSizeText}" FontSize="12" Foreground="#E6FFFFFF" />
+                                        <TextBox Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}"
+                                                 Text="{Binding SelectedModDetail.FileSizeText, Mode=OneWay}" />
                                     </neg:NegiGrid>
                                 </Border>
                                 <Border Padding="0,10" BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1">
                                     <neg:NegiGrid Columns="76 *">
                                         <TextBlock Text="{Binding [modDetail.modified], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#80FFFFFF" VerticalAlignment="Center" />
-                                        <TextBlock Grid.Column="1" Text="{Binding SelectedModDetail.ModifiedTimeText}" FontSize="12" Foreground="#E6FFFFFF" />
+                                        <TextBox Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}"
+                                                 Text="{Binding SelectedModDetail.ModifiedTimeText, Mode=OneWay}" />
                                     </neg:NegiGrid>
                                 </Border>
-                                <Border Padding="0,10">
+                                <Border Padding="0,10,0,4" BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1"
+                                        Visibility="{Binding HasSelectedModDepends, Converter={StaticResource BoolToVis}}">
+                                    <neg:NegiGrid Columns="76 *">
+                                        <TextBlock Text="{Binding [modDetail.depends], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#80FFFFFF" VerticalAlignment="Top" Margin="0,3,0,0" />
+                                        <ItemsControl Grid.Column="1" ItemsSource="{Binding SelectedModDepends}" MaxHeight="96">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel Orientation="Horizontal" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Style="{StaticResource ModDepTagBtnStyle}"
+                                                            ToolTip="{Binding Id}"
+                                                            Command="{Binding DataContext.OpenModDependencyDetailCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding .}">
+                                                        <TextBlock Text="{Binding Label}" />
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </neg:NegiGrid>
+                                </Border>
+                                <Border Padding="0,10,0,4" BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1"
+                                        Visibility="{Binding HasSelectedModDependents, Converter={StaticResource BoolToVis}}">
+                                    <neg:NegiGrid Columns="76 *">
+                                        <TextBlock Text="{Binding [modDetail.dependents], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#80FFFFFF" VerticalAlignment="Top" Margin="0,3,0,0" />
+                                        <ItemsControl Grid.Column="1" ItemsSource="{Binding SelectedModDependents}" MaxHeight="96">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel Orientation="Horizontal" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Style="{StaticResource ModDepTagBtnStyle}"
+                                                            ToolTip="{Binding Id}"
+                                                            Command="{Binding DataContext.OpenModDependencyDetailCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding .}">
+                                                        <TextBlock Text="{Binding Label}" />
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </neg:NegiGrid>
+                                </Border>
+                                <Border Padding="0,6">
                                     <neg:NegiGrid Columns="76 * Auto">
                                         <TextBlock Text="{Binding [modDetail.path], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#80FFFFFF" VerticalAlignment="Center" />
-                                        <TextBlock Grid.Column="1" Text="{Binding SelectedModDetail.FilePath}" FontSize="11.5" FontFamily="Consolas"
-                                                   Foreground="#CCFFFFFF" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0"
-                                                   ToolTip="{Binding SelectedModDetail.FilePath}" />
-                                        <Button Grid.Column="2" Style="{StaticResource InstManageActionBtnStyle}" Height="26" Padding="8,0" FontSize="11.5"
-                                                neg:Negi.CornerRadius="7" Content="{Binding [common.copy], Source={x:Static loc:Loc.Current}}" Click="OnCopyModPathClick" />
+                                        <TextBox Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}"
+                                                 Text="{Binding SelectedModDetail.FilePath, Mode=OneWay}"
+                                                 FontSize="11.5" FontFamily="Consolas" Foreground="#CCFFFFFF"
+                                                 Margin="0,0,8,0" ToolTip="{Binding SelectedModDetail.FilePath}" />
+                                        <Button Grid.Column="2" Style="{StaticResource InstManageRowIconBtnStyle}" Width="28" Height="28"
+                                                neg:Negi.CornerRadius="7" ToolTip="{Binding [common.copy], Source={x:Static loc:Loc.Current}}"
+                                                Click="OnCopyModPathClick">
+                                            <materialIcons:MaterialIcon Kind="ContentCopy" Width="15" Height="15"
+                                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                        </Button>
                                     </neg:NegiGrid>
                                 </Border>
                             </neg:NegiStackPanel>
                         </Border>
-
-                        <neg:NegiGrid Columns="Auto * Auto">
-                            <Button Grid.Column="0" Style="{StaticResource InstManageDangerBtnStyle}" Height="34" Padding="9,0,12,0"
-                                    Command="{Binding DeleteModCommand}" CommandParameter="{Binding SelectedModDetail}">
-                                <neg:NegiStackPanel Orientation="Horizontal" Spacing="5">
-                                    <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="14" Height="14"
-                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                                    <TextBlock Text="{Binding [modDetail.delete], Source={x:Static loc:Loc.Current}}" FontSize="12.5" VerticalAlignment="Center" />
-                                </neg:NegiStackPanel>
-                            </Button>
-                            <neg:NegiStackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
-                                <Button Style="{StaticResource InstManageActionBtnStyle}" Height="34" Padding="12,0" Content="{Binding [modDetail.openLocation], Source={x:Static loc:Loc.Current}}"
-                                        Command="{Binding OpenModLocationCommand}" CommandParameter="{Binding SelectedModDetail}" />
-                                <Button Style="{StaticResource InstManageActionBtnStyle}" Height="34" MinWidth="56" Padding="12,0"
-                                        Content="{Binding SelectedModDetail.ToggleActionText}"
-                                        Command="{Binding ToggleModCommand}" CommandParameter="{Binding SelectedModDetail}" />
-                            </neg:NegiStackPanel>
-                        </neg:NegiGrid>
                     </neg:NegiStackPanel>
                     </Border>
                 </Grid>
@@ -1635,7 +1794,7 @@
             <!-- ========================================== -->
             <!-- 10. 对话框（窗口内的输入 / 确认）              -->
             <!-- ========================================== -->
-            <Grid Panel.ZIndex="95">
+            <Grid Panel.ZIndex="900">
                 <Border Background="{DynamicResource ModalScrimBrush}"
                         Visibility="Collapsed"
                         pop:Pop.ScrimIsOpen="{Binding IsDialogOpen}"
@@ -2264,9 +2423,10 @@
                                         </Border>
                                     </neg:NegiStackPanel>
                                     <neg:NegiStackPanel Orientation="Horizontal" Spacing="6">
-                                        <TextBlock Text="{Binding SelectedServerDetail.Address}"
-                                                   FontFamily="Consolas, Microsoft YaHei UI"
-                                                   FontSize="12.5" Foreground="{DynamicResource GlassTextSecondaryBrush}" VerticalAlignment="Center" />
+                                        <TextBox Text="{Binding SelectedServerDetail.Address, Mode=OneWay}"
+                                                 Style="{StaticResource SelectableValueTextStyle}"
+                                                 FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI"
+                                                 FontSize="12.5" Foreground="{DynamicResource GlassTextSecondaryBrush}" VerticalAlignment="Center" />
                                         <Button Style="{StaticResource WinCtrlStyle}" Width="22" Height="22"
                                                 neg:Negi.CornerRadius="6"
                                                 ToolTip="{Binding [instManage.srv.copyTip], Source={x:Static loc:Loc.Current}}"
@@ -2312,11 +2472,12 @@
                                     <neg:NegiStackPanel Spacing="3">
                                         <TextBlock Text="{Binding [instManage.srv.detail.version], Source={x:Static loc:Loc.Current}}"
                                                    FontSize="11.5" Foreground="{DynamicResource GlassTextSecondaryBrush}" />
-                                        <TextBlock Text="{Binding SelectedServerDetail.VersionName}"
-                                                   FontSize="13" FontWeight="Medium" Foreground="{DynamicResource GlassTextPrimaryBrush}"
-                                                   TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding SelectedServerDetail.ProtocolText}"
-                                                   FontSize="11" Foreground="#71717A" />
+                                        <TextBox Text="{Binding SelectedServerDetail.VersionName, Mode=OneWay}"
+                                                 Style="{StaticResource SelectableValueTextStyle}"
+                                                 FontSize="13" FontWeight="Medium" Foreground="{DynamicResource GlassTextPrimaryBrush}" />
+                                        <TextBox Text="{Binding SelectedServerDetail.ProtocolText, Mode=OneWay}"
+                                                 Style="{StaticResource SelectableValueTextStyle}"
+                                                 FontSize="11" Foreground="#71717A" />
                                     </neg:NegiStackPanel>
                                 </Border>
                                 <Border Grid.Column="2" Background="#12FFFFFF" BorderBrush="#1FFFFFFF" BorderThickness="1"
@@ -2324,9 +2485,10 @@
                                     <neg:NegiStackPanel Spacing="3" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding [instManage.srv.detail.players], Source={x:Static loc:Loc.Current}}"
                                                    FontSize="11.5" Foreground="{DynamicResource GlassTextSecondaryBrush}" />
-                                        <TextBlock Text="{Binding SelectedServerDetail.PlayersText}"
-                                                   FontSize="15" FontWeight="SemiBold" FontFamily="Consolas, Microsoft YaHei UI"
-                                                   Foreground="{DynamicResource GlassTextPrimaryBrush}" />
+                                        <TextBox Text="{Binding SelectedServerDetail.PlayersText, Mode=OneWay}"
+                                                 Style="{StaticResource SelectableValueTextStyle}"
+                                                 FontSize="15" FontWeight="SemiBold" FontFamily="Consolas, Microsoft YaHei UI"
+                                                 Foreground="{DynamicResource GlassTextPrimaryBrush}" />
                                     </neg:NegiStackPanel>
                                 </Border>
                             </neg:NegiGrid>
@@ -3011,6 +3173,230 @@
 
             <!-- 拖进来时的整窗提示：只要"松手就导入"这一句，别在用户还没松手时就开始解析。
                  这层不参与命中测试，鼠标的事全部交给窗口那套 DragOver / Drop 处理。 -->
+            <!-- 下载页收藏夹弹窗 -->
+            <Grid Panel.ZIndex="92">
+                <Border Background="{DynamicResource ModalScrimBrush}"
+                        Visibility="Collapsed"
+                        pop:Pop.ScrimIsOpen="{Binding IsFavoritesModalOpen}"
+                        MouseLeftButtonDown="OnFavoritesBackdropMouseDown" />
+                <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Width="520" MaxHeight="520"
+                      Style="{StaticResource PopoverStyle}"
+                      Visibility="Collapsed"
+                      pop:Pop.Anchor="Center"
+                      pop:Pop.IsOpen="{Binding IsFavoritesModalOpen}">
+                    <Border Background="{DynamicResource InstPopGlassBrush}" BorderBrush="#26FFFFFF"
+                            BorderThickness="1" CornerRadius="18" Padding="20,18">
+                        <neg:NegiGrid Rows="Auto 12 *">
+                            <neg:NegiGrid Grid.Row="0" Columns="* Auto">
+                                <TextBlock Text="{Binding [fav.title], Source={x:Static loc:Loc.Current}}"
+                                           FontSize="16" FontWeight="SemiBold" Foreground="#FAFAFA" VerticalAlignment="Center" />
+                                <Button Grid.Column="1" Style="{StaticResource WinCtrlStyle}" Width="28" Height="28"
+                                        neg:Negi.CornerRadius="8" ToolTip="{Binding [common.close], Source={x:Static loc:Loc.Current}}"
+                                        Command="{Binding CloseFavoritesCommand}">
+                                    <materialIcons:MaterialIcon Kind="Close" Width="15" Height="15"
+                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                </Button>
+                            </neg:NegiGrid>
+                            <Grid Grid.Row="2">
+                                <TextBlock Text="{Binding [fav.empty], Source={x:Static loc:Loc.Current}}"
+                                           FontSize="12.5" Foreground="#8CFFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,36"
+                                           Visibility="{Binding HasFavoriteResources, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                <ListBox ItemsSource="{Binding FavoriteResources}" MaxHeight="380"
+                                         Background="Transparent" BorderThickness="0" Padding="0"
+                                         ItemContainerStyle="{StaticResource InstManageModListItemStyle}"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                         Visibility="{Binding HasFavoriteResources, Converter={StaticResource BoolToVis}}">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Padding="10,8" Margin="0,0,0,4" CornerRadius="10"
+                                                    Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    Background="#0DFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1">
+                                                <Border.ContextMenu>
+                                                    <ContextMenu>
+                                                        <MenuItem Header="{Binding [instManage.mods.detailTip], Source={x:Static loc:Loc.Current}}"
+                                                                  Command="{Binding PlacementTarget.Tag.OpenFavoriteItemCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                  CommandParameter="{Binding .}">
+                                                            <MenuItem.Icon><materialIcons:MaterialIcon Kind="InformationOutline" Width="15" Height="15" Foreground="#D9FFFFFF" /></MenuItem.Icon>
+                                                        </MenuItem>
+                                                        <Separator />
+                                                        <MenuItem Header="{Binding [common.delete], Source={x:Static loc:Loc.Current}}"
+                                                                  Command="{Binding PlacementTarget.Tag.RemoveFavoriteCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                  CommandParameter="{Binding .}">
+                                                            <MenuItem.Icon><materialIcons:MaterialIcon Kind="TrashCanOutline" Width="15" Height="15" Foreground="#FDA4AF" /></MenuItem.Icon>
+                                                        </MenuItem>
+                                                    </ContextMenu>
+                                                </Border.ContextMenu>
+                                                <neg:NegiGrid Columns="* Auto Auto">
+                                                    <Button Grid.Column="0" Background="Transparent" BorderThickness="0" Padding="0"
+                                                            HorizontalContentAlignment="Stretch" Cursor="Hand" FocusVisualStyle="{x:Null}" Focusable="False"
+                                                            Command="{Binding DataContext.OpenFavoriteItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding .}">
+                                                        <neg:NegiStackPanel Spacing="2" Margin="0,0,10,0">
+                                                            <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="Medium"
+                                                                       Foreground="#F2FFFFFF" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding Author}" FontSize="11.5" Foreground="#8CFFFFFF" TextTrimming="CharacterEllipsis" />
+                                                        </neg:NegiStackPanel>
+                                                    </Button>
+                                                    <Border Grid.Column="1" CornerRadius="6" Padding="7,2" Background="#17FFFFFF" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Category}" FontSize="10.5" Foreground="#C7FFFFFF" />
+                                                    </Border>
+                                                    <Button Grid.Column="2" Style="{StaticResource InstManageRowDangerIconBtnStyle}" Width="28" Height="28"
+                                                            neg:Negi.CornerRadius="7" ToolTip="{Binding [common.delete], Source={x:Static loc:Loc.Current}}"
+                                                            Command="{Binding DataContext.RemoveFavoriteCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding .}">
+                                                        <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="15" Height="15"
+                                                                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                                    </Button>
+                                                </neg:NegiGrid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </Grid>
+                        </neg:NegiGrid>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <!-- 命令面板（Ctrl+K） -->
+            <Grid Panel.ZIndex="94">
+                <Border Background="{DynamicResource ModalScrimBrush}"
+                        Visibility="Collapsed"
+                        pop:Pop.ScrimIsOpen="{Binding IsCommandPaletteOpen}"
+                        MouseLeftButtonDown="OnCommandPaletteBackdropMouseDown" />
+                <Grid HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,90,0,0" Width="540" MaxHeight="440"
+                      Style="{StaticResource PopoverStyle}"
+                      Visibility="Collapsed"
+                      pop:Pop.Anchor="Center"
+                      pop:Pop.IsOpen="{Binding IsCommandPaletteOpen}">
+                    <Border Background="{DynamicResource InstPopGlassBrush}" BorderBrush="#26FFFFFF"
+                            BorderThickness="1" CornerRadius="18" Padding="14">
+                        <neg:NegiGrid Rows="Auto 10 *">
+                            <TextBox x:Name="CommandPaletteInput" Grid.Row="0" Height="38" FontSize="14"
+                                     Style="{StaticResource InstToolbarSearchStyle}"
+                                     neg:Negi.Placeholder="{Binding [cmdPalette.placeholder], Source={x:Static loc:Loc.Current}}"
+                                     Text="{Binding CommandPaletteQuery, UpdateSourceTrigger=PropertyChanged}"
+                                     IsVisibleChanged="OnCommandPaletteInputVisibleChanged" />
+
+                            <ListBox Grid.Row="2" ItemsSource="{Binding CommandPaletteItems}"
+                                     SelectedItem="{Binding SelectedCommandPaletteItem}"
+                                     MaxHeight="340"
+                                     Background="Transparent" BorderThickness="0" Padding="0"
+                                     ItemContainerStyle="{StaticResource InstManageModListItemStyle}"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Background="Transparent" BorderThickness="0" Padding="0"
+                                                HorizontalContentAlignment="Stretch" Cursor="Hand"
+                                                FocusVisualStyle="{x:Null}" Focusable="False"
+                                                Command="{Binding DataContext.ExecuteCommandPaletteItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding .}">
+                                            <Border CornerRadius="10" Padding="10,8" Margin="0,1">
+                                                <neg:NegiGrid Columns="Auto * Auto">
+                                                    <Border Grid.Column="0" Width="28" Height="28" CornerRadius="7" Margin="0,0,10,0" ClipToBounds="True" VerticalAlignment="Center">
+                                                        <Grid>
+                                                            <materialIcons:MaterialIcon Kind="{Binding IconKind}" Width="15" Height="15"
+                                                                                        Foreground="#CCFFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                                        Visibility="{Binding HasIconBitmap, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                                            <Image Source="{Binding IconBitmap, Converter={StaticResource PixelsToBitmap}}"
+                                                                   Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"
+                                                                   Visibility="{Binding HasIconBitmap, Converter={StaticResource BoolToVis}}" />
+                                                        </Grid>
+                                                    </Border>
+                                                    <neg:NegiStackPanel Grid.Column="1" Spacing="1" Margin="0,0,10,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="Medium"
+                                                                   Foreground="#F5FFFFFF" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding Subtitle}" FontSize="11.5" Foreground="#80FFFFFF"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                    </neg:NegiStackPanel>
+                                                    <Border Grid.Column="2" CornerRadius="6" Padding="7,2" Background="#1FFFFFFF"
+                                                            VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Badge}" FontSize="10.5" Foreground="#CCFFFFFF" />
+                                                    </Border>
+                                                </neg:NegiGrid>
+                                            </Border>
+                                        </Button>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </neg:NegiGrid>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <!-- 跨实例导入配置弹窗 -->
+            <Grid Panel.ZIndex="93">
+                <Border Background="{DynamicResource ModalScrimBrush}"
+                        Visibility="Collapsed"
+                        pop:Pop.ScrimIsOpen="{Binding IsImportConfigModalOpen}"
+                        MouseLeftButtonDown="OnImportConfigBackdropMouseDown" />
+                <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Width="440"
+                      Style="{StaticResource PopoverStyle}"
+                      Visibility="Collapsed"
+                      pop:Pop.Anchor="Center"
+                      pop:Pop.IsOpen="{Binding IsImportConfigModalOpen}">
+                    <Border Background="{DynamicResource InstPopGlassBrush}" BorderBrush="#26FFFFFF"
+                            BorderThickness="1" CornerRadius="18" Padding="24,20">
+                        <neg:NegiStackPanel Spacing="14">
+                            <neg:NegiGrid Columns="* Auto">
+                                <TextBlock Text="{Binding [importConfig.title], Source={x:Static loc:Loc.Current}}"
+                                           FontSize="16" FontWeight="SemiBold" Foreground="#FAFAFA" VerticalAlignment="Center" />
+                                <Button Grid.Column="1" Style="{StaticResource WinCtrlStyle}" Width="28" Height="28"
+                                        neg:Negi.CornerRadius="8" ToolTip="{Binding [common.close], Source={x:Static loc:Loc.Current}}"
+                                        Command="{Binding CloseImportConfigCommand}">
+                                    <materialIcons:MaterialIcon Kind="Close" Width="15" Height="15"
+                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                </Button>
+                            </neg:NegiGrid>
+
+                            <TextBlock Text="{Binding [importConfig.empty], Source={x:Static loc:Loc.Current}}"
+                                       FontSize="12.5" Foreground="#8CFFFFFF" HorizontalAlignment="Center" Margin="0,14"
+                                       Visibility="{Binding HasImportConfigSources, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+
+                            <neg:NegiStackPanel Spacing="12"
+                                                Visibility="{Binding HasImportConfigSources, Converter={StaticResource BoolToVis}}">
+                                <neg:NegiStackPanel Spacing="5">
+                                    <TextBlock Text="{Binding [importConfig.source], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#99FFFFFF" />
+                                    <ComboBox ItemsSource="{Binding ImportConfigSources}"
+                                              SelectedItem="{Binding SelectedImportConfigSource}"
+                                              DisplayMemberPath="Name"
+                                              Height="34" />
+                                </neg:NegiStackPanel>
+
+                                <Border Background="#3809090B" BorderBrush="#12FFFFFF" BorderThickness="1" CornerRadius="12" Padding="14,12">
+                                    <neg:NegiStackPanel Spacing="10">
+                                        <CheckBox IsChecked="{Binding ImportOptOptionsTxt}"
+                                                  Content="{Binding [importConfig.optionsTxt], Source={x:Static loc:Loc.Current}}"
+                                                  FontSize="12.5" Foreground="#E6FFFFFF" />
+                                        <CheckBox IsChecked="{Binding ImportOptKeybindsOnly}" Margin="20,0,0,0"
+                                                  IsEnabled="{Binding ImportOptOptionsTxt}"
+                                                  Content="{Binding [importConfig.keybindsOnly], Source={x:Static loc:Loc.Current}}"
+                                                  FontSize="12" Foreground="#BFFFFFFF" />
+                                        <CheckBox IsChecked="{Binding ImportOptServersDat}"
+                                                  Content="{Binding [importConfig.serversDat], Source={x:Static loc:Loc.Current}}"
+                                                  FontSize="12.5" Foreground="#E6FFFFFF" />
+                                        <CheckBox IsChecked="{Binding ImportOptOverwrite}"
+                                                  Content="{Binding [importConfig.overwrite], Source={x:Static loc:Loc.Current}}"
+                                                  FontSize="12.5" Foreground="#E6FFFFFF" />
+                                    </neg:NegiStackPanel>
+                                </Border>
+
+                                <neg:NegiStackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                                    <Button Style="{StaticResource BtnSmOutlineStyle}" Height="32" Padding="14,0"
+                                            Content="{Binding [common.cancel], Source={x:Static loc:Loc.Current}}"
+                                            Command="{Binding CloseImportConfigCommand}" />
+                                    <Button Style="{StaticResource BtnSmPrimaryStyle}" Height="32" Padding="16,0"
+                                            Content="{Binding [importConfig.apply], Source={x:Static loc:Loc.Current}}"
+                                            Command="{Binding ApplyImportConfigCommand}" />
+                                </neg:NegiStackPanel>
+                            </neg:NegiStackPanel>
+                        </neg:NegiStackPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+
             <!-- 世界详情弹窗 -->
             <Grid Panel.ZIndex="91">
                 <Border Background="{DynamicResource ModalScrimBrush}"
@@ -3052,9 +3438,9 @@
                                             Visibility="{Binding SelectedWorldDetail.HasSeed, Converter={StaticResource BoolToVis}}">
                                         <neg:NegiGrid Columns="76 * Auto">
                                             <TextBlock Text="{Binding [worldDetail.seed], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#80FFFFFF" VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="1" Text="{Binding SelectedWorldDetail.SeedText}" FontSize="12" FontFamily="Consolas"
-                                                       Foreground="#E6FFFFFF" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0"
-                                                       ToolTip="{Binding SelectedWorldDetail.SeedText}" />
+                                            <TextBox Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}"
+                                                     Text="{Binding SelectedWorldDetail.SeedText, Mode=OneWay}" FontFamily="Consolas"
+                                                     Margin="0,0,8,0" ToolTip="{Binding SelectedWorldDetail.SeedText}" />
                                             <Button Grid.Column="2" Style="{StaticResource InstManageRowIconBtnStyle}" Width="28" Height="28"
                                                     neg:Negi.CornerRadius="7"
                                                     ToolTip="{Binding [world.copySeed], Source={x:Static loc:Loc.Current}}"
@@ -3068,57 +3454,65 @@
                                             Visibility="{Binding SelectedWorldDetail.HasDetailDifficulty, Converter={StaticResource BoolToVis}}">
                                         <neg:NegiGrid Columns="76 *">
                                             <TextBlock Text="{Binding [worldDetail.difficulty], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#80FFFFFF" VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="1" Text="{Binding SelectedWorldDetail.DetailDifficultyText}" FontSize="12" Foreground="#E6FFFFFF" />
+                                            <TextBox Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}"
+                                                     Text="{Binding SelectedWorldDetail.DetailDifficultyText, Mode=OneWay}" />
                                         </neg:NegiGrid>
                                     </Border>
                                     <Border Padding="0,10" BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1"
                                             Visibility="{Binding SelectedWorldDetail.HasGeneratorType, Converter={StaticResource BoolToVis}}">
                                         <neg:NegiGrid Columns="76 *">
                                             <TextBlock Text="{Binding [worldDetail.generator], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#80FFFFFF" VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="1" Text="{Binding SelectedWorldDetail.GeneratorTypeText}" FontSize="12" Foreground="#E6FFFFFF" />
+                                            <TextBox Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}"
+                                                     Text="{Binding SelectedWorldDetail.GeneratorTypeText, Mode=OneWay}" />
                                         </neg:NegiGrid>
                                     </Border>
                                     <Border Padding="0,10" BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1"
                                             Visibility="{Binding SelectedWorldDetail.HasSpawn, Converter={StaticResource BoolToVis}}">
                                         <neg:NegiGrid Columns="76 *">
                                             <TextBlock Text="{Binding [worldDetail.spawn], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#80FFFFFF" VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="1" Text="{Binding SelectedWorldDetail.SpawnText}" FontSize="12" FontFamily="Consolas" Foreground="#E6FFFFFF" />
+                                            <TextBox Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}"
+                                                     Text="{Binding SelectedWorldDetail.SpawnText, Mode=OneWay}" FontFamily="Consolas" />
                                         </neg:NegiGrid>
                                     </Border>
                                     <Border Padding="0,10" BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1"
                                             Visibility="{Binding SelectedWorldDetail.HasAllowCommands, Converter={StaticResource BoolToVis}}">
                                         <neg:NegiGrid Columns="76 *">
                                             <TextBlock Text="{Binding [worldDetail.allowCommands], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#80FFFFFF" VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="1" Text="{Binding SelectedWorldDetail.AllowCommandsText}" FontSize="12" Foreground="#E6FFFFFF" />
+                                            <TextBox Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}"
+                                                     Text="{Binding SelectedWorldDetail.AllowCommandsText, Mode=OneWay}" />
                                         </neg:NegiGrid>
                                     </Border>
                                     <Border Padding="0,10" BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1"
                                             Visibility="{Binding SelectedWorldDetail.HasPlayTime, Converter={StaticResource BoolToVis}}">
                                         <neg:NegiGrid Columns="76 *">
                                             <TextBlock Text="{Binding [worldDetail.playTime], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#80FFFFFF" VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="1" Text="{Binding SelectedWorldDetail.PlayTimeText}" FontSize="12" Foreground="#E6FFFFFF" />
+                                            <TextBox Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}"
+                                                     Text="{Binding SelectedWorldDetail.PlayTimeText, Mode=OneWay}" />
                                         </neg:NegiGrid>
                                     </Border>
                                     <Border Padding="0,10" BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1"
                                             Visibility="{Binding SelectedWorldDetail.HasDatapacksCount, Converter={StaticResource BoolToVis}}">
                                         <neg:NegiGrid Columns="76 *">
                                             <TextBlock Text="{Binding [worldDetail.datapacks], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#80FFFFFF" VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="1" Text="{Binding SelectedWorldDetail.DatapacksCountText}" FontSize="12" Foreground="#E6FFFFFF" />
+                                            <TextBox Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}"
+                                                     Text="{Binding SelectedWorldDetail.DatapacksCountText, Mode=OneWay}" />
                                         </neg:NegiGrid>
                                     </Border>
                                     <Border Padding="0,10" BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1"
                                             Visibility="{Binding SelectedWorldDetail.HasLastPlayed, Converter={StaticResource BoolToVis}}">
                                         <neg:NegiGrid Columns="76 *">
                                             <TextBlock Text="{Binding [worldDetail.lastPlayed], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#80FFFFFF" VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="1" Text="{Binding SelectedWorldDetail.LastPlayedText}" FontSize="12" Foreground="#E6FFFFFF" />
+                                            <TextBox Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}"
+                                                     Text="{Binding SelectedWorldDetail.LastPlayedText, Mode=OneWay}" />
                                         </neg:NegiGrid>
                                     </Border>
                                     <Border Padding="0,6">
                                         <neg:NegiGrid Columns="76 * Auto">
                                             <TextBlock Text="{Binding [worldDetail.folder], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#80FFFFFF" VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="1" Text="{Binding SelectedWorldDetail.FolderPath}" FontSize="11.5" FontFamily="Consolas"
-                                                       Foreground="#CCFFFFFF" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0"
-                                                       ToolTip="{Binding SelectedWorldDetail.FolderPath}" />
+                                            <TextBox Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}"
+                                                     Text="{Binding SelectedWorldDetail.FolderPath, Mode=OneWay}"
+                                                     FontSize="11.5" FontFamily="Consolas" Foreground="#CCFFFFFF"
+                                                     Margin="0,0,8,0" ToolTip="{Binding SelectedWorldDetail.FolderPath}" />
                                             <Button Grid.Column="2" Style="{StaticResource InstManageRowIconBtnStyle}" Width="28" Height="28"
                                                     neg:Negi.CornerRadius="7"
                                                     ToolTip="{Binding [common.copy], Source={x:Static loc:Loc.Current}}"
@@ -3191,7 +3585,22 @@
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <Border Padding="10,8" Margin="0,0,0,4" CornerRadius="10"
+                                                Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
                                                 Background="#0DFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1">
+                                            <Border.ContextMenu>
+                                                <ContextMenu>
+                                                    <MenuItem Header="{Binding [world.datapacks.openFolder], Source={x:Static loc:Loc.Current}}"
+                                                              Command="{Binding PlacementTarget.Tag.OpenWorldDatapacksFolderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
+                                                        <MenuItem.Icon><materialIcons:MaterialIcon Kind="FolderOutline" Width="15" Height="15" Foreground="#D9FFFFFF" /></MenuItem.Icon>
+                                                    </MenuItem>
+                                                    <Separator />
+                                                    <MenuItem Header="{Binding [common.delete], Source={x:Static loc:Loc.Current}}"
+                                                              Command="{Binding PlacementTarget.Tag.DeleteWorldDatapackCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                              CommandParameter="{Binding .}">
+                                                        <MenuItem.Icon><materialIcons:MaterialIcon Kind="TrashCanOutline" Width="15" Height="15" Foreground="#FDA4AF" /></MenuItem.Icon>
+                                                    </MenuItem>
+                                                </ContextMenu>
+                                            </Border.ContextMenu>
                                             <neg:NegiGrid Columns="* Auto Auto">
                                                 <neg:NegiStackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,10,0">
                                                     <TextBlock Text="{Binding FileName}" FontSize="13" FontWeight="Medium"
@@ -3224,7 +3633,7 @@
                 </Grid>
             </Grid>
 
-            <Grid Panel.ZIndex="90" Background="#B8000000" IsHitTestVisible="False"
+            <Grid Panel.ZIndex="950" Background="#B8000000" IsHitTestVisible="False"
                   Visibility="{Binding IsDropOverlayVisible, Converter={StaticResource BoolToVis}}">
                 <Border HorizontalAlignment="Center" VerticalAlignment="Center"
                         CornerRadius="18" BorderThickness="2" BorderBrush="#66FFFFFF"
@@ -3348,7 +3757,7 @@
                 </Grid>
             </Grid>
 
-            <Grid Panel.ZIndex="74">
+            <Grid Panel.ZIndex="920">
                 <Border Background="{DynamicResource ModalScrimBrush}"
                         Visibility="Collapsed"
                         pop:Pop.ScrimIsOpen="{Binding IsClosePromptOpen}"

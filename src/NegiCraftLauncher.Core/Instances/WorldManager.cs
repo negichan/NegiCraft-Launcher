@@ -64,6 +64,54 @@ public static class WorldManager
         }, ct);
     }
 
+    public static string DuplicateWorld(string worldFolder, string copySuffix = "副本")
+    {
+        if (string.IsNullOrWhiteSpace(worldFolder) || !Directory.Exists(worldFolder))
+            throw new DirectoryNotFoundException($"存档目录不存在：{worldFolder}");
+
+        var trimmed = worldFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var parent = Path.GetDirectoryName(trimmed) ?? throw new InvalidOperationException("Cannot resolve saves directory.");
+        var baseName = Path.GetFileName(trimmed);
+        var suffix = string.IsNullOrWhiteSpace(copySuffix) ? "copy" : copySuffix.Trim();
+
+        var candidate = Path.Combine(parent, $"{baseName} ({suffix})");
+        var index = 2;
+        while (Directory.Exists(candidate))
+        {
+            candidate = Path.Combine(parent, $"{baseName} ({suffix} {index})");
+            index++;
+        }
+
+        CopyDirectory(trimmed, candidate);
+        return candidate;
+    }
+
+    /// <summary>将指定维度目录（如 <c>DIM-1</c> 下界、<c>DIM1</c> 末地）移入回收站。</summary>
+    public static bool ResetDimension(string worldFolder, string dimensionFolder)
+    {
+        if (string.IsNullOrWhiteSpace(worldFolder) || string.IsNullOrWhiteSpace(dimensionFolder)) return false;
+        if (dimensionFolder is not ("DIM-1" or "DIM1")) return false;
+        var target = Path.Combine(worldFolder, dimensionFolder);
+        if (!Directory.Exists(target)) return false;
+        RecycleBin.Delete(target);
+        return !Directory.Exists(target);
+    }
+
+    private static void CopyDirectory(string sourceDir, string destDir)
+    {
+        Directory.CreateDirectory(destDir);
+        foreach (var file in Directory.EnumerateFiles(sourceDir))
+        {
+            var name = Path.GetFileName(file);
+            if (string.Equals(name, "session.lock", StringComparison.OrdinalIgnoreCase)) continue;
+            File.Copy(file, Path.Combine(destDir, name), overwrite: true);
+        }
+        foreach (var sub in Directory.EnumerateDirectories(sourceDir))
+        {
+            CopyDirectory(sub, Path.Combine(destDir, Path.GetFileName(sub)));
+        }
+    }
+
     public static Task<string> RestoreWorldAsync(
         string zipPath,
         string gameDirectory,

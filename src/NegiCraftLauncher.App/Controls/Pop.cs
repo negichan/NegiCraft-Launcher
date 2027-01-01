@@ -9,6 +9,7 @@ public static class Pop
 {
     private static readonly ConditionalWeakTable<FrameworkElement, Runner> Runners = new();
     private static readonly ConditionalWeakTable<FrameworkElement, ScrimRunner> ScrimRunners = new();
+    private static int _modalZCounter = 70;
 
     public static readonly DependencyProperty IsOpenProperty = DependencyProperty.RegisterAttached(
         "IsOpen", typeof(bool), typeof(Pop), new PropertyMetadata(false, OnIsOpenChanged));
@@ -29,6 +30,12 @@ public static class Pop
 
     public static bool GetIsOpen(DependencyObject target) => (bool)target.GetValue(IsOpenProperty);
     public static void SetIsOpen(DependencyObject target, bool value) => target.SetValue(IsOpenProperty, value);
+
+    public static void Reposition(FrameworkElement target)
+    {
+        if (Runners.TryGetValue(target, out var runner))
+            runner.RepositionIfOpen();
+    }
     public static bool GetScrimIsOpen(DependencyObject target) => (bool)target.GetValue(ScrimIsOpenProperty);
     public static void SetScrimIsOpen(DependencyObject target, bool value) => target.SetValue(ScrimIsOpenProperty, value);
     public static FrameworkElement? GetTrigger(DependencyObject target) => (FrameworkElement?)target.GetValue(TriggerProperty);
@@ -130,6 +137,7 @@ public static class Pop
         private CacheMode? _priorCache;
         private bool _cacheApplied;
         private bool _visible;
+        private bool _isMeasuring;
         private double _pinX, _pinY, _enterX, _enterY;
 
         /// <summary>在飞的过渡句柄，只用于取消 —— 属性落值一律交给 <see cref="MotionTween"/>。</summary>
@@ -141,6 +149,7 @@ public static class Pop
             _restOpacity = target.Opacity;
             _transform.Children.Add(_scale);
             _transform.Children.Add(_position);
+            target.SizeChanged += OnTargetSizeChanged;
             target.Unloaded += (_, _) => Rest();
             target.Loaded += (_, _) =>
             {
@@ -148,13 +157,48 @@ public static class Pop
             };
         }
 
+        private void OnTargetSizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (!_visible || _isMeasuring || IsCenteredModal || GetTip(_target)) return;
+            RepositionIfOpen();
+        }
+
+        public void RepositionIfOpen()
+        {
+            if (!_visible || _isMeasuring || IsCenteredModal || GetTip(_target)) return;
+            Measure();
+            CancelTweens();
+            Settle();
+        }
+
         private bool IsCenteredModal =>
             !GetTip(_target) && GetPin(_target).Length == 0 && GetAnchor(_target) == "Center";
 
+        private static FrameworkElement? ResolveModalLayer(FrameworkElement modal)
+        {
+            if (modal.Parent is not FrameworkElement layer) return null;
+            if (layer.Parent is System.Windows.Controls.UserControl uc
+                && System.Windows.Controls.Panel.GetZIndex(uc) is >= 66 and < 800)
+            {
+                return uc;
+            }
+            if (System.Windows.Controls.Panel.GetZIndex(layer) is >= 66 and < 800)
+                return layer;
+            return null;
+        }
+
         public void Open()
         {
-            if (IsCenteredModal && _target.Visibility != Visibility.Visible)
-                _target.Visibility = Visibility.Visible;
+            if (IsCenteredModal)
+            {
+                if (ResolveModalLayer(_target) is { } layer)
+                {
+                    if (_modalZCounter >= 790) _modalZCounter = 70;
+                    System.Windows.Controls.Panel.SetZIndex(layer, ++_modalZCounter);
+                }
+                if (_target.Visibility != Visibility.Visible)
+                    _target.Visibility = Visibility.Visible;
+            }
             Measure();
             var tip = GetTip(_target);
             var isModal = IsCenteredModal;
@@ -294,19 +338,23 @@ public static class Pop
             var pin = GetPin(_target);
             var trigger = GetTrigger(_target);
             if (pin.Length == 0 || trigger is null || !trigger.IsVisible ||
-                _target.Parent is not FrameworkElement host || _target.ActualWidth < 1 ||
+                _target.Parent is not FrameworkElement host ||
                 trigger.ActualWidth < 1 || trigger.ActualHeight < 1) return;
 
+            _isMeasuring = true;
+            var oldTransform = _target.RenderTransform;
             try
             {
+                // Flush layout with Identity transform so ActualHeight/ActualWidth and popAt
+                // always reflect the CURRENT ItemsSource (fixes shared DlResFilterPop keeping
+                // the previous dropdown's stale height when switching between tall and short lists).
+                _target.RenderTransform = null;
+                _target.InvalidateMeasure();
+                _target.UpdateLayout();
+                if (_target.ActualWidth < 1) return;
+
                 var triggerAt = trigger.TransformToVisual(host).Transform(new Point());
                 var popAt = _target.TransformToVisual(host).Transform(new Point());
-                // Changing RenderTransform does not synchronously update the visual transform.
-                // Remove its current offset analytically when reopening mid-animation.
-                var origin = new Point(_target.ActualWidth * fx, _target.ActualHeight * fy);
-                var matrix = _target.RenderTransform?.Value ?? Matrix.Identity;
-                var transformed = matrix.Transform(new Point(-origin.X, -origin.Y));
-                popAt -= new Vector(transformed.X + origin.X, transformed.Y + origin.Y);
                 var width = _target.ActualWidth;
                 var x = pin switch
                 {
@@ -316,14 +364,44 @@ public static class Pop
                 };
                 x = Math.Clamp(x, 12, Math.Max(12, host.ActualWidth - width - 12));
                 _pinX = x - popAt.X;
-                var y = pin.StartsWith("Above", StringComparison.Ordinal)
-                    ? triggerAt.Y - _target.ActualHeight - GetPinGap(_target)
-                    : triggerAt.Y + trigger.ActualHeight + GetPinGap(_target);
-                _pinY = Math.Max(12, y) - popAt.Y;
+                var popHeight = _target.ActualHeight;
+                var gap = GetPinGap(_target);
+                var maxY = Math.Max(12, host.ActualHeight - popHeight - 12);
+                double y;
+                if (pin.StartsWith("Above", StringComparison.Ordinal))
+                {
+                    y = triggerAt.Y - popHeight - gap;
+                    _enterY = 8;
+                    _target.RenderTransformOrigin = new Point(fx, 1);
+                }
+                else
+                {
+                    var belowY = triggerAt.Y + trigger.ActualHeight + gap;
+                    var spaceBelow = host.ActualHeight - 12 - belowY;
+                    var spaceAbove = triggerAt.Y - gap - 12;
+                    if (popHeight > spaceBelow && spaceAbove > spaceBelow)
+                    {
+                        y = triggerAt.Y - popHeight - gap;
+                        _enterY = 8;
+                        _target.RenderTransformOrigin = new Point(fx, 1);
+                    }
+                    else
+                    {
+                        y = belowY;
+                        _enterY = -8;
+                        _target.RenderTransformOrigin = new Point(fx, 0);
+                    }
+                }
+                _pinY = Math.Clamp(y, 12, maxY) - popAt.Y;
             }
             catch (InvalidOperationException)
             {
                 _pinX = _pinY = 0;
+            }
+            finally
+            {
+                _target.RenderTransform = oldTransform;
+                _isMeasuring = false;
             }
         }
 

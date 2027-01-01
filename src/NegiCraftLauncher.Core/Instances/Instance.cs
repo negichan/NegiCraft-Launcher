@@ -64,6 +64,9 @@ public sealed class Instance
     public long TotalPlaySeconds { get; set; }
     public bool Pinned { get; set; }
 
+    /// <summary>用户自定义的轻量分组标签（如：整合包、生电、建筑、服务器、测试）。</summary>
+    public string? GroupTag { get; set; }
+
     /// <summary>整合包来源元数据（由下载页安装时写入，用于在线检测与安全升级）。</summary>
     public string? ModpackSource { get; set; }
     public string? ModpackProjectId { get; set; }

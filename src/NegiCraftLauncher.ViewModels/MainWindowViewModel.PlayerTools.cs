@@ -272,6 +272,274 @@ public partial class MainWindowViewModel
     [RelayCommand]
     private void CloseWorldDetail() => IsWorldDetailOpen = false;
 
+    // ---- 命令面板（Ctrl+K） ----
+
+    public sealed record CommandPaletteItem(
+        string Title,
+        string Subtitle,
+        string Badge,
+        string IconKind,
+        PixelBuffer? IconBitmap,
+        Action Execute)
+    {
+        public bool HasIconBitmap => IconBitmap is not null;
+    }
+
+    public ObservableCollection<CommandPaletteItem> CommandPaletteItems { get; } = new();
+
+    [ObservableProperty]
+    private bool _isCommandPaletteOpen;
+
+    [ObservableProperty]
+    private string _commandPaletteQuery = "";
+
+    [ObservableProperty]
+    private CommandPaletteItem? _selectedCommandPaletteItem;
+
+    public bool HasCommandPaletteItems => CommandPaletteItems.Count > 0;
+
+    partial void OnCommandPaletteQueryChanged(string value) => RebuildCommandPalette();
+
+    [RelayCommand]
+    private void OpenCommandPalette()
+    {
+        CommandPaletteQuery = "";
+        RebuildCommandPalette();
+        IsCommandPaletteOpen = true;
+    }
+
+    [RelayCommand]
+    private void CloseCommandPalette() => IsCommandPaletteOpen = false;
+
+    [RelayCommand]
+    private void ExecuteCommandPaletteItem(CommandPaletteItem? item)
+    {
+        var target = item ?? SelectedCommandPaletteItem ?? CommandPaletteItems.FirstOrDefault();
+        if (target is null) return;
+        IsCommandPaletteOpen = false;
+        target.Execute();
+    }
+
+    [RelayCommand]
+    private void MoveCommandPaletteSelection(int delta)
+    {
+        if (CommandPaletteItems.Count == 0) return;
+        var idx = SelectedCommandPaletteItem is null ? -1 : CommandPaletteItems.IndexOf(SelectedCommandPaletteItem);
+        var next = idx < 0 ? 0 : Math.Clamp(idx + delta, 0, CommandPaletteItems.Count - 1);
+        SelectedCommandPaletteItem = CommandPaletteItems[next];
+    }
+
+    private void RebuildCommandPalette()
+    {
+        var q = CommandPaletteQuery.Trim();
+        var l = Loc.Current;
+        var all = new List<CommandPaletteItem>();
+
+        foreach (var inst in Instances)
+        {
+            var captured = inst;
+            var subtitle = string.IsNullOrEmpty(inst.GroupTag) ? inst.MetaText : $"{inst.GroupTag} · {inst.MetaText}";
+            all.Add(new CommandPaletteItem(
+                inst.Name,
+                subtitle,
+                l.Get("cmdPalette.badge.launch"),
+                "CubeOutline",
+                inst.IconBitmap,
+                () => _ = LaunchInstanceAsync(captured)));
+        }
+
+        if (Folders.Count > 1)
+        {
+            foreach (var folder in Folders)
+            {
+                var path = folder.Path;
+                all.Add(new CommandPaletteItem(
+                    folder.Name,
+                    path,
+                    l.Get("cmdPalette.badge.folder"),
+                    "FolderOutline",
+                    null,
+                    () => SetDefaultFolder(path)));
+            }
+        }
+
+        var pages = new (string Id, string Label, string Icon)[]
+        {
+            ("home", l.Get("nav.home"), "HomeOutline"),
+            ("instances", l.Get("instances.title"), "ViewGridOutline"),
+            ("download", l.Get("nav.download"), "DownloadOutline"),
+            ("multiplayer", l.Get("nav.multiplayer"), "AccountGroupOutline"),
+            ("settings", l.Get("nav.settings"), "CogOutline"),
+        };
+        foreach (var (id, label, icon) in pages)
+        {
+            var pageId = id;
+            all.Add(new CommandPaletteItem(label, "", l.Get("cmdPalette.badge.page"), icon, null, () => Go(pageId)));
+        }
+
+        var tabs = new[] { "常规", "游戏", "Java", "下载", "外观", "桌宠", "日志", "关于" };
+        foreach (var tab in tabs)
+        {
+            var tabName = tab;
+            all.Add(new CommandPaletteItem(
+                $"{l.Get("nav.settings")} · {tabName}",
+                "",
+                l.Get("cmdPalette.badge.setting"),
+                "Tune",
+                null,
+                () => { CurrentSettingsTab = tabName; Go("settings"); }));
+        }
+
+        var filtered = q.Length == 0
+            ? all.Take(16).ToList()
+            : all.Where(i =>
+                    i.Title.Contains(q, StringComparison.OrdinalIgnoreCase)
+                    || i.Subtitle.Contains(q, StringComparison.OrdinalIgnoreCase)
+                    || i.Badge.Contains(q, StringComparison.OrdinalIgnoreCase))
+                .Take(20)
+                .ToList();
+
+        if (q.Length > 0)
+        {
+            var searchText = q;
+            filtered.Add(new CommandPaletteItem(
+                string.Format(l.Get("cmdPalette.searchDownload"), searchText),
+                l.Get("nav.download"),
+                l.Get("cmdPalette.badge.search"),
+                "Magnify",
+                null,
+                () => { ResourceSearch = searchText; Go("download"); SearchResources(); }));
+        }
+
+        CommandPaletteItems.Clear();
+        foreach (var item in filtered) CommandPaletteItems.Add(item);
+        SelectedCommandPaletteItem = CommandPaletteItems.FirstOrDefault();
+        OnPropertyChanged(nameof(HasCommandPaletteItems));
+    }
+
+    // ---- 跨实例导入常用配置 ----
+
+    public ObservableCollection<InstanceModel> ImportConfigSources { get; } = new();
+
+    [ObservableProperty]
+    private bool _isImportConfigModalOpen;
+
+    [ObservableProperty]
+    private InstanceModel? _selectedImportConfigSource;
+
+    [ObservableProperty]
+    private bool _importOptOptionsTxt = true;
+
+    [ObservableProperty]
+    private bool _importOptKeybindsOnly = true;
+
+    [ObservableProperty]
+    private bool _importOptServersDat = true;
+
+    [ObservableProperty]
+    private bool _importOptOverwrite;
+
+    public bool HasImportConfigSources => ImportConfigSources.Count > 0;
+
+    [RelayCommand]
+    private void OpenImportConfig()
+    {
+        if (EditingInstance is null) return;
+        ImportConfigSources.Clear();
+        foreach (var inst in Instances)
+        {
+            if (string.Equals(inst.Source.Id, EditingInstance.Source.Id, StringComparison.OrdinalIgnoreCase))
+                continue;
+            ImportConfigSources.Add(inst);
+        }
+        SelectedImportConfigSource = ImportConfigSources.FirstOrDefault();
+        OnPropertyChanged(nameof(HasImportConfigSources));
+        IsImportConfigModalOpen = true;
+    }
+
+    [RelayCommand]
+    private void CloseImportConfig() => IsImportConfigModalOpen = false;
+
+    [RelayCommand]
+    private void ApplyImportConfig()
+    {
+        if (EditingInstance is null || SelectedImportConfigSource is null) return;
+        var l = Loc.Current;
+        if (!ImportOptOptionsTxt && !ImportOptServersDat)
+        {
+            ShowBanner(l.Get("importConfig.nothingSelected"));
+            return;
+        }
+        try
+        {
+            var srcDir = _launcher.Instances.GameDirectoryFor(SelectedImportConfigSource.Source);
+            var dstDir = EditingGameDirectory;
+            var res = InstanceConfigImporter.Import(
+                srcDir,
+                dstDir,
+                new ImportConfigOptions(ImportOptOptionsTxt, ImportOptKeybindsOnly, ImportOptServersDat, ImportOptOverwrite));
+            IsImportConfigModalOpen = false;
+            ShowBanner(string.Format(
+                l.Get("importConfig.done"),
+                res.CopiedOptions ? 1 : 0,
+                res.KeybindsMerged,
+                res.CopiedServers ? 1 : 0,
+                res.SkippedCount));
+            if (res.CopiedServers) RefreshEditingServers();
+        }
+        catch (Exception ex)
+        {
+            ShowBanner(string.Format(l.Get("importConfig.failed"), ex.Message));
+        }
+    }
+
+    // ---- 一键打包备份整个实例 ----
+
+    [RelayCommand]
+    private async Task BackupInstanceAsync(InstanceModel? target)
+    {
+        var inst = target ?? EditingInstance;
+        if (inst is null) return;
+        var l = Loc.Current;
+        var answer = await ShowDialogAsync(
+            l.Get("instBackup.title"),
+            string.Format(l.Get("instBackup.msg"), inst.Name),
+            null, null,
+            l.Get("instBackup.withSaves"),
+            l.Get("common.cancel"));
+        if (answer is null) return;
+        var includeSaves = true;
+        await RunInstanceBackupCoreAsync(inst, includeSaves);
+    }
+
+    [RelayCommand]
+    private async Task BackupInstanceWithoutSavesAsync(InstanceModel? target)
+    {
+        var inst = target ?? EditingInstance;
+        if (inst is null) return;
+        await RunInstanceBackupCoreAsync(inst, includeSaves: false);
+    }
+
+    private async Task RunInstanceBackupCoreAsync(InstanceModel inst, bool includeSaves)
+    {
+        var l = Loc.Current;
+        ShowBanner(string.Format(l.Get("instBackup.running"), inst.Name));
+        try
+        {
+            var gameDir = _launcher.Instances.GameDirectoryFor(inst.Source);
+            var archive = await InstanceBackupManager.BackupInstanceAsync(
+                gameDir,
+                inst.Name,
+                InstanceBackupManager.BackupsDirectory,
+                includeSaves);
+            ShowBanner(string.Format(l.Get("instBackup.done"), Path.GetFileName(archive)));
+        }
+        catch (Exception ex)
+        {
+            ShowBanner(string.Format(l.Get("instBackup.failed"), ex.Message));
+        }
+    }
+
     [RelayCommand]
     private void CopyWorldPath(WorldItemModel? item)
     {
@@ -286,6 +554,75 @@ public partial class MainWindowViewModel
         if (item is null || string.IsNullOrWhiteSpace(item.SeedText)) return;
         CopyTextRequested?.Invoke(item.SeedText);
         ShowBanner(string.Format(Loc.Current.Get("world.seedCopied"), item.SeedText));
+    }
+
+    [RelayCommand]
+    private void DuplicateWorld(WorldItemModel? item)
+    {
+        if (item is null || string.IsNullOrWhiteSpace(item.FolderPath)) return;
+        var l = Loc.Current;
+        try
+        {
+            var dest = WorldManager.DuplicateWorld(item.FolderPath, l.Get("world.copySuffix"));
+            RefreshEditingWorlds();
+            ShowBanner(string.Format(l.Get("world.duplicated"), Path.GetFileName(dest)));
+        }
+        catch (Exception ex)
+        {
+            ShowBanner(string.Format(l.Get("world.duplicateFailed"), ex.Message));
+        }
+    }
+
+    [RelayCommand]
+    private Task ResetWorldNetherAsync(WorldItemModel? item) => ResetWorldDimensionAsync(item, "DIM-1", "world.nether");
+
+    [RelayCommand]
+    private Task ResetWorldEndAsync(WorldItemModel? item) => ResetWorldDimensionAsync(item, "DIM1", "world.end");
+
+    private async Task ResetWorldDimensionAsync(WorldItemModel? item, string dimFolder, string labelKey)
+    {
+        if (item is null || string.IsNullOrWhiteSpace(item.FolderPath)) return;
+        var l = Loc.Current;
+        var label = l.Get(labelKey);
+        var target = Path.Combine(item.FolderPath, dimFolder);
+        if (!Directory.Exists(target))
+        {
+            ShowBanner(string.Format(l.Get("world.dimMissing"), label));
+            return;
+        }
+        var ok = await ShowDialogAsync(
+            string.Format(l.Get("world.resetDim.title"), label),
+            string.Format(l.Get("world.resetDim.msg"), item.Name, label, dimFolder),
+            null, null,
+            l.Get("world.resetDim.confirm"),
+            l.Get("common.cancel"),
+            isDanger: true);
+        if (ok is null) return;
+        try
+        {
+            if (WorldManager.ResetDimension(item.FolderPath, dimFolder))
+                ShowBanner(string.Format(l.Get("world.resetDim.done"), label));
+        }
+        catch (Exception ex)
+        {
+            ShowBanner(string.Format(l.Get("world.resetDim.failed"), ex.Message));
+        }
+    }
+
+    [RelayCommand]
+    private void OpenModOnModrinth(ModItemModel? item)
+    {
+        var query = item?.DisplayName;
+        if (string.IsNullOrWhiteSpace(query)) return;
+        var url = $"https://modrinth.com/mods?q={Uri.EscapeDataString(query.Trim())}";
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            ShowBanner(ex.Message);
+        }
     }
 
     [RelayCommand]

@@ -35,6 +35,8 @@ public partial class DownloadPageView : UserControl
     public FrameworkElement SortButton => DlSortBtn;
     public FrameworkElement ResSortButton => DlResSortBtn;
     public FrameworkElement ResFilterSourceButton => DlResFilterSourceBtn;
+    public FrameworkElement TargetInstButton => DlTargetInstBtn;
+    public FrameworkElement TargetWorldButton => DlTargetWorldBtn;
 
     public void ScrollResToTop()
     {
@@ -140,6 +142,7 @@ public partial class DownloadPageView : UserControl
         if (sender is not FrameworkElement btn || btn.Tag is not string slot) return;
         HostWindow?.SetResFilterPopTrigger(btn);
         Vm?.ToggleResFilterPopCommand.Execute(slot);
+        HostWindow?.RepositionResFilterPop();
     }
 
     private void OnDlResPageBtnClick(object sender, RoutedEventArgs e)

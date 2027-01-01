@@ -99,6 +99,20 @@ public partial class MainWindowViewModel : ViewModelBase
     /// </summary>
     private readonly Dictionary<string, (string Stamp, PixelBuffer Bitmap)> _iconCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (string Stamp, ModMeta? Meta)> _modMetaCache = new(StringComparer.OrdinalIgnoreCase);
+    private bool _modMetaDiskLoaded;
+
+    private void EnsureModMetaDiskCacheLoaded()
+    {
+        lock (_modMetaCache)
+        {
+            if (_modMetaDiskLoaded) return;
+            _modMetaDiskLoaded = true;
+            foreach (var (path, entry) in NegiCraftLauncher.Core.Settings.ModMetaDiskCache.Load())
+            {
+                _modMetaCache[path] = entry;
+            }
+        }
+    }
     private readonly Dictionary<string, (string Stamp, PixelBuffer? Bitmap)> _itemIconCache = new(StringComparer.OrdinalIgnoreCase);
     private CancellationTokenSource? _modScanCts;
     private CancellationTokenSource? _rpIconCts;
@@ -1155,11 +1169,93 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>游戏版本筛选下拉的选项：「全部版本」+ 实例里出现过的版本（倒序）。</summary>
     public ObservableCollection<VersionOptionModel> VersionChoices { get; } = new();
 
+    /// <summary>实例分组筛选选项：「全部」+ 任意实例用过的自定义分组标签。</summary>
+    public ObservableCollection<string> GroupChoices { get; } = new();
+
+    [ObservableProperty]
+    private string _selectedInstanceGroup = "";
+
+    public bool HasGroupChoices => GroupChoices.Count > 1;
+
+    private string AllGroupLabel => NegiCraftLauncher.Core.Localization.Loc.Current.Get("instances.group.all");
+
+    partial void OnSelectedInstanceGroupChanged(string value) => ApplyInstanceFilter();
+
+    [RelayCommand]
+    private void SelectInstanceGroup(string? group)
+    {
+        SelectedInstanceGroup = string.IsNullOrWhiteSpace(group) ? AllGroupLabel : group;
+    }
+
+    [RelayCommand]
+    private async Task EditInstanceGroupAsync(InstanceModel? instance)
+    {
+        if (instance is null) return;
+        var l = NegiCraftLauncher.Core.Localization.Loc.Current;
+        var result = await ShowDialogAsync(
+            l.Get("instances.group.dialogTitle"),
+            string.Format(l.Get("instances.group.dialogMsg"), instance.Name),
+            l.Get("instances.group.placeholder"),
+            instance.GroupTag,
+            l.Get("common.save"));
+        if (result is null) return;
+        if (!_launcher.Instances.SetGroupTag(instance.Source.Id, result)) return;
+        instance.GroupTag = string.IsNullOrWhiteSpace(result) ? "" : result.Trim();
+        RebuildGroupChoices();
+        ApplyInstanceFilter();
+    }
+
+    private void RebuildGroupChoices()
+    {
+        var all = AllGroupLabel;
+        var tags = Instances
+            .Select(m => m.GroupTag?.Trim())
+            .Where(t => !string.IsNullOrEmpty(t))
+            .Select(t => t!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(t => t, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        GroupChoices.Clear();
+        GroupChoices.Add(all);
+        foreach (var tag in tags) GroupChoices.Add(tag);
+
+        if (string.IsNullOrEmpty(SelectedInstanceGroup) ||
+            !GroupChoices.Any(g => string.Equals(g, SelectedInstanceGroup, StringComparison.OrdinalIgnoreCase)))
+        {
+            SelectedInstanceGroup = all;
+        }
+        OnPropertyChanged(nameof(HasGroupChoices));
+    }
+
+    [RelayCommand]
+    private void RefreshCurrentPage()
+    {
+        switch (CurrentPage)
+        {
+            case "instances":
+                RefreshInstances();
+                break;
+            case "instance_manage":
+                if (ConfigTab == "模组") RefreshEditingMods();
+                else if (ConfigTab == "资源包") RefreshEditingResourcePacks();
+                else if (ConfigTab == "光影") RefreshEditingShaderPacks();
+                else if (ConfigTab == "世界") RefreshEditingWorlds();
+                else if (ConfigTab == "截图") RefreshEditingScreenshots();
+                else if (ConfigTab == "服务器") RefreshEditingServers();
+                break;
+            case "download":
+                SearchResources();
+                break;
+        }
+    }
+
     /// <summary>有没有条件在筛（决定空状态说哪句话）。</summary>
     public bool HasInstanceFilter =>
         InstanceSearch.Trim().Length > 0 ||
         InstanceLoader != LoaderOptionModel.AllName ||
-        InstanceVersion != VersionOptionModel.AllName;
+        InstanceVersion != VersionOptionModel.AllName ||
+        (!string.IsNullOrEmpty(SelectedInstanceGroup) && SelectedInstanceGroup != AllGroupLabel);
 
     /// <summary>有实例，但被搜索/筛选筛到一条不剩 —— 空状态要换一套话术。</summary>
     public bool HasNoInstanceMatches => HasInstances && VisibleInstances.Count == 0;
@@ -1186,6 +1282,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         InstanceLoader = LoaderOptionModel.AllName;
         InstanceVersion = VersionOptionModel.AllName;
+        SelectedInstanceGroup = AllGroupLabel;
         InstanceSearch = "";
         MarkLoaderSelected();
         MarkVersionSelected();
@@ -1228,6 +1325,8 @@ public partial class MainWindowViewModel : ViewModelBase
         IsVersionPopOpen = false;
         IsInstSortPopOpen = false;
         IsFolderPopOpen = false;
+        IsDownloadTargetPopOpen = false;
+        IsDownloadTargetWorldPopOpen = false;
         IsAccPopOpen = false;
         IsInstPopOpen = false;
         IsDlPopOpen = false;
@@ -1240,6 +1339,8 @@ public partial class MainWindowViewModel : ViewModelBase
         IsLoaderPopOpen = false;
         IsInstSortPopOpen = false;
         IsFolderPopOpen = false;
+        IsDownloadTargetPopOpen = false;
+        IsDownloadTargetWorldPopOpen = false;
         IsAccPopOpen = false;
         IsInstPopOpen = false;
         IsDlPopOpen = false;
@@ -1252,6 +1353,8 @@ public partial class MainWindowViewModel : ViewModelBase
         IsLoaderPopOpen = false;
         IsVersionPopOpen = false;
         IsFolderPopOpen = false;
+        IsDownloadTargetPopOpen = false;
+        IsDownloadTargetWorldPopOpen = false;
         IsAccPopOpen = false;
         IsInstPopOpen = false;
         IsDlPopOpen = false;
@@ -1259,7 +1362,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     /// <summary>Drives the transparent overlay that closes a popover when the user clicks elsewhere.</summary>
     public bool HasOpenPopover =>
-        IsAccPopOpen || IsInstPopOpen || IsDlPopOpen || IsLoaderPopOpen || IsVersionPopOpen || IsInstSortPopOpen || IsFolderPopOpen || IsGameSortPopOpen || IsResSortPopOpen || IsResFilterPopOpen;
+        IsAccPopOpen || IsInstPopOpen || IsDlPopOpen || IsLoaderPopOpen || IsVersionPopOpen || IsInstSortPopOpen || IsFolderPopOpen || IsGameSortPopOpen || IsResSortPopOpen || IsResFilterPopOpen || IsDownloadTargetPopOpen || IsDownloadTargetWorldPopOpen;
 
     partial void OnIsAccPopOpenChanged(bool value) => OnPropertyChanged(nameof(HasOpenPopover));
 
@@ -1414,6 +1517,8 @@ public partial class MainWindowViewModel : ViewModelBase
         IsVersionPopOpen = false;
         IsInstSortPopOpen = false;
         IsFolderPopOpen = false;
+        IsDownloadTargetPopOpen = false;
+        IsDownloadTargetWorldPopOpen = false;
         IsInstConfigOpen = false;
         IsVolumePopOpen = false;
         IsGameSortPopOpen = false;
@@ -1630,6 +1735,8 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (string.IsNullOrEmpty(path)) return;
         IsFolderPopOpen = false;
+        IsDownloadTargetPopOpen = false;
+        IsDownloadTargetWorldPopOpen = false;
         await SwitchFolderAsync(path, setDefault: false);
     }
 
@@ -1738,6 +1845,8 @@ public partial class MainWindowViewModel : ViewModelBase
         if (!_launcher.TrySetDefaultFolder(path)) return;
 
         IsFolderPopOpen = false;
+        IsDownloadTargetPopOpen = false;
+        IsDownloadTargetWorldPopOpen = false;
         RefreshFolders();
         ShowBanner($"「{_launcher.Settings.FindFolder(path)?.Name}」现在是默认目录，新建与下载都会落在这里。");
     }
@@ -1760,6 +1869,8 @@ public partial class MainWindowViewModel : ViewModelBase
         // 移除的有可能正是眼前这一个，Settings.Save 已经把活动目录退回默认的，这里跟上。
         _launcher.SelectFolder(_launcher.ActiveFolder.Path);
         IsFolderPopOpen = false;
+        IsDownloadTargetPopOpen = false;
+        IsDownloadTargetWorldPopOpen = false;
         RefreshInstances();
     }
 
@@ -1828,6 +1939,8 @@ public partial class MainWindowViewModel : ViewModelBase
         NewFolderPath = suggestedPath ?? "";
         NewFolderName = "";
         IsFolderPopOpen = false;
+        IsDownloadTargetPopOpen = false;
+        IsDownloadTargetWorldPopOpen = false;
         IsAddFolderOpen = true;
     }
 
@@ -2791,11 +2904,181 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private ModItemModel? _selectedModDetail;
 
+    public sealed record ModDependencyTag(string Id, string Label, bool IsInstalled, string ProjectId);
+
+    public ObservableCollection<ModDependencyTag> SelectedModDepends { get; } = new();
+
+    public ObservableCollection<ModDependencyTag> SelectedModDependents { get; } = new();
+
+    public bool HasSelectedModDepends => SelectedModDepends.Count > 0;
+
+    public bool HasSelectedModDependents => SelectedModDependents.Count > 0;
+
+    private static readonly HashSet<string> BuiltinModDepIds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "minecraft", "java", "forge", "neoforge", "fabricloader", "quilt_loader", "fmlonly", "mixinextras",
+    };
+
     [RelayCommand]
     private void OpenModDetail(ModItemModel item)
     {
         SelectedModDetail = item;
+        var byId = new Dictionary<string, ModItemModel>(StringComparer.OrdinalIgnoreCase);
+        foreach (var m in EditingMods)
+        {
+            if (!string.IsNullOrWhiteSpace(m.ModId) && !byId.ContainsKey(m.ModId))
+                byId[m.ModId] = m;
+        }
+
+        SelectedModDepends.Clear();
+        var depSeen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var depId in item.Depends)
+        {
+            if (string.IsNullOrWhiteSpace(depId) || BuiltinModDepIds.Contains(depId)) continue;
+            if (!depSeen.Add(depId)) continue;
+            if (byId.TryGetValue(depId, out var found))
+                SelectedModDepends.Add(new ModDependencyTag(depId, found.DisplayName, true, found.UpdateProjectId));
+            else
+                SelectedModDepends.Add(new ModDependencyTag(depId, depId, false, ""));
+        }
+
+        SelectedModDependents.Clear();
+        if (!string.IsNullOrWhiteSpace(item.ModId))
+        {
+            foreach (var other in EditingMods)
+            {
+                if (ReferenceEquals(other, item)) continue;
+                if (other.Depends.Any(d => string.Equals(d, item.ModId, StringComparison.OrdinalIgnoreCase)))
+                    SelectedModDependents.Add(new ModDependencyTag(other.ModId, other.DisplayName, true, other.UpdateProjectId));
+            }
+        }
+
+        OnPropertyChanged(nameof(HasSelectedModDepends));
+        OnPropertyChanged(nameof(HasSelectedModDependents));
         IsModDetailOpen = true;
+    }
+
+    [RelayCommand]
+    private async Task OpenModDependencyDetailAsync(ModDependencyTag? tag)
+    {
+        if (tag is null) return;
+        var l = NegiCraftLauncher.Core.Localization.Loc.Current;
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(tag.ProjectId))
+            {
+                var detail = await _modrinth.GetProjectAsync(tag.ProjectId);
+                if (detail is not null)
+                {
+                    OpenResItemCommand.Execute(new ResourceModel
+                    {
+                        ProjectId = detail.Id,
+                        Name = detail.Title,
+                        Author = "",
+                        Desc = detail.Description,
+                        IconUrl = detail.IconUrl ?? "",
+                        Category = "mod",
+                        Source = "Modrinth",
+                    });
+                    return;
+                }
+            }
+
+            var queries = new[] { tag.Id, tag.Label }
+                .Where(q => !string.IsNullOrWhiteSpace(q))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var cf = new NegiCraftLauncher.Core.CurseForge.CurseForgeClient();
+            var useCf = cf.HasApiKey;
+            var modClassId = NegiCraftLauncher.Core.CurseForge.CurseForgeClient.ClassIdForCategory("mod");
+
+            foreach (var q in queries)
+            {
+                var mrTask = _modrinth.SearchAsync("mod", query: q, limit: 6, sort: "relevance");
+                var cfTask = useCf
+                    ? cf.SearchAsync(modClassId, q, limit: 6, sort: "relevance")
+                    : null;
+
+                var mrHits = (await mrTask).Hits;
+                var cfHits = cfTask is not null ? (await cfTask).Projects : Array.Empty<NegiCraftLauncher.Core.CurseForge.CurseForgeProject>();
+
+                bool IsExact(string title, string id) =>
+                    string.Equals(title, tag.Label, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(title, tag.Id, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(id, tag.Id, StringComparison.OrdinalIgnoreCase);
+
+                var mrExact = mrHits.FirstOrDefault(p => IsExact(p.Title, p.Id));
+                if (mrExact is not null)
+                {
+                    OpenResItemCommand.Execute(new ResourceModel
+                    {
+                        ProjectId = mrExact.Id,
+                        Name = mrExact.Title,
+                        Author = mrExact.Author,
+                        Desc = mrExact.Description,
+                        IconUrl = mrExact.IconUrl ?? "",
+                        Category = "mod",
+                        Source = "Modrinth",
+                    });
+                    return;
+                }
+
+                var cfExact = cfHits.FirstOrDefault(p => IsExact(p.Name, p.Id.ToString()));
+                if (cfExact is not null)
+                {
+                    OpenResItemCommand.Execute(new ResourceModel
+                    {
+                        ProjectId = $"cf:{cfExact.Id}",
+                        Name = cfExact.Name,
+                        Author = cfExact.Author,
+                        Desc = cfExact.Summary,
+                        IconUrl = cfExact.IconUrl ?? "",
+                        Category = "mod",
+                        Source = "CurseForge",
+                    });
+                    return;
+                }
+
+                if (mrHits.Count > 0)
+                {
+                    var hit = mrHits[0];
+                    OpenResItemCommand.Execute(new ResourceModel
+                    {
+                        ProjectId = hit.Id,
+                        Name = hit.Title,
+                        Author = hit.Author,
+                        Desc = hit.Description,
+                        IconUrl = hit.IconUrl ?? "",
+                        Category = "mod",
+                        Source = "Modrinth",
+                    });
+                    return;
+                }
+
+                if (cfHits.Count > 0)
+                {
+                    var hit = cfHits[0];
+                    OpenResItemCommand.Execute(new ResourceModel
+                    {
+                        ProjectId = $"cf:{hit.Id}",
+                        Name = hit.Name,
+                        Author = hit.Author,
+                        Desc = hit.Summary,
+                        IconUrl = hit.IconUrl ?? "",
+                        Category = "mod",
+                        Source = "CurseForge",
+                    });
+                    return;
+                }
+            }
+
+            ShowBanner(string.Format(l.Get("modDetail.depNotFound"), tag.Label));
+        }
+        catch
+        {
+            ShowBanner(string.Format(l.Get("modDetail.depNotFound"), tag.Label));
+        }
     }
 
     [RelayCommand]
@@ -3016,6 +3299,7 @@ public partial class MainWindowViewModel : ViewModelBase
                     var cleanBase = Path.GetFileNameWithoutExtension(cleanName);
                     var stamp = $"{fi.Length}:{fi.LastWriteTimeUtc.Ticks}";
 
+                    EnsureModMetaDiskCacheLoaded();
                     ModMeta? cachedMeta = null;
                     var hasMeta = false;
                     lock (_modMetaCache)
@@ -3046,6 +3330,8 @@ public partial class MainWindowViewModel : ViewModelBase
                         FileName = name,
                         IsEnabled = !isDisabled,
                         FileSizeText = FormatFileSize(fi.Length),
+                        FileSizeBytes = fi.Length,
+                        ModifiedTimeUtc = fi.LastWriteTimeUtc,
                         ModifiedTimeText = fi.LastWriteTime.ToString("yyyy-MM-dd HH:mm"),
                         IconEntry = cachedMeta?.IconEntry,
                         IconBitmap = cachedIcon,
@@ -3079,6 +3365,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
             if (pending.Count == 0) return;
 
+            EnsureModMetaDiskCacheLoaded();
+            var diskUpdates = new List<KeyValuePair<string, (string Stamp, ModMeta? Meta)>>();
             var batch = new List<(ModItemModel Model, ModMeta? Meta, bool ApplyMeta, PixelBuffer? Icon, bool ApplyIcon, string CleanBase)>(16);
             foreach (var entry in pending)
             {
@@ -3099,9 +3387,10 @@ public partial class MainWindowViewModel : ViewModelBase
                 {
                     lock (_modMetaCache)
                     {
-                        if (_modMetaCache.Count >= 1200) _modMetaCache.Clear();
+                        if (_modMetaCache.Count >= 3000) _modMetaCache.Clear();
                         _modMetaCache[entry.Model.FilePath] = (entry.Stamp, meta);
                     }
+                    diskUpdates.Add(new KeyValuePair<string, (string, ModMeta?)>(entry.Model.FilePath, (entry.Stamp, meta)));
                 }
                 if (entry.NeedIcon)
                 {
@@ -3121,6 +3410,10 @@ public partial class MainWindowViewModel : ViewModelBase
             }
 
             if (batch.Count > 0) FlushModMetaBatch(batch, ct);
+            if (diskUpdates.Count > 0)
+            {
+                NegiCraftLauncher.Core.Settings.ModMetaDiskCache.MergeAndSave(diskUpdates);
+            }
         }, ct);
     }
 
@@ -3144,6 +3437,7 @@ public partial class MainWindowViewModel : ViewModelBase
                     item.Model.AuthorsText = item.Meta?.Authors is { Count: > 0 } authors
                         ? string.Join(", ", authors)
                         : "";
+                    item.Model.Depends = item.Meta?.Depends ?? Array.Empty<string>();
                     item.Model.CategoryKey = ModCategorizer.KeyOf(ModCategorizer.Classify(
                         item.Meta?.Id,
                         item.Model.DisplayName,
@@ -3155,6 +3449,30 @@ public partial class MainWindowViewModel : ViewModelBase
             }
             if (metaChanged && (!string.IsNullOrWhiteSpace(ModSearch) || ModCategoryFilter != "all")) ApplyModFilter();
         });
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ModSortLabel))]
+    private string _modSortMode = "name";
+
+    public string ModSortLabel => ModSortMode switch
+    {
+        "size" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.mods.sortSize"),
+        "modified" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.mods.sortTime"),
+        _ => NegiCraftLauncher.Core.Localization.Loc.Current.Get("instManage.mods.sortName"),
+    };
+
+    partial void OnModSortModeChanged(string value) => ApplyModFilter();
+
+    [RelayCommand]
+    private void CycleModSort()
+    {
+        ModSortMode = ModSortMode switch
+        {
+            "name" => "size",
+            "size" => "modified",
+            _ => "name",
+        };
     }
 
     private void ApplyModFilter()
@@ -3176,6 +3494,13 @@ public partial class MainWindowViewModel : ViewModelBase
                 m.FileName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
                 m.ModId.Contains(q, StringComparison.OrdinalIgnoreCase) ||
                 m.Description.Contains(q, StringComparison.OrdinalIgnoreCase));
+
+        matches = ModSortMode switch
+        {
+            "size" => matches.OrderByDescending(m => m.FileSizeBytes).ThenBy(m => m.DisplayName, StringComparer.CurrentCultureIgnoreCase),
+            "modified" => matches.OrderByDescending(m => m.ModifiedTimeUtc).ThenBy(m => m.DisplayName, StringComparer.CurrentCultureIgnoreCase),
+            _ => matches.OrderBy(m => m.DisplayName, StringComparer.CurrentCultureIgnoreCase),
+        };
 
         FilteredEditingMods.ReplaceAll(matches);
         OnPropertyChanged(nameof(HasFilteredEditingMods));
@@ -3752,11 +4077,16 @@ public partial class MainWindowViewModel : ViewModelBase
         Instances.Clear();
         foreach (var instance in _launcher.Instances.Instances)
         {
-            Instances.Add(new InstanceModel(instance) { IconBitmap = IconFor(instance) });
+            Instances.Add(new InstanceModel(instance)
+            {
+                IconBitmap = IconFor(instance),
+                GroupTag = instance.GroupTag ?? "",
+            });
         }
 
         CurrentInstance = Instances.FirstOrDefault(i => i.Id == currentId) ?? Instances.FirstOrDefault();
         SyncRunningInstanceFlags();
+        RebuildGroupChoices();
 
         // 下拉只列真出现过的加载器**种类**，并附带对应实例数。
         LoaderChoices.Clear();
@@ -3812,12 +4142,16 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         var query = InstanceSearch.Trim();
 
+        var allGroup = AllGroupLabel;
         var hits = Instances.Where(m =>
             (InstanceLoader == LoaderOptionModel.AllName || m.LoaderKind == InstanceLoader) &&
             (InstanceVersion == VersionOptionModel.AllName || m.VersionId == InstanceVersion) &&
+            (string.IsNullOrEmpty(SelectedInstanceGroup) || SelectedInstanceGroup == allGroup ||
+             string.Equals(m.GroupTag, SelectedInstanceGroup, StringComparison.OrdinalIgnoreCase)) &&
             (query.Length == 0 ||
              m.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-             m.MetaText.Contains(query, StringComparison.OrdinalIgnoreCase)));
+             m.MetaText.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+             m.GroupTag.Contains(query, StringComparison.OrdinalIgnoreCase)));
 
         // 当前实例始终排在第一位，其次置顶、新安装（未启动）、其余按当前规则排序。
         var ordered = (InstanceSort switch
@@ -4349,7 +4683,12 @@ public partial class MainWindowViewModel : ViewModelBase
             }
 
             var exitCode = await session.WaitForExitAsync();
-            if (exitCode != 0)
+            if (exitCode == 0)
+            {
+                if (AutoCloseLogWindowOnCleanExit && !_launcher.IsGameRunning)
+                    RequestCloseGameLogWindow?.Invoke();
+            }
+            else
             {
                 if (session.Diagnose() is { } exitDiagnosis)
                 {
@@ -4389,7 +4728,7 @@ public partial class MainWindowViewModel : ViewModelBase
             }
 #endif
             IsGameRunning = _launcher.IsGameRunning || _runningInstanceIds.Count > 0;
-            if (hidden && !_launcher.IsGameRunning) ShowWindowRequested?.Invoke();
+            if (hidden && RestoreWindowOnExit && !_launcher.IsGameRunning) ShowWindowRequested?.Invoke();
             RefreshInstances();
             if (nextRunning is not null &&
                 Instances.FirstOrDefault(i => string.Equals(i.Source.Id, nextRunning.Source.Id, StringComparison.OrdinalIgnoreCase)) is { } refreshedNext)
@@ -4447,6 +4786,17 @@ public partial class MainWindowViewModel : ViewModelBase
 
     [ObservableProperty]
     private bool _hideOnLaunch;
+
+    [ObservableProperty]
+    private bool _restoreWindowOnExit = true;
+
+    [ObservableProperty]
+    private bool _autoCloseLogWindowOnCleanExit;
+
+    [ObservableProperty]
+    private bool _pauseVideoWhileGameRunning = true;
+
+    public event Action? RequestCloseGameLogWindow;
 
     /// <summary>"ask" | "tray" | "exit" — see <c>LauncherSettings.CloseWindowBehavior</c>.</summary>
     [ObservableProperty]
@@ -4570,6 +4920,9 @@ public partial class MainWindowViewModel : ViewModelBase
     partial void OnVersionIsolationChanged(bool value) => PersistSettings();
 
     partial void OnHideOnLaunchChanged(bool value) => PersistSettings();
+    partial void OnRestoreWindowOnExitChanged(bool value) => PersistSettings();
+    partial void OnAutoCloseLogWindowOnCleanExitChanged(bool value) => PersistSettings();
+    partial void OnPauseVideoWhileGameRunningChanged(bool value) => PersistSettings();
 
     partial void OnPerformanceModeChanged(bool value)
     {
@@ -4992,6 +5345,9 @@ public partial class MainWindowViewModel : ViewModelBase
             VersionIsolation = settings.VersionIsolation;
             SmartDetectModAndShaderSupport = settings.SmartDetectModAndShaderSupport;
             HideOnLaunch = settings.HideOnLaunch;
+            RestoreWindowOnExit = settings.RestoreWindowOnExit;
+            AutoCloseLogWindowOnCleanExit = settings.AutoCloseLogWindowOnCleanExit;
+            PauseVideoWhileGameRunning = settings.PauseVideoWhileGameRunning;
             LogWindowUseWallpaper = settings.LogWindowUseWallpaper;
             AutoBackupWorldsOnLaunch = settings.AutoBackupWorldsOnLaunch;
             AutoBackupWorldsOnExit = settings.AutoBackupWorldsOnExit;
@@ -5138,6 +5494,9 @@ public partial class MainWindowViewModel : ViewModelBase
         settings.DownloadSource = ParseSource(DownloadSource);
         settings.SmartDetectModAndShaderSupport = SmartDetectModAndShaderSupport;
         settings.HideOnLaunch = HideOnLaunch;
+        settings.RestoreWindowOnExit = RestoreWindowOnExit;
+        settings.AutoCloseLogWindowOnCleanExit = AutoCloseLogWindowOnCleanExit;
+        settings.PauseVideoWhileGameRunning = PauseVideoWhileGameRunning;
         settings.LogWindowUseWallpaper = LogWindowUseWallpaper;
         settings.AutoBackupWorldsOnLaunch = AutoBackupWorldsOnLaunch;
         settings.AutoBackupWorldsOnExit = AutoBackupWorldsOnExit;

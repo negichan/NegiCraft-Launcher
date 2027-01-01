@@ -500,6 +500,38 @@
                                         </neg:NegiGrid>
                                     </neg:NegiStackPanel>
 
+                                    <!-- 常规工具：导入配置 / 打包备份 -->
+                                    <Border Background="{DynamicResource InstCardBaseBrush}"
+                                            BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
+                                            BorderThickness="1" CornerRadius="18" Padding="20,14">
+                                        <neg:NegiGrid Columns="* Auto">
+                                            <TextBlock Text="{Binding [importConfig.title], Source={x:Static loc:Loc.Current}}" FontSize="13.5" FontWeight="Medium" Foreground="#F2FFFFFF"
+                                                       VerticalAlignment="Center" Margin="0,0,16,0" />
+                                            <neg:NegiStackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                <Button Style="{StaticResource InstManageActionBtnStyle}" Height="34" Padding="10,0,14,0"
+                                                        Command="{Binding OpenImportConfigCommand}">
+                                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                        <materialIcons:MaterialIcon Kind="ContentCopy" Width="14" Height="14"
+                                                                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                                        <TextBlock Text="{Binding [importConfig.btn], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
+                                                    </neg:NegiStackPanel>
+                                                </Button>
+                                                <Button Style="{StaticResource InstManageActionBtnStyle}" Height="34" Padding="10,0,14,0"
+                                                        Command="{Binding BackupInstanceCommand}" CommandParameter="{Binding EditingInstance}">
+                                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                        <materialIcons:MaterialIcon Kind="PackageVariantClosed" Width="15" Height="15"
+                                                                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                                        <TextBlock Text="{Binding [instBackup.btn], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
+                                                    </neg:NegiStackPanel>
+                                                </Button>
+                                                <Button Style="{StaticResource InstManageActionBtnStyle}" Height="34" Padding="10,0,14,0"
+                                                        Command="{Binding BackupInstanceWithoutSavesCommand}" CommandParameter="{Binding EditingInstance}">
+                                                    <TextBlock Text="{Binding [instBackup.noSaves], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
+                                                </Button>
+                                            </neg:NegiStackPanel>
+                                        </neg:NegiGrid>
+                                    </Border>
+
                                     <!-- 危险操作（单独轻量一行，与常规操作隔开防误触） -->
                                     <Border Background="{DynamicResource InstCardBaseBrush}"
                                             BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
@@ -828,7 +860,7 @@
                                     <neg:NegiGrid Rows="Auto Auto Auto 10 *">
                                         <!-- 工具栏（未选中时显示搜索与常规操作；选中 ≥1 项时原位切为批量操作条） -->
                                         <Grid Grid.Row="0" Height="34" Margin="0,2,0,0">
-                                            <neg:NegiGrid Columns="Auto Auto * Auto Auto Auto Auto"
+                                            <neg:NegiGrid Columns="Auto Auto * Auto Auto Auto Auto Auto"
                                                           Visibility="{Binding HasSelectedMods, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
                                                 <TextBox Grid.Column="0" Style="{StaticResource InstToolbarSearchStyle}" Width="196" Height="32" MinHeight="32"
                                                          neg:Negi.CornerRadius="9" Background="{DynamicResource InstCardBaseBrush}" BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
@@ -870,12 +902,16 @@
                                                         <TextBlock Text="{Binding [common.open], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
                                                     </neg:NegiStackPanel>
                                                 </Button>
-                                                <Button Grid.Column="5" Style="{StaticResource InstManageToolbarBtnStyle}" Width="32" Padding="0" Margin="0,0,6,0"
+                                                <Button Grid.Column="5" Style="{StaticResource InstManageToolbarBtnStyle}" Height="32" Padding="9,0,11,0" Margin="0,0,6,0"
+                                                        Command="{Binding CycleModSortCommand}" ToolTip="{Binding [instManage.mods.sortTip], Source={x:Static loc:Loc.Current}}">
+                                                    <TextBlock Text="{Binding ModSortLabel}" FontSize="12" VerticalAlignment="Center" />
+                                                </Button>
+                                                <Button Grid.Column="6" Style="{StaticResource InstManageToolbarBtnStyle}" Width="32" Padding="0" Margin="0,0,6,0"
                                                         Command="{Binding CheckCurrentInstanceModUpdatesCommand}" ToolTip="{Binding [instManage.mods.checkUpdatesTip], Source={x:Static loc:Loc.Current}}">
                                                     <materialIcons:MaterialIcon Kind="Update" Width="14" Height="14"
                                                                                 Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                                                 </Button>
-                                                <Button Grid.Column="6" Style="{StaticResource InstManageToolbarBtnStyle}" Width="32" Padding="0"
+                                                <Button Grid.Column="7" Style="{StaticResource InstManageToolbarBtnStyle}" Width="32" Padding="0"
                                                         Command="{Binding RefreshInstanceManageDataCommand}" ToolTip="{Binding [instManage.mods.refreshTip], Source={x:Static loc:Loc.Current}}">
                                                     <materialIcons:MaterialIcon Kind="Refresh" Width="14" Height="14"
                                                                                 Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
@@ -1095,8 +1131,34 @@
                                                     <ListBox.ItemTemplate>
                                                         <DataTemplate>
                                                                 <Border x:Name="ModRow" Background="Transparent" Padding="0,4" Cursor="Hand"
+                                                                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                         BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1"
                                                                         MouseLeftButtonDown="OnModRowMouseLeftButtonDown">
+                                                                    <Border.ContextMenu>
+                                                                        <ContextMenu>
+                                                                            <MenuItem Header="{Binding [instManage.mods.detailTip], Source={x:Static loc:Loc.Current}}"
+                                                                                      Command="{Binding PlacementTarget.Tag.OpenModDetailCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                                      CommandParameter="{Binding .}">
+                                                                                <MenuItem.Icon><materialIcons:MaterialIcon Kind="InformationOutline" Width="15" Height="15" Foreground="#D9FFFFFF" /></MenuItem.Icon>
+                                                                            </MenuItem>
+                                                                            <MenuItem Header="{Binding ToggleActionText}"
+                                                                                      Command="{Binding PlacementTarget.Tag.ToggleModCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                                      CommandParameter="{Binding .}">
+                                                                                <MenuItem.Icon><materialIcons:MaterialIcon Kind="CheckCircleOutline" Width="15" Height="15" Foreground="#D9FFFFFF" /></MenuItem.Icon>
+                                                                            </MenuItem>
+                                                                            <MenuItem Header="{Binding [instManage.action.openLocation], Source={x:Static loc:Loc.Current}}"
+                                                                                      Command="{Binding PlacementTarget.Tag.OpenModLocationCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                                      CommandParameter="{Binding .}">
+                                                                                <MenuItem.Icon><materialIcons:MaterialIcon Kind="FolderOutline" Width="15" Height="15" Foreground="#D9FFFFFF" /></MenuItem.Icon>
+                                                                            </MenuItem>
+                                                                            <Separator />
+                                                                            <MenuItem Header="{Binding [instManage.mods.deleteTip], Source={x:Static loc:Loc.Current}}"
+                                                                                      Command="{Binding PlacementTarget.Tag.DeleteModCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                                      CommandParameter="{Binding .}">
+                                                                                <MenuItem.Icon><materialIcons:MaterialIcon Kind="TrashCanOutline" Width="15" Height="15" Foreground="#FDA4AF" /></MenuItem.Icon>
+                                                                            </MenuItem>
+                                                                        </ContextMenu>
+                                                                    </Border.ContextMenu>
                                                                     <Border x:Name="ModRowBg" CornerRadius="10" Background="Transparent"
                                                                             BorderBrush="Transparent" BorderThickness="1" Padding="10,8">
                                                                         <Grid>
@@ -1348,7 +1410,23 @@
                                                     <ListBox.ItemTemplate>
                                                             <DataTemplate>
                                                                 <Border x:Name="RpRow" Background="Transparent" Padding="0,4"
+                                                                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                         BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1">
+                                                                    <Border.ContextMenu>
+                                                                        <ContextMenu>
+                                                                            <MenuItem Header="{Binding [instManage.action.openLocation], Source={x:Static loc:Loc.Current}}"
+                                                                                      Command="{Binding PlacementTarget.Tag.OpenResourcePackLocationCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                                      CommandParameter="{Binding .}">
+                                                                                <MenuItem.Icon><materialIcons:MaterialIcon Kind="FolderOutline" Width="15" Height="15" Foreground="#D9FFFFFF" /></MenuItem.Icon>
+                                                                            </MenuItem>
+                                                                            <Separator />
+                                                                            <MenuItem Header="{Binding [instManage.rp.deleteTip], Source={x:Static loc:Loc.Current}}"
+                                                                                      Command="{Binding PlacementTarget.Tag.DeleteResourcePackCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                                      CommandParameter="{Binding .}">
+                                                                                <MenuItem.Icon><materialIcons:MaterialIcon Kind="TrashCanOutline" Width="15" Height="15" Foreground="#FDA4AF" /></MenuItem.Icon>
+                                                                            </MenuItem>
+                                                                        </ContextMenu>
+                                                                    </Border.ContextMenu>
                                                                     <Border x:Name="RpRowBg" CornerRadius="10" Background="Transparent"
                                                                             BorderBrush="Transparent" BorderThickness="1" Padding="10,8">
                                                                         <neg:NegiGrid Columns="Auto * Auto Auto">
@@ -1502,7 +1580,23 @@
                                                     <ListBox.ItemTemplate>
                                                             <DataTemplate>
                                                                 <Border x:Name="SpRow" Background="Transparent" Padding="0,4"
+                                                                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                         BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1">
+                                                                    <Border.ContextMenu>
+                                                                        <ContextMenu>
+                                                                            <MenuItem Header="{Binding [instManage.action.openLocation], Source={x:Static loc:Loc.Current}}"
+                                                                                      Command="{Binding PlacementTarget.Tag.OpenShaderPackLocationCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                                      CommandParameter="{Binding .}">
+                                                                                <MenuItem.Icon><materialIcons:MaterialIcon Kind="FolderOutline" Width="15" Height="15" Foreground="#D9FFFFFF" /></MenuItem.Icon>
+                                                                            </MenuItem>
+                                                                            <Separator />
+                                                                            <MenuItem Header="{Binding [instManage.sp.deleteTip], Source={x:Static loc:Loc.Current}}"
+                                                                                      Command="{Binding PlacementTarget.Tag.DeleteShaderPackCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                                      CommandParameter="{Binding .}">
+                                                                                <MenuItem.Icon><materialIcons:MaterialIcon Kind="TrashCanOutline" Width="15" Height="15" Foreground="#FDA4AF" /></MenuItem.Icon>
+                                                                            </MenuItem>
+                                                                        </ContextMenu>
+                                                                    </Border.ContextMenu>
                                                                     <Border x:Name="SpRowBg" CornerRadius="10" Background="Transparent"
                                                                             BorderBrush="Transparent" BorderThickness="1" Padding="10,8">
                                                                         <neg:NegiGrid Columns="Auto * Auto Auto">
@@ -1647,7 +1741,53 @@
                                                     <ListBox.ItemTemplate>
                                                             <DataTemplate>
                                                                 <Border x:Name="WorldRow" Background="Transparent" Padding="0,4"
+                                                                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                         BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1">
+                                                                    <Border.ContextMenu>
+                                                                        <ContextMenu>
+                                                                            <MenuItem Header="{Binding [world.detailTip], Source={x:Static loc:Loc.Current}}"
+                                                                                      Command="{Binding PlacementTarget.Tag.OpenWorldDetailCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                                      CommandParameter="{Binding .}">
+                                                                                <MenuItem.Icon><materialIcons:MaterialIcon Kind="InformationOutline" Width="15" Height="15" Foreground="#D9FFFFFF" /></MenuItem.Icon>
+                                                                            </MenuItem>
+                                                                            <MenuItem Header="{Binding [world.datapacks.openTip], Source={x:Static loc:Loc.Current}}"
+                                                                                      Command="{Binding PlacementTarget.Tag.OpenWorldDatapacksCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                                      CommandParameter="{Binding .}">
+                                                                                <MenuItem.Icon><materialIcons:MaterialIcon Kind="PackageVariantClosed" Width="15" Height="15" Foreground="#D9FFFFFF" /></MenuItem.Icon>
+                                                                            </MenuItem>
+                                                                            <MenuItem Header="{Binding [world.backup], Source={x:Static loc:Loc.Current}}"
+                                                                                      Command="{Binding PlacementTarget.Tag.BackupWorldCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                                      CommandParameter="{Binding .}">
+                                                                                <MenuItem.Icon><materialIcons:MaterialIcon Kind="TrayArrowUp" Width="15" Height="15" Foreground="#D9FFFFFF" /></MenuItem.Icon>
+                                                                            </MenuItem>
+                                                                            <MenuItem Header="{Binding [world.duplicate], Source={x:Static loc:Loc.Current}}"
+                                                                                      Command="{Binding PlacementTarget.Tag.DuplicateWorldCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                                      CommandParameter="{Binding .}">
+                                                                                <MenuItem.Icon><materialIcons:MaterialIcon Kind="ContentCopy" Width="15" Height="15" Foreground="#D9FFFFFF" /></MenuItem.Icon>
+                                                                            </MenuItem>
+                                                                            <MenuItem Header="{Binding [instManage.worlds.openSaveTip], Source={x:Static loc:Loc.Current}}"
+                                                                                      Command="{Binding PlacementTarget.Tag.OpenWorldFolderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                                      CommandParameter="{Binding .}">
+                                                                                <MenuItem.Icon><materialIcons:MaterialIcon Kind="FolderOutline" Width="15" Height="15" Foreground="#D9FFFFFF" /></MenuItem.Icon>
+                                                                            </MenuItem>
+                                                                            <Separator />
+                                                                            <MenuItem Header="{Binding [world.resetNether], Source={x:Static loc:Loc.Current}}"
+                                                                                      Command="{Binding PlacementTarget.Tag.ResetWorldNetherCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                                      CommandParameter="{Binding .}">
+                                                                                <MenuItem.Icon><materialIcons:MaterialIcon Kind="Refresh" Width="15" Height="15" Foreground="#FCD34D" /></MenuItem.Icon>
+                                                                            </MenuItem>
+                                                                            <MenuItem Header="{Binding [world.resetEnd], Source={x:Static loc:Loc.Current}}"
+                                                                                      Command="{Binding PlacementTarget.Tag.ResetWorldEndCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                                      CommandParameter="{Binding .}">
+                                                                                <MenuItem.Icon><materialIcons:MaterialIcon Kind="Refresh" Width="15" Height="15" Foreground="#FCD34D" /></MenuItem.Icon>
+                                                                            </MenuItem>
+                                                                            <MenuItem Header="{Binding [instManage.worlds.deleteTip], Source={x:Static loc:Loc.Current}}"
+                                                                                      Command="{Binding PlacementTarget.Tag.DeleteWorldCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                                      CommandParameter="{Binding .}">
+                                                                                <MenuItem.Icon><materialIcons:MaterialIcon Kind="TrashCanOutline" Width="15" Height="15" Foreground="#FDA4AF" /></MenuItem.Icon>
+                                                                            </MenuItem>
+                                                                        </ContextMenu>
+                                                                    </Border.ContextMenu>
                                                                     <Border x:Name="WorldRowBg" CornerRadius="10" Background="Transparent"
                                                                             BorderBrush="Transparent" BorderThickness="1" Padding="10,8">
                                                                         <neg:NegiGrid Columns="Auto * Auto">
@@ -1786,8 +1926,29 @@
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate>
                                                             <Border x:Name="ShotCard" Margin="0,0,10,10" CornerRadius="14"
+                                                                    Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                     Background="{DynamicResource InstCardBaseBrush}"
                                                                     BorderThickness="0">
+                                                                <Border.ContextMenu>
+                                                                    <ContextMenu>
+                                                                        <MenuItem Header="{Binding [common.open], Source={x:Static loc:Loc.Current}}"
+                                                                                  Command="{Binding PlacementTarget.Tag.OpenScreenshotPreviewCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                                  CommandParameter="{Binding .}">
+                                                                            <MenuItem.Icon><materialIcons:MaterialIcon Kind="ImageFrame" Width="15" Height="15" Foreground="#D9FFFFFF" /></MenuItem.Icon>
+                                                                        </MenuItem>
+                                                                        <MenuItem Header="{Binding [instManage.action.openLocation], Source={x:Static loc:Loc.Current}}"
+                                                                                  Command="{Binding PlacementTarget.Tag.OpenScreenshotFileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                                  CommandParameter="{Binding .}">
+                                                                            <MenuItem.Icon><materialIcons:MaterialIcon Kind="FolderOutline" Width="15" Height="15" Foreground="#D9FFFFFF" /></MenuItem.Icon>
+                                                                        </MenuItem>
+                                                                        <Separator />
+                                                                        <MenuItem Header="{Binding [common.delete], Source={x:Static loc:Loc.Current}}"
+                                                                                  Command="{Binding PlacementTarget.Tag.DeleteScreenshotCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                                  CommandParameter="{Binding .}">
+                                                                            <MenuItem.Icon><materialIcons:MaterialIcon Kind="TrashCanOutline" Width="15" Height="15" Foreground="#FDA4AF" /></MenuItem.Icon>
+                                                                        </MenuItem>
+                                                                    </ContextMenu>
+                                                                </Border.ContextMenu>
                                                                 <Grid>
                                                                     <Border x:Name="ShotCardHoverTint" CornerRadius="14"
                                                                             Background="#0BFFFFFF" Opacity="0" IsHitTestVisible="False" />
@@ -1995,7 +2156,43 @@
                                                     <ListBox.ItemTemplate>
                                                             <DataTemplate>
                                                                 <Border x:Name="SrvRow" Background="Transparent" Padding="0,3"
+                                                                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                         BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1">
+                                                                    <Border.ContextMenu>
+                                                                        <ContextMenu>
+                                                                            <MenuItem Header="{Binding [instManage.srv.connect], Source={x:Static loc:Loc.Current}}"
+                                                                                      Command="{Binding PlacementTarget.Tag.ConnectToServerCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                                      CommandParameter="{Binding .}">
+                                                                                <MenuItem.Icon><materialIcons:MaterialIcon Kind="Play" Width="15" Height="15" Foreground="#D9FFFFFF" /></MenuItem.Icon>
+                                                                            </MenuItem>
+                                                                            <MenuItem Header="{Binding [instManage.srv.detailTip], Source={x:Static loc:Loc.Current}}"
+                                                                                      Command="{Binding PlacementTarget.Tag.OpenServerDetailCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                                      CommandParameter="{Binding .}">
+                                                                                <MenuItem.Icon><materialIcons:MaterialIcon Kind="InformationOutline" Width="15" Height="15" Foreground="#D9FFFFFF" /></MenuItem.Icon>
+                                                                            </MenuItem>
+                                                                            <MenuItem Header="{Binding [instManage.srv.copyTip], Source={x:Static loc:Loc.Current}}"
+                                                                                      Command="{Binding PlacementTarget.Tag.CopyServerAddressCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                                      CommandParameter="{Binding .}">
+                                                                                <MenuItem.Icon><materialIcons:MaterialIcon Kind="ContentCopy" Width="15" Height="15" Foreground="#D9FFFFFF" /></MenuItem.Icon>
+                                                                            </MenuItem>
+                                                                            <MenuItem Header="{Binding [instManage.srv.pingOneTip], Source={x:Static loc:Loc.Current}}"
+                                                                                      Command="{Binding PlacementTarget.Tag.PingServerCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                                      CommandParameter="{Binding .}">
+                                                                                <MenuItem.Icon><materialIcons:MaterialIcon Kind="Refresh" Width="15" Height="15" Foreground="#D9FFFFFF" /></MenuItem.Icon>
+                                                                            </MenuItem>
+                                                                            <MenuItem Header="{Binding [instManage.srv.editTip], Source={x:Static loc:Loc.Current}}"
+                                                                                      Command="{Binding PlacementTarget.Tag.OpenEditServerFormCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                                      CommandParameter="{Binding .}">
+                                                                                <MenuItem.Icon><materialIcons:MaterialIcon Kind="PencilOutline" Width="15" Height="15" Foreground="#D9FFFFFF" /></MenuItem.Icon>
+                                                                            </MenuItem>
+                                                                            <Separator />
+                                                                            <MenuItem Header="{Binding [instManage.srv.deleteTip], Source={x:Static loc:Loc.Current}}"
+                                                                                      Command="{Binding PlacementTarget.Tag.DeleteServerCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                                      CommandParameter="{Binding .}">
+                                                                                <MenuItem.Icon><materialIcons:MaterialIcon Kind="TrashCanOutline" Width="15" Height="15" Foreground="#FDA4AF" /></MenuItem.Icon>
+                                                                            </MenuItem>
+                                                                        </ContextMenu>
+                                                                    </Border.ContextMenu>
                                                                     <Border x:Name="SrvRowBg" CornerRadius="10" Background="Transparent"
                                                                             BorderBrush="Transparent" BorderThickness="1" Padding="10,7">
                                                                         <Grid>

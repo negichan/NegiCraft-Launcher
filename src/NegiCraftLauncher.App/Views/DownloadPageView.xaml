@@ -11,22 +11,26 @@
         xmlns:materialIcons="clr-namespace:NegiCraftLauncher.Icons;assembly=NegiCraftLauncher.Icons">
                 <Grid x:Name="PageDownload" Style="{StaticResource PageAnimStyle}" Margin="0,0,0,-10" Visibility="{Binding CurrentPage, Converter={StaticResource Equals}, ConverterParameter=download}">
                     <neg:NegiGrid Rows="Auto *">
-                        <!-- .ph -->
-                        <Grid Grid.Row="0" Height="34" Margin="0,0,84,12">
+                        <!-- .ph（页头 32 高与右侧 32 高按钮严丝合缝，上下间距统一 12） -->
+                        <Grid Grid.Row="0" Height="32" Margin="0,0,96,12">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding [download.title], Source={x:Static loc:Loc.Current}}" FontSize="24" Height="32" FontWeight="SemiBold" Foreground="#fafafa"
                                            VerticalAlignment="Center" />
-                                <!-- 只挪位置、不放大：32 的按钮里放 22 的图标。
-                                     上边多 2 —— 中文没有下伸部，字面重心比行框中心低 1~2，
-                                     按钮按行框居中时看着会"飘高"；加上这 2 两边留白才一样。
-                                     左边 6，别贴着标题。 -->
-                                <Button Style="{StaticResource InstCardIconBtnStyle}" Width="32" Height="32" Margin="6,2,0,0"
+                                <Button Style="{StaticResource InstCardIconBtnStyle}" Width="32" Height="32" Margin="6,0,0,0"
                                         Foreground="#D1FAFAFA"
                                         Command="{Binding RefreshDownloadHeaderCommand}" ToolTip="{Binding [download.refreshTip], Source={x:Static loc:Loc.Current}}">
                                     <materialIcons:MaterialIcon Kind="Refresh" Width="22" Height="22"
                                                                 Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                                 </Button>
-                                <Button Style="{StaticResource InstToolbarChipStyle}" Height="32" Margin="8,2,0,0"
+                                <Button Style="{StaticResource InstToolbarChipStyle}" Height="32" Margin="8,0,0,0"
+                                        Padding="8,0,11,0"
+                                        Command="{Binding OpenFavoritesCommand}">
+                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                        <materialIcons:MaterialIcon Kind="StarOutline" Width="14" Height="14" Foreground="#D1FAFAFA" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding [fav.title], Source={x:Static loc:Loc.Current}}" FontSize="12.5" Foreground="#FAFAFA" VerticalAlignment="Center" />
+                                    </neg:NegiStackPanel>
+                                </Button>
+                                <Button Style="{StaticResource InstToolbarChipStyle}" Height="32" Margin="8,0,0,0"
                                         Padding="8,0,11,0"
                                         Visibility="{Binding IsPackTab, Converter={StaticResource BoolToVis}}"
                                         Command="{Binding BeginPackImportCommand}">
@@ -245,15 +249,16 @@
                                     <!-- 工具栏：搜索框（上限 380）+ 主搜索按钮 + 右侧视图切换与排序芯片 -->
                                     <Grid Grid.Row="0" Height="36" Margin="0,0,0,12">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" MaxWidth="380" />
+                                            <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
 
                                         <TextBox Grid.Column="0" Style="{StaticResource InstToolbarSearchStyle}"
-                                                 MinWidth="160" HorizontalAlignment="Stretch"
+                                                 Width="240"
                                                  neg:Negi.Placeholder="{Binding ResSearchPlaceholder}"
                                                  Text="{Binding ResourceSearch, UpdateSourceTrigger=PropertyChanged}"
                                                  KeyDown="OnDlResSearchKeyDown" />
@@ -262,7 +267,154 @@
                                                 Content="{Binding [download.res.searchBtn], Source={x:Static loc:Loc.Current}}" Margin="8,0,0,0"
                                                 Command="{Binding SearchResourcesCommand}" />
 
-                                        <Button x:Name="DlResSortBtn" Grid.Column="3" Style="{StaticResource DlSelectStyle}"
+                                        <!-- 选择实例 / 选择世界（放到排序前面，箭头在 Button 内可点击） -->
+                                        <neg:NegiStackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0" VerticalAlignment="Center">
+                                            <Border Height="36" CornerRadius="10" VerticalAlignment="Center"
+                                                    Background="{DynamicResource ControlBgBrush}" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1"
+                                                    Visibility="{Binding ShowDownloadTargetInstancePicker, Converter={StaticResource BoolToVis}}">
+                                                <neg:NegiStackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Button x:Name="DlTargetInstBtn" Background="Transparent" BorderThickness="0" Padding="10,0,8,0" Height="34"
+                                                            Cursor="Hand" FocusVisualStyle="{x:Null}"
+                                                            Command="{Binding ToggleDownloadTargetPopCommand}">
+                                                        <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                            <Border Width="18" Height="18" CornerRadius="4" ClipToBounds="True" VerticalAlignment="Center">
+                                                                <Grid>
+                                                                    <materialIcons:MaterialIcon Kind="CubeOutline" Width="13" Height="13" Foreground="#B8FAFAFA"
+                                                                                                HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                                                Visibility="{Binding HasDownloadTargetInstanceIcon, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                                                    <Image Source="{Binding DownloadTargetInstanceIcon, Converter={StaticResource PixelsToBitmap}}"
+                                                                           Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"
+                                                                           Visibility="{Binding HasDownloadTargetInstanceIcon, Converter={StaticResource BoolToVis}}" />
+                                                                </Grid>
+                                                            </Border>
+                                                            <TextBlock Text="{Binding DownloadTargetInstanceLabel}" FontSize="13" Foreground="{DynamicResource GlassTextPrimaryBrush}"
+                                                                       MaxWidth="112" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                            <materialIcons:MaterialIcon Kind="ChevronDown" Width="13" Height="13" Foreground="#9EFFFFFF"
+                                                                                        Margin="1,0,0,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"
+                                                                                        Visibility="{Binding HasDownloadTargetInstance, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                                                                <materialIcons:MaterialIcon.RenderTransform>
+                                                                    <RotateTransform Angle="0" />
+                                                                </materialIcons:MaterialIcon.RenderTransform>
+                                                                <materialIcons:MaterialIcon.Style>
+                                                                    <Style TargetType="{x:Type materialIcons:MaterialIcon}">
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsDownloadTargetPopOpen}" Value="True">
+                                                                                <DataTrigger.EnterActions>
+                                                                                    <BeginStoryboard>
+                                                                                        <Storyboard>
+                                                                                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                                                                             To="180" Duration="0:0:0.18">
+                                                                                                <DoubleAnimation.EasingFunction>
+                                                                                                    <CubicEase EasingMode="EaseOut" />
+                                                                                                </DoubleAnimation.EasingFunction>
+                                                                                            </DoubleAnimation>
+                                                                                        </Storyboard>
+                                                                                    </BeginStoryboard>
+                                                                                </DataTrigger.EnterActions>
+                                                                                <DataTrigger.ExitActions>
+                                                                                    <BeginStoryboard>
+                                                                                        <Storyboard>
+                                                                                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                                                                             To="0" Duration="0:0:0.16">
+                                                                                                <DoubleAnimation.EasingFunction>
+                                                                                                    <CubicEase EasingMode="EaseOut" />
+                                                                                                </DoubleAnimation.EasingFunction>
+                                                                                            </DoubleAnimation>
+                                                                                        </Storyboard>
+                                                                                    </BeginStoryboard>
+                                                                                </DataTrigger.ExitActions>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </materialIcons:MaterialIcon.Style>
+                                                            </materialIcons:MaterialIcon>
+                                                        </neg:NegiStackPanel>
+                                                    </Button>
+                                                    <Button Style="{StaticResource InstManageRowIconBtnStyle}" Width="24" Height="24" Margin="-2,0,5,0"
+                                                            neg:Negi.CornerRadius="6"
+                                                            ToolTip="{Binding [dl.target.clearTip], Source={x:Static loc:Loc.Current}}"
+                                                            Visibility="{Binding HasDownloadTargetInstance, Converter={StaticResource BoolToVis}}"
+                                                            Command="{Binding ClearDownloadTargetInstanceCommand}">
+                                                        <materialIcons:MaterialIcon Kind="Close" Width="12" Height="12"
+                                                                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                                    </Button>
+                                                </neg:NegiStackPanel>
+                                            </Border>
+
+                                            <Border Height="36" CornerRadius="10" VerticalAlignment="Center"
+                                                    Background="{DynamicResource ControlBgBrush}" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1"
+                                                    Visibility="{Binding ShowDownloadTargetWorldPicker, Converter={StaticResource BoolToVis}}">
+                                                <neg:NegiStackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Button x:Name="DlTargetWorldBtn" Background="Transparent" BorderThickness="0" Padding="10,0,8,0" Height="34"
+                                                            Cursor="Hand" FocusVisualStyle="{x:Null}"
+                                                            Command="{Binding ToggleDownloadTargetWorldPopCommand}">
+                                                        <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                            <Border Width="18" Height="18" CornerRadius="4" ClipToBounds="True" VerticalAlignment="Center">
+                                                                <Grid>
+                                                                    <materialIcons:MaterialIcon Kind="Earth" Width="13" Height="13" Foreground="#B8FAFAFA"
+                                                                                                HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                                                Visibility="{Binding HasDownloadTargetWorldIcon, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                                                    <Image Source="{Binding DownloadTargetWorldIcon, Converter={StaticResource PixelsToBitmap}}"
+                                                                           Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"
+                                                                           Visibility="{Binding HasDownloadTargetWorldIcon, Converter={StaticResource BoolToVis}}" />
+                                                                </Grid>
+                                                            </Border>
+                                                            <TextBlock Text="{Binding DownloadTargetWorldLabel}" FontSize="13" Foreground="{DynamicResource GlassTextPrimaryBrush}"
+                                                                       MaxWidth="104" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                            <materialIcons:MaterialIcon Kind="ChevronDown" Width="13" Height="13" Foreground="#9EFFFFFF"
+                                                                                        Margin="1,0,0,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"
+                                                                                        Visibility="{Binding HasDownloadTargetWorld, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                                                                <materialIcons:MaterialIcon.RenderTransform>
+                                                                    <RotateTransform Angle="0" />
+                                                                </materialIcons:MaterialIcon.RenderTransform>
+                                                                <materialIcons:MaterialIcon.Style>
+                                                                    <Style TargetType="{x:Type materialIcons:MaterialIcon}">
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsDownloadTargetWorldPopOpen}" Value="True">
+                                                                                <DataTrigger.EnterActions>
+                                                                                    <BeginStoryboard>
+                                                                                        <Storyboard>
+                                                                                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                                                                             To="180" Duration="0:0:0.18">
+                                                                                                <DoubleAnimation.EasingFunction>
+                                                                                                    <CubicEase EasingMode="EaseOut" />
+                                                                                                </DoubleAnimation.EasingFunction>
+                                                                                            </DoubleAnimation>
+                                                                                        </Storyboard>
+                                                                                    </BeginStoryboard>
+                                                                                </DataTrigger.EnterActions>
+                                                                                <DataTrigger.ExitActions>
+                                                                                    <BeginStoryboard>
+                                                                                        <Storyboard>
+                                                                                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                                                                             To="0" Duration="0:0:0.16">
+                                                                                                <DoubleAnimation.EasingFunction>
+                                                                                                    <CubicEase EasingMode="EaseOut" />
+                                                                                                </DoubleAnimation.EasingFunction>
+                                                                                            </DoubleAnimation>
+                                                                                        </Storyboard>
+                                                                                    </BeginStoryboard>
+                                                                                </DataTrigger.ExitActions>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </materialIcons:MaterialIcon.Style>
+                                                            </materialIcons:MaterialIcon>
+                                                        </neg:NegiStackPanel>
+                                                    </Button>
+                                                    <Button Style="{StaticResource InstManageRowIconBtnStyle}" Width="24" Height="24" Margin="-2,0,5,0"
+                                                            neg:Negi.CornerRadius="6"
+                                                            ToolTip="{Binding [dl.target.clearWorldTip], Source={x:Static loc:Loc.Current}}"
+                                                            Visibility="{Binding HasDownloadTargetWorld, Converter={StaticResource BoolToVis}}"
+                                                            Command="{Binding ClearDownloadTargetWorldCommand}">
+                                                        <materialIcons:MaterialIcon Kind="Close" Width="12" Height="12"
+                                                                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                                    </Button>
+                                                </neg:NegiStackPanel>
+                                            </Border>
+                                        </neg:NegiStackPanel>
+
+                                        <Button x:Name="DlResSortBtn" Grid.Column="4" Style="{StaticResource DlSelectStyle}"
                                                 Margin="8,0,0,0"
                                                 neg:Negi.On="{Binding IsResSortPopOpen}"
                                                 Command="{Binding ToggleResSortPopCommand}">
@@ -271,11 +423,48 @@
                                                 <TextBlock Text="{Binding ResSortLabel}" FontSize="13"
                                                            Foreground="{DynamicResource GlassTextPrimaryBrush}" VerticalAlignment="Center" />
                                                 <materialIcons:MaterialIcon Kind="ChevronDown" Width="13" Height="13"
-                                                                            Foreground="#9EFFFFFF" Margin="2,0,0,0" VerticalAlignment="Center" />
+                                                                            Foreground="#9EFFFFFF" Margin="2,0,0,0" VerticalAlignment="Center"
+                                                                            RenderTransformOrigin="0.5,0.5">
+                                                    <materialIcons:MaterialIcon.RenderTransform>
+                                                        <RotateTransform Angle="0" />
+                                                    </materialIcons:MaterialIcon.RenderTransform>
+                                                    <materialIcons:MaterialIcon.Style>
+                                                        <Style TargetType="{x:Type materialIcons:MaterialIcon}">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsResSortPopOpen}" Value="True">
+                                                                    <DataTrigger.EnterActions>
+                                                                        <BeginStoryboard>
+                                                                            <Storyboard>
+                                                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                                                                 To="180" Duration="0:0:0.18">
+                                                                                    <DoubleAnimation.EasingFunction>
+                                                                                        <CubicEase EasingMode="EaseOut" />
+                                                                                    </DoubleAnimation.EasingFunction>
+                                                                                </DoubleAnimation>
+                                                                            </Storyboard>
+                                                                        </BeginStoryboard>
+                                                                    </DataTrigger.EnterActions>
+                                                                    <DataTrigger.ExitActions>
+                                                                        <BeginStoryboard>
+                                                                            <Storyboard>
+                                                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                                                                 To="0" Duration="0:0:0.16">
+                                                                                    <DoubleAnimation.EasingFunction>
+                                                                                        <CubicEase EasingMode="EaseOut" />
+                                                                                    </DoubleAnimation.EasingFunction>
+                                                                                </DoubleAnimation>
+                                                                            </Storyboard>
+                                                                        </BeginStoryboard>
+                                                                    </DataTrigger.ExitActions>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </materialIcons:MaterialIcon.Style>
+                                                </materialIcons:MaterialIcon>
                                             </neg:NegiStackPanel>
                                         </Button>
 
-                                        <Border Grid.Column="4" Height="36" Background="{DynamicResource ControlBgBrush}"
+                                        <Border Grid.Column="5" Height="36" Background="{DynamicResource ControlBgBrush}"
                                                 BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1"
                                                 CornerRadius="10" Padding="3" Margin="8,0,0,0" VerticalAlignment="Center">
                                             <neg:NegiStackPanel Orientation="Horizontal" Spacing="2">
@@ -412,9 +601,24 @@
                                                 <ListBox.Resources>
                                                     <DataTemplate DataType="{x:Type vm:ResourceModel}">
                                                         <Button Style="{StaticResource DlRowStyle}" MinHeight="68"
+                                                                Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                 Command="{Binding DataContext.OpenResItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                 CommandParameter="{Binding .}">
-                                                            <neg:NegiGrid Columns="Auto * Auto Auto">
+                                                            <Button.ContextMenu>
+                                                                <ContextMenu>
+                                                                    <MenuItem Header="{Binding [instManage.mods.detailTip], Source={x:Static loc:Loc.Current}}"
+                                                                              Command="{Binding PlacementTarget.Tag.OpenResItemCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                              CommandParameter="{Binding .}">
+                                                                        <MenuItem.Icon><materialIcons:MaterialIcon Kind="InformationOutline" Width="15" Height="15" Foreground="#D9FFFFFF" /></MenuItem.Icon>
+                                                                    </MenuItem>
+                                                                    <MenuItem Header="{Binding [fav.toggleTip], Source={x:Static loc:Loc.Current}}"
+                                                                              Command="{Binding PlacementTarget.Tag.ToggleFavoriteResourceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                              CommandParameter="{Binding .}">
+                                                                        <MenuItem.Icon><materialIcons:MaterialIcon Kind="StarOutline" Width="15" Height="15" Foreground="#FACC15" /></MenuItem.Icon>
+                                                                    </MenuItem>
+                                                                </ContextMenu>
+                                                            </Button.ContextMenu>
+                                                            <neg:NegiGrid Columns="Auto * Auto">
                                                                 <Border Grid.Column="0" Width="44" Height="44" CornerRadius="10"
                                                                         Margin="0,0,12,0" Background="#0FFFFFFF"
                                                                         ClipToBounds="True" VerticalAlignment="Center"
@@ -430,8 +634,10 @@
                                                                     </Grid>
                                                                 </Border>
 
-                                                                <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
-                                                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="6">
+                                                                <!-- 两行文字独立成嵌套 Grid，避免 44px 图标跨行拉伸行距；上下零间距并左右严格对齐 -->
+                                                                <neg:NegiGrid Grid.Column="1" Columns="* Auto" Rows="Auto Auto" VerticalAlignment="Center">
+                                                                    <!-- 第一行：左 = 标题 + 分类 Tag；右 = 安装状态 Tag + 下载数 -->
+                                                                    <neg:NegiStackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                                                                         <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold"
                                                                                    Foreground="{DynamicResource GlassTextPrimaryBrush}"
                                                                                    TextTrimming="CharacterEllipsis" MaxWidth="360"
@@ -454,17 +660,41 @@
                                                                             </Border>
                                                                         </StackPanel>
                                                                     </neg:NegiStackPanel>
-                                                                    <TextBlock Text="{Binding Desc}" FontSize="12.5"
-                                                                               Foreground="{DynamicResource GlassTextSecondaryBrush}"
-                                                                               TextTrimming="CharacterEllipsis"
-                                                                               ToolTip="{Binding Desc}" />
-                                                                </neg:NegiStackPanel>
 
-                                                                <neg:NegiStackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right"
-                                                                                    Margin="12,0,16,0" Spacing="3">
-                                                                    <TextBlock Text="{Binding Stat}" FontSize="12.5" FontWeight="Medium"
-                                                                               Foreground="#D1FFFFFF" HorizontalAlignment="Right" />
-                                                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                                                                    <neg:NegiStackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="6"
+                                                                                        HorizontalAlignment="Right" VerticalAlignment="Stretch" Margin="12,0,16,0">
+                                                                        <Border CornerRadius="5" Padding="6,2" VerticalAlignment="Center"
+                                                                                Visibility="{Binding HasInstallState, Converter={StaticResource BoolToVis}}">
+                                                                            <Border.Style>
+                                                                                <Style TargetType="{x:Type Border}">
+                                                                                    <Setter Property="Background" Value="#2422C55E" />
+                                                                                    <Setter Property="TextElement.Foreground" Value="#86EFAC" />
+                                                                                    <Style.Triggers>
+                                                                                        <DataTrigger Binding="{Binding InstallState}" Value="update">
+                                                                                            <Setter Property="Background" Value="#283B82F6" />
+                                                                                            <Setter Property="TextElement.Foreground" Value="#93C5FD" />
+                                                                                        </DataTrigger>
+                                                                                        <DataTrigger Binding="{Binding InstallState}" Value="disabled">
+                                                                                            <Setter Property="Background" Value="#24F59E0B" />
+                                                                                            <Setter Property="TextElement.Foreground" Value="#FCD34D" />
+                                                                                        </DataTrigger>
+                                                                                    </Style.Triggers>
+                                                                                </Style>
+                                                                            </Border.Style>
+                                                                            <TextBlock Text="{Binding InstallStateLabel}" FontSize="11" FontWeight="Medium" VerticalAlignment="Center" />
+                                                                        </Border>
+                                                                        <TextBlock Text="{Binding Stat}" FontSize="12.5" FontWeight="Medium"
+                                                                                   Foreground="#D1FFFFFF" VerticalAlignment="Center" />
+                                                                    </neg:NegiStackPanel>
+
+                                                                    <!-- 第二行：左 = 简介；右 = 来源 + 更新日期 -->
+                                                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding Desc}" FontSize="12.5"
+                                                                               Foreground="{DynamicResource GlassTextSecondaryBrush}"
+                                                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                                               ToolTip="{Binding Desc}" />
+
+                                                                    <neg:NegiStackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="6"
+                                                                                        HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0,16,0">
                                                                         <TextBlock Text="{Binding Source}" FontSize="11" VerticalAlignment="Center">
                                                                             <TextBlock.Style>
                                                                                 <Style TargetType="{x:Type TextBlock}">
@@ -480,9 +710,9 @@
                                                                         <TextBlock Text="{Binding ModifiedDateText}" FontSize="11.5"
                                                                                    Foreground="#85FFFFFF" VerticalAlignment="Center" />
                                                                     </neg:NegiStackPanel>
-                                                                </neg:NegiStackPanel>
+                                                                </neg:NegiGrid>
 
-                                                                <Border Grid.Column="3" Width="30" Height="30" CornerRadius="9"
+                                                                <Border Grid.Column="2" Width="30" Height="30" CornerRadius="9"
                                                                         BorderThickness="1" VerticalAlignment="Center">
                                                                     <Border.Style>
                                                                         <Style TargetType="{x:Type Border}">
@@ -541,9 +771,24 @@
                                                 <ListBox.Resources>
                                                     <DataTemplate x:Key="DlResCardTemplate" DataType="{x:Type vm:ResourceModel}">
                                                         <Button Style="{StaticResource DlResCardBtnStyle}" Margin="0,0,12,12"
+                                                                Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                                                                 Command="{Binding DataContext.OpenResItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                 CommandParameter="{Binding .}">
+                                                            <Button.ContextMenu>
+                                                                <ContextMenu>
+                                                                    <MenuItem Header="{Binding [instManage.mods.detailTip], Source={x:Static loc:Loc.Current}}"
+                                                                              Command="{Binding PlacementTarget.Tag.OpenResItemCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                              CommandParameter="{Binding .}">
+                                                                        <MenuItem.Icon><materialIcons:MaterialIcon Kind="InformationOutline" Width="15" Height="15" Foreground="#D9FFFFFF" /></MenuItem.Icon>
+                                                                    </MenuItem>
+                                                                    <MenuItem Header="{Binding [fav.toggleTip], Source={x:Static loc:Loc.Current}}"
+                                                                              Command="{Binding PlacementTarget.Tag.ToggleFavoriteResourceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                              CommandParameter="{Binding .}">
+                                                                        <MenuItem.Icon><materialIcons:MaterialIcon Kind="StarOutline" Width="15" Height="15" Foreground="#FACC15" /></MenuItem.Icon>
+                                                                    </MenuItem>
+                                                                </ContextMenu>
+                                                            </Button.ContextMenu>
                                                             <neg:NegiGrid Rows="Auto *" SizeChanged="OnDlResCardContentSizeChanged">
                                                                 <!-- 封面区（Viewbox 保证任意比例封面均水平垂直居中裁切） -->
                                                                 <Border Grid.Row="0" Height="148" ClipToBounds="True">
@@ -581,6 +826,27 @@
                                                                         </Viewbox>
                                                                         <Border VerticalAlignment="Bottom" Height="56" IsHitTestVisible="False"
                                                                                 Background="{StaticResource DlPackScrimBrush}" />
+                                                                        <Border CornerRadius="6" Padding="7,2"
+                                                                                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10"
+                                                                                Visibility="{Binding HasInstallState, Converter={StaticResource BoolToVis}}">
+                                                                            <Border.Style>
+                                                                                <Style TargetType="{x:Type Border}">
+                                                                                    <Setter Property="Background" Value="#CC15803D" />
+                                                                                    <Setter Property="TextElement.Foreground" Value="#F0FDF4" />
+                                                                                    <Style.Triggers>
+                                                                                        <DataTrigger Binding="{Binding InstallState}" Value="update">
+                                                                                            <Setter Property="Background" Value="#CC1D4ED8" />
+                                                                                            <Setter Property="TextElement.Foreground" Value="#EFF6FF" />
+                                                                                        </DataTrigger>
+                                                                                        <DataTrigger Binding="{Binding InstallState}" Value="disabled">
+                                                                                            <Setter Property="Background" Value="#CCB45309" />
+                                                                                            <Setter Property="TextElement.Foreground" Value="#FFFBEB" />
+                                                                                        </DataTrigger>
+                                                                                    </Style.Triggers>
+                                                                                </Style>
+                                                                            </Border.Style>
+                                                                            <TextBlock Text="{Binding InstallStateLabel}" FontSize="11" FontWeight="Medium" />
+                                                                        </Border>
                                                                         <neg:NegiStackPanel Orientation="Horizontal" Spacing="5"
                                                                                             HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="10">
                                                                             <Border CornerRadius="6" Padding="7,2" Background="#B80A0C10" BorderBrush="#24FFFFFF" BorderThickness="1"
@@ -714,7 +980,9 @@
                             </Grid>
 
                             <!-- 右列：分类轨道 + 资源筛选卡（仅非「游戏版本」tab 显示） -->
-                            <neg:NegiStackPanel Grid.Column="2" Spacing="12" VerticalAlignment="Top">
+                            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                          Padding="0,0,0,10">
+                            <neg:NegiStackPanel Spacing="12" VerticalAlignment="Top">
                                 <Border Background="{DynamicResource InstCardBaseBrush}"
                                         BorderBrush="{DynamicResource InstSurfaceBorderBrush}"
                                         BorderThickness="1" CornerRadius="20" Padding="8"
@@ -858,6 +1126,7 @@
                                     </neg:NegiStackPanel>
                                 </Border>
                             </neg:NegiStackPanel>
+                            </ScrollViewer>
                         </neg:NegiGrid>
                     </neg:NegiGrid>
 

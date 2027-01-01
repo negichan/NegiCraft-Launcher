@@ -42,6 +42,12 @@ public partial class InstanceModel : ObservableObject
 
     public string Id => Source.Id;
 
+    public bool HasGroupTag => !string.IsNullOrWhiteSpace(GroupTag);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasGroupTag))]
+    private string _groupTag = "";
+
     public string Name => Source.DisplayName;
 
     public string MetaText => string.IsNullOrWhiteSpace(Source.Loader) || Source.Loader == "原版"
@@ -511,6 +517,22 @@ public partial class ResourceModel : ObservableObject
     public bool HasCompatBadge => CompatBadge.Length > 0;
 
     public bool HasDesc => Desc.Length > 0;
+
+    /// <summary>相对于下载页所选目标实例的安装状态：<c>""</c> / <c>"installed"</c> / <c>"update"</c> / <c>"disabled"</c>。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasInstallState))]
+    [NotifyPropertyChangedFor(nameof(InstallStateLabel))]
+    private string _installState = "";
+
+    public bool HasInstallState => InstallState.Length > 0;
+
+    public string InstallStateLabel => InstallState switch
+    {
+        "installed" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("dl.state.installed"),
+        "update" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("dl.state.update"),
+        "disabled" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("dl.state.disabled"),
+        _ => "",
+    };
 
     public bool IsPackCategory => Category == "pack";
 
@@ -1024,6 +1046,8 @@ public partial class ModItemModel : ObservableObject
     [ObservableProperty]
     private string _authorsText = "";
 
+    public IReadOnlyList<string> Depends { get; set; } = Array.Empty<string>();
+
     [ObservableProperty]
     private string _categoryKey = "other";
 
@@ -1067,6 +1091,10 @@ public partial class ModItemModel : ObservableObject
 
     [ObservableProperty]
     private string _fileSizeText = "";
+
+    public long FileSizeBytes { get; set; }
+
+    public DateTime ModifiedTimeUtc { get; set; }
 
     [ObservableProperty]
     private string _modifiedTimeText = "";

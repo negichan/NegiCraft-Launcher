@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using NegiCraftLauncher.Core.Net;
 
@@ -8,22 +9,32 @@ public sealed record CacheStorageSnapshot(
     long ImageCacheBytes,
     long VideoCacheBytes,
     long TempDownloadBytes,
-    long LogsBytes)
+    long LogsBytes,
+    long SkinCacheBytes = 0)
 {
     public long TotalBytes => ImageCacheBytes + VideoCacheBytes + TempDownloadBytes + LogsBytes;
 }
 
 /// <summary>
 /// Scans and safely cleans ephemeral launcher storage under <c>NCL/cache</c> and <c>NCL/logs</c>.
-/// Preserves <c>crash-history.json</c>, settings, accounts, version metadata, and authlib-injector jars.
+/// Preserves <c>crash-history.json</c>, settings, accounts, version metadata, managed Java, and authlib-injector jars.
 /// </summary>
 public static class CacheStorageManager
 {
     private static readonly string[] TempSubdirectories =
     {
         "modpack-loader",
+        "modpack-stage",
         "modrinth-packs",
+        "loaders",
         "update",
+    };
+
+    private static readonly string[] StrayTempExtensions =
+    {
+        ".nclpart",
+        ".nclseg",
+        ".ncldl",
     };
 
     public static string VideoCacheDirectory => Path.Combine(NclPaths.CacheDirectory, "background-video");
@@ -33,30 +44,179 @@ public static class CacheStorageManager
         var imageBytes = ImageDiskCache.GetStats().Bytes;
         var videoBytes = ComputeDirectoryBytes(VideoCacheDirectory);
         long tempBytes = 0;
-        foreach (var sub in TempSubdirectories)
+        var coveredRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            tempBytes += ComputeDirectoryBytes(Path.Combine(NclPaths.CacheDirectory, sub));
+            Path.GetFullPath(Path.Combine(NclPaths.CacheDirectory, "images")),
+            Path.GetFullPath(VideoCacheDirectory),
+        };
+        foreach (var skinDir in EnumerateSkinCacheDirectories())
+        {
+            coveredRoots.Add(Path.GetFullPath(skinDir));
         }
 
+        foreach (var sub in TempSubdirectories)
+        {
+            var dir = Path.Combine(NclPaths.CacheDirectory, sub);
+            coveredRoots.Add(Path.GetFullPath(dir));
+            tempBytes += ComputeDirectoryBytes(dir);
+        }
+
+        foreach (var stageDir in EnumerateUpgradeStageDirectories())
+        {
+            coveredRoots.Add(Path.GetFullPath(stageDir));
+            tempBytes += ComputeDirectoryBytes(stageDir);
+        }
+
+        tempBytes += ComputeStrayTempFileBytes(NclPaths.CacheDirectory, coveredRoots);
+
         var logsBytes = ComputeLogsBytes(NclPaths.LogDirectory);
-        return new CacheStorageSnapshot(imageBytes, videoBytes, tempBytes, logsBytes);
+        foreach (var crashLog in EnumerateLauncherCrashLogs())
+        {
+            try { if (File.Exists(crashLog)) logsBytes += new FileInfo(crashLog).Length; } catch { }
+        }
+
+        long skinBytes = 0;
+        foreach (var skinDir in EnumerateSkinCacheDirectories())
+        {
+            skinBytes += ComputeDirectoryBytes(skinDir);
+        }
+
+        return new CacheStorageSnapshot(imageBytes, videoBytes, tempBytes, logsBytes, skinBytes);
     }
 
-    public static long CleanAll()
+    public static long CleanAll(bool includeSkins = false)
     {
-        var before = Scan().TotalBytes;
+        var beforeSnap = Scan();
+        var before = beforeSnap.TotalBytes + (includeSkins ? beforeSnap.SkinCacheBytes : 0);
 
         ImageDiskCache.Clear();
         ClearDirectoryFiles(VideoCacheDirectory);
-        foreach (var sub in TempSubdirectories)
+
+        var coveredRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            ClearDirectoryFiles(Path.Combine(NclPaths.CacheDirectory, sub));
+            Path.GetFullPath(Path.Combine(NclPaths.CacheDirectory, "images")),
+            Path.GetFullPath(VideoCacheDirectory),
+        };
+        foreach (var skinDir in EnumerateSkinCacheDirectories())
+        {
+            coveredRoots.Add(Path.GetFullPath(skinDir));
         }
 
-        ClearLogFiles(NclPaths.LogDirectory);
+        foreach (var sub in TempSubdirectories)
+        {
+            var dir = Path.Combine(NclPaths.CacheDirectory, sub);
+            coveredRoots.Add(Path.GetFullPath(dir));
+            ClearDirectoryFiles(dir);
+        }
 
-        var after = Scan().TotalBytes;
+        foreach (var stageDir in EnumerateUpgradeStageDirectories())
+        {
+            coveredRoots.Add(Path.GetFullPath(stageDir));
+            try { Directory.Delete(stageDir, recursive: true); } catch { ClearDirectoryFiles(stageDir); }
+        }
+
+        DeleteStrayTempFiles(NclPaths.CacheDirectory, coveredRoots);
+
+        ClearLogFiles(NclPaths.LogDirectory);
+        foreach (var crashLog in EnumerateLauncherCrashLogs())
+        {
+            try { if (File.Exists(crashLog)) File.Delete(crashLog); } catch { }
+        }
+
+        if (includeSkins)
+        {
+            foreach (var skinDir in EnumerateSkinCacheDirectories())
+            {
+                ClearDirectoryFiles(skinDir);
+            }
+        }
+
+        var afterSnap = Scan();
+        var after = afterSnap.TotalBytes + (includeSkins ? afterSnap.SkinCacheBytes : 0);
         return Math.Max(0, before - after);
+    }
+
+    private static IEnumerable<string> EnumerateUpgradeStageDirectories()
+    {
+        if (!Directory.Exists(NclPaths.CacheDirectory)) yield break;
+        string[] dirs;
+        try { dirs = Directory.GetDirectories(NclPaths.CacheDirectory, "upgrade-stage-*", SearchOption.TopDirectoryOnly); }
+        catch { yield break; }
+        foreach (var dir in dirs) yield return dir;
+    }
+
+    private static IEnumerable<string> EnumerateSkinCacheDirectories()
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var root in new[] { NclPaths.CacheDirectory, Path.Combine(NclPaths.GlobalAppDataRoot, "cache") })
+        {
+            var dir = Path.Combine(root, "skins");
+            if (seen.Add(Path.GetFullPath(dir))) yield return dir;
+        }
+    }
+
+    private static IEnumerable<string> EnumerateLauncherCrashLogs()
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var root in new[] { NclPaths.AppDataRoot, NclPaths.GlobalAppDataRoot })
+        {
+            var file = Path.Combine(root, "crash.log");
+            if (seen.Add(Path.GetFullPath(file))) yield return file;
+        }
+    }
+
+    private static bool IsStrayTempFile(string path)
+    {
+        var ext = Path.GetExtension(path);
+        foreach (var target in StrayTempExtensions)
+        {
+            if (string.Equals(ext, target, StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
+    private static bool IsUnderAnyRoot(string path, HashSet<string> roots)
+    {
+        var full = Path.GetFullPath(path);
+        foreach (var root in roots)
+        {
+            if (full.Equals(root, StringComparison.OrdinalIgnoreCase)
+                || full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static long ComputeStrayTempFileBytes(string cacheRoot, HashSet<string> coveredRoots)
+    {
+        if (!Directory.Exists(cacheRoot)) return 0;
+        long total = 0;
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(cacheRoot, "*", SearchOption.AllDirectories))
+            {
+                if (IsUnderAnyRoot(file, coveredRoots) || !IsStrayTempFile(file)) continue;
+                try { total += new FileInfo(file).Length; } catch { }
+            }
+        }
+        catch { }
+        return total;
+    }
+
+    private static void DeleteStrayTempFiles(string cacheRoot, HashSet<string> coveredRoots)
+    {
+        if (!Directory.Exists(cacheRoot)) return;
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(cacheRoot, "*", SearchOption.AllDirectories))
+            {
+                if (IsUnderAnyRoot(file, coveredRoots) || !IsStrayTempFile(file)) continue;
+                try { File.Delete(file); } catch { }
+            }
+        }
+        catch { }
     }
 
     private static long ComputeDirectoryBytes(string path)

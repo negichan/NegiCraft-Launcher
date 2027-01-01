@@ -493,7 +493,7 @@ public partial class MainWindowViewModel
                     files);
 
             var snap = NegiCraftLauncher.Core.Settings.CacheStorageManager.Scan();
-            var storageLabel = snap.TotalBytes == 0
+            var storageLabel = snap.TotalBytes == 0 && snap.SkinCacheBytes == 0
                 ? l.Get("general.storage.empty")
                 : string.Format(
                     l.Get("general.storage.summary"),
@@ -502,22 +502,33 @@ public partial class MainWindowViewModel
                     NegiCraftLauncher.Core.Net.ImageDiskCache.FormatBytes(snap.VideoCacheBytes),
                     NegiCraftLauncher.Core.Net.ImageDiskCache.FormatBytes(snap.TempDownloadBytes),
                     NegiCraftLauncher.Core.Net.ImageDiskCache.FormatBytes(snap.LogsBytes));
+            var skinLabel = string.Format(
+                l.Get("general.storage.includeSkins"),
+                NegiCraftLauncher.Core.Net.ImageDiskCache.FormatBytes(snap.SkinCacheBytes));
 
             AppDispatcher.Current.Post(() =>
             {
                 ImageCacheUsageText = label;
                 StorageUsageText = storageLabel;
+                SkinCacheCleanupText = skinLabel;
             });
         });
     }
 
+    [ObservableProperty]
+    private bool _includeSkinCacheInCleanup;
+
+    [ObservableProperty]
+    private string _skinCacheCleanupText = "";
+
     [RelayCommand]
     private void CleanAllCache()
     {
+        var includeSkins = IncludeSkinCacheInCleanup;
         OnImageCacheCleared?.Invoke();
         _ = Task.Run(() =>
         {
-            var freed = NegiCraftLauncher.Core.Settings.CacheStorageManager.CleanAll();
+            var freed = NegiCraftLauncher.Core.Settings.CacheStorageManager.CleanAll(includeSkins);
             RefreshImageCacheStats();
             AppDispatcher.Current.Post(() =>
                 ShowBanner(string.Format(

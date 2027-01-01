@@ -184,6 +184,18 @@
                                 neg:Negi.CornerRadius="9"
                                 Content="{Binding [crash.exportDiag], Source={x:Static loc:Loc.Current}}"
                                 Command="{Binding RequestDiagnosticExportCommand}" />
+                        <Button Style="{StaticResource BtnSmOutlineStyle}" Height="34" Padding="12,0"
+                                neg:Negi.CornerRadius="9"
+                                Content="{Binding [crash.copySummary], Source={x:Static loc:Loc.Current}}"
+                                Command="{Binding CopyRedactedCrashSummaryCommand}" />
+                        <Button Style="{StaticResource BtnSmOutlineStyle}" Height="34" Padding="10,0"
+                                neg:Negi.CornerRadius="9"
+                                Content="crash-reports"
+                                Command="{Binding OpenCrashReportsFolderCommand}" />
+                        <Button Style="{StaticResource BtnSmOutlineStyle}" Height="34" Padding="10,0"
+                                neg:Negi.CornerRadius="9"
+                                Content="logs"
+                                Command="{Binding OpenGameLogsFolderCommand}" />
                     </neg:NegiStackPanel>
 
                     <Grid Grid.Column="2">

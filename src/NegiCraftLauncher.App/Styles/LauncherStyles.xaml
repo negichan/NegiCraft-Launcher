@@ -784,6 +784,77 @@
     </Style>
 
     <!-- 实例管理页：卡片内玻璃操作按钮（打开目录 / 导出整合包 / 复制 / 导出） -->
+    <Style x:Key="SelectableValueTextStyle" TargetType="{x:Type TextBox}">
+        <Setter Property="IsReadOnly" Value="True" />
+        <Setter Property="IsReadOnlyCaretVisible" Value="False" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="0" />
+        <Setter Property="Foreground" Value="#E6FFFFFF" />
+        <Setter Property="CaretBrush" Value="Transparent" />
+        <Setter Property="SelectionBrush" Value="#6660A5FA" />
+        <Setter Property="SelectionOpacity" Value="0.6" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Cursor" Value="IBeam" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type TextBox}">
+                    <ScrollViewer x:Name="PART_ContentHost" Focusable="False"
+                                  HorizontalScrollBarVisibility="Hidden"
+                                  VerticalScrollBarVisibility="Hidden"
+                                  Background="Transparent" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="ModDepTagBtnStyle" TargetType="{x:Type Button}">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Margin" Value="0,0,6,6" />
+        <Setter Property="Padding" Value="9,3" />
+        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="Foreground" Value="#A8FFFFFF" />
+        <Setter Property="Background" Value="#10FFFFFF" />
+        <Setter Property="BorderBrush" Value="#18FFFFFF" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Button}">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="7" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#24FFFFFF" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="#40FFFFFF" />
+                            <Setter Property="Foreground" Value="#FFFFFFFF" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#18FFFFFF" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsInstalled}" Value="True">
+                <Setter Property="Background" Value="#1AFFFFFF" />
+                <Setter Property="BorderBrush" Value="#2BFFFFFF" />
+                <Setter Property="Foreground" Value="#F0FFFFFF" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
     <Style x:Key="InstManageActionBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Height" Value="34" />
         <Setter Property="Padding" Value="14,0" />
@@ -3017,7 +3088,41 @@
          因为空列表不实例化模板，像素回归只截空态，一直没暴露 —— 是 `demo` 动词先踩到的。 -->
     <DataTemplate x:Key="DownloadRowTemplate">
         <Border CornerRadius="12" Background="#0FFFFFFF" BorderBrush="#16FFFFFF" BorderThickness="1"
+                Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
                 Padding="12,11" Margin="0,3">
+            <Border.ContextMenu>
+                <ContextMenu>
+                    <MenuItem Header="{Binding [dl.task.expand], Source={x:Static loc:Loc.Current}}"
+                              Command="{Binding PlacementTarget.Tag.ToggleDownloadTaskExpandedCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                              CommandParameter="{Binding .}">
+                        <MenuItem.Icon><materialIcons:MaterialIcon Kind="ChevronDown" Width="15" Height="15" Foreground="#D9FFFFFF" /></MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem Header="{Binding [dl.task.pause], Source={x:Static loc:Loc.Current}}"
+                              Visibility="{Binding CanPause, Converter={StaticResource BoolToVis}}"
+                              Command="{Binding PlacementTarget.Tag.PauseDownloadTaskCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                              CommandParameter="{Binding .}">
+                        <MenuItem.Icon><materialIcons:MaterialIcon Kind="Pause" Width="15" Height="15" Foreground="#D9FFFFFF" /></MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem Header="{Binding [dl.task.resume], Source={x:Static loc:Loc.Current}}"
+                              Visibility="{Binding CanResume, Converter={StaticResource BoolToVis}}"
+                              Command="{Binding PlacementTarget.Tag.ResumeDownloadTaskCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                              CommandParameter="{Binding .}">
+                        <MenuItem.Icon><materialIcons:MaterialIcon Kind="Play" Width="15" Height="15" Foreground="#D9FFFFFF" /></MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem Header="{Binding [dl.task.copyError], Source={x:Static loc:Loc.Current}}"
+                              Visibility="{Binding HasErrorDetail, Converter={StaticResource BoolToVis}}"
+                              Command="{Binding PlacementTarget.Tag.CopyDownloadErrorCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                              CommandParameter="{Binding .}">
+                        <MenuItem.Icon><materialIcons:MaterialIcon Kind="ContentCopy" Width="15" Height="15" Foreground="#D9FFFFFF" /></MenuItem.Icon>
+                    </MenuItem>
+                    <Separator />
+                    <MenuItem Header="{Binding [common.delete], Source={x:Static loc:Loc.Current}}"
+                              Command="{Binding PlacementTarget.Tag.RemoveDownloadTaskCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                              CommandParameter="{Binding .}">
+                        <MenuItem.Icon><materialIcons:MaterialIcon Kind="TrashCanOutline" Width="15" Height="15" Foreground="#FDA4AF" /></MenuItem.Icon>
+                    </MenuItem>
+                </ContextMenu>
+            </Border.ContextMenu>
             <neg:NegiStackPanel Spacing="8">
                 <!-- 任务头部（点击左侧标题区也可展开/收起步骤） -->
                 <neg:NegiGrid Columns="* Auto">
@@ -3495,6 +3600,36 @@
                         <Border Style="{StaticResource SetRowStyle}">
                             <neg:NegiGrid Columns="* Auto">
                                 <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
+                                    <TextBlock Text="{Binding [general.restoreOnExit.title], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetTitleStyle}" />
+                                    <TextBlock Text="{Binding [general.restoreOnExit.desc], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetDescStyle}" />
+                                </neg:NegiStackPanel>
+                                <CheckBox Grid.Column="1" IsChecked="{Binding RestoreWindowOnExit}" />
+                            </neg:NegiGrid>
+                        </Border>
+
+                        <Border Style="{StaticResource SetRowStyle}">
+                            <neg:NegiGrid Columns="* Auto">
+                                <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
+                                    <TextBlock Text="{Binding [general.autoCloseLog.title], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetTitleStyle}" />
+                                    <TextBlock Text="{Binding [general.autoCloseLog.desc], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetDescStyle}" />
+                                </neg:NegiStackPanel>
+                                <CheckBox Grid.Column="1" IsChecked="{Binding AutoCloseLogWindowOnCleanExit}" />
+                            </neg:NegiGrid>
+                        </Border>
+
+                        <Border Style="{StaticResource SetRowStyle}">
+                            <neg:NegiGrid Columns="* Auto">
+                                <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
+                                    <TextBlock Text="{Binding [general.pauseVideoInGame.title], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetTitleStyle}" />
+                                    <TextBlock Text="{Binding [general.pauseVideoInGame.desc], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetDescStyle}" />
+                                </neg:NegiStackPanel>
+                                <CheckBox Grid.Column="1" IsChecked="{Binding PauseVideoWhileGameRunning}" />
+                            </neg:NegiGrid>
+                        </Border>
+
+                        <Border Style="{StaticResource SetRowStyle}">
+                            <neg:NegiGrid Columns="* Auto">
+                                <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
                                     <TextBlock Text="{Binding [world.autoBackup.title], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetTitleStyle}" />
                                     <TextBlock Text="{Binding [world.autoBackup.desc], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetDescStyle}" />
                                 </neg:NegiStackPanel>
@@ -3562,9 +3697,12 @@
 
                         <Border Style="{StaticResource SetRowLastStyle}">
                             <neg:NegiGrid Columns="* Auto">
-                                <neg:NegiStackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
+                                <neg:NegiStackPanel VerticalAlignment="Center" Spacing="4" Margin="0,0,16,0">
                                     <TextBlock Text="{Binding [general.storage.title], Source={x:Static loc:Loc.Current}}" Style="{StaticResource SetTitleStyle}" />
                                     <TextBlock Text="{Binding StorageUsageText}" Style="{StaticResource SetDescStyle}" TextWrapping="Wrap" />
+                                    <CheckBox IsChecked="{Binding IncludeSkinCacheInCleanup}"
+                                              Content="{Binding SkinCacheCleanupText}"
+                                              FontSize="12" Foreground="#A6FFFFFF" Margin="0,2,0,0" />
                                 </neg:NegiStackPanel>
                                 <Button Grid.Column="1" Style="{StaticResource SetActionBtnStyle}"
                                         Content="{Binding [general.storage.cleanBtn], Source={x:Static loc:Loc.Current}}"

@@ -262,6 +262,7 @@
                                PlacementTarget="{Binding ElementName=LogSettingsBtn}"
                                Placement="Bottom"
                                HorizontalOffset="-226"
+                               controls:PopupMotion.Enable="True" controls:PopupMotion.Origin="TopRight"
                                VerticalOffset="6"
                                StaysOpen="False"
                                AllowsTransparency="True"
@@ -368,6 +369,12 @@
                                         ToolTip="{Binding [log.copy], Source={x:Static loc:Loc.Current}}"
                                         Command="{Binding CopyGameLogCommand}">
                                     <materialIcons:MaterialIcon Kind="ContentCopy" Width="14" Height="14"
+                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                </Button>
+                                <Button Style="{StaticResource LogToolIconBtnStyle}"
+                                        ToolTip="{Binding [crash.copySummary], Source={x:Static loc:Loc.Current}}"
+                                        Command="{Binding CopyRedactedCrashSummaryCommand}">
+                                    <materialIcons:MaterialIcon Kind="ShieldCheckOutline" Width="14" Height="14"
                                                                 Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                                 </Button>
                                 <Button Style="{StaticResource LogToolIconBtnStyle}"

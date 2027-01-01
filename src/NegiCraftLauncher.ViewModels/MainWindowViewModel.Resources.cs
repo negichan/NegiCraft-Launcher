@@ -494,6 +494,8 @@ public partial class MainWindowViewModel
         OnPropertyChanged(nameof(IsPackTab));
         OnPropertyChanged(nameof(IsRpTab));
         OnPropertyChanged(nameof(IsShaderTab));
+        OnPropertyChanged(nameof(ShowDownloadTargetInstancePicker));
+        OnPropertyChanged(nameof(ShowDownloadTargetWorldPicker));
         OnPropertyChanged(nameof(IsResListView));
         OnPropertyChanged(nameof(IsResGridView));
         OnPropertyChanged(nameof(IsDownloadPlaceholder));
@@ -763,6 +765,8 @@ public partial class MainWindowViewModel
         ResDetailLoaderFilter = AllLoadersFilter;
         SelectedResDetailVersion = null;
         SelectedResGalleryImage = null;
+        ResDetailInstallState = item.InstallState;
+        RefreshCurrentResDetailFavoriteState();
         IsResTargetMenuOpen = false;
         IsResWorldMenuOpen = false;
         IsResPackTargetMenuOpen = false;
@@ -1342,7 +1346,9 @@ public partial class MainWindowViewModel
         UpdateResTargetInstanceFit();
 
         ResTargetInstanceModel? pick = null;
-        if (!string.IsNullOrEmpty(prevId))
+        if (!string.IsNullOrEmpty(DownloadTargetInstanceId))
+            pick = ResTargetInstances.FirstOrDefault(i => i.Id == DownloadTargetInstanceId);
+        if (pick is null && !string.IsNullOrEmpty(prevId))
             pick = ResTargetInstances.FirstOrDefault(i => i.Id == prevId);
         if (pick is null && CurrentInstance is { } cur)
             pick = ResTargetInstances.FirstOrDefault(i => i.Id == cur.Id && i.FitTone == "ok");
@@ -1493,9 +1499,11 @@ public partial class MainWindowViewModel
             }
         }
 
-        var pick = !string.IsNullOrEmpty(prevFolder)
-            ? ResTargetWorlds.FirstOrDefault(w => string.Equals(w.FolderPath, prevFolder, StringComparison.OrdinalIgnoreCase))
-            : null;
+        ResTargetWorldModel? pick = null;
+        if (!string.IsNullOrEmpty(DownloadTargetWorldPath))
+            pick = ResTargetWorlds.FirstOrDefault(w => string.Equals(w.FolderPath, DownloadTargetWorldPath, StringComparison.OrdinalIgnoreCase));
+        if (pick is null && !string.IsNullOrEmpty(prevFolder))
+            pick = ResTargetWorlds.FirstOrDefault(w => string.Equals(w.FolderPath, prevFolder, StringComparison.OrdinalIgnoreCase));
         pick ??= ResTargetWorlds.FirstOrDefault();
 
         ApplySelectedResTargetWorld(pick);
@@ -2171,6 +2179,590 @@ public partial class MainWindowViewModel
         _userPickedResVersion = true;
         foreach (var row in ResDetailVersions) row.IsSelected = row.Id == version.Id;
         SelectedResDetailVersion = version;
+    }
+
+    // ---- 下载页收藏夹 ----
+
+    private bool _favoritesLoaded;
+
+    public ObservableCollection<NegiCraftLauncher.Core.Settings.FavoriteResourceEntry> FavoriteResources { get; } = new();
+
+    [ObservableProperty]
+    private bool _isFavoritesModalOpen;
+
+    [ObservableProperty]
+    private bool _isCurrentResDetailFavorited;
+
+    public bool HasFavoriteResources => FavoriteResources.Count > 0;
+
+    private void EnsureFavoritesLoaded()
+    {
+        if (_favoritesLoaded) return;
+        _favoritesLoaded = true;
+        FavoriteResources.Clear();
+        foreach (var entry in NegiCraftLauncher.Core.Settings.FavoritesStore.Load())
+        {
+            FavoriteResources.Add(entry);
+        }
+        OnPropertyChanged(nameof(HasFavoriteResources));
+    }
+
+    private void RefreshCurrentResDetailFavoriteState()
+    {
+        EnsureFavoritesLoaded();
+        var id = ResDetailProjectId;
+        var src = _lastResDetailSource ?? "modrinth";
+        IsCurrentResDetailFavorited = !string.IsNullOrWhiteSpace(id)
+            && FavoriteResources.Any(f => NegiCraftLauncher.Core.Settings.FavoritesStore.Matches(f, src, id));
+    }
+
+    [RelayCommand]
+    private void ToggleResDetailFavorite()
+    {
+        if (string.IsNullOrWhiteSpace(ResDetailProjectId)) return;
+        EnsureFavoritesLoaded();
+        var src = _lastResDetailSource ?? "modrinth";
+        var existing = FavoriteResources.FirstOrDefault(f =>
+            NegiCraftLauncher.Core.Settings.FavoritesStore.Matches(f, src, ResDetailProjectId));
+        var l = NegiCraftLauncher.Core.Localization.Loc.Current;
+        if (existing is not null)
+        {
+            FavoriteResources.Remove(existing);
+            IsCurrentResDetailFavorited = false;
+            ShowBanner(string.Format(l.Get("fav.removed"), existing.Name));
+        }
+        else
+        {
+            var entry = new NegiCraftLauncher.Core.Settings.FavoriteResourceEntry(
+                ResDetailProjectId,
+                src,
+                string.IsNullOrWhiteSpace(ResDetailCategory) ? CurrentResCategory : ResDetailCategory,
+                ResDetailTitle,
+                ResDetailAuthor,
+                ResDetailIconUrl,
+                ResDetailSummary,
+                DateTime.Now);
+            FavoriteResources.Insert(0, entry);
+            IsCurrentResDetailFavorited = true;
+            ShowBanner(string.Format(l.Get("fav.added"), entry.Name));
+        }
+        NegiCraftLauncher.Core.Settings.FavoritesStore.Save(FavoriteResources);
+        OnPropertyChanged(nameof(HasFavoriteResources));
+    }
+
+    // ---- 下载页目标实例 / 世界选择器（默认不选择）与资源状态标签 ----
+
+    public sealed record DownloadTargetChoice(string Id, string Name, string Subtitle, PixelBuffer? IconBitmap, bool IsSelected)
+    {
+        public bool HasIcon => IconBitmap is not null;
+    }
+
+    public ObservableCollection<DownloadTargetChoice> DownloadTargetChoices { get; } = new();
+
+    public ObservableCollection<DownloadTargetChoice> DownloadTargetWorldChoices { get; } = new();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDownloadTargetInstance))]
+    [NotifyPropertyChangedFor(nameof(DownloadTargetInstanceLabel))]
+    [NotifyPropertyChangedFor(nameof(DownloadTargetInstanceIcon))]
+    [NotifyPropertyChangedFor(nameof(HasDownloadTargetInstanceIcon))]
+    [NotifyPropertyChangedFor(nameof(ShowDownloadTargetWorldPicker))]
+    private string _downloadTargetInstanceId = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDownloadTargetWorld))]
+    [NotifyPropertyChangedFor(nameof(DownloadTargetWorldLabel))]
+    [NotifyPropertyChangedFor(nameof(DownloadTargetWorldIcon))]
+    [NotifyPropertyChangedFor(nameof(HasDownloadTargetWorldIcon))]
+    private string _downloadTargetWorldPath = "";
+
+    [ObservableProperty]
+    private bool _isDownloadTargetPopOpen;
+
+    [ObservableProperty]
+    private bool _isDownloadTargetWorldPopOpen;
+
+    partial void OnIsDownloadTargetPopOpenChanged(bool value) => OnPropertyChanged(nameof(HasOpenPopover));
+    partial void OnIsDownloadTargetWorldPopOpenChanged(bool value) => OnPropertyChanged(nameof(HasOpenPopover));
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasResDetailInstallState))]
+    [NotifyPropertyChangedFor(nameof(ResDetailInstallStateLabel))]
+    private string _resDetailInstallState = "";
+
+    public bool ShowDownloadTargetInstancePicker => IsModTab || IsRpTab || IsShaderTab || IsDatapackTab;
+
+    public bool ShowDownloadTargetWorldPicker => IsDatapackTab && HasDownloadTargetInstance;
+
+    public bool HasDownloadTargetInstance => !string.IsNullOrEmpty(DownloadTargetInstanceId);
+
+    public bool HasDownloadTargetWorld => !string.IsNullOrEmpty(DownloadTargetWorldPath);
+
+    public PixelBuffer? DownloadTargetInstanceIcon
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(DownloadTargetInstanceId)) return null;
+            var inst = Instances.FirstOrDefault(i => i.Id == DownloadTargetInstanceId);
+            return inst is null ? null : IconFor(inst.Source);
+        }
+    }
+
+    public bool HasDownloadTargetInstanceIcon => DownloadTargetInstanceIcon is not null;
+
+    public PixelBuffer? DownloadTargetWorldIcon =>
+        DownloadTargetWorldChoices.FirstOrDefault(w => string.Equals(w.Id, DownloadTargetWorldPath, StringComparison.OrdinalIgnoreCase))?.IconBitmap;
+
+    public bool HasDownloadTargetWorldIcon => DownloadTargetWorldIcon is not null;
+
+    public bool HasResDetailInstallState => ResDetailInstallState.Length > 0;
+
+    public string ResDetailInstallStateLabel => ResDetailInstallState switch
+    {
+        "installed" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("dl.state.installed"),
+        "update" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("dl.state.update"),
+        "disabled" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("dl.state.disabled"),
+        _ => "",
+    };
+
+    public string DownloadTargetInstanceLabel
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(DownloadTargetInstanceId))
+                return NegiCraftLauncher.Core.Localization.Loc.Current.Get("dl.target.pick");
+            var inst = Instances.FirstOrDefault(i => i.Id == DownloadTargetInstanceId);
+            return inst?.Name ?? NegiCraftLauncher.Core.Localization.Loc.Current.Get("dl.target.pick");
+        }
+    }
+
+    public string DownloadTargetWorldLabel
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(DownloadTargetWorldPath))
+                return NegiCraftLauncher.Core.Localization.Loc.Current.Get("dl.target.pickWorld");
+            var w = DownloadTargetWorldChoices.FirstOrDefault(x => string.Equals(x.Id, DownloadTargetWorldPath, StringComparison.OrdinalIgnoreCase));
+            return w?.Name ?? Path.GetFileName(DownloadTargetWorldPath);
+        }
+    }
+
+    partial void OnDownloadTargetInstanceIdChanged(string value)
+    {
+        DownloadTargetWorldPath = "";
+        LoadDownloadTargetWorlds();
+        RefreshDownloadInstallStates();
+    }
+
+    partial void OnDownloadTargetWorldPathChanged(string value)
+    {
+        RefreshDownloadInstallStates();
+    }
+
+    private void LoadDownloadTargetWorlds()
+    {
+        DownloadTargetWorldChoices.Clear();
+        if (string.IsNullOrEmpty(DownloadTargetInstanceId)) return;
+        var inst = Instances.FirstOrDefault(i => i.Id == DownloadTargetInstanceId);
+        if (inst is null) return;
+        var gameDir = _launcher.Instances.GameDirectoryFor(inst.Source);
+        _ = Task.Run(() =>
+        {
+            var list = new List<DownloadTargetChoice>();
+            try
+            {
+                var saves = WorldManager.SavesDirectory(gameDir);
+                if (Directory.Exists(saves))
+                {
+                    foreach (var dir in Directory.EnumerateDirectories(saves))
+                    {
+                        if (!File.Exists(Path.Combine(dir, "level.dat"))) continue;
+                        var (meta, iconBytes) = ModMetaReader.ReadWorldInfo(dir);
+                        var name = meta?.DisplayName ?? Path.GetFileName(dir);
+                        var sub = meta?.VersionName ?? Path.GetFileName(dir);
+                        var bmp = DecodeOrCacheItemIcon(dir, isDir: true, iconBytes);
+                        list.Add(new DownloadTargetChoice(dir, name, sub, bmp, false));
+                    }
+                }
+            }
+            catch { }
+            AppDispatcher.Current.Post(() =>
+            {
+                if (DownloadTargetInstanceId != inst.Id) return;
+                DownloadTargetWorldChoices.Clear();
+                foreach (var w in list) DownloadTargetWorldChoices.Add(w);
+                OnPropertyChanged(nameof(DownloadTargetWorldLabel));
+                OnPropertyChanged(nameof(DownloadTargetWorldIcon));
+                OnPropertyChanged(nameof(HasDownloadTargetWorldIcon));
+            });
+        });
+    }
+
+    [RelayCommand]
+    private void ToggleDownloadTargetPop()
+    {
+        if (!IsDownloadTargetPopOpen)
+        {
+            IsDownloadTargetWorldPopOpen = false;
+            DownloadTargetChoices.Clear();
+            foreach (var inst in Instances)
+            {
+                DownloadTargetChoices.Add(new DownloadTargetChoice(
+                    inst.Id,
+                    inst.Name,
+                    inst.MetaText,
+                    IconFor(inst.Source),
+                    inst.Id == DownloadTargetInstanceId));
+            }
+            IsDownloadTargetPopOpen = true;
+        }
+        else
+        {
+            IsDownloadTargetPopOpen = false;
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleDownloadTargetWorldPop()
+    {
+        if (!IsDownloadTargetWorldPopOpen)
+        {
+            IsDownloadTargetPopOpen = false;
+            for (var i = 0; i < DownloadTargetWorldChoices.Count; i++)
+            {
+                var w = DownloadTargetWorldChoices[i];
+                DownloadTargetWorldChoices[i] = w with { IsSelected = string.Equals(w.Id, DownloadTargetWorldPath, StringComparison.OrdinalIgnoreCase) };
+            }
+            IsDownloadTargetWorldPopOpen = true;
+        }
+        else
+        {
+            IsDownloadTargetWorldPopOpen = false;
+        }
+    }
+
+    [RelayCommand]
+    private void SelectDownloadTargetInstance(string? id)
+    {
+        DownloadTargetInstanceId = id ?? "";
+        IsDownloadTargetPopOpen = false;
+    }
+
+    [RelayCommand]
+    private void ClearDownloadTargetInstance()
+    {
+        DownloadTargetInstanceId = "";
+        DownloadTargetWorldPath = "";
+        IsDownloadTargetPopOpen = false;
+        IsDownloadTargetWorldPopOpen = false;
+    }
+
+    [RelayCommand]
+    private void SelectDownloadTargetWorld(string? folderPath)
+    {
+        DownloadTargetWorldPath = folderPath ?? "";
+        IsDownloadTargetWorldPopOpen = false;
+    }
+
+    [RelayCommand]
+    private void ClearDownloadTargetWorld()
+    {
+        DownloadTargetWorldPath = "";
+        IsDownloadTargetWorldPopOpen = false;
+    }
+
+    private sealed record InstalledModEntry(string ModId, string Name, string FileBase, bool IsDisabled, bool HasUpdate, string ProjectId);
+
+    private static string NormKey(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return "";
+        Span<char> buf = stackalloc char[text.Length];
+        var len = 0;
+        foreach (var ch in text)
+        {
+            if (char.IsLetterOrDigit(ch)) buf[len++] = char.ToLowerInvariant(ch);
+        }
+        return new string(buf[..len]);
+    }
+
+    private void RefreshDownloadInstallStates()
+    {
+        var items = FilteredResources.ToList();
+        if (string.IsNullOrEmpty(DownloadTargetInstanceId))
+        {
+            foreach (var item in items) item.InstallState = "";
+            if (IsResDetailOpen) ResDetailInstallState = "";
+            return;
+        }
+
+        var inst = Instances.FirstOrDefault(i => i.Id == DownloadTargetInstanceId);
+        if (inst is null)
+        {
+            foreach (var item in items) item.InstallState = "";
+            if (IsResDetailOpen) ResDetailInstallState = "";
+            return;
+        }
+
+        var gameDir = _launcher.Instances.GameDirectoryFor(inst.Source);
+        var category = CurrentResCategory;
+        _ = Task.Run(() =>
+        {
+            var states = new Dictionary<ResourceModel, string>();
+            string detailState = "";
+            try
+            {
+                if (category == "mod")
+                {
+                    var modsDir = Path.Combine(gameDir, "mods");
+                    var installed = ScanInstalledModsForState(modsDir, inst);
+                    foreach (var item in items)
+                    {
+                        states[item] = MatchModInstallState(installed, item.ProjectId, item.Name);
+                    }
+                    if (!string.IsNullOrEmpty(ResDetailProjectId))
+                        detailState = MatchModInstallState(installed, ResDetailProjectId, ResDetailTitle);
+                }
+                else if (category == "rp")
+                {
+                    var rpNames = ScanInstalledNames(Path.Combine(gameDir, "resourcepacks"));
+                    foreach (var item in items)
+                        states[item] = rpNames.Contains(NormKey(item.Name)) ? "installed" : "";
+                    if (!string.IsNullOrEmpty(ResDetailProjectId))
+                        detailState = rpNames.Contains(NormKey(ResDetailTitle)) ? "installed" : "";
+                }
+                else if (category == "shader")
+                {
+                    var spNames = ScanInstalledNames(Path.Combine(gameDir, "shaderpacks"));
+                    foreach (var item in items)
+                        states[item] = spNames.Contains(NormKey(item.Name)) ? "installed" : "";
+                    if (!string.IsNullOrEmpty(ResDetailProjectId))
+                        detailState = spNames.Contains(NormKey(ResDetailTitle)) ? "installed" : "";
+                }
+                else if (category == "datapack" && !string.IsNullOrEmpty(DownloadTargetWorldPath))
+                {
+                    var dps = WorldDatapackManager.ListDatapacks(DownloadTargetWorldPath);
+                    var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var dp in dps)
+                    {
+                        var baseName = dp.FileName;
+                        if (baseName.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase)) baseName = baseName[..^9];
+                        if (baseName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) baseName = baseName[..^4];
+                        var key = NormKey(baseName);
+                        if (key.Length > 0) map[key] = dp.IsEnabled ? "installed" : "disabled";
+                    }
+                    foreach (var item in items)
+                    {
+                        var k = NormKey(item.Name);
+                        states[item] = k.Length > 0 && map.TryGetValue(k, out var st) ? st : "";
+                    }
+                    if (!string.IsNullOrEmpty(ResDetailProjectId))
+                    {
+                        var dk = NormKey(ResDetailTitle);
+                        detailState = dk.Length > 0 && map.TryGetValue(dk, out var dst) ? dst : "";
+                    }
+                }
+            }
+            catch { }
+
+            AppDispatcher.Current.Post(() =>
+            {
+                if (DownloadTargetInstanceId != inst.Id) return;
+                foreach (var (item, st) in states)
+                    item.InstallState = st;
+                if (IsResDetailOpen) ResDetailInstallState = detailState;
+            });
+        });
+    }
+
+    private List<InstalledModEntry> ScanInstalledModsForState(string modsDir, InstanceModel inst)
+    {
+        var result = new List<InstalledModEntry>();
+        if (!Directory.Exists(modsDir)) return result;
+
+        EnsureModMetaDiskCacheLoaded();
+        var updates = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        var updateProjectIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        lock (_modUpdateCache)
+        {
+            if (_modUpdateCache.TryGetValue(inst.Id, out var cached))
+            {
+                foreach (var cand in cached)
+                {
+                    var fn = Path.GetFileName(cand.FilePath);
+                    if (!string.IsNullOrEmpty(fn))
+                    {
+                        updates[fn] = true;
+                        if (!string.IsNullOrEmpty(cand.ProjectId))
+                            updateProjectIds[fn] = cand.ProjectId;
+                    }
+                }
+            }
+        }
+
+        var diskUpdates = new List<KeyValuePair<string, (string Stamp, ModMeta? Meta)>>();
+        foreach (var file in Directory.EnumerateFiles(modsDir))
+        {
+            var fileName = Path.GetFileName(file);
+            var isDisabled = fileName.EndsWith(".jar.disabled", StringComparison.OrdinalIgnoreCase);
+            var isJar = fileName.EndsWith(".jar", StringComparison.OrdinalIgnoreCase);
+            if (!isJar && !isDisabled) continue;
+
+            var cleanName = isDisabled ? fileName[..^9] : fileName;
+            var cleanBase = Path.GetFileNameWithoutExtension(cleanName);
+
+            FileInfo fi;
+            try { fi = new FileInfo(file); } catch { continue; }
+            var stamp = $"{fi.Length}:{fi.LastWriteTimeUtc.Ticks}";
+            ModMeta? meta = null;
+            var found = false;
+            lock (_modMetaCache)
+            {
+                if (_modMetaCache.TryGetValue(file, out var entry) && entry.Stamp == stamp)
+                {
+                    meta = entry.Meta;
+                    found = true;
+                }
+            }
+            if (!found)
+            {
+                meta = ModMetaReader.Read(file);
+                lock (_modMetaCache) { _modMetaCache[file] = (stamp, meta); }
+                diskUpdates.Add(new KeyValuePair<string, (string, ModMeta?)>(file, (stamp, meta)));
+            }
+
+            var hasUpdate = updates.ContainsKey(fileName) || updates.ContainsKey(cleanName);
+            updateProjectIds.TryGetValue(fileName, out var pid);
+            if (string.IsNullOrEmpty(pid)) updateProjectIds.TryGetValue(cleanName, out pid);
+            result.Add(new InstalledModEntry(
+                meta?.Id ?? "",
+                meta?.Name ?? cleanBase,
+                cleanBase,
+                isDisabled,
+                hasUpdate,
+                pid ?? ""));
+        }
+
+        if (diskUpdates.Count > 0)
+            NegiCraftLauncher.Core.Settings.ModMetaDiskCache.MergeAndSave(diskUpdates);
+
+        return result;
+    }
+
+    private static HashSet<string> ScanInstalledNames(string dir)
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!Directory.Exists(dir)) return set;
+        foreach (var entry in Directory.EnumerateFileSystemEntries(dir))
+        {
+            var name = Path.GetFileName(entry);
+            if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) name = name[..^4];
+            var key = NormKey(name);
+            if (key.Length > 0) set.Add(key);
+        }
+        return set;
+    }
+
+    private static string MatchModInstallState(List<InstalledModEntry> installed, string? projectId, string? title)
+    {
+        if (!string.IsNullOrEmpty(projectId))
+        {
+            foreach (var m in installed)
+            {
+                if (!string.IsNullOrEmpty(m.ProjectId) && string.Equals(m.ProjectId, projectId, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (m.IsDisabled) return "disabled";
+                    if (m.HasUpdate) return "update";
+                    return "installed";
+                }
+            }
+        }
+        var targetKey = NormKey(title);
+        if (targetKey.Length == 0) return "";
+        foreach (var m in installed)
+        {
+            var nameKey = NormKey(m.Name);
+            var idKey = NormKey(m.ModId);
+            var fileKey = NormKey(m.FileBase);
+            if (nameKey == targetKey || (idKey.Length >= 3 && idKey == targetKey)
+                || (fileKey.StartsWith(targetKey, StringComparison.Ordinal) && targetKey.Length >= 4))
+            {
+                if (m.IsDisabled) return "disabled";
+                if (m.HasUpdate) return "update";
+                return "installed";
+            }
+        }
+        return "";
+    }
+
+    [RelayCommand]
+    private void ToggleFavoriteResource(ResourceModel? item)
+    {
+        if (item is null || string.IsNullOrWhiteSpace(item.ProjectId)) return;
+        EnsureFavoritesLoaded();
+        var src = string.IsNullOrWhiteSpace(item.Source) ? "Modrinth" : item.Source;
+        var existing = FavoriteResources.FirstOrDefault(f =>
+            NegiCraftLauncher.Core.Settings.FavoritesStore.Matches(f, src, item.ProjectId));
+        var l = NegiCraftLauncher.Core.Localization.Loc.Current;
+        if (existing is not null)
+        {
+            FavoriteResources.Remove(existing);
+            ShowBanner(string.Format(l.Get("fav.removed"), existing.Name));
+        }
+        else
+        {
+            var entry = new NegiCraftLauncher.Core.Settings.FavoriteResourceEntry(
+                item.ProjectId,
+                src,
+                string.IsNullOrWhiteSpace(item.Category) ? CurrentResCategory : item.Category,
+                item.Name,
+                item.Author,
+                item.IconUrl,
+                item.Desc,
+                DateTime.Now);
+            FavoriteResources.Insert(0, entry);
+            ShowBanner(string.Format(l.Get("fav.added"), entry.Name));
+        }
+        NegiCraftLauncher.Core.Settings.FavoritesStore.Save(FavoriteResources);
+        RefreshCurrentResDetailFavoriteState();
+        OnPropertyChanged(nameof(HasFavoriteResources));
+    }
+
+    [RelayCommand]
+    private void OpenFavorites()
+    {
+        EnsureFavoritesLoaded();
+        IsFavoritesModalOpen = true;
+    }
+
+    [RelayCommand]
+    private void CloseFavorites() => IsFavoritesModalOpen = false;
+
+    [RelayCommand]
+    private void RemoveFavorite(NegiCraftLauncher.Core.Settings.FavoriteResourceEntry? entry)
+    {
+        if (entry is null) return;
+        FavoriteResources.Remove(entry);
+        NegiCraftLauncher.Core.Settings.FavoritesStore.Save(FavoriteResources);
+        RefreshCurrentResDetailFavoriteState();
+        OnPropertyChanged(nameof(HasFavoriteResources));
+    }
+
+    [RelayCommand]
+    private void OpenFavoriteItem(NegiCraftLauncher.Core.Settings.FavoriteResourceEntry? entry)
+    {
+        if (entry is null) return;
+        IsFavoritesModalOpen = false;
+        var item = new ResourceModel
+        {
+            Name = entry.Name,
+            Author = entry.Author,
+            Desc = entry.Summary ?? "",
+            IconUrl = entry.IconUrl ?? "",
+            ProjectId = entry.ProjectId,
+            Category = entry.Category,
+            Source = entry.Source,
+        };
+        OpenResItemCommand.Execute(item);
     }
 
     [RelayCommand]
@@ -3124,6 +3716,7 @@ public partial class MainWindowViewModel
             if (hasPagination) entries.Add(PaginationFooterMarker);
             FilteredResources.ReplaceAll(items);
             ResListEntries.ReplaceAll(entries);
+            RefreshDownloadInstallStates();
         }
     }
 

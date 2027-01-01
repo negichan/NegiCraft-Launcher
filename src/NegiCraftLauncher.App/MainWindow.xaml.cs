@@ -362,6 +362,11 @@ public partial class MainWindow : Window
         if (DlResFilterPop is not null) Controls.Pop.SetTrigger(DlResFilterPop, btn);
     }
 
+    internal void RepositionResFilterPop()
+    {
+        if (DlResFilterPop is not null) Controls.Pop.Reposition(DlResFilterPop);
+    }
+
     /// <summary>绘制右下角下载圆钮外圈 3px 白色进度弧（50×50，中心 25,25，半径 23.5）。</summary>
     private void UpdateDlTaskProgressRing(double percent)
     {
@@ -501,23 +506,35 @@ public partial class MainWindow : Window
             return;
         }
 
-        // 用更柔和的曲线和略长时长做淡入 + 轻上移，避免从全透明闪切造成的生硬感。
-        var fade = new System.Windows.Media.Animation.DoubleAnimation
+        // 先隐藏首帧，等虚拟化列表完成布局后再开始动画，避免卡帧造成的生硬跳变。
+        PageInstances.ListHost.Opacity = 0;
+        PageInstances.ListHostShift.Y = 12;
+
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() =>
         {
-            From = 0.28,
-            To = 1.0,
-            Duration = TimeSpan.FromMilliseconds(280),
-            EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
-        };
-        var move = new System.Windows.Media.Animation.DoubleAnimation
-        {
-            From = 6,
-            To = 0,
-            Duration = TimeSpan.FromMilliseconds(320),
-            EasingFunction = new System.Windows.Media.Animation.QuarticEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
-        };
-        PageInstances.ListHost.BeginAnimation(UIElement.OpacityProperty, fade);
-        PageInstances.ListHostShift.BeginAnimation(TranslateTransform.YProperty, move);
+            if (!PageInstances.IsVisible)
+            {
+                PageInstances.ListHost.Opacity = 1;
+                PageInstances.ListHostShift.Y = 0;
+                return;
+            }
+            var fade = new System.Windows.Media.Animation.DoubleAnimation
+            {
+                From = 0,
+                To = 1.0,
+                Duration = TimeSpan.FromMilliseconds(280),
+                EasingFunction = new System.Windows.Media.Animation.SineEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
+            };
+            var move = new System.Windows.Media.Animation.DoubleAnimation
+            {
+                From = 12,
+                To = 0,
+                Duration = TimeSpan.FromMilliseconds(360),
+                EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
+            };
+            PageInstances.ListHost.BeginAnimation(UIElement.OpacityProperty, fade);
+            PageInstances.ListHostShift.BeginAnimation(TranslateTransform.YProperty, move);
+        }));
     }
 
     private void UpdateInstanceColumns()
@@ -559,7 +576,10 @@ public partial class MainWindow : Window
     /// </summary>
     private void UpdateVideoPlayback()
     {
-        _videoBackground.SetActive(IsVisible && WindowState != WindowState.Minimized);
+        var active = IsVisible && WindowState != WindowState.Minimized;
+        if (active && _vm is { PauseVideoWhileGameRunning: true, IsGameRunning: true })
+            active = false;
+        _videoBackground.SetActive(active);
     }
 
     private void OnVideoBackgroundFailed(string message, bool needsFfmpeg)
@@ -600,6 +620,7 @@ public partial class MainWindow : Window
             _vm.RequestUpgradeModpack -= OnRequestUpgradeModpack;
             _vm.InstancesFolderSwitched -= OnInstancesFolderSwitched;
             _vm.RequestOpenGameLogWindow -= OnRequestOpenGameLogWindow;
+            _vm.RequestCloseGameLogWindow -= OnRequestCloseGameLogWindow;
             _vm.RequestBringMainWindowToFront -= OnRequestBringMainWindowToFront;
             _vm.ServerDetailMotdChanged -= OnServerDetailMotdChanged;
             _vm.RequestExportDiagnostics -= OnRequestExportDiagnostics;
@@ -636,6 +657,7 @@ public partial class MainWindow : Window
             _vm.RequestUpgradeModpack += OnRequestUpgradeModpack;
             _vm.InstancesFolderSwitched += OnInstancesFolderSwitched;
             _vm.RequestOpenGameLogWindow += OnRequestOpenGameLogWindow;
+            _vm.RequestCloseGameLogWindow += OnRequestCloseGameLogWindow;
             _vm.RequestBringMainWindowToFront += OnRequestBringMainWindowToFront;
             _vm.ServerDetailMotdChanged += OnServerDetailMotdChanged;
             _vm.RequestExportDiagnostics += OnRequestExportDiagnostics;
@@ -761,6 +783,11 @@ public partial class MainWindow : Window
         {
             _videoBackground.Volume = _vm?.VideoBackgroundVolume ?? 0;
             return;
+        }
+
+        if (e.PropertyName is nameof(MainWindowViewModel.IsGameRunning) or nameof(MainWindowViewModel.PauseVideoWhileGameRunning))
+        {
+            UpdateVideoPlayback();
         }
 
         if (e.PropertyName == nameof(MainWindowViewModel.VideoBackgroundPaused))
@@ -992,6 +1019,14 @@ public partial class MainWindow : Window
         _vm?.CancelOfflineAccountCommand.Execute(null);
 
     private Views.GameLogWindow? _gameLogWindow;
+
+    private void OnRequestCloseGameLogWindow()
+    {
+        if (_gameLogWindow is { IsLoaded: true })
+        {
+            _gameLogWindow.Close();
+        }
+    }
 
     private void OnRequestOpenGameLogWindow()
     {
@@ -1748,6 +1783,33 @@ public partial class MainWindow : Window
         if (_vm is not null) _vm.IsWorldDetailOpen = false;
     }
 
+    private void OnImportConfigBackdropMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_vm is not null) _vm.IsImportConfigModalOpen = false;
+    }
+
+    private void OnCommandPaletteBackdropMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_vm is not null) _vm.IsCommandPaletteOpen = false;
+    }
+
+    private void OnFavoritesBackdropMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_vm is not null) _vm.IsFavoritesModalOpen = false;
+    }
+
+    private void OnCommandPaletteInputVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is true && sender is System.Windows.Controls.TextBox tb)
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                tb.Focus();
+                tb.SelectAll();
+            });
+        }
+    }
+
     private void OnCopyModPathClick(object sender, RoutedEventArgs e)
     {
         var path = _vm?.SelectedModDetail?.FilePath;
@@ -1801,6 +1863,72 @@ public partial class MainWindow : Window
     private void OnWindowKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key is Key.LeftShift or Key.RightShift) SkinPreview.Sneaking = true;
+
+        // Ctrl+K 命令面板
+        if (e.Key == Key.K && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control && _vm is { IsClosePromptOpen: false } paletteToggleVm)
+        {
+            if (paletteToggleVm.IsCommandPaletteOpen) paletteToggleVm.CloseCommandPaletteCommand.Execute(null);
+            else paletteToggleVm.OpenCommandPaletteCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
+        if (_vm is { IsCommandPaletteOpen: true } paletteVm)
+        {
+            if (e.Key == Key.Escape)
+            {
+                paletteVm.CloseCommandPaletteCommand.Execute(null);
+                e.Handled = true;
+                return;
+            }
+            if (e.Key == Key.Down)
+            {
+                paletteVm.MoveCommandPaletteSelectionCommand.Execute(1);
+                e.Handled = true;
+                return;
+            }
+            if (e.Key == Key.Up)
+            {
+                paletteVm.MoveCommandPaletteSelectionCommand.Execute(-1);
+                e.Handled = true;
+                return;
+            }
+            if (e.Key == Key.Enter)
+            {
+                paletteVm.ExecuteCommandPaletteItemCommand.Execute(null);
+                e.Handled = true;
+                return;
+            }
+        }
+
+        // 快捷键：F5 刷新当前页；实例页按 / 聚焦搜索、按 Enter 启动首项匹配实例。
+        if (_vm is { IsDialogOpen: false, IsClosePromptOpen: false } shortcutVm)
+        {
+            if (e.Key == Key.F5)
+            {
+                shortcutVm.RefreshCurrentPageCommand.Execute(null);
+                e.Handled = true;
+                return;
+            }
+            if (e.Key == Key.OemQuestion && Keyboard.Modifiers == ModifierKeys.None
+                && shortcutVm.CurrentPage == "instances"
+                && Keyboard.FocusedElement is not System.Windows.Controls.Primitives.TextBoxBase
+                && Keyboard.FocusedElement is not PasswordBox)
+            {
+                PageInstances.SearchInput.Focus();
+                e.Handled = true;
+                return;
+            }
+            if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None
+                && shortcutVm.CurrentPage == "instances"
+                && ReferenceEquals(Keyboard.FocusedElement, PageInstances.SearchInput)
+                && shortcutVm.VisibleInstances.Count > 0)
+            {
+                shortcutVm.LaunchInstanceCommand.Execute(shortcutVm.VisibleInstances[0]);
+                e.Handled = true;
+                return;
+            }
+        }
 
         // 关闭询问窗是拦在"退出"前面的一道，Esc 关它等于按取消 —— 不能让 Esc 顺带把窗口也关了。
         if (e.Key == Key.Escape && _vm is { IsClosePromptOpen: true })
@@ -1859,6 +1987,16 @@ public partial class MainWindow : Window
             else if (vm.IsResDetailOpen)
             {
                 vm.CloseResDetailCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsFavoritesModalOpen)
+            {
+                vm.IsFavoritesModalOpen = false;
+                e.Handled = true;
+            }
+            else if (vm.IsImportConfigModalOpen)
+            {
+                vm.IsImportConfigModalOpen = false;
                 e.Handled = true;
             }
             else if (vm.IsDatapacksModalOpen)

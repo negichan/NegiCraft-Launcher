@@ -291,6 +291,7 @@ public partial class GameLogWindow : Window
     {
         _maxLineWidth = 0;
         _appliedPageWidth = 0;
+        Block? lastErrorBlock = null;
         LogRichTextBox.BeginChange();
         try
         {
@@ -300,6 +301,8 @@ public partial class GameLogWindow : Window
                 foreach (var line in _vm.FilteredGameLogLines)
                 {
                     AppendLogParagraph(line);
+                    if (line.Level == "ERROR")
+                        lastErrorBlock = LogDocument.Blocks.LastBlock;
                 }
             }
             UpdateDocumentPageWidth();
@@ -308,7 +311,10 @@ public partial class GameLogWindow : Window
         {
             LogRichTextBox.EndChange();
         }
-        ScrollToEnd();
+        if (lastErrorBlock is not null)
+            lastErrorBlock.BringIntoView();
+        else
+            ScrollToEnd();
     }
 
     private bool AppendLogParagraph(GameLogLineModel line)

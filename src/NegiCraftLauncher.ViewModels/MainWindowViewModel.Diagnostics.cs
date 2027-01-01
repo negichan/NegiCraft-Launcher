@@ -1204,6 +1204,70 @@ public partial class MainWindowViewModel
     }
 
     [RelayCommand]
+    private void OpenCrashReportsFolder()
+    {
+        var inst = _crashInstance ?? _lastGameInstance ?? EditingInstance?.Source ?? CurrentInstance?.Source;
+        if (inst is null) return;
+        var dir = Path.Combine(_launcher.Instances.GameDirectoryFor(inst), "crash-reports");
+        try
+        {
+            Directory.CreateDirectory(dir);
+            OpenFolder(dir);
+        }
+        catch { }
+    }
+
+    [RelayCommand]
+    private void OpenGameLogsFolder()
+    {
+        var inst = _crashInstance ?? _lastGameInstance ?? EditingInstance?.Source ?? CurrentInstance?.Source;
+        if (inst is null) return;
+        var dir = Path.Combine(_launcher.Instances.GameDirectoryFor(inst), "logs");
+        try
+        {
+            Directory.CreateDirectory(dir);
+            OpenFolder(dir);
+        }
+        catch { }
+    }
+
+    [RelayCommand]
+    private void CopyRedactedCrashSummary()
+    {
+        var l = Loc.Current;
+        var lines = new List<string>();
+        var inst = _crashInstance ?? _lastGameInstance ?? CurrentInstance?.Source;
+        if (inst is not null)
+            lines.Add($"Instance: {inst.DisplayName} ({inst.VersionId})");
+        if (!string.IsNullOrWhiteSpace(CrashDialogCategory))
+            lines.Add($"Category: {CrashDialogCategory}");
+        if (!string.IsNullOrWhiteSpace(CrashDialogExitCodeText))
+            lines.Add($"Exit: {CrashDialogExitCodeText}");
+        if (!string.IsNullOrWhiteSpace(CrashDialogSummary))
+            lines.Add($"Summary: {CrashDialogSummary}");
+        if (!string.IsNullOrWhiteSpace(CrashDialogKeyLinesText))
+        {
+            lines.Add("---");
+            lines.Add(CrashDialogKeyLinesText);
+        }
+        else if (FilteredGameLogLines.Count > 0)
+        {
+            lines.Add("---");
+            var errLines = FilteredGameLogLines
+                .Where(x => x.Entry.Level == GameLogLevel.Error)
+                .TakeLast(20)
+                .Select(x => x.FormattedLine)
+                .ToList();
+            if (errLines.Count > 0) lines.AddRange(errLines);
+            else lines.AddRange(FilteredGameLogLines.TakeLast(25).Select(x => x.FormattedLine));
+        }
+
+        var redacted = DiagnosticExporter.Redact(string.Join(Environment.NewLine, lines));
+        CopyTextRequested?.Invoke(redacted);
+        ShowBanner(l.Get("crash.redactedCopied"));
+    }
+
+    [RelayCommand]
     private void RunCrashPrimaryAction()
     {
         if (_currentCrashDiagnosis is not { } diagnosis) return;
