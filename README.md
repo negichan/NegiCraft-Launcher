@@ -117,6 +117,6 @@ This project's source code is distributed under the [MIT License](LICENSE).
 
 - **Minecraft** is a trademark of Mojang Studios / Microsoft Corporation. Launcher icons for instances are custom isometric block illustrations rather than redistributed official `client.jar` textures.
 - **Resource APIs:** [Modrinth](https://modrinth.com/) and [CurseForge](https://www.curseforge.com/) (when configured with an API key).
-- **Optional Download Mirror:** [BMCLAPI](https://bmclapi2.bangbang93.com/) by **bangbang93**, offered alongside official Mojang download sources.
+- **Optional Download Mirrors:** [BMCLAPI](https://bmclapi2.bangbang93.com/) (**bangbang93**), [MCIM](https://mod.mcimirror.top/), [Alibaba Cloud Maven](https://maven.aliyun.com/repository/public/), and [Tencent Cloud Maven](https://mirrors.cloud.tencent.com/nexus/repository/maven-public/).
 - **Loader Logos:** Fabric (FabricMC, MIT), NeoForge (NeoForged, Unlicense), Quilt (QuiltMC `art` repository, attributed). All trademarks belong to their respective owners.
 - Full icon attribution is listed in `src/NegiCraftLauncher.Raster/Assets/ICONS-NOTICE.md`.

@@ -37,7 +37,8 @@ When you use corresponding features, the launcher may communicate directly with:
 
 - **Mojang / Microsoft** (`launchermeta.mojang.com`, `piston-meta.mojang.com`, `resources.download.minecraft.net`, etc.) for official game versions, libraries, and assets.
 - **Modrinth** (`api.modrinth.com`) and **CurseForge** (`api.curseforge.com`, only when an API key is configured) for mod, modpack, resource pack, shader, and data pack metadata.
-- **BMCLAPI** (only if you select it as an optional download mirror).
+- **Optional Download Mirrors** (only when mirror sources are enabled): **BMCLAPI** (`bmclapi2.bangbang93.com`), **MCIM** (`mod.mcimirror.top`, for Modrinth/CurseForge API, CDN, and CurseForge modpack file lookup), **Alibaba Cloud Maven** (`maven.aliyun.com`), and **Tencent Cloud Maven** (`mirrors.cloud.tencent.com`).
+- **Official Maven Fallback:** `repo.maven.apache.org`, `maven.fabricmc.net`, `maven.neoforged.net`, and `maven.minecraftforge.net` when mirror downloads fail or official sources are selected.
 - **CNB** (`cnb.cool`) and **GitHub** (`github.com` / `api.github.com`, plus optional acceleration mirrors) solely for checking and downloading launcher updates.
 
 Each external service is governed by its own privacy policy.

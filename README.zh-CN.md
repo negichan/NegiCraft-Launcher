@@ -115,6 +115,6 @@ dotnet publish src/NegiCraftLauncher.App/NegiCraftLauncher.App.csproj ^
 
 - **Minecraft** 是 Mojang Studios / Microsoft Corporation 的注册商标。实例图标采用自绘等距方块插画，不分发官方 `client.jar` 原始贴图文件。
 - **资源平台接口**：[Modrinth](https://modrinth.com/) 与 [CurseForge](https://www.curseforge.com/)（需配置 API Key）。
-- **可选下载镜像**：由 **bangbang93** 提供的 [BMCLAPI](https://bmclapi2.bangbang93.com/)，与 Mojang 官方下载源并列可选。
+- **可选下载镜像源**：[BMCLAPI](https://bmclapi2.bangbang93.com/)（**bangbang93**）、[MCIM](https://mod.mcimirror.top/)、[阿里云 Maven](https://maven.aliyun.com/repository/public/) 与 [腾讯云 Maven](https://mirrors.cloud.tencent.com/nexus/repository/maven-public/)。
 - **加载器标志**：Fabric（FabricMC，MIT）、NeoForge（NeoForged，Unlicense）、Quilt（QuiltMC `art` 仓库，已注明来源）。各商标归其各自所有者所有。
 - 完整图标来源说明见 `src/NegiCraftLauncher.Raster/Assets/ICONS-NOTICE.md`。
