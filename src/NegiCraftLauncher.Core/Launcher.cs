@@ -31,8 +31,64 @@ public sealed class Launcher
     public InstanceManager Instances { get; private set; }
     public VersionManifestProvider Manifests { get; } = new();
 
-    public GameSession? RunningSession { get; private set; }
-    public bool IsGameRunning => RunningSession is { HasExited: false };
+    private readonly object _sessionsLock = new();
+    private readonly List<GameSession> _runningSessions = [];
+
+    public GameSession? RunningSession
+    {
+        get
+        {
+            lock (_sessionsLock)
+            {
+                PruneExitedSessionsLocked();
+                return _runningSessions.LastOrDefault();
+            }
+        }
+    }
+
+    public IReadOnlyList<GameSession> RunningSessions
+    {
+        get
+        {
+            lock (_sessionsLock)
+            {
+                PruneExitedSessionsLocked();
+                return _runningSessions.ToArray();
+            }
+        }
+    }
+
+    public bool IsGameRunning
+    {
+        get
+        {
+            lock (_sessionsLock)
+            {
+                PruneExitedSessionsLocked();
+                return _runningSessions.Count > 0;
+            }
+        }
+    }
+
+    public bool IsInstanceRunning(string instanceId)
+    {
+        lock (_sessionsLock)
+        {
+            PruneExitedSessionsLocked();
+            return _runningSessions.Any(s => string.Equals(s.InstanceId, instanceId, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    public GameSession? GetRunningSession(string instanceId)
+    {
+        lock (_sessionsLock)
+        {
+            PruneExitedSessionsLocked();
+            return _runningSessions.LastOrDefault(s => string.Equals(s.InstanceId, instanceId, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    private void PruneExitedSessionsLocked() => _runningSessions.RemoveAll(s => s.HasExited);
 
     /// <summary>
     /// 主屏大小，给游戏窗口的默认值封顶用（见 <c>GameWindowSize</c>）。问屏幕得走界面层、还得在 UI 线程上问，
@@ -331,9 +387,9 @@ public sealed class Launcher
         CancellationToken ct = default,
         string? quickPlayServer = null)
     {
-        if (IsGameRunning)
+        if (IsInstanceRunning(instance.Id))
         {
-            throw new LaunchException("游戏已经在运行中。");
+            throw new LaunchException($"「{instance.DisplayName}」已经在运行中。");
         }
 
         if (account.ShouldRefresh(TimeSpan.FromMinutes(5)))
@@ -346,8 +402,17 @@ public sealed class Launcher
 
         var session = await launcher.LaunchAsync(instance, account, progress, ct, quickPlayServer).ConfigureAwait(false);
 
-        RunningSession = session;
-        session.Exited += _ => RunningSession = null;
+        lock (_sessionsLock)
+        {
+            _runningSessions.Add(session);
+        }
+        session.Exited += _ =>
+        {
+            lock (_sessionsLock)
+            {
+                _runningSessions.Remove(session);
+            }
+        };
         return session;
     }
 

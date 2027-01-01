@@ -28,12 +28,6 @@
 
     <!-- 外留白用于显示圆角外阴影 -->
     <Grid Margin="14">
-        <Border Margin="1"
-                CornerRadius="16"
-                Background="#FF18181D"
-                Effect="{StaticResource ShadowLg}"
-                IsHitTestVisible="False" />
-
         <Border x:Name="WindowShell"
                 CornerRadius="16"
                 Background="#FF18181D"

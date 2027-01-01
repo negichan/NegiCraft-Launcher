@@ -62,19 +62,26 @@ public sealed class GameLauncher
             : new CallbackProgress<InstallProgress>(p =>
                 progress.Report(new InstallProgress(p.Stage, p.Fraction * InstallShare, p.Detail)));
 
-        ResolvedVersion resolved;
+        ResolvedVersion? resolved = null;
         var existingJson = NclPaths.InstanceVersionJson(_instances.GameRoot, instance.Id);
-        var existingJar = NclPaths.InstanceClientJar(_instances.GameRoot, instance.Id);
-        if (!instance.VerifyIntegrity && File.Exists(existingJson) && File.Exists(existingJar))
+        if (!instance.VerifyIntegrity && File.Exists(existingJson))
         {
             progress?.Report(new InstallProgress("读取版本信息", InstallShare * 0.6));
-            resolved = new VersionRepository(_instances.GameRoot).Load(instance.Id);
+            try
+            {
+                var candidate = new VersionRepository(_instances.GameRoot).Load(instance.Id);
+                // 兼容 inheritsFrom 共享父版本核心的实例（如 NeoForge / Forge 整合包），
+                // 必须校验解析后的真实 ClientJarPath 而非仅看 versions/<id>/<id>.jar。
+                if (File.Exists(candidate.ClientJarPath)) resolved = candidate;
+            }
+            catch
+            {
+                resolved = null;
+            }
         }
-        else
-        {
-            resolved = await _installer.InstallAsync(
-                instance.Id, instance.VersionId, _source, scaled, ct).ConfigureAwait(false);
-        }
+
+        resolved ??= await _installer.InstallAsync(
+            instance.Id, instance.VersionId, _source, scaled, ct).ConfigureAwait(false);
 
         progress?.Report(new InstallProgress("检查 Java", InstallShare));
         var preferredJava = instance.JavaMode switch
@@ -498,7 +505,7 @@ public sealed class GameLauncher
         }
 
         var logFile = Path.Combine(NclPaths.LogDirectory, "game",
-            $"{instance.Id}_{DateTime.Now:yyyyMMdd-HHmmss}.log");
+            $"{instance.Id}_{DateTime.Now:yyyyMMdd-HHmmss}-{process.Id}.log");
 
         var session = new GameSession(process, instance.Id, logFile, playerName);
         session.BeginReading();

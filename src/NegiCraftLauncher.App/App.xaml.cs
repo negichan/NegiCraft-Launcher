@@ -191,13 +191,5 @@ public partial class App : Application
         catch
         {
         }
-
-        try
-        {
-            File.WriteAllText("crash.log", entry);
-        }
-        catch
-        {
-        }
     }
 }

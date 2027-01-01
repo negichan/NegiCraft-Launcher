@@ -145,19 +145,26 @@ public partial class MainWindow
 
     private async void ApplyVideoFallbackPosterAsync(string? videoPath)
     {
-        ImageSource? fallback = null;
-        if (!string.IsNullOrEmpty(videoPath))
-            fallback = await Media.BackgroundThumbnailCache.GetAsync(videoPath, video: true);
-        if (_videoBackground.HasVideo) return; // A retry/reload succeeded while fetching thumbnail.
-        if (fallback is null)
+        try
         {
-            var art = DefaultWallpaper.Load(FallbackBitmapDecoder);
-            fallback = (ImageSource?)ToBitmap.Convert(art, typeof(ImageSource), null, CultureInfo.CurrentCulture);
+            ImageSource? fallback = null;
+            if (!string.IsNullOrEmpty(videoPath))
+                fallback = await Media.BackgroundThumbnailCache.GetAsync(videoPath, video: true);
+            if (_videoBackground.HasVideo) return; // A retry/reload succeeded while fetching thumbnail.
+            if (fallback is null)
+            {
+                var art = DefaultWallpaper.Load(FallbackBitmapDecoder);
+                fallback = (ImageSource?)ToBitmap.Convert(art, typeof(ImageSource), null, CultureInfo.CurrentCulture);
+            }
+            _videoFallbackBrush.ImageSource = fallback;
+            BgVideo.Fill = _videoFallbackBrush;
+            SidebarVideo.Fill = _videoFallbackBrush;
+            InvalidateWindowButtonTone();
         }
-        _videoFallbackBrush.ImageSource = fallback;
-        BgVideo.Fill = _videoFallbackBrush;
-        SidebarVideo.Fill = _videoFallbackBrush;
-        InvalidateWindowButtonTone();
+        catch (Exception)
+        {
+            // 背景回退图解码失败不应拖垮主窗口。
+        }
     }
 
     private static readonly IBitmapDecoder FallbackBitmapDecoder = new Services.WpfBitmapDecoder();

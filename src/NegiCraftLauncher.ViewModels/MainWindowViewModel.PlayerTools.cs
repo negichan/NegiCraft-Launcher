@@ -255,6 +255,31 @@ public partial class MainWindowViewModel
         }
     }
 
+    [ObservableProperty]
+    private bool _isWorldDetailOpen;
+
+    [ObservableProperty]
+    private WorldItemModel? _selectedWorldDetail;
+
+    [RelayCommand]
+    private void OpenWorldDetail(WorldItemModel? item)
+    {
+        if (item is null) return;
+        SelectedWorldDetail = item;
+        IsWorldDetailOpen = true;
+    }
+
+    [RelayCommand]
+    private void CloseWorldDetail() => IsWorldDetailOpen = false;
+
+    [RelayCommand]
+    private void CopyWorldPath(WorldItemModel? item)
+    {
+        if (item is null || string.IsNullOrWhiteSpace(item.FolderPath)) return;
+        CopyTextRequested?.Invoke(item.FolderPath);
+        ShowBanner(string.Format(Loc.Current.Get("worldDetail.pathCopied"), item.FolderPath));
+    }
+
     [RelayCommand]
     private void CopyWorldSeed(WorldItemModel? item)
     {
@@ -355,13 +380,20 @@ public partial class MainWindowViewModel
     }
 
     [RelayCommand]
-    private void DeleteWorldDatapack(WorldDatapackItemModel? item)
+    private async Task DeleteWorldDatapackAsync(WorldDatapackItemModel? item)
     {
         if (item is null) return;
+        var l = Loc.Current;
+        var ok = await ShowDialogAsync(
+            l.Get("dialog.deleteDatapack"),
+            string.Format(l.Get("dialog.deleteDatapackMsg"), item.FileName),
+            null, null,
+            l.Get("common.delete"));
+        if (ok is null) return;
         if (!WorldDatapackManager.Delete(item.Entry)) return;
         EditingWorldDatapacks.Remove(item);
         OnPropertyChanged(nameof(HasEditingWorldDatapacks));
-        ShowBanner(string.Format(Loc.Current.Get("world.datapacks.deleted"), item.FileName));
+        ShowBanner(string.Format(l.Get("world.datapacks.deleted"), item.FileName));
     }
 
     private void RefreshWorldDatapacks()

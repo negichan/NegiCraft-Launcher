@@ -83,7 +83,7 @@
     </Window.Resources>
 
     <Border Margin="18" CornerRadius="18" Background="{DynamicResource InstPopGlassBrush}"
-            BorderBrush="{DynamicResource InstSurfaceBorderBrush}" BorderThickness="1" Effect="{StaticResource ShadowLg}">
+            BorderBrush="{DynamicResource InstSurfaceBorderBrush}" BorderThickness="1">
         <neg:NegiStackPanel Spacing="0">
 
             <!-- 标题栏：拖拽区与关闭按钮分成两个命中区域（整条都挂 DragMove 的话，

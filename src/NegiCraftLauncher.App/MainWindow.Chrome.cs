@@ -621,8 +621,8 @@ public partial class MainWindow
     {
         var probes = new (string Name, FrameworkElement? Element)[]
         {
-            ("band", DragBand), ("pill", FolderPillBtn), ("loader", LoaderFilterBtn),
-            ("search", SearchBox), ("folderPop", FolderPop), ("loaderPop", LoaderPop)
+            ("band", DragBand), ("pill", PageInstances.FolderButton), ("loader", PageInstances.LoaderButton),
+            ("search", PageInstances.SearchInput), ("folderPop", FolderPop), ("loaderPop", LoaderPop)
         };
 
         if (arg == "bounds")

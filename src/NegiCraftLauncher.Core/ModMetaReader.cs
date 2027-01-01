@@ -24,7 +24,12 @@ public sealed record WorldMeta(
     DateTime? LastPlayed,
     long? Seed = null,
     string? DifficultyLabel = null,
-    long? TimeTicks = null);
+    long? TimeTicks = null,
+    string? SpawnText = null,
+    bool? AllowCommands = null,
+    bool? DifficultyLocked = null,
+    string? GeneratorType = null,
+    int? EnabledDatapacksCount = null);
 
 /// <summary>
 /// 模组 jar、资源包与世界存档的本地元数据 / 图标读取器。
@@ -150,6 +155,18 @@ public static class ModMetaReader
         {
             if (!Directory.Exists(folderPath)) return (null, null);
             var meta = ReadWorldMeta(Path.Combine(folderPath, "level.dat"));
+            if (meta is not null && (meta.Seed is null || meta.GeneratorType is null))
+            {
+                var (extSeed, extGen) = ReadWorldGenSettings(Path.Combine(folderPath, "data", "minecraft", "world_gen_settings.dat"));
+                if (meta.Seed is null && extSeed is not null || meta.GeneratorType is null && extGen is not null)
+                {
+                    meta = meta with
+                    {
+                        Seed = meta.Seed ?? extSeed,
+                        GeneratorType = meta.GeneratorType ?? extGen,
+                    };
+                }
+            }
             var icon = ReadFileBytesBounded(Path.Combine(folderPath, "icon.png"), MaxIconBytes);
             return (meta, icon);
         }
@@ -294,8 +311,14 @@ public static class ModMetaReader
             int? gameType = null;
             byte? hardcore = null;
             byte? difficulty = null;
+            string? difficultyName = null;
+            byte? difficultyLocked = null;
             long? seed = null;
             long? timeTicks = null;
+            int? spawnX = null, spawnY = null, spawnZ = null;
+            bool? allowCommands = null;
+            string? generatorType = null;
+            int? enabledDatapacks = null;
             string? versionName = null;
             long? lastPlayedMs = null;
 
@@ -327,6 +350,53 @@ public static class ModMetaReader
                         {
                             difficulty = ReadByte(data, ref pos);
                         }
+                        else if (childType == 1 && childName == "DifficultyLocked")
+                        {
+                            difficultyLocked = ReadByte(data, ref pos);
+                        }
+                        else if (childType == 1 && childName == "allowCommands")
+                        {
+                            allowCommands = ReadByte(data, ref pos) != 0;
+                        }
+                        else if (childType == 3 && childName == "SpawnX")
+                        {
+                            spawnX = ReadInt32(data, ref pos);
+                        }
+                        else if (childType == 3 && childName == "SpawnY")
+                        {
+                            spawnY = ReadInt32(data, ref pos);
+                        }
+                        else if (childType == 3 && childName == "SpawnZ")
+                        {
+                            spawnZ = ReadInt32(data, ref pos);
+                        }
+                        else if (childType == 10 && childName == "spawn")
+                        {
+                            while (pos < data.Length)
+                            {
+                                var st = ReadByte(data, ref pos);
+                                if (st == 0) break;
+                                var sn = ReadString(data, ref pos);
+                                if (st == 11 && sn == "pos")
+                                {
+                                    var len = ReadInt32(data, ref pos);
+                                    if (len == 3)
+                                    {
+                                        spawnX = ReadInt32(data, ref pos);
+                                        spawnY = ReadInt32(data, ref pos);
+                                        spawnZ = ReadInt32(data, ref pos);
+                                    }
+                                    else
+                                    {
+                                        pos += len * 4;
+                                    }
+                                }
+                                else
+                                {
+                                    SkipPayload(data, ref pos, st);
+                                }
+                            }
+                        }
                         else if (childType == 4 && childName == "RandomSeed")
                         {
                             seed ??= ReadInt64(data, ref pos);
@@ -346,6 +416,10 @@ public static class ModMetaReader
                                 {
                                     seed = ReadInt64(data, ref pos);
                                 }
+                                else if (wt == 10 && wn == "dimensions")
+                                {
+                                    generatorType ??= ReadOverworldGeneratorType(data, ref pos);
+                                }
                                 else
                                 {
                                     SkipPayload(data, ref pos, wt);
@@ -363,9 +437,37 @@ public static class ModMetaReader
                                 {
                                     hardcore = ReadByte(data, ref pos);
                                 }
+                                else if (dt == 1 && dn == "locked")
+                                {
+                                    difficultyLocked = ReadByte(data, ref pos);
+                                }
+                                else if (dt == 8 && dn == "difficulty")
+                                {
+                                    difficultyName = ReadString(data, ref pos);
+                                }
                                 else
                                 {
                                     SkipPayload(data, ref pos, dt);
+                                }
+                            }
+                        }
+                        else if (childType == 10 && childName == "DataPacks")
+                        {
+                            while (pos < data.Length)
+                            {
+                                var pt = ReadByte(data, ref pos);
+                                if (pt == 0) break;
+                                var pn = ReadString(data, ref pos);
+                                if (pt == 9 && pn == "Enabled")
+                                {
+                                    var elemType = ReadByte(data, ref pos);
+                                    var count = ReadInt32(data, ref pos);
+                                    enabledDatapacks = count;
+                                    for (var i = 0; i < count; i++) SkipPayload(data, ref pos, elemType);
+                                }
+                                else
+                                {
+                                    SkipPayload(data, ref pos, pt);
                                 }
                             }
                         }
@@ -418,7 +520,14 @@ public static class ModMetaReader
                 1 => "简单",
                 2 => "普通",
                 3 => "困难",
-                _ => null,
+                _ => difficultyName?.ToLowerInvariant() switch
+                {
+                    "peaceful" => "和平",
+                    "easy" => "简单",
+                    "normal" => "普通",
+                    "hard" => "困难",
+                    _ => null,
+                },
             };
 
             DateTime? lastPlayed = lastPlayedMs is > 0 and < 4102444800000L
@@ -431,13 +540,146 @@ public static class ModMetaReader
             var cleanedVer = string.IsNullOrWhiteSpace(versionName)
                 ? null
                 : versionName!.Trim();
+            var spawnText = spawnX.HasValue && spawnY.HasValue && spawnZ.HasValue
+                ? $"{spawnX.Value}, {spawnY.Value}, {spawnZ.Value}"
+                : null;
 
-            return new WorldMeta(cleanedName, modeLabel, cleanedVer, lastPlayed, seed, difficultyLabel, timeTicks);
+            return new WorldMeta(
+                cleanedName,
+                modeLabel,
+                cleanedVer,
+                lastPlayed,
+                seed,
+                difficultyLabel,
+                timeTicks,
+                spawnText,
+                allowCommands,
+                difficultyLocked.HasValue ? difficultyLocked.Value != 0 : null,
+                generatorType,
+                enabledDatapacks);
         }
         catch
         {
             return null;
         }
+    }
+
+    /// <summary>Minecraft 26.1+ 将世界生成设置与种子从 level.dat 拆分到了 data/minecraft/world_gen_settings.dat。</summary>
+    private static (long? Seed, string? GeneratorType) ReadWorldGenSettings(string path)
+    {
+        if (!File.Exists(path)) return (null, null);
+        try
+        {
+            using var fs = File.OpenRead(path);
+            using var gz = new GZipStream(fs, CompressionMode.Decompress);
+            using var ms = new MemoryStream();
+            var buf = new byte[4096];
+            int read;
+            while ((read = gz.Read(buf, 0, buf.Length)) > 0)
+            {
+                if (ms.Length + read > MaxIconBytes) return (null, null);
+                ms.Write(buf, 0, read);
+            }
+
+            var data = ms.ToArray();
+            var pos = 0;
+            if (ReadByte(data, ref pos) != 10) return (null, null);
+            SkipString(data, ref pos);
+
+            long? seed = null;
+            string? generatorType = null;
+            while (pos < data.Length)
+            {
+                var tagType = ReadByte(data, ref pos);
+                if (tagType == 0) break;
+                var name = ReadString(data, ref pos);
+                if (tagType == 4 && name == "seed")
+                {
+                    seed ??= ReadInt64(data, ref pos);
+                }
+                else if (tagType == 10 && name == "dimensions")
+                {
+                    generatorType ??= ReadOverworldGeneratorType(data, ref pos);
+                }
+                else if (tagType == 10 && name == "data")
+                {
+                    while (pos < data.Length)
+                    {
+                        var dt = ReadByte(data, ref pos);
+                        if (dt == 0) break;
+                        var dn = ReadString(data, ref pos);
+                        if (dt == 4 && dn == "seed")
+                        {
+                            seed ??= ReadInt64(data, ref pos);
+                        }
+                        else if (dt == 10 && dn == "dimensions")
+                        {
+                            generatorType ??= ReadOverworldGeneratorType(data, ref pos);
+                        }
+                        else
+                        {
+                            SkipPayload(data, ref pos, dt);
+                        }
+                    }
+                    break;
+                }
+                else
+                {
+                    SkipPayload(data, ref pos, tagType);
+                }
+            }
+            return (seed, generatorType);
+        }
+        catch
+        {
+            return (null, null);
+        }
+    }
+
+    private static string? ReadOverworldGeneratorType(byte[] data, ref int pos)
+    {
+        string? genType = null;
+        while (pos < data.Length)
+        {
+            var dt = ReadByte(data, ref pos);
+            if (dt == 0) break;
+            var dn = ReadString(data, ref pos);
+            if (dt == 10 && dn == "minecraft:overworld")
+            {
+                while (pos < data.Length)
+                {
+                    var ot = ReadByte(data, ref pos);
+                    if (ot == 0) break;
+                    var on = ReadString(data, ref pos);
+                    if (ot == 10 && on == "generator")
+                    {
+                        while (pos < data.Length)
+                        {
+                            var gt = ReadByte(data, ref pos);
+                            if (gt == 0) break;
+                            var gn = ReadString(data, ref pos);
+                            if (gt == 8 && gn == "type")
+                            {
+                                genType = ReadString(data, ref pos);
+                            }
+                            else
+                            {
+                                SkipPayload(data, ref pos, gt);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        SkipPayload(data, ref pos, ot);
+                    }
+                }
+            }
+            else
+            {
+                SkipPayload(data, ref pos, dt);
+            }
+        }
+        return genType;
     }
 
     private static byte ReadByte(byte[] data, ref int pos) => data[pos++];

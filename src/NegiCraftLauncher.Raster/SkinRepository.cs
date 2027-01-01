@@ -28,7 +28,14 @@ public sealed record SkinFetchResult(SkinData Data, SkinSource Source);
 /// </summary>
 public static class SkinRepository
 {
-    private static readonly HttpClient Http = CreateHttpClient();
+    private static HttpClient Http = CreateHttpClient();
+
+    /// <summary>允许宿主注入共享的代理感知 HttpClient（如 <c>NclHttp.Shared</c>），确保皮肤请求遵循启动器代理设置。</summary>
+    public static void ConfigureHttpClient(HttpClient httpClient)
+    {
+        ArgumentNullException.ThrowIfNull(httpClient);
+        Http = httpClient;
+    }
     private static readonly ConcurrentDictionary<string, SkinData> MemoryCache = new(StringComparer.OrdinalIgnoreCase);
     private static long _mojangCooldownUntilTick;
 

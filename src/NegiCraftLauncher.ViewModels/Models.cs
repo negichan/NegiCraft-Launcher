@@ -216,6 +216,9 @@ public partial class InstanceModel : ObservableObject
     [ObservableProperty]
     private bool _isCurrent;
 
+    [ObservableProperty]
+    private bool _isRunning;
+
     /// <summary>3 天内新安装/创建且尚未启动过的实例，显示「新」角标并排在置顶实例之后。</summary>
     public bool IsNew => !Source.LastPlayed.HasValue && (DateTime.Now - Source.CreatedAt).TotalDays <= 3;
 
@@ -699,6 +702,10 @@ public partial class ResTargetWorldModel : ObservableObject
 
     public string Subtitle { get; init; } = "";
 
+    public PixelBuffer? IconBitmap { get; init; }
+
+    public bool HasIcon => IconBitmap is not null;
+
     [ObservableProperty]
     private bool _isSelected;
 }
@@ -1162,19 +1169,23 @@ public partial class WorldItemModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasGameMode))]
+    [NotifyPropertyChangedFor(nameof(DetailSubtitle))]
     private string _gameModeText = "";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MetaSummary))]
     [NotifyPropertyChangedFor(nameof(HasMetaSummary))]
+    [NotifyPropertyChangedFor(nameof(DetailSubtitle))]
     private string _versionText = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLastPlayed))]
     private string _lastPlayedText = "";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MetaSummary))]
     [NotifyPropertyChangedFor(nameof(HasMetaSummary))]
+    [NotifyPropertyChangedFor(nameof(DetailSubtitle))]
     private string _sizeText = "";
 
     [ObservableProperty]
@@ -1188,13 +1199,111 @@ public partial class WorldItemModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MetaSummary))]
     [NotifyPropertyChangedFor(nameof(HasMetaSummary))]
+    [NotifyPropertyChangedFor(nameof(DetailDifficultyText))]
+    [NotifyPropertyChangedFor(nameof(HasDetailDifficulty))]
     private string _difficultyText = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DetailDifficultyText))]
+    private bool _difficultyLocked;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSpawn))]
+    private string _spawnText = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AllowCommandsText))]
+    [NotifyPropertyChangedFor(nameof(HasAllowCommands))]
+    private bool? _allowCommands;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GeneratorTypeText))]
+    [NotifyPropertyChangedFor(nameof(HasGeneratorType))]
+    private string _generatorType = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PlayTimeText))]
+    [NotifyPropertyChangedFor(nameof(HasPlayTime))]
+    private long? _timeTicks;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DatapacksCountText))]
+    [NotifyPropertyChangedFor(nameof(HasDatapacksCount))]
+    private int? _enabledDatapacksCount;
 
     public bool HasSeed => !string.IsNullOrEmpty(SeedText);
 
     public bool HasIcon => IconBitmap is not null;
 
     public bool HasGameMode => !string.IsNullOrEmpty(GameModeText);
+
+    public bool HasLastPlayed => !string.IsNullOrEmpty(LastPlayedText);
+
+    public bool HasSpawn => !string.IsNullOrEmpty(SpawnText);
+
+    public bool HasAllowCommands => AllowCommands.HasValue;
+
+    public bool HasGeneratorType => !string.IsNullOrEmpty(GeneratorType);
+
+    public bool HasPlayTime => TimeTicks is >= 0;
+
+    public bool HasDatapacksCount => EnabledDatapacksCount is >= 0;
+
+    public bool HasDetailDifficulty => !string.IsNullOrEmpty(DifficultyText);
+
+    public string DetailDifficultyText
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(DifficultyText)) return "";
+            return DifficultyLocked
+                ? string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("worldDetail.difficultyLocked"), DifficultyText)
+                : DifficultyText;
+        }
+    }
+
+    public string AllowCommandsText => AllowCommands switch
+    {
+        true => NegiCraftLauncher.Core.Localization.Loc.Current.Get("worldDetail.allowCommands.yes"),
+        false => NegiCraftLauncher.Core.Localization.Loc.Current.Get("worldDetail.allowCommands.no"),
+        _ => "",
+    };
+
+    public string GeneratorTypeText => GeneratorType switch
+    {
+        "minecraft:noise" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("worldDetail.generator.noise"),
+        "minecraft:flat" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("worldDetail.generator.flat"),
+        "minecraft:debug" => NegiCraftLauncher.Core.Localization.Loc.Current.Get("worldDetail.generator.debug"),
+        { Length: > 0 } raw => raw.StartsWith("minecraft:", StringComparison.Ordinal) ? raw["minecraft:".Length..] : raw,
+        _ => "",
+    };
+
+    public string PlayTimeText
+    {
+        get
+        {
+            if (TimeTicks is not >= 0) return "";
+            var day = (TimeTicks.Value / 24000L) + 1L;
+            return string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("worldDetail.playTimeFmt"), day);
+        }
+    }
+
+    public string DatapacksCountText => EnabledDatapacksCount is >= 0
+        ? string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("worldDetail.datapacksFmt"), EnabledDatapacksCount.Value)
+        : "";
+
+    public string DetailSubtitle
+    {
+        get
+        {
+            var size = SizeText == "世界存档" ? "" : SizeText;
+            var parts = new List<string>(3);
+            if (!string.IsNullOrEmpty(GameModeText)) parts.Add(GameModeText);
+            if (!string.IsNullOrEmpty(VersionText)) parts.Add(VersionText);
+            if (!string.IsNullOrEmpty(size)) parts.Add(size);
+            return string.Join(" · ", parts);
+        }
+    }
 
     public string MetaSummary
     {

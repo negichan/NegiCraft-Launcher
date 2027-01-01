@@ -1,0 +1,871 @@
+<UserControl x:Class="NegiCraftLauncher.App.Views.InstancesPageView"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:NegiCraftLauncher.ViewModels;assembly=NegiCraftLauncher.ViewModels"
+        xmlns:conv="clr-namespace:NegiCraftLauncher.App.Converters"
+        xmlns:controls="clr-namespace:NegiCraftLauncher.App.Controls"
+        xmlns:skin="clr-namespace:NegiCraftLauncher.Skin.Controls;assembly=NegiCraftLauncher.Skin"
+        xmlns:pop="clr-namespace:NegiCraftLauncher.App.Controls"
+        xmlns:neg="clr-namespace:NegiCraftLauncher.Theme;assembly=NegiCraftLauncher.Theme"
+        xmlns:loc="clr-namespace:NegiCraftLauncher.Core.Localization;assembly=NegiCraftLauncher.Core"
+        xmlns:materialIcons="clr-namespace:NegiCraftLauncher.Icons;assembly=NegiCraftLauncher.Icons">
+                <Grid x:Name="PageInstances" Style="{StaticResource PageAnimStyle}" Focusable="False" FocusVisualStyle="{x:Null}" KeyboardNavigation.TabNavigation="None"
+                      neg:ButtonMotion.HoverScale="False"
+                      Visibility="{Binding CurrentPage, Converter={StaticResource Equals}, ConverterParameter=instances}">
+                    <neg:NegiGrid Rows="Auto Auto *">
+                        <!-- 页头标题：实例 + 刷新 + 轻声目录胶囊，与右侧窗口按钮中线对齐 -->
+                        <Grid Grid.Row="0" Height="36" Margin="0,0,96,14">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding [instances.title], Source={x:Static loc:Loc.Current}}" FontSize="24" Height="36" FontWeight="SemiBold"
+                                           VerticalAlignment="Center" Foreground="#fafafa" Padding="0,2,0,0" />
+                                <!-- 图标 22 同下载页刷新：两处页头都是「32 按钮里放 22 的图标」，看着才是一套。 -->
+                                <Button Style="{StaticResource IconBtnStyle}" Width="32" Height="32" Margin="8,0,0,0"
+                                        Command="{Binding RefreshInstancesListCommand}" ToolTip="{Binding [instances.refreshTip], Source={x:Static loc:Loc.Current}}">
+                                    <materialIcons:MaterialIcon Kind="Refresh" Width="22" Height="22" Foreground="#D1FAFAFA" />
+                                </Button>
+                                <Button x:Name="FolderPillBtn" Style="{StaticResource FolderPillStyle}"
+                                        Height="32" Margin="4,0,0,0"
+                                        neg:Negi.On="{Binding IsFolderPopOpen}"
+                                        Command="{Binding ToggleFolderPopCommand}"
+                                        ToolTip="{Binding ActiveFolderPath}">
+                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                        <!-- 文件夹图标 22 = 下载页刷新图标：胶囊本体 32 高但默认透明，可见的只有这颗图标，小了整颗胶囊就显得瘪。 -->
+                                        <materialIcons:MaterialIcon Kind="FolderOutline" Width="22" Height="22" Foreground="#D1FAFAFA" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding ActiveFolderName}" FontSize="13" Foreground="#D1FAFAFA"
+                                                   MaxWidth="140" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <Grid Visibility="{Binding HasMultipleFolders, Converter={StaticResource BoolToVis}}" VerticalAlignment="Center">
+                                            <materialIcons:MaterialIcon Kind="ChevronDown" Width="13" Height="13" Foreground="#B3FAFAFA"
+                                                                        Visibility="{Binding IsFolderPopOpen, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                            <materialIcons:MaterialIcon Kind="ChevronUp" Width="13" Height="13" Foreground="#B3FAFAFA"
+                                                                        Visibility="{Binding IsFolderPopOpen, Converter={StaticResource BoolToVis}}" />
+                                        </Grid>
+                                    </neg:NegiStackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- 第二层工具条：统一 36 高、10 圆角同源深色玻璃材质 -->
+                        <neg:NegiGrid Grid.Row="1" Columns="Auto Auto Auto Auto * Auto Auto" Height="36" Margin="0,0,0,16">
+                            <!-- 搜索框 -->
+                            <TextBox Grid.Column="0" x:Name="SearchBox" Style="{StaticResource InstToolbarSearchStyle}"
+                                     Width="240" Margin="0,0,8,0"
+                                     neg:Negi.Placeholder="{Binding [instances.searchPlaceholder], Source={x:Static loc:Loc.Current}}"
+                                     Text="{Binding InstanceSearch, UpdateSourceTrigger=PropertyChanged}" />
+
+                            <!-- 排序下拉：排序: 最近游玩 ⌄ -->
+                            <Button Grid.Column="1" x:Name="InstSortBtn" Style="{StaticResource InstToolbarChipStyle}"
+                                    Margin="0,0,8,0" neg:Negi.On="{Binding IsInstSortPopOpen}"
+                                    Command="{Binding ToggleInstSortPopCommand}">
+                                <neg:NegiStackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding [instances.sortPrefix], Source={x:Static loc:Loc.Current}}" FontSize="12.5" Foreground="#9EFFFFFF" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding InstanceSortLabel}" FontSize="12.5" Foreground="#FAFAFA" VerticalAlignment="Center" />
+                                    <materialIcons:MaterialIcon Kind="ChevronDown" Width="13" Height="13" Foreground="#9EFFFFFF" VerticalAlignment="Center" Margin="2,0,0,0" />
+                                </neg:NegiStackPanel>
+                            </Button>
+
+                            <!-- 版本筛选：版本: 全部 ⌄ -->
+                            <Button Grid.Column="2" x:Name="VersionFilterBtn" Style="{StaticResource InstToolbarChipStyle}"
+                                    Margin="0,0,8,0" neg:Negi.On="{Binding IsVersionPopOpen}"
+                                    Command="{Binding ToggleVersionPopCommand}">
+                                <neg:NegiStackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding [instances.versionPrefix], Source={x:Static loc:Loc.Current}}" FontSize="12.5" Foreground="#9EFFFFFF" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding InstanceVersionLabel}" FontSize="12.5" Foreground="#FAFAFA" VerticalAlignment="Center" />
+                                    <materialIcons:MaterialIcon Kind="ChevronDown" Width="13" Height="13" Foreground="#9EFFFFFF" VerticalAlignment="Center" Margin="2,0,0,0" />
+                                </neg:NegiStackPanel>
+                            </Button>
+
+                            <!-- 加载器筛选：加载器: 全部 ⌄ -->
+                            <Button Grid.Column="3" x:Name="LoaderFilterBtn" Style="{StaticResource InstToolbarChipStyle}"
+                                    Margin="0,0,8,0" neg:Negi.On="{Binding IsLoaderPopOpen}"
+                                    Command="{Binding ToggleLoaderPopCommand}">
+                                <neg:NegiStackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding [instances.loaderPrefix], Source={x:Static loc:Loc.Current}}" FontSize="12.5" Foreground="#9EFFFFFF" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding InstanceLoaderLabel}" FontSize="12.5" Foreground="#FAFAFA" VerticalAlignment="Center" />
+                                    <materialIcons:MaterialIcon Kind="ChevronDown" Width="13" Height="13" Foreground="#9EFFFFFF" VerticalAlignment="Center" Margin="2,0,0,0" />
+                                </neg:NegiStackPanel>
+                            </Button>
+
+                            <!-- 导入整合包（从下载页迁入） -->
+                            <Button Grid.Column="5" Style="{StaticResource InstToolbarChipStyle}"
+                                    Padding="9,0,12,0" Margin="0,0,8,0"
+                                    Command="{Binding BeginPackImportCommand}">
+                                <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <materialIcons:MaterialIcon Kind="TrayArrowUp" Width="14" Height="14" Foreground="#D1FAFAFA" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding [instances.importPack], Source={x:Static loc:Loc.Current}}" FontSize="12.5" Foreground="#FAFAFA" VerticalAlignment="Center" />
+                                </neg:NegiStackPanel>
+                            </Button>
+
+                            <!-- 视图切换：网格 / 列表 -->
+                            <Border Grid.Column="6" Height="36" Padding="3" CornerRadius="10" VerticalAlignment="Center"
+                                    Background="{DynamicResource ControlBgBrush}" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1">
+                                <neg:NegiStackPanel Orientation="Horizontal" Spacing="2">
+                                    <Button Style="{StaticResource ViewBtnStyle}" ToolTip="{Binding [instances.view.gridTip], Source={x:Static loc:Loc.Current}}"
+                                            neg:Negi.On="{Binding IsGridView}"
+                                            Command="{Binding SelectInstanceViewCommand}" CommandParameter="grid">
+                                        <materialIcons:MaterialIcon Kind="ViewGridOutline" Width="14" Height="14"
+                                                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
+                                    </Button>
+                                    <Button Style="{StaticResource ViewBtnStyle}" ToolTip="{Binding [instances.view.listTip], Source={x:Static loc:Loc.Current}}"
+                                            neg:Negi.On="{Binding IsListView}"
+                                            Command="{Binding SelectInstanceViewCommand}" CommandParameter="list">
+                                        <materialIcons:MaterialIcon Kind="FormatListBulleted" Width="14" Height="14"
+                                                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
+                                    </Button>
+                                </neg:NegiStackPanel>
+                            </Border>
+                        </neg:NegiGrid>
+
+                        <Grid x:Name="InstListHost" Grid.Row="2">
+                            <Grid.RenderTransform>
+                                <TranslateTransform x:Name="InstListHostShift" />
+                            </Grid.RenderTransform>
+                            <!-- 卡片模式（按行回收虚拟化，UI 与间距与原版像素级一致） -->
+                            <Grid Visibility="{Binding IsGridView, Converter={StaticResource BoolToVis}}" Style="{StaticResource PageAnimStyle}">
+                            <!-- 卡片模式：右侧外扩 18 进 MainContent 右留白（28），让 6px 滚动条居中落在卡片右缘与窗口右缘之间（11 | 6 | 11），避免压在卡片边框上 -->
+                            <ListBox x:Name="InstGridListBox"
+                                     Margin="-4,-4,-18,0"
+                                     Padding="0"
+                                     UseLayoutRounding="True"
+                                     SnapsToDevicePixels="True"
+                                     TextOptions.TextFormattingMode="Display"
+                                     Background="Transparent" BorderThickness="0"
+                                     ItemContainerStyle="{StaticResource InstManageModListItemStyle}"
+                                     VirtualizingPanel.IsVirtualizing="True"
+                                     VirtualizingPanel.VirtualizationMode="Recycling"
+                                     VirtualizingPanel.ScrollUnit="Pixel"
+                                     VirtualizingPanel.CacheLength="2,2"
+                                     VirtualizingPanel.CacheLengthUnit="Page"
+                                     ScrollViewer.CanContentScroll="True"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                     Visibility="{Binding HasInstances, Converter={StaticResource BoolToVis}}">
+                                <ListBox.Style>
+                                    <Style TargetType="{x:Type ListBox}">
+                                        <Setter Property="ItemsSource" Value="{x:Null}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsGridView}" Value="True">
+                                                <Setter Property="ItemsSource" Value="{Binding VisibleInstanceGridRows}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ListBox.Style>
+                                <ListBox.Template>
+                                    <ControlTemplate TargetType="{x:Type ListBox}">
+                                        <!-- ScrollViewer.Padding 必须为 0：避免 VirtualizingStackPanel + ScrollUnit=Pixel 滚到顶部时偏移/裁切错乱。 -->
+                                        <ScrollViewer CanContentScroll="True"
+                                                      Focusable="False"
+                                                      HorizontalScrollBarVisibility="Disabled"
+                                                      VerticalScrollBarVisibility="Auto"
+                                                      Visibility="{Binding HasNoInstanceMatches, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                                            <ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                                        </ScrollViewer>
+                                    </ControlTemplate>
+                                </ListBox.Template>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <ItemsControl Focusable="False" VerticalAlignment="Top"
+                                                          Margin="4,4,18,0"
+                                                          ItemsSource="{Binding Items}"
+                                                          Visibility="{Binding IsDataRow, Converter={StaticResource BoolToVis}}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <controls:HoverRoomUniformGrid Columns="{Binding DataContext.InstanceColumns, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                       Margin="0,0,-14,0" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                            <Grid Margin="0,0,14,10">
+                                                <Grid.CacheMode>
+                                                    <BitmapCache />
+                                                </Grid.CacheMode>
+                                                <Button Style="{StaticResource InstCardStyle}"
+                                                        neg:Negi.Current="{Binding IsCurrent}"
+                                                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        Command="{Binding DataContext.MakeCurrentInstanceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding .}"
+                                                        MouseDoubleClick="OnInstanceRowDoubleClick">
+                                                <Button.ContextMenu>
+                                                    <ContextMenu>
+                                                        <MenuItem Header="{Binding [instances.menu.setCurrent], Source={x:Static loc:Loc.Current}}" Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                                                                  Command="{Binding PlacementTarget.Tag.MakeCurrentInstanceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                  CommandParameter="{Binding .}">
+                                                            <MenuItem.Icon>
+                                                                <materialIcons:MaterialIcon Kind="CheckCircleOutline" Width="15" Height="15"
+                                                                                            Foreground="#D9FFFFFF" />
+                                                            </MenuItem.Icon>
+                                                        </MenuItem>
+                                                        <MenuItem Header="{Binding [instances.menu.launch], Source={x:Static loc:Loc.Current}}"
+                                                                  Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                                                                  Command="{Binding PlacementTarget.Tag.LaunchInstanceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                  CommandParameter="{Binding .}">
+                                                            <MenuItem.Icon>
+                                                                <materialIcons:MaterialIcon Kind="Play" Width="15" Height="15"
+                                                                                            Foreground="#D9FFFFFF" />
+                                                            </MenuItem.Icon>
+                                                        </MenuItem>
+                                                        <MenuItem Header="{Binding [instances.menu.viewLog], Source={x:Static loc:Loc.Current}}"
+                                                                  Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}"
+                                                                  Command="{Binding PlacementTarget.Tag.OpenGameLogCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                  CommandParameter="{Binding .}">
+                                                            <MenuItem.Icon>
+                                                                <materialIcons:MaterialIcon Kind="Console" Width="15" Height="15"
+                                                                                            Foreground="#86EFAC" />
+                                                            </MenuItem.Icon>
+                                                        </MenuItem>
+                                                        <MenuItem Header="{Binding [instances.menu.killGame], Source={x:Static loc:Loc.Current}}"
+                                                                  Style="{StaticResource InstDangerMenuItemStyle}"
+                                                                  Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}"
+                                                                  Command="{Binding PlacementTarget.Tag.KillRunningGameCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                  CommandParameter="{Binding .}">
+                                                            <MenuItem.Icon>
+                                                                <materialIcons:MaterialIcon Kind="Stop" Width="15" Height="15"
+                                                                                            Foreground="#FDA4AF" />
+                                                            </MenuItem.Icon>
+                                                        </MenuItem>
+                                                        <MenuItem Header="{Binding PinActionText}"
+                                                                  Command="{Binding PlacementTarget.Tag.TogglePinInstanceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                  CommandParameter="{Binding .}">
+                                                            <MenuItem.Icon>
+                                                                <materialIcons:MaterialIcon Width="15" Height="15"
+                                                                                            Foreground="#D9FFFFFF">
+                                                                    <materialIcons:MaterialIcon.Style>
+                                                                        <Style TargetType="{x:Type materialIcons:MaterialIcon}">
+                                                                            <Setter Property="Kind" Value="PinOutline" />
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                                                                                    <Setter Property="Kind" Value="PinOffOutline" />
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </materialIcons:MaterialIcon.Style>
+                                                                </materialIcons:MaterialIcon>
+                                                            </MenuItem.Icon>
+                                                        </MenuItem>
+                                                        <MenuItem Header="{Binding [instances.menu.config], Source={x:Static loc:Loc.Current}}"
+                                                                  Command="{Binding PlacementTarget.Tag.OpenInstanceConfigCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                  CommandParameter="{Binding .}">
+                                                            <MenuItem.Icon>
+                                                                <materialIcons:MaterialIcon Kind="CogOutline" Width="15" Height="15"
+                                                                                            Foreground="#D9FFFFFF" />
+                                                            </MenuItem.Icon>
+                                                        </MenuItem>
+                                                        <Separator />
+                                                        <MenuItem Header="{Binding [instances.menu.rename], Source={x:Static loc:Loc.Current}}"
+                                                                  Command="{Binding PlacementTarget.Tag.RenameInstanceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                  CommandParameter="{Binding .}">
+                                                            <MenuItem.Icon>
+                                                                <materialIcons:MaterialIcon Kind="Pencil" Width="15" Height="15"
+                                                                                            Foreground="#D9FFFFFF" />
+                                                            </MenuItem.Icon>
+                                                        </MenuItem>
+                                                        <MenuItem Header="{Binding [instances.menu.openDir], Source={x:Static loc:Loc.Current}}"
+                                                                  Command="{Binding PlacementTarget.Tag.OpenInstanceFolderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                  CommandParameter="{Binding .}">
+                                                            <MenuItem.Icon>
+                                                                <materialIcons:MaterialIcon Kind="FolderOutline" Width="15" Height="15"
+                                                                                            Foreground="#D9FFFFFF" />
+                                                            </MenuItem.Icon>
+                                                        </MenuItem>
+                                                        <MenuItem Header="{Binding [instances.menu.openSaves], Source={x:Static loc:Loc.Current}}"
+                                                                  Command="{Binding PlacementTarget.Tag.OpenInstanceSavesCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                  CommandParameter="{Binding .}">
+                                                            <MenuItem.Icon>
+                                                                <materialIcons:MaterialIcon Kind="Earth" Width="15" Height="15"
+                                                                                            Foreground="#D9FFFFFF" />
+                                                            </MenuItem.Icon>
+                                                        </MenuItem>
+                                                        <MenuItem Header="{Binding [instances.menu.exportPack], Source={x:Static loc:Loc.Current}}"
+                                                                  Command="{Binding PlacementTarget.Tag.ExportInstanceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                  CommandParameter="{Binding .}">
+                                                            <MenuItem.Icon>
+                                                                <materialIcons:MaterialIcon Kind="TrayArrowUp" Width="15" Height="15"
+                                                                                            Foreground="#D9FFFFFF" />
+                                                            </MenuItem.Icon>
+                                                        </MenuItem>
+                                                        <MenuItem Header="{Binding [instances.menu.clone], Source={x:Static loc:Loc.Current}}"
+                                                                  Command="{Binding PlacementTarget.Tag.CloneInstanceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                  CommandParameter="{Binding .}">
+                                                            <MenuItem.Icon>
+                                                                <materialIcons:MaterialIcon Kind="ContentCopy" Width="15" Height="15"
+                                                                                            Foreground="#D9FFFFFF" />
+                                                            </MenuItem.Icon>
+                                                        </MenuItem>
+                                                        <MenuItem Header="{Binding [instances.menu.createShortcut], Source={x:Static loc:Loc.Current}}"
+                                                                  Command="{Binding PlacementTarget.Tag.CreateInstanceShortcutCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                  CommandParameter="{Binding .}">
+                                                            <MenuItem.Icon>
+                                                                <materialIcons:MaterialIcon Kind="RocketLaunchOutline" Width="15" Height="15"
+                                                                                            Foreground="#D9FFFFFF" />
+                                                            </MenuItem.Icon>
+                                                        </MenuItem>
+                                                        <Separator />
+                                                        <MenuItem Header="{Binding [instances.menu.delete], Source={x:Static loc:Loc.Current}}" Style="{StaticResource InstDangerMenuItemStyle}"
+                                                                  Command="{Binding PlacementTarget.Tag.DeleteInstanceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                  CommandParameter="{Binding .}">
+                                                            <MenuItem.Icon>
+                                                                <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="15" Height="15"
+                                                                                            Foreground="#FDA4AF" />
+                                                            </MenuItem.Icon>
+                                                        </MenuItem>
+                                                    </ContextMenu>
+                                                </Button.ContextMenu>
+
+                                                <neg:NegiGrid Rows="* Auto">
+                                                    <!-- 上：44px 无底图标 + 名字与当前标签 + 柔和 Tag 行；「⋯」移至外层 Grid 防被 ContentPresenter 裁顶 -->
+                                                    <neg:NegiGrid Grid.Row="0" Columns="Auto *" Margin="0,0,0,10">
+                                                        <Border Grid.Column="0" Style="{StaticResource InstIconWrapStyle}" Width="44" Height="44" CornerRadius="10" ClipToBounds="True" VerticalAlignment="Top">
+                                                            <Image Source="{Binding IconBitmap, Converter={StaticResource PixelsToBitmap}}"
+                                                                   Width="44" Height="44"
+                                                                   RenderOptions.BitmapScalingMode="HighQuality" />
+                                                        </Border>
+                                                        <!-- 行距 4、上边距 0：标题行 20 + 4 + 标签 20 = 44，正好是图标的高度 ——
+                                                             标题行顶、标签底分别贴着图标的上下边，两行相对图标中心对称。
+                                                             原来 1 + 20 + 6 + 20 = 50，标签吊到图标底下，logo 显得偏高。
+                                                             标题行 MinHeight 20：没带「当前」胶囊的卡片也要占满 20，不然标签比旁边高 1.4。 -->
+                                                        <neg:NegiStackPanel Grid.Column="1" VerticalAlignment="Top" Spacing="4" Margin="12,0,4,0">
+                                                            <neg:NegiGrid Columns="* Auto Auto" MinHeight="23" Margin="0,0,34,0">
+                                                                <controls:MarqueeText Grid.Column="0" Text="{Binding Name}" TextStyle="{StaticResource InstNameTextStyle}"
+                                                                                      ToolTip="{Binding Name}"
+                                                                                      FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
+                                                                <materialIcons:MaterialIcon Grid.Column="1" Kind="Pin" Width="13" Height="13"
+                                                                                            Margin="5,0,0,0" Foreground="#CCFAFAFA" VerticalAlignment="Center"
+                                                                                            ToolTip="{Binding [instances.badge.pinnedTip], Source={x:Static loc:Loc.Current}}"
+                                                                                            Visibility="{Binding IsPinned, Converter={StaticResource BoolToVis}}" />
+                                                                <Border Grid.Column="2" Margin="6,0,0,0" Padding="9,3" CornerRadius="6"
+                                                                        Background="{DynamicResource InstCurrentPillBgBrush}" VerticalAlignment="Center"
+                                                                        Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVis}}"
+                                                                        ToolTip="{Binding [instances.badge.currentTip], Source={x:Static loc:Loc.Current}}">
+                                                                    <TextBlock Text="{Binding [instances.badge.current], Source={x:Static loc:Loc.Current}}" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource QuietTagFgBrush}" VerticalAlignment="Center" />
+                                                                </Border>
+                                                            </neg:NegiGrid>
+                                                            <WrapPanel Orientation="Horizontal" Margin="0,0,4,0">
+                                                                <Border Style="{StaticResource InstTagVersionStyle}" Margin="0,0,5,3">
+                                                                    <TextBlock Text="{Binding VersionId}" Style="{StaticResource InstTagTextBaseStyle}"
+                                                                               Foreground="{DynamicResource InstTagVersionFgBrush}" ToolTip="{Binding VersionId}" />
+                                                                </Border>
+                                                                <Border Style="{StaticResource InstTagLoaderStyle}" Margin="0,0,5,3"
+                                                                        Visibility="{Binding ShowLoaderTag, Converter={StaticResource BoolToVis}}">
+                                                                    <TextBlock Text="{Binding LoaderKind}" Style="{StaticResource InstTagLoaderTextStyle}"
+                                                                               ToolTip="{Binding Loader}" />
+                                                                </Border>
+                                                                <Border Style="{StaticResource InstTagModsStyle}" Margin="0,0,5,3"
+                                                                        Visibility="{Binding HasMods, Converter={StaticResource BoolToVis}}">
+                                                                    <TextBlock Text="{Binding ModCountText}" Style="{StaticResource InstTagTextBaseStyle}"
+                                                                               Foreground="{DynamicResource InstTagModsFgBrush}" />
+                                                                </Border>
+                                                            </WrapPanel>
+                                                            <TextBlock Text="{Binding PlayStatsShortText}"
+                                                                       FontSize="11.5"
+                                                                       Foreground="#80FAFAFA"
+                                                                       Margin="1,1,0,0"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       ToolTip="{Binding PlayStatsText}"
+                                                                       Visibility="{Binding HasPlayStats, Converter={StaticResource BoolToVis}}" />
+                                                        </neg:NegiStackPanel>
+                                                    </neg:NegiGrid>
+
+                                                    <!-- 下：最近游玩与右侧按钮垂直居中对齐，悬停显示精确时间 -->
+                                                    <neg:NegiGrid Grid.Row="1" Columns="* Auto Auto">
+                                                        <neg:NegiStackPanel Grid.Column="0" Orientation="Horizontal" Spacing="5"
+                                                                            VerticalAlignment="Center" Margin="0,0,8,0"
+                                                                            ToolTip="{Binding LastPlayedTooltip}">
+                                                            <materialIcons:MaterialIcon Kind="ClockOutline" Width="13" Height="13"
+                                                                                        Foreground="#99FAFAFA" VerticalAlignment="Center" />
+                                                            <TextBlock Text="{Binding LastPlayedShortText}" FontSize="12"
+                                                                       Foreground="#B3FAFAFA" VerticalAlignment="Center"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                        </neg:NegiStackPanel>
+                                                        <Button Grid.Column="1" Style="{StaticResource InstCardIconBtnStyle}" Width="34" Height="34" Margin="0,0,6,0"
+                                                                ToolTip="{Binding [instances.action.configTip], Source={x:Static loc:Loc.Current}}"
+                                                                Command="{Binding DataContext.OpenInstanceConfigCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding .}">
+                                                            <materialIcons:MaterialIcon Kind="CogOutline" Width="16" Height="16"
+                                                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
+                                                        </Button>
+                                                        <Button Grid.Column="2" Style="{StaticResource CardPlayStyle}"
+                                                                Command="{Binding DataContext.LaunchInstanceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding .}">
+                                                            <neg:NegiStackPanel Orientation="Horizontal">
+                                                                <materialIcons:MaterialIcon Width="16" Height="16"
+                                                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}">
+                                                                    <materialIcons:MaterialIcon.Style>
+                                                                        <Style TargetType="{x:Type materialIcons:MaterialIcon}">
+                                                                            <Setter Property="Kind" Value="Play" />
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                                                                    <Setter Property="Kind" Value="PlayCircleOutline" />
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </materialIcons:MaterialIcon.Style>
+                                                                </materialIcons:MaterialIcon>
+                                                                <!-- 「启动」平时收成 0 宽；当前/运行中实例常驻，其余悬停时展开再收起（CardPlayMotion）。
+                                                                     间距写在文字的左边距上、跟着壳一起收放，所以这里不再用 Spacing。 -->
+                                                                <Border Style="{StaticResource CardPlayLabelStyle}" controls:CardPlayMotion.Label="True">
+                                                                    <TextBlock FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,0,0"
+                                                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}">
+                                                                        <TextBlock.Style>
+                                                                            <Style TargetType="{x:Type TextBlock}">
+                                                                                <Setter Property="Text" Value="{Binding [instances.action.launch], Source={x:Static loc:Loc.Current}}" />
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                                                                        <Setter Property="Text" Value="{Binding [instances.badge.running], Source={x:Static loc:Loc.Current}}" />
+                                                                                    </DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </TextBlock.Style>
+                                                                    </TextBlock>
+                                                                </Border>
+                                                            </neg:NegiStackPanel>
+                                                        </Button>
+                                                    </neg:NegiGrid>
+                                                </neg:NegiGrid>
+                                                </Button>
+                                                <!-- 右上角「⋯」：保持 32×32，中轴 y=11+16=27 与标题行 (1+15+11.5=27.5) 对齐且无负边距裁切 -->
+                                                <Button Style="{StaticResource InstCardIconBtnStyle}" Width="32" Height="32"
+                                                        HorizontalAlignment="Right" VerticalAlignment="Top"
+                                                        Margin="0,11,15,0"
+                                                        ToolTip="{Binding [instances.action.moreTip], Source={x:Static loc:Loc.Current}}"
+                                                        Click="OnRowMoreClick">
+                                                    <materialIcons:MaterialIcon Kind="DotsHorizontal" Width="16" Height="16"
+                                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
+                                                </Button>
+                                                <!-- 右上角「新」斜角彩带：放在「⋯」之后以盖住其悬停底色；矢量圆弧精确贴合内圆角（15），无描边、无状态灯 -->
+                                                <Canvas Width="48" Height="48"
+                                                        HorizontalAlignment="Right" VerticalAlignment="Top"
+                                                        Margin="0,1,1,0"
+                                                        Clip="M 0,0 L 33,0 A 15,15 0 0 1 48,15 L 48,48 L 0,48 Z"
+                                                        IsHitTestVisible="False"
+                                                        controls:PresenceMotion.IsVisible="{Binding IsNew}">
+                                                    <Border Width="80" Height="15"
+                                                            Canvas.Left="-5.8" Canvas.Top="6.3"
+                                                            BorderThickness="0"
+                                                            RenderTransformOrigin="0.5,0.5">
+                                                        <Border.Background>
+                                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                                <GradientStop Color="#CC059669" Offset="0" />
+                                                                <GradientStop Color="#CC10B981" Offset="0.5" />
+                                                                <GradientStop Color="#CC22C55E" Offset="1" />
+                                                            </LinearGradientBrush>
+                                                        </Border.Background>
+                                                        <Border.RenderTransform>
+                                                            <RotateTransform Angle="45" />
+                                                        </Border.RenderTransform>
+                                                        <TextBlock Text="{Binding [instances.badge.new], Source={x:Static loc:Loc.Current}}"
+                                                                   FontSize="9.5" FontWeight="SemiBold" Foreground="#FFFFFF"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Border>
+                                                </Canvas>
+                                            </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+
+                                            <!-- 虚线「新建实例」磁贴（作为列表末尾行跟随虚拟化滚动） -->
+                                            <controls:HoverRoomUniformGrid Columns="{Binding DataContext.InstanceColumns, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                           Margin="4,4,4,32"
+                                                                           Visibility="{Binding IsFooter, Converter={StaticResource BoolToVis}}">
+                                                <Button Style="{StaticResource InstNewTileStyle}" Margin="0,0,14,14"
+                                                        Command="{Binding DataContext.NewInstanceCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                                                    <Grid>
+                                                        <Rectangle Stroke="#47FFFFFF" StrokeThickness="1.5" StrokeDashArray="4 3"
+                                                                   RadiusX="16" RadiusY="16" IsHitTestVisible="False" />
+                                                        <neg:NegiStackPanel Orientation="Horizontal" Spacing="12" Margin="16,0" VerticalAlignment="Center">
+                                                            <Border Width="32" Height="32" CornerRadius="9" Background="#1AFFFFFF" VerticalAlignment="Center">
+                                                                <materialIcons:MaterialIcon Kind="Plus" Width="16" Height="16" Foreground="#FAFAFA"
+                                                                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                            </Border>
+                                                            <neg:NegiStackPanel Spacing="2" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding [instances.new.title], Source={x:Static loc:Loc.Current}}" FontSize="13.5" FontWeight="SemiBold" Foreground="#FAFAFA" />
+                                                                <TextBlock Text="{Binding [instances.new.desc], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#B3FAFAFA" />
+                                                            </neg:NegiStackPanel>
+                                                        </neg:NegiStackPanel>
+                                                    </Grid>
+                                                </Button>
+                                            </controls:HoverRoomUniformGrid>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            </Grid>
+
+                            <!-- 列表模式（回收虚拟化，UI 与间距与原版像素级一致） -->
+                            <Grid Visibility="{Binding IsListView, Converter={StaticResource BoolToVis}}" Style="{StaticResource PageAnimStyle}">
+                                <!-- 列表模式：同卡片模式，右侧外扩 18 让滚动条居中落在 28px 右留白内 -->
+                                <ListBox x:Name="InstListListBox"
+                                         Margin="-4,-4,-18,0"
+                                         Padding="0"
+                                         UseLayoutRounding="True"
+                                         SnapsToDevicePixels="True"
+                                         TextOptions.TextFormattingMode="Display"
+                                         Background="Transparent" BorderThickness="0"
+                                         ItemContainerStyle="{StaticResource InstManageModListItemStyle}"
+                                         VirtualizingPanel.IsVirtualizing="True"
+                                         VirtualizingPanel.VirtualizationMode="Recycling"
+                                         VirtualizingPanel.ScrollUnit="Pixel"
+                                         VirtualizingPanel.CacheLength="2,2"
+                                         VirtualizingPanel.CacheLengthUnit="Page"
+                                         ScrollViewer.CanContentScroll="True"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                         Visibility="{Binding HasInstances, Converter={StaticResource BoolToVis}}">
+                                    <ListBox.Style>
+                                        <Style TargetType="{x:Type ListBox}">
+                                            <Setter Property="ItemsSource" Value="{x:Null}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsListView}" Value="True">
+                                                    <Setter Property="ItemsSource" Value="{Binding VisibleInstanceListEntries}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ListBox.Style>
+                                    <ListBox.Template>
+                                        <ControlTemplate TargetType="{x:Type ListBox}">
+                                            <ScrollViewer CanContentScroll="True"
+                                                          Focusable="False"
+                                                          HorizontalScrollBarVisibility="Disabled"
+                                                          VerticalScrollBarVisibility="Auto"
+                                                          Visibility="{Binding HasNoInstanceMatches, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                                                <ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                                            </ScrollViewer>
+                                        </ControlTemplate>
+                                    </ListBox.Template>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <ContentControl DataContext="{Binding Instance}"
+                                                                Margin="4,4,18,0"
+                                                                HorizontalContentAlignment="Stretch"
+                                                                Focusable="False"
+                                                                Visibility="{Binding DataContext.IsDataRow, RelativeSource={RelativeSource AncestorType=Grid}, Converter={StaticResource BoolToVis}}">
+                                                    <ContentControl.ContentTemplate>
+                                                        <DataTemplate>
+                                                <Button Style="{StaticResource InstRowStyle}"
+                                                        neg:Negi.Current="{Binding IsCurrent}"
+                                                        Margin="0,0,0,4"
+                                                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        Command="{Binding DataContext.MakeCurrentInstanceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding .}"
+                                                        MouseDoubleClick="OnInstanceRowDoubleClick">
+                                                    <Button.CacheMode>
+                                                        <BitmapCache />
+                                                    </Button.CacheMode>
+                                                    <Button.ContextMenu>
+                                                        <ContextMenu>
+                                                            <MenuItem Header="{Binding [instances.menu.setCurrent], Source={x:Static loc:Loc.Current}}" Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                                                                      Command="{Binding PlacementTarget.Tag.MakeCurrentInstanceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                      CommandParameter="{Binding .}">
+                                                                <MenuItem.Icon>
+                                                                    <materialIcons:MaterialIcon Kind="CheckCircleOutline" Width="15" Height="15"
+                                                                                                Foreground="#D9FFFFFF" />
+                                                                </MenuItem.Icon>
+                                                            </MenuItem>
+                                                            <MenuItem Header="{Binding [instances.menu.launch], Source={x:Static loc:Loc.Current}}"
+                                                                      Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                                                                      Command="{Binding PlacementTarget.Tag.LaunchInstanceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                      CommandParameter="{Binding .}">
+                                                                <MenuItem.Icon>
+                                                                    <materialIcons:MaterialIcon Kind="Play" Width="15" Height="15"
+                                                                                                Foreground="#D9FFFFFF" />
+                                                                </MenuItem.Icon>
+                                                            </MenuItem>
+                                                            <MenuItem Header="{Binding [instances.menu.viewLog], Source={x:Static loc:Loc.Current}}"
+                                                                      Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}"
+                                                                      Command="{Binding PlacementTarget.Tag.OpenGameLogCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                      CommandParameter="{Binding .}">
+                                                                <MenuItem.Icon>
+                                                                    <materialIcons:MaterialIcon Kind="Console" Width="15" Height="15"
+                                                                                                Foreground="#86EFAC" />
+                                                                </MenuItem.Icon>
+                                                            </MenuItem>
+                                                            <MenuItem Header="{Binding [instances.menu.killGame], Source={x:Static loc:Loc.Current}}"
+                                                                      Style="{StaticResource InstDangerMenuItemStyle}"
+                                                                      Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}"
+                                                                      Command="{Binding PlacementTarget.Tag.KillRunningGameCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                      CommandParameter="{Binding .}">
+                                                                <MenuItem.Icon>
+                                                                    <materialIcons:MaterialIcon Kind="Stop" Width="15" Height="15"
+                                                                                                Foreground="#FDA4AF" />
+                                                                </MenuItem.Icon>
+                                                            </MenuItem>
+                                                            <MenuItem Header="{Binding PinActionText}"
+                                                                      Command="{Binding PlacementTarget.Tag.TogglePinInstanceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                      CommandParameter="{Binding .}">
+                                                                <MenuItem.Icon>
+                                                                    <materialIcons:MaterialIcon Width="15" Height="15"
+                                                                                                Foreground="#D9FFFFFF">
+                                                                        <materialIcons:MaterialIcon.Style>
+                                                                            <Style TargetType="{x:Type materialIcons:MaterialIcon}">
+                                                                                <Setter Property="Kind" Value="PinOutline" />
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                                                                                        <Setter Property="Kind" Value="PinOffOutline" />
+                                                                                    </DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </materialIcons:MaterialIcon.Style>
+                                                                    </materialIcons:MaterialIcon>
+                                                                </MenuItem.Icon>
+                                                            </MenuItem>
+                                                            <MenuItem Header="{Binding [instances.menu.config], Source={x:Static loc:Loc.Current}}"
+                                                                      Command="{Binding PlacementTarget.Tag.OpenInstanceConfigCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                      CommandParameter="{Binding .}">
+                                                                <MenuItem.Icon>
+                                                                    <materialIcons:MaterialIcon Kind="CogOutline" Width="15" Height="15"
+                                                                                                Foreground="#D9FFFFFF" />
+                                                                </MenuItem.Icon>
+                                                            </MenuItem>
+                                                            <Separator />
+                                                            <MenuItem Header="{Binding [instances.menu.rename], Source={x:Static loc:Loc.Current}}"
+                                                                      Command="{Binding PlacementTarget.Tag.RenameInstanceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                      CommandParameter="{Binding .}">
+                                                                <MenuItem.Icon>
+                                                                    <materialIcons:MaterialIcon Kind="Pencil" Width="15" Height="15"
+                                                                                                Foreground="#D9FFFFFF" />
+                                                                </MenuItem.Icon>
+                                                            </MenuItem>
+                                                            <MenuItem Header="{Binding [instances.menu.openDir], Source={x:Static loc:Loc.Current}}"
+                                                                      Command="{Binding PlacementTarget.Tag.OpenInstanceFolderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                      CommandParameter="{Binding .}">
+                                                                <MenuItem.Icon>
+                                                                    <materialIcons:MaterialIcon Kind="FolderOutline" Width="15" Height="15"
+                                                                                                Foreground="#D9FFFFFF" />
+                                                                </MenuItem.Icon>
+                                                            </MenuItem>
+                                                            <MenuItem Header="{Binding [instances.menu.openSaves], Source={x:Static loc:Loc.Current}}"
+                                                                      Command="{Binding PlacementTarget.Tag.OpenInstanceSavesCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                      CommandParameter="{Binding .}">
+                                                                <MenuItem.Icon>
+                                                                    <materialIcons:MaterialIcon Kind="Earth" Width="15" Height="15"
+                                                                                                Foreground="#D9FFFFFF" />
+                                                                </MenuItem.Icon>
+                                                            </MenuItem>
+                                                            <MenuItem Header="{Binding [instances.menu.exportPack], Source={x:Static loc:Loc.Current}}"
+                                                                      Command="{Binding PlacementTarget.Tag.ExportInstanceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                      CommandParameter="{Binding .}">
+                                                                <MenuItem.Icon>
+                                                                    <materialIcons:MaterialIcon Kind="TrayArrowUp" Width="15" Height="15"
+                                                                                                Foreground="#D9FFFFFF" />
+                                                                </MenuItem.Icon>
+                                                            </MenuItem>
+                                                            <MenuItem Header="{Binding [instances.menu.clone], Source={x:Static loc:Loc.Current}}"
+                                                                      Command="{Binding PlacementTarget.Tag.CloneInstanceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                      CommandParameter="{Binding .}">
+                                                                <MenuItem.Icon>
+                                                                    <materialIcons:MaterialIcon Kind="ContentCopy" Width="15" Height="15"
+                                                                                                Foreground="#D9FFFFFF" />
+                                                                </MenuItem.Icon>
+                                                            </MenuItem>
+                                                            <MenuItem Header="{Binding [instances.menu.createShortcut], Source={x:Static loc:Loc.Current}}"
+                                                                      Command="{Binding PlacementTarget.Tag.CreateInstanceShortcutCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                      CommandParameter="{Binding .}">
+                                                                <MenuItem.Icon>
+                                                                    <materialIcons:MaterialIcon Kind="RocketLaunchOutline" Width="15" Height="15"
+                                                                                                Foreground="#D9FFFFFF" />
+                                                                </MenuItem.Icon>
+                                                            </MenuItem>
+                                                            <Separator />
+                                                            <MenuItem Header="{Binding [instances.menu.delete], Source={x:Static loc:Loc.Current}}" Style="{StaticResource InstDangerMenuItemStyle}"
+                                                                      Command="{Binding PlacementTarget.Tag.DeleteInstanceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                      CommandParameter="{Binding .}">
+                                                                <MenuItem.Icon>
+                                                                    <materialIcons:MaterialIcon Kind="TrashCanOutline" Width="15" Height="15"
+                                                                                                Foreground="#FDA4AF" />
+                                                                </MenuItem.Icon>
+                                                            </MenuItem>
+                                                        </ContextMenu>
+                                                    </Button.ContextMenu>
+
+                                                    <neg:NegiGrid Columns="Auto Auto Auto * Auto" Height="52">
+                                                        <Border Grid.Column="0" Style="{StaticResource InstIconWrapStyle}" Width="36" Height="36" CornerRadius="8" ClipToBounds="True" VerticalAlignment="Center">
+                                                            <Image Source="{Binding IconBitmap, Converter={StaticResource PixelsToBitmap}}"
+                                                                   Width="34" Height="34" RenderOptions.BitmapScalingMode="HighQuality" />
+                                                        </Border>
+
+                                                        <neg:NegiGrid Grid.Column="1" Columns="* Auto Auto" Width="320" Margin="14,0,0,0" VerticalAlignment="Center">
+                                                            <controls:MarqueeText Grid.Column="0" Text="{Binding Name}" TextStyle="{StaticResource InstNameTextStyle}"
+                                                                                  ToolTip="{Binding Name}"
+                                                                                  FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                            <materialIcons:MaterialIcon Grid.Column="1" Kind="Pin" Width="13" Height="13"
+                                                                                        Margin="5,0,0,0" Foreground="#CCFAFAFA" VerticalAlignment="Center"
+                                                                                        ToolTip="{Binding [instances.badge.pinnedTip], Source={x:Static loc:Loc.Current}}"
+                                                                                        Visibility="{Binding IsPinned, Converter={StaticResource BoolToVis}}" />
+                                                            <Border Grid.Column="2" Margin="6,0,0,0" Padding="9,3" CornerRadius="6"
+                                                                    Background="{DynamicResource InstCurrentPillBgBrush}" VerticalAlignment="Center"
+                                                                    Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVis}}"
+                                                                    ToolTip="{Binding [instances.badge.currentTip], Source={x:Static loc:Loc.Current}}">
+                                                                <TextBlock Text="{Binding [instances.badge.current], Source={x:Static loc:Loc.Current}}" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource QuietTagFgBrush}" VerticalAlignment="Center" />
+                                                            </Border>
+                                                        </neg:NegiGrid>
+
+                                                        <!-- 柔和 Tag 列：版本 + 加载器 + Mods xxx -->
+                                                        <WrapPanel Grid.Column="2" Orientation="Horizontal" Width="280" Margin="14,0,0,0" VerticalAlignment="Center">
+                                                            <Border Style="{StaticResource InstTagVersionStyle}" Margin="0,0,5,0">
+                                                                <TextBlock Text="{Binding VersionId}" Style="{StaticResource InstTagTextBaseStyle}"
+                                                                           Foreground="{DynamicResource InstTagVersionFgBrush}" ToolTip="{Binding VersionId}" />
+                                                            </Border>
+                                                            <Border Style="{StaticResource InstTagLoaderStyle}" Margin="0,0,5,0"
+                                                                    Visibility="{Binding ShowLoaderTag, Converter={StaticResource BoolToVis}}">
+                                                                <TextBlock Text="{Binding LoaderKind}" Style="{StaticResource InstTagLoaderTextStyle}"
+                                                                           ToolTip="{Binding Loader}" />
+                                                            </Border>
+                                                            <Border Style="{StaticResource InstTagModsStyle}"
+                                                                    Visibility="{Binding HasMods, Converter={StaticResource BoolToVis}}">
+                                                                <TextBlock Text="{Binding ModCountText}" Style="{StaticResource InstTagTextBaseStyle}"
+                                                                           Foreground="{DynamicResource InstTagModsFgBrush}" />
+                                                            </Border>
+                                                        </WrapPanel>
+
+                                                        <neg:NegiStackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6"
+                                                                            Margin="12,0,12,0" HorizontalAlignment="Right"
+                                                                            VerticalAlignment="Center">
+                                                            <Border Padding="6,2" CornerRadius="6"
+                                                                    Background="#3322C55E" VerticalAlignment="Center"
+                                                                    Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}}"
+                                                                    ToolTip="{Binding [instances.badge.newTip], Source={x:Static loc:Loc.Current}}">
+                                                                <TextBlock Text="{Binding [instances.badge.new], Source={x:Static loc:Loc.Current}}" FontSize="11" FontWeight="SemiBold" Foreground="#86EFAC" VerticalAlignment="Center" />
+                                                            </Border>
+                                                            <neg:NegiStackPanel Orientation="Horizontal" Spacing="5"
+                                                                                Margin="2,0,0,0" VerticalAlignment="Center"
+                                                                                ToolTip="{Binding LastPlayedTooltip}">
+                                                                <materialIcons:MaterialIcon Kind="ClockOutline" Width="13" Height="13"
+                                                                                            Foreground="#99FAFAFA" VerticalAlignment="Center" />
+                                                                <TextBlock Text="{Binding LastPlayedShortText}" FontSize="12"
+                                                                           Foreground="#B3FAFAFA" VerticalAlignment="Center"
+                                                                           TextTrimming="CharacterEllipsis" />
+                                                                <TextBlock Text="·" FontSize="11.5" Foreground="#66FAFAFA"
+                                                                           VerticalAlignment="Center"
+                                                                           Visibility="{Binding HasPlayStats, Converter={StaticResource BoolToVis}}" />
+                                                                <TextBlock Text="{Binding PlayStatsShortText}" FontSize="11.5"
+                                                                           Foreground="#8CFAFAFA" VerticalAlignment="Center"
+                                                                           TextTrimming="CharacterEllipsis"
+                                                                           ToolTip="{Binding PlayStatsText}"
+                                                                           Visibility="{Binding HasPlayStats, Converter={StaticResource BoolToVis}}" />
+                                                            </neg:NegiStackPanel>
+                                                        </neg:NegiStackPanel>
+
+                                                        <neg:NegiStackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                            <Button Style="{StaticResource InstCardIconBtnStyle}" Width="34" Height="34"
+                                                                    ToolTip="{Binding [instances.action.configTip], Source={x:Static loc:Loc.Current}}"
+                                                                    Command="{Binding DataContext.OpenInstanceConfigCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                    CommandParameter="{Binding .}">
+                                                                <materialIcons:MaterialIcon Kind="CogOutline" Width="16" Height="16"
+                                                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
+                                                            </Button>
+                                                            <Button Style="{StaticResource CardPlayStyle}"
+                                                                    Command="{Binding DataContext.LaunchInstanceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                    CommandParameter="{Binding .}">
+                                                                <neg:NegiStackPanel Orientation="Horizontal">
+                                                                    <materialIcons:MaterialIcon Width="16" Height="16"
+                                                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}">
+                                                                        <materialIcons:MaterialIcon.Style>
+                                                                            <Style TargetType="{x:Type materialIcons:MaterialIcon}">
+                                                                                <Setter Property="Kind" Value="Play" />
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                                                                        <Setter Property="Kind" Value="PlayCircleOutline" />
+                                                                                    </DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </materialIcons:MaterialIcon.Style>
+                                                                    </materialIcons:MaterialIcon>
+                                                                    <!-- 「启动」平时收成 0 宽；当前/运行中实例常驻，其余悬停时展开再收起（CardPlayMotion）。
+                                                                     间距写在文字的左边距上、跟着壳一起收放，所以这里不再用 Spacing。 -->
+                                                                    <Border Style="{StaticResource CardPlayLabelStyle}" controls:CardPlayMotion.Label="True">
+                                                                        <TextBlock FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,0,0"
+                                                                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}">
+                                                                            <TextBlock.Style>
+                                                                                <Style TargetType="{x:Type TextBlock}">
+                                                                                    <Setter Property="Text" Value="{Binding [instances.action.launch], Source={x:Static loc:Loc.Current}}" />
+                                                                                    <Style.Triggers>
+                                                                                        <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                                                                            <Setter Property="Text" Value="{Binding [instances.badge.running], Source={x:Static loc:Loc.Current}}" />
+                                                                                        </DataTrigger>
+                                                                                    </Style.Triggers>
+                                                                                </Style>
+                                                                            </TextBlock.Style>
+                                                                        </TextBlock>
+                                                                    </Border>
+                                                                </neg:NegiStackPanel>
+                                                            </Button>
+                                                            <Button Style="{StaticResource InstCardIconBtnStyle}" Width="34" Height="34"
+                                                                    ToolTip="{Binding [instances.action.moreTip], Source={x:Static loc:Loc.Current}}" Click="OnRowMoreClick">
+                                                                <materialIcons:MaterialIcon Kind="DotsHorizontal" Width="16" Height="16"
+                                                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
+                                                            </Button>
+                                                        </neg:NegiStackPanel>
+                                                    </neg:NegiGrid>
+                                                </Button>
+                                                        </DataTemplate>
+                                                    </ContentControl.ContentTemplate>
+                                                </ContentControl>
+                                                <Button Style="{StaticResource InstNewTileStyle}" Margin="4,8,18,32"
+                                                        Visibility="{Binding IsFooter, Converter={StaticResource BoolToVis}}"
+                                                        Command="{Binding DataContext.NewInstanceCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                                                    <Grid>
+                                                        <Rectangle Stroke="#47FFFFFF" StrokeThickness="1.5" StrokeDashArray="4 3"
+                                                                   RadiusX="16" RadiusY="16" IsHitTestVisible="False" />
+                                                        <neg:NegiStackPanel Orientation="Horizontal" Spacing="12" Margin="16,0" VerticalAlignment="Center">
+                                                            <Border Width="32" Height="32" CornerRadius="9" Background="#1AFFFFFF" VerticalAlignment="Center">
+                                                                <materialIcons:MaterialIcon Kind="Plus" Width="16" Height="16" Foreground="#FAFAFA"
+                                                                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                            </Border>
+                                                            <neg:NegiStackPanel Spacing="2" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding [instances.new.title], Source={x:Static loc:Loc.Current}}" FontSize="13.5" FontWeight="SemiBold" Foreground="#FAFAFA" />
+                                                                <TextBlock Text="{Binding [instances.new.desc], Source={x:Static loc:Loc.Current}}" FontSize="12" Foreground="#B3FAFAFA" />
+                                                            </neg:NegiStackPanel>
+                                                        </neg:NegiStackPanel>
+                                                    </Grid>
+                                                </Button>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </Grid>
+
+                            <neg:NegiStackPanel controls:PresenceMotion.IsVisible="{Binding HasInstances}"
+                                                controls:PresenceMotion.Invert="True"
+                                                controls:PresenceMotion.OffsetY="10"
+                                                controls:PresenceMotion.ScaleFrom="0.97"
+                                                HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+                                <materialIcons:MaterialIcon Kind="LayersOutline" Width="36" Height="36"
+                                                            Foreground="{DynamicResource SeparatorBrush}" HorizontalAlignment="Center" />
+                                <TextBlock Text="{Binding [instances.empty.none], Source={x:Static loc:Loc.Current}}" FontSize="14" Foreground="#a1a1aa" HorizontalAlignment="Center" />
+                                <neg:NegiStackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
+                                    <Button Style="{StaticResource BtnSmPrimaryStyle}" Padding="9,0,12,0" Command="{Binding BeginPackImportCommand}">
+                                        <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                            <materialIcons:MaterialIcon Kind="PackageVariantClosed" Width="15" Height="15" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding [instances.importPack], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
+                                        </neg:NegiStackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource BtnSmOutlineStyle}" Padding="9,0,12,0" Command="{Binding NewInstanceCommand}">
+                                        <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                            <materialIcons:MaterialIcon Kind="Download" Width="15" Height="15" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding [instances.empty.installNew], Source={x:Static loc:Loc.Current}}" VerticalAlignment="Center" />
+                                        </neg:NegiStackPanel>
+                                    </Button>
+                                </neg:NegiStackPanel>
+                            </neg:NegiStackPanel>
+
+                            <neg:NegiStackPanel controls:PresenceMotion.IsVisible="{Binding HasNoInstanceMatches}"
+                                                controls:PresenceMotion.OffsetY="10"
+                                                controls:PresenceMotion.ScaleFrom="0.97"
+                                                HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+                                <TextBlock Text="{Binding [instances.empty.noMatch], Source={x:Static loc:Loc.Current}}" FontSize="14" Foreground="#a1a1aa" HorizontalAlignment="Center" />
+                                <TextBlock Text="{Binding InstanceEmptyHint}" FontSize="12" Foreground="#71717a" HorizontalAlignment="Center" />
+                                <Button Style="{StaticResource BtnSmOutlineStyle}" Height="28" HorizontalAlignment="Center"
+                                        controls:PresenceMotion.IsVisible="{Binding HasInstanceFilter}"
+                                        controls:PresenceMotion.ScaleFrom="0.92"
+                                        Command="{Binding ClearInstanceFiltersCommand}">
+                                    <neg:NegiStackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                        <materialIcons:MaterialIcon Kind="FilterOffOutline" Width="14" Height="14" />
+                                        <TextBlock Text="{Binding [instances.empty.clearFilters], Source={x:Static loc:Loc.Current}}" FontSize="12" VerticalAlignment="Center" />
+                                    </neg:NegiStackPanel>
+                                </Button>
+                            </neg:NegiStackPanel>
+                        </Grid>
+                    </neg:NegiGrid>
+                </Grid>
+</UserControl>

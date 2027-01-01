@@ -47,6 +47,8 @@ public partial class MainWindow
     private Button? _dbgNavButton;
     private FrameworkElement? _dbgPanel;
     private CheckBox? _dbgShadowToggle;
+    private CheckBox? _dbgFakeRunToggle;
+    private bool _dbgSyncingFakeRun;
     private Slider? _dbgShadowOpacity;
     private TextBlock? _dbgShadowOpacityText;
     private Slider? _dbgSidebarBlur;
@@ -77,6 +79,7 @@ public partial class MainWindow
         }
 
         SyncDebugTab();
+        SyncDebugFakeRunToggle();
     }
 
     /// <summary>幂等：只建一次（DataContext 换过之后只是重新接线，不重建控件树）。</summary>
@@ -153,6 +156,12 @@ public partial class MainWindow
                 ActionButton("debug.log.open", vm => vm.PreviewGameLogWindowCommand.Execute(null)),
                 ActionButton("debug.log.toggleBtn", vm => vm.ToggleDebugGameSessionCommand.Execute(null)),
             ]));
+
+        // 假启动实例（仅改运行中状态，不拉起游戏进程）
+        _dbgFakeRunToggle = new CheckBox { IsChecked = false, VerticalAlignment = VerticalAlignment.Center };
+        _dbgFakeRunToggle.Checked += (_, _) => ApplyFakeRunState(true);
+        _dbgFakeRunToggle.Unchecked += (_, _) => ApplyFakeRunState(false);
+        stack.Children.Add(OptionRow("debug.fakeRun.title", "debug.fakeRun.desc", _dbgFakeRunToggle));
 
         // 账户登录弹窗
         stack.Children.Add(ActionRow(
@@ -291,6 +300,33 @@ public partial class MainWindow
         if (_dbgShadowTightEffect is not null) _dbgShadowTightEffect.Opacity = opacity;
     }
 
+    private void ApplyFakeRunState(bool isOn)
+    {
+        if (_dbgSyncingFakeRun) return;
+        if (DataContext is MainWindowViewModel vm)
+        {
+            vm.IsDebugFakeLaunchMode = isOn;
+            SyncDebugFakeRunToggle();
+        }
+    }
+
+    private void SyncDebugFakeRunToggle()
+    {
+        if (_dbgFakeRunToggle is null) return;
+        var expected = (DataContext as MainWindowViewModel)?.IsDebugFakeLaunchMode == true;
+        if (_dbgFakeRunToggle.IsChecked == expected) return;
+
+        _dbgSyncingFakeRun = true;
+        try
+        {
+            _dbgFakeRunToggle.IsChecked = expected;
+        }
+        finally
+        {
+            _dbgSyncingFakeRun = false;
+        }
+    }
+
     private void SyncDebugTab()
     {
         var isDebug = (DataContext as MainWindowViewModel)?.CurrentSettingsTab == DebugTab;
@@ -302,6 +338,7 @@ public partial class MainWindow
     private void OnDebugVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(MainWindowViewModel.CurrentSettingsTab)) SyncDebugTab();
+        else if (e.PropertyName is nameof(MainWindowViewModel.IsDebugFakeLaunchMode)) SyncDebugFakeRunToggle();
     }
 
     // ---- 行构件（照抄 XAML 里那种卡的排布，只为不再造一套视觉） ----

@@ -80,7 +80,7 @@ public partial class MainWindow
         if (dialog.ShowDialog(this) == true) _vm?.SetJavaPathCommand.Execute(dialog.FileName);
     }
 
-    private void OnPickInstJavaClick(object sender, RoutedEventArgs e)
+    internal void PickInstJava()
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
@@ -203,7 +203,7 @@ public partial class MainWindow
 
     private void OnPickPackFileButtonClick(object sender, RoutedEventArgs e) => PickPackFile();
 
-    private void OnPickInstanceIconClick(object sender, RoutedEventArgs e)
+    internal async void PickInstanceIcon()
     {
         var vm = _vm;
         if (vm is null) return;
@@ -219,31 +219,7 @@ public partial class MainWindow
 
         try
         {
-            var path = dialog.FileName;
-            byte[] pngBytes;
-            if (Path.GetExtension(path).Equals(".png", StringComparison.OrdinalIgnoreCase) &&
-                new FileInfo(path).Length <= 512 * 1024)
-            {
-                pngBytes = File.ReadAllBytes(path);
-            }
-            else
-            {
-                using var stream = File.OpenRead(path);
-                var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
-                BitmapSource frame = decoder.Frames[0];
-                var maxDim = Math.Max(frame.PixelWidth, frame.PixelHeight);
-                if (maxDim > 256)
-                {
-                    var scale = 256.0 / maxDim;
-                    frame = new TransformedBitmap(frame, new ScaleTransform(scale, scale));
-                }
-                var encoder = new PngBitmapEncoder();
-                encoder.Frames.Add(BitmapFrame.Create(frame));
-                using var ms = new MemoryStream();
-                encoder.Save(ms);
-                pngBytes = ms.ToArray();
-            }
-
+            var pngBytes = await ReadIconPngBytesAsync(dialog.FileName);
             vm.SetInstanceCustomIconPngCommand.Execute(pngBytes);
         }
         catch (Exception ex)
@@ -251,6 +227,30 @@ public partial class MainWindow
             vm.ShowBanner(string.Format(NegiCraftLauncher.Core.Localization.Loc.Current.Get("banner.readImageFailed"), ex.Message));
         }
     }
+
+    internal static Task<byte[]> ReadIconPngBytesAsync(string path) => Task.Run(() =>
+    {
+        if (Path.GetExtension(path).Equals(".png", StringComparison.OrdinalIgnoreCase) &&
+            new FileInfo(path).Length <= 512 * 1024)
+        {
+            return File.ReadAllBytes(path);
+        }
+
+        using var stream = File.OpenRead(path);
+        var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        BitmapSource frame = decoder.Frames[0];
+        var maxDim = Math.Max(frame.PixelWidth, frame.PixelHeight);
+        if (maxDim > 256)
+        {
+            var scale = 256.0 / maxDim;
+            frame = new TransformedBitmap(frame, new ScaleTransform(scale, scale));
+        }
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(frame));
+        using var ms = new MemoryStream();
+        encoder.Save(ms);
+        return ms.ToArray();
+    });
 
     private void PickPackFile()
     {

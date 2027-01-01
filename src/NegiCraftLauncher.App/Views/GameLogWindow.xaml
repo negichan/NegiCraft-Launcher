@@ -181,7 +181,7 @@
                 Margin="1"
                 CornerRadius="16"
                 Background="#FF18181D"
-                Effect="{StaticResource ShadowLg}"
+                Visibility="Collapsed"
                 IsHitTestVisible="False" />
 
         <!-- 壳体内容层：用轻量 RectangleGeometry Clip 裁圆角，避免整窗 OpacityMask 强制离屏光栅化 -->

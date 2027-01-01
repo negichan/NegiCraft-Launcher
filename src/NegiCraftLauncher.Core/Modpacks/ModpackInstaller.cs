@@ -439,16 +439,6 @@ public sealed class ModpackInstaller
         _ => kind,
     };
 
-    private static IProgress<InstallProgress>? Window(
-        IProgress<InstallProgress>? progress, string stage, double from, double to)
-    {
-        if (progress is null) return null;
-        var span = Math.Max(0, to - from);
-        return new CallbackProgress<InstallProgress>(p =>
-            progress.Report(new InstallProgress(stage, from + span * p.Fraction, p.Detail,
-                p.BytesPerSecond, p.EstimatedSecondsRemaining, p.StepFraction ?? p.Fraction)));
-    }
-
     /// <summary>下载器的进度是"字节数"口径，换算成同一根进度条。</summary>
     private static IProgress<DownloadProgress>? DownloadWindow(
         IProgress<InstallProgress>? progress, string stage, double from, double to)

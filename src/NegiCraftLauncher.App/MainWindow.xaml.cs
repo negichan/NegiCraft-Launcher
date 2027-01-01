@@ -66,14 +66,6 @@ public partial class MainWindow : Window
         SetupTrayIcon();
         DataContextChanged += OnDataContextChangedHandler;
 
-        // 图标浮层改挂在头部左侧的实例图标磁贴下方，左沿对齐图标、往下让 8。
-        IconPickerPopup.CustomPopupPlacementCallback = (popupSize, targetSize, _) => new[]
-        {
-            new CustomPopupPlacement(
-                new Point(0, targetSize.Height + 8),
-                PopupPrimaryAxis.Horizontal),
-        };
-
         // 自选壁纸与视频同构：一个 brush 挂两处元素，取景只改 brush（见 ApplyBackgroundFraming）。
         BgCustomImage.Fill = _customBackground;
         SidebarCustomImage.Fill = _sidebarCustomBackground;
@@ -365,169 +357,9 @@ public partial class MainWindow : Window
         ApplyBackgroundFraming();
     }
 
-    /// <summary>
-    /// 下载列表卡片同理：行的 hover 底色是满幅矩形，不裁圆角就会在卡片四角顶出直角。
-    /// 半径和 XAML 里的 <c>CornerRadius="20"</c> 一致。
-    /// </summary>
-    private void OnDlListCardSizeChanged(object sender, SizeChangedEventArgs e)
+    internal void SetResFilterPopTrigger(FrameworkElement btn)
     {
-        if (sender is Border card && e.NewSize.Width > 0 && e.NewSize.Height > 0)
-        {
-            if (card.Clip is RectangleGeometry existing &&
-                Math.Abs(existing.Rect.Width - e.NewSize.Width) < 0.1 &&
-                Math.Abs(existing.Rect.Height - e.NewSize.Height) < 0.1)
-            {
-                return;
-            }
-            var clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 20, 20);
-            clip.Freeze();
-            card.Clip = clip;
-        }
-    }
-
-    // ==========================================================
-    // 下载页（版本 / 模组 / 整合包 / 资源包 / 光影）：卡片内部 6px 滚动条（闲置淡出，悬停/滚动显形）
-    // ==========================================================
-
-    private ScrollViewer? _dlListViewer;
-    private ScrollViewer? _dlResListViewer;
-    private ScrollViewer? _dlResGridViewer;
-    private bool _dlScrollSyncing;
-    private DispatcherTimer? _dlScrollIdleTimer;
-    private bool _dlResScrollSyncing;
-    private DispatcherTimer? _dlResScrollIdleTimer;
-
-    private ScrollViewer? ActiveResScrollViewer() =>
-        _vm?.IsResGridView == true ? _dlResGridViewer : _dlResListViewer;
-
-    /// <summary>
-    /// ListBox 自己的滚动条藏在卡片里，这里在卡片内右侧盖一根无箭头的 6px 细滑块。
-    /// 把内部 ScrollViewer 的四个数抄给它；闲置 800ms 自动收起。
-    /// </summary>
-    private void OnDlListScrollChanged(object sender, ScrollChangedEventArgs e)
-    {
-        if (e.OriginalSource is ScrollViewer viewer) _dlListViewer = viewer;
-        if (DlListScrollBar is null) return;
-        SyncOverlayScrollBar(DlListScrollBar, ref _dlScrollSyncing, ref _dlScrollIdleTimer, e);
-    }
-
-    private void OnDlResScrollChanged(object sender, ScrollChangedEventArgs e)
-    {
-        if (e.OriginalSource is ScrollViewer viewer)
-        {
-            if (ReferenceEquals(sender, DlResGridView)) _dlResGridViewer = viewer;
-            else if (ReferenceEquals(sender, DlResListView)) _dlResListViewer = viewer;
-        }
-        if (DlResScrollBar is null) return;
-        if (!ReferenceEquals(e.OriginalSource, ActiveResScrollViewer())) return;
-        SyncOverlayScrollBar(DlResScrollBar, ref _dlResScrollSyncing, ref _dlResScrollIdleTimer, e);
-    }
-
-    private static void SyncOverlayScrollBar(
-        ScrollBar bar,
-        ref bool syncing,
-        ref DispatcherTimer? idleTimer,
-        ScrollChangedEventArgs e)
-    {
-        var max = Math.Max(0, e.ExtentHeight - e.ViewportHeight);
-        var vis = e.ExtentHeight > e.ViewportHeight + 0.5 ? Visibility.Visible : Visibility.Collapsed;
-
-        syncing = true;
-        if (Math.Abs(bar.Maximum - max) > 0.1) bar.Maximum = max;
-        if (Math.Abs(bar.ViewportSize - e.ViewportHeight) > 0.1) bar.ViewportSize = e.ViewportHeight;
-        if (Math.Abs(bar.Value - e.VerticalOffset) > 0.1) bar.Value = e.VerticalOffset;
-        if (bar.Visibility != vis) bar.Visibility = vis;
-        syncing = false;
-
-        if (Math.Abs(e.VerticalChange) > 0.1)
-        {
-            if (!Negi.GetOn(bar)) Negi.SetOn(bar, true);
-            idleTimer ??= CreateScrollIdleTimer(bar);
-            idleTimer.Stop();
-            idleTimer.Start();
-        }
-    }
-
-    private static DispatcherTimer CreateScrollIdleTimer(ScrollBar bar)
-    {
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
-        timer.Tick += (_, _) =>
-        {
-            timer.Stop();
-            Negi.SetOn(bar, false);
-        };
-        return timer;
-    }
-
-    private void OnDlListScrollBarValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (_dlScrollSyncing) return;
-        _dlListViewer?.ScrollToVerticalOffset(e.NewValue);
-    }
-
-    private void OnDlResScrollBarValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (_dlResScrollSyncing) return;
-        ActiveResScrollViewer()?.ScrollToVerticalOffset(e.NewValue);
-    }
-
-    private void OnDlResSearchKeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.Enter) return;
-        e.Handled = true;
-        _vm?.SearchResourcesCommand.Execute(null);
-    }
-
-    private void OnDlResFilterBtnClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is not FrameworkElement btn || btn.Tag is not string slot) return;
         if (DlResFilterPop is not null) Controls.Pop.SetTrigger(DlResFilterPop, btn);
-        _vm?.ToggleResFilterPopCommand.Execute(slot);
-    }
-
-    private void OnDlResPageBtnClick(object sender, RoutedEventArgs e)
-    {
-        ActiveResScrollViewer()?.ScrollToTop();
-    }
-
-    private static readonly RectangleGeometry DlModIconClip = CreateFrozenClip(44, 44, 10);
-    private static readonly Dictionary<(int W, int H), RectangleGeometry> DlCardClipCache = new();
-
-    private static RectangleGeometry CreateFrozenClip(double width, double height, double radius)
-    {
-        var geometry = new RectangleGeometry(new Rect(0, 0, width, height), radius, radius);
-        geometry.Freeze();
-        return geometry;
-    }
-
-    private void OnDlResIconSizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        if (sender is not Border tile || e.NewSize.Width <= 0 || e.NewSize.Height <= 0) return;
-        if (Math.Abs(e.NewSize.Width - 44) < 0.1 && Math.Abs(e.NewSize.Height - 44) < 0.1)
-        {
-            if (!ReferenceEquals(tile.Clip, DlModIconClip)) tile.Clip = DlModIconClip;
-            return;
-        }
-        if (tile.Clip is RectangleGeometry existing &&
-            Math.Abs(existing.Rect.Width - e.NewSize.Width) < 0.1 &&
-            Math.Abs(existing.Rect.Height - e.NewSize.Height) < 0.1)
-        {
-            return;
-        }
-        tile.Clip = CreateFrozenClip(e.NewSize.Width, e.NewSize.Height, 10);
-    }
-
-    private void OnDlResCardContentSizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        if (sender is not FrameworkElement el || e.NewSize.Width <= 0 || e.NewSize.Height <= 0) return;
-        var key = ((int)Math.Round(e.NewSize.Width * 2), (int)Math.Round(e.NewSize.Height * 2));
-        if (!DlCardClipCache.TryGetValue(key, out var clip))
-        {
-            if (DlCardClipCache.Count > 32) DlCardClipCache.Clear();
-            clip = CreateFrozenClip(e.NewSize.Width, e.NewSize.Height, 14);
-            DlCardClipCache[key] = clip;
-        }
-        if (!ReferenceEquals(el.Clip, clip)) el.Clip = clip;
     }
 
     /// <summary>绘制右下角下载圆钮外圈 3px 白色进度弧（50×50，中心 25,25，半径 23.5）。</summary>
@@ -656,16 +488,16 @@ public partial class MainWindow : Window
     private void OnInstancesFolderSwitched()
     {
         // 切换目录后立即复位虚拟化滚动位置，避免沿用上一目录的滚动偏移。
-        FindVisual<ScrollViewer>(InstGridListBox)?.ScrollToTop();
-        FindVisual<ScrollViewer>(InstListListBox)?.ScrollToTop();
+        FindVisual<ScrollViewer>(PageInstances.GridListBox)?.ScrollToTop();
+        FindVisual<ScrollViewer>(PageInstances.RowListBox)?.ScrollToTop();
 
-        InstListHost.BeginAnimation(UIElement.OpacityProperty, null);
-        InstListHostShift.BeginAnimation(TranslateTransform.YProperty, null);
+        PageInstances.ListHost.BeginAnimation(UIElement.OpacityProperty, null);
+        PageInstances.ListHostShift.BeginAnimation(TranslateTransform.YProperty, null);
 
         if (!MotionEngine.Enabled || !PageInstances.IsVisible)
         {
-            InstListHost.Opacity = 1;
-            InstListHostShift.Y = 0;
+            PageInstances.ListHost.Opacity = 1;
+            PageInstances.ListHostShift.Y = 0;
             return;
         }
 
@@ -684,8 +516,8 @@ public partial class MainWindow : Window
             Duration = TimeSpan.FromMilliseconds(320),
             EasingFunction = new System.Windows.Media.Animation.QuarticEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
         };
-        InstListHost.BeginAnimation(UIElement.OpacityProperty, fade);
-        InstListHostShift.BeginAnimation(TranslateTransform.YProperty, move);
+        PageInstances.ListHost.BeginAnimation(UIElement.OpacityProperty, fade);
+        PageInstances.ListHostShift.BeginAnimation(TranslateTransform.YProperty, move);
     }
 
     private void UpdateInstanceColumns()
@@ -698,7 +530,6 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// 「⋯」只是把这一行自己那条右键菜单就地开起来 —— 菜单只写一份，右键和按钮走同一个。
-    /// 往上找带 ContextMenu 的那个 Button（卡片本体 / 列表行 / 目录行都是它），逻辑树在这一段是通的。
     /// </summary>
     private void OnRowMoreClick(object sender, RoutedEventArgs e)
     {
@@ -710,19 +541,6 @@ public partial class MainWindow : Window
             card.ContextMenu.IsOpen = true;
             e.Handled = true;
             return;
-        }
-    }
-
-    /// <summary>
-    /// 列表行双击 = 直接启动（老玩家的肌肉记忆）。第一击已经触发过单击选中，
-    /// 这里只补第二击；启动守卫（运行中禁用）在 VM 的命令里统一拦。
-    /// </summary>
-    private void OnInstanceRowDoubleClick(object sender, MouseButtonEventArgs e)
-    {
-        if (sender is FrameworkElement { DataContext: InstanceModel instance } && _vm is { } vm)
-        {
-            vm.LaunchInstanceCommand.Execute(instance);
-            e.Handled = true;
         }
     }
 
@@ -1436,16 +1254,10 @@ public partial class MainWindow : Window
     private void OnInstallIconBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
         _vm?.CloseInstallIconPickerCommand.Execute(null);
 
-    private void OnResDetailBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
-        _vm?.CloseResDetailCommand.Execute(null);
-
-    private void OnResGalleryBackdropMouseDown(object sender, MouseButtonEventArgs e) =>
-        _vm?.CloseResGalleryPreviewCommand.Execute(null);
-
     private void UpdateResDetailMarkdown(string? markdown)
     {
-        if (ResDetailMarkdownViewer is null) return;
-        ResDetailMarkdownViewer.Document = BuildMarkdownDocument(markdown);
+        if (ResDetailModal?.MarkdownViewer is not { } viewer) return;
+        viewer.Document = BuildMarkdownDocument(markdown);
     }
 
     // 自动选中的版本常常在很靠下的位置（上千个版本里按实例挑出来的），列表不滚过去的话
@@ -1453,11 +1265,11 @@ public partial class MainWindow : Window
     // 所以交给面板自己的 BringIndexIntoView（ListBox.ScrollIntoView 走的同一条路）。
     private void ScrollResVersionIntoView(ResDetailVersionModel? version)
     {
-        if (version is null || ResDetailVersionList is null) return;
+        if (version is null || ResDetailModal?.VersionList is null) return;
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
         {
             if (_vm is not { IsResDetailOpen: true } || !ReferenceEquals(_vm.SelectedResDetailVersion, version)
-                || ResDetailVersionList is not { } list)
+                || ResDetailModal?.VersionList is not { } list)
             {
                 return;
             }
@@ -1796,11 +1608,7 @@ public partial class MainWindow : Window
             inlines.Add(new Run(text[last..]));
     }
 
-    private void OnResScrollToTopRequested()
-    {
-        _dlResListViewer?.ScrollToTop();
-        _dlResGridViewer?.ScrollToTop();
-    }
+    private void OnResScrollToTopRequested() => PageDownload?.ScrollResToTop();
 
     private void OnCopyTextRequested(string text)
     {
@@ -1828,7 +1636,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnPickInstallIconClick(object sender, RoutedEventArgs e)
+    private async void OnPickInstallIconClick(object sender, RoutedEventArgs e)
     {
         var vm = _vm;
         if (vm is null) return;
@@ -1844,31 +1652,7 @@ public partial class MainWindow : Window
 
         try
         {
-            var path = dialog.FileName;
-            byte[] pngBytes;
-            if (Path.GetExtension(path).Equals(".png", StringComparison.OrdinalIgnoreCase) &&
-                new FileInfo(path).Length <= 512 * 1024)
-            {
-                pngBytes = File.ReadAllBytes(path);
-            }
-            else
-            {
-                using var stream = File.OpenRead(path);
-                var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
-                BitmapSource frame = decoder.Frames[0];
-                var maxDim = Math.Max(frame.PixelWidth, frame.PixelHeight);
-                if (maxDim > 256)
-                {
-                    var scale = 256.0 / maxDim;
-                    frame = new TransformedBitmap(frame, new ScaleTransform(scale, scale));
-                }
-                var encoder = new PngBitmapEncoder();
-                encoder.Frames.Add(BitmapFrame.Create(frame));
-                using var ms = new MemoryStream();
-                encoder.Save(ms);
-                pngBytes = ms.ToArray();
-            }
-
+            var pngBytes = await ReadIconPngBytesAsync(dialog.FileName);
             vm.SetInstallCustomIconPngCommand.Execute(pngBytes);
         }
         catch (Exception ex)
@@ -1954,20 +1738,14 @@ public partial class MainWindow : Window
         transform.BeginAnimation(TranslateTransform.XProperty, anim);
     }
 
-    private void OnModRowMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (_vm is null || sender is not FrameworkElement { DataContext: ModItemModel item }) return;
-        for (var cur = e.OriginalSource as DependencyObject; cur is not null && !ReferenceEquals(cur, sender); cur = VisualTreeHelper.GetParent(cur))
-        {
-            if (cur is System.Windows.Controls.Primitives.ButtonBase) return;
-        }
-        _vm.ToggleModSelection(item, (Keyboard.Modifiers & ModifierKeys.Shift) != 0);
-        e.Handled = true;
-    }
-
     private void OnModDetailBackdropMouseDown(object sender, MouseButtonEventArgs e)
     {
         if (_vm is not null) _vm.IsModDetailOpen = false;
+    }
+
+    private void OnWorldDetailBackdropMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_vm is not null) _vm.IsWorldDetailOpen = false;
     }
 
     private void OnCopyModPathClick(object sender, RoutedEventArgs e)
@@ -1975,35 +1753,6 @@ public partial class MainWindow : Window
         var path = _vm?.SelectedModDetail?.FilePath;
         if (string.IsNullOrEmpty(path)) return;
         try { Clipboard.SetText(path); } catch { }
-    }
-
-    private void OnInstRenameVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
-    {
-        if (e.NewValue is true && sender is System.Windows.Controls.TextBox tb)
-        {
-            Dispatcher.BeginInvoke(() =>
-            {
-                tb.Focus();
-                tb.SelectAll();
-            });
-        }
-    }
-
-    private void OnInstRenameLostFocus(object sender, KeyboardFocusChangedEventArgs e) =>
-        _vm?.CommitRenameInstanceCommand.Execute(null);
-
-    private void OnInstRenameKeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter)
-        {
-            _vm?.CommitRenameInstanceCommand.Execute(null);
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Escape)
-        {
-            _vm?.CancelRenameInstanceCommand.Execute(null);
-            e.Handled = true;
-        }
     }
 
     private void OnInstallNameVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -2110,6 +1859,16 @@ public partial class MainWindow : Window
             else if (vm.IsResDetailOpen)
             {
                 vm.CloseResDetailCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (vm.IsDatapacksModalOpen)
+            {
+                vm.IsDatapacksModalOpen = false;
+                e.Handled = true;
+            }
+            else if (vm.IsWorldDetailOpen)
+            {
+                vm.IsWorldDetailOpen = false;
                 e.Handled = true;
             }
             else if (vm.IsModDetailOpen)

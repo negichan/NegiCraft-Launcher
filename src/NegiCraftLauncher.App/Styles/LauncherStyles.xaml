@@ -534,6 +534,18 @@
                 <Setter Property="Background" Value="{DynamicResource InstCurrentHoverBgBrush}" />
                 <Setter Property="BorderBrush" Value="{DynamicResource InstCardSelectedBorderBrush}" />
             </MultiTrigger>
+            <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                <Setter Property="Background" Value="{DynamicResource InstCardSelectedBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource InstCardSelectedBorderBrush}" />
+            </DataTrigger>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding IsRunning}" Value="True" />
+                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Background" Value="{DynamicResource InstCurrentHoverBgBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource InstCardSelectedBorderBrush}" />
+            </MultiDataTrigger>
         </Style.Triggers>
     </Style>
 
@@ -839,10 +851,10 @@
 
     <!-- 实例管理页：列表行内悬浮图标按钮（默认透明，悬停轻亮） -->
     <Style x:Key="InstManageRowIconBtnStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Width" Value="30" />
-        <Setter Property="Height" Value="30" />
+        <Setter Property="Width" Value="34" />
+        <Setter Property="Height" Value="34" />
         <Setter Property="Padding" Value="0" />
-        <Setter Property="neg:Negi.CornerRadius" Value="8" />
+        <Setter Property="neg:Negi.CornerRadius" Value="9" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="1" />
@@ -1050,6 +1062,9 @@
         <Setter Property="Foreground" Value="{DynamicResource InstNameBrush}" />
         <Style.Triggers>
             <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource InstCurrentNameBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsRunning}" Value="True">
                 <Setter Property="Foreground" Value="{DynamicResource InstCurrentNameBrush}" />
             </DataTrigger>
         </Style.Triggers>
@@ -1770,6 +1785,7 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="#B3FAFAFA" />
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="ToolTip" Value="{Binding [instances.action.launch], Source={x:Static loc:Loc.Current}}" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="VerticalAlignment" Value="Center" />
@@ -1798,6 +1814,18 @@
                 <Setter Property="BorderBrush" Value="{DynamicResource InstCurrentPlayBgBrush}" />
                 <Setter Property="Foreground" Value="{DynamicResource InstCurrentPlayFgBrush}" />
             </MultiDataTrigger>
+            <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                <Setter Property="controls:CardPlayMotion.Current" Value="True" />
+                <Setter Property="MinWidth" Value="{x:Static controls:CardPlayMotion.ExpandedWidth}" />
+                <Setter Property="Padding" Value="10,0" />
+                <Setter Property="Background" Value="{DynamicResource InstCurrentPlayBgBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource InstCurrentPlayFgBrush}" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="IsEnabled" Value="False" />
+                <Setter Property="Cursor" Value="Arrow" />
+                <Setter Property="ToolTip" Value="{Binding [instances.badge.runningTip], Source={x:Static loc:Loc.Current}}" />
+                <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+            </DataTrigger>
         </Style.Triggers>
     </Style>
 
@@ -1811,6 +1839,10 @@
         <Setter Property="ClipToBounds" Value="True" />
         <Style.Triggers>
             <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                <Setter Property="MaxWidth" Value="Infinity" />
+                <Setter Property="Opacity" Value="1" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsRunning}" Value="True">
                 <Setter Property="MaxWidth" Value="Infinity" />
                 <Setter Property="Opacity" Value="1" />
             </DataTrigger>
@@ -1923,6 +1955,18 @@
                 <Setter Property="Background" Value="{DynamicResource InstCurrentHoverBgBrush}" />
                 <Setter Property="BorderBrush" Value="{DynamicResource InstCardSelectedBorderBrush}" />
             </MultiTrigger>
+            <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                <Setter Property="Background" Value="{DynamicResource InstCardSelectedBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource InstCardSelectedBorderBrush}" />
+            </DataTrigger>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding IsRunning}" Value="True" />
+                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Background" Value="{DynamicResource InstCurrentHoverBgBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource InstCardSelectedBorderBrush}" />
+            </MultiDataTrigger>
         </Style.Triggers>
     </Style>
 

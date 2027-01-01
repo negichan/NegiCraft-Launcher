@@ -128,9 +128,12 @@ public partial class ScreenshotPreviewWindow : Window
         LoadPreviewImage();
     }
 
-    private void LoadPreviewImage()
+    private int _previewLoadVersion;
+
+    private async void LoadPreviewImage()
     {
         var path = _vm?.SelectedScreenshotPreview?.FilePath;
+        var version = ++_previewLoadVersion;
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
         {
             PreviewImage.Source = null;
@@ -139,20 +142,24 @@ public partial class ScreenshotPreviewWindow : Window
 
         try
         {
-            // 使用 MemoryStream + BitmapCacheOption.OnLoad 一次性读入内存并立即关闭文件句柄，避免 WPF 锁文件。
-            var bytes = File.ReadAllBytes(path);
-            using var ms = new MemoryStream(bytes);
-            var bitmap = new BitmapImage();
-            bitmap.BeginInit();
-            bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.StreamSource = ms;
-            bitmap.EndInit();
-            bitmap.Freeze();
-            PreviewImage.Source = bitmap;
+            // 后台一次性读入内存并立即关闭文件句柄，避免 WPF 锁文件及阻塞 UI 线程。
+            var bitmap = await Task.Run(() =>
+            {
+                var bytes = File.ReadAllBytes(path);
+                using var ms = new MemoryStream(bytes);
+                var img = new BitmapImage();
+                img.BeginInit();
+                img.CacheOption = BitmapCacheOption.OnLoad;
+                img.StreamSource = ms;
+                img.EndInit();
+                img.Freeze();
+                return img;
+            });
+            if (version == _previewLoadVersion) PreviewImage.Source = bitmap;
         }
         catch
         {
-            PreviewImage.Source = null;
+            if (version == _previewLoadVersion) PreviewImage.Source = null;
         }
     }
 

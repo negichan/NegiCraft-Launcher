@@ -14,10 +14,9 @@
             <ResourceDictionary.MergedDictionaries>
                 <!-- 设计 token + 自研控件样式。 -->
                 <ResourceDictionary Source="pack://application:,,,/NegiCraftLauncher.Theme;component/Theme.xaml" />
-            </ResourceDictionary.MergedDictionaries>
-
-            <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
-            <conv:HexToColorConverter x:Key="HexToColor" />
+                <ResourceDictionary>
+                    <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
+                    <conv:HexToColorConverter x:Key="HexToColor" />
 
             <!-- 全局屏蔽 WPF 默认虚线焦点框（如按住 Alt 再点击控件时弹出的系统虚框）。 -->
             <Style x:Key="{x:Static SystemParameters.FocusVisualStyleKey}" TargetType="{x:Type Control}">
@@ -32,18 +31,18 @@
                  失效，等于每帧重画一整圈 80px 光晕 —— 实测弹层场景反而从 53fps 掉到 44fps。
                  24 在 2× DPI 下实际像素半径 48，视觉上已经够"浮起来"。 -->
             <DropShadowEffect x:Key="ShadowLg" x:Shared="False"
-                              BlurRadius="24" ShadowDepth="12" Direction="270"
-                              Color="#000000" Opacity="0.80" RenderingBias="Performance" />
+                              BlurRadius="0" ShadowDepth="0" Direction="270"
+                              Color="#000000" Opacity="0" RenderingBias="Performance" />
             <DropShadowEffect x:Key="ShadowToast" x:Shared="False"
-                              BlurRadius="20" ShadowDepth="10" Direction="270"
-                              Color="#000000" Opacity="0.87" RenderingBias="Performance" />
+                              BlurRadius="0" ShadowDepth="0" Direction="270"
+                              Color="#000000" Opacity="0" RenderingBias="Performance" />
 
             <!-- 主窗口那圈 shadow-lg 的参数（宽的那一层，见 MainWindow 里的 ShellShadowWide）：
                  给"本身就是一块画面、没有卡片底"的元素用 —— 画中画就是。
                  上面那两个 Shadow* 是给弹层/Toast 那种带底色的卡片用的，套到裸画面上会重一倍。 -->
             <DropShadowEffect x:Key="WindowShadowEffect" x:Shared="False"
-                              BlurRadius="15" ShadowDepth="10" Direction="270"
-                              Color="#000000" Opacity="0.10" RenderingBias="Quality" />
+                              BlurRadius="0" ShadowDepth="0" Direction="270"
+                              Color="#000000" Opacity="0" RenderingBias="Quality" />
 
             <!-- 半透明浮卡的投影，等价 Avalonia 的 BoxShadow="0 10 30 -12 #B0000000"。
                  做法是「单独画一个黑圆角块再模糊」，不是给卡片挂 DropShadowEffect。三条理由：
@@ -148,6 +147,11 @@
                     </Trigger>
                 </Style.Triggers>
             </Style>
+                </ResourceDictionary>
+                <!-- 全窗口与拆分子视图（Views/*View.xaml）共用的样式、模板与转换器。
+                     合并顺序在 Theme.xaml 和上方应用级基础资源之后，确保 StaticResource 可解析。 -->
+                <ResourceDictionary Source="Styles/LauncherStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

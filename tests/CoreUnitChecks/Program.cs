@@ -87,7 +87,7 @@ Assert(NclHttp.Proxy.IsBypassed(new Uri("https://api.mojang.com")), "disabling p
 
 // 3. CurseForgeClient mock search & missing key check
 var cfNoKey = new CurseForgeClient(new HttpClient(new StubHandler((_, _) => throw new InvalidOperationException())), apiKey: "");
-Assert(!cfNoKey.HasApiKey || Environment.GetEnvironmentVariable(CurseForgeConfig.EnvVarName) is { Length: > 0 },
+Assert(cfNoKey.HasApiKey == !string.IsNullOrEmpty(CurseForgeConfig.ResolveApiKey()),
     "CurseForgeClient reflects API key presence");
 
 using var cfHttp = new HttpClient(new StubHandler((req, _) =>

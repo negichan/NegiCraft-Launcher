@@ -538,7 +538,9 @@ public partial class MainWindowViewModel
     partial void OnGameLogFilterLevelChanged(string value) => RebuildFilteredGameLogs();
     partial void OnGameLogSearchQueryChanged(string value) => RebuildFilteredGameLogs();
 
-    private void AttachGameSession(GameSession session, Instance instance)
+    private readonly Dictionary<string, (GameSession Session, Instance Instance)> _activeSessions = new(StringComparer.OrdinalIgnoreCase);
+
+    private void SwitchLogSession(GameSession session, Instance instance)
     {
         if (_lastGameSession is not null)
         {
@@ -548,11 +550,6 @@ public partial class MainWindowViewModel
         _lastGameSession = session;
         _lastGameInstance = instance;
         _lastGameDirectory = _launcher.Instances.GameDirectoryFor(instance);
-        var sessionStartedUtc = DateTime.UtcNow;
-        if (EditingInstance is { } editing && string.Equals(editing.Id, instance.Id, StringComparison.OrdinalIgnoreCase))
-        {
-            editing.Refresh();
-        }
 
         lock (_gameLogBufferLock)
         {
@@ -564,13 +561,30 @@ public partial class MainWindowViewModel
             }
         }
 
-        HasGameSession = true;
+        HasGameSession = !session.HasExited || _activeSessions.Count > 0;
         GameLogInstanceName = string.IsNullOrWhiteSpace(instance.DisplayName) ? instance.Id : instance.DisplayName;
-        GameLogStatusText = string.Format(Loc.Current.Get("log.status.running"), session.ProcessId);
+        GameLogStatusText = session.HasExited
+            ? string.Format(Loc.Current.Get("log.status.exited"), session.ExitCode ?? 0)
+            : string.Format(Loc.Current.Get("log.status.running"), session.ProcessId);
 
         RebuildFilteredGameLogs();
-        session.LogEntryReceived += OnGameLogEntryReceived;
-        var exitBackupGameDir = _lastGameDirectory;
+        if (!session.HasExited)
+        {
+            session.LogEntryReceived += OnGameLogEntryReceived;
+        }
+    }
+
+    private void AttachGameSession(GameSession session, Instance instance)
+    {
+        _activeSessions[instance.Id] = (session, instance);
+        var exitBackupGameDir = _launcher.Instances.GameDirectoryFor(instance);
+        var sessionStartedUtc = DateTime.UtcNow;
+        if (EditingInstance is { } editing && string.Equals(editing.Id, instance.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            editing.Refresh();
+        }
+
+        SwitchLogSession(session, instance);
         session.Exited += code =>
         {
             var elapsed = DateTime.UtcNow - sessionStartedUtc;
@@ -583,6 +597,11 @@ public partial class MainWindowViewModel
 
             AppDispatcher.Current.InvokeAsync(() =>
             {
+                if (_activeSessions.TryGetValue(instance.Id, out var current) && ReferenceEquals(current.Session, session))
+                {
+                    _activeSessions.Remove(instance.Id);
+                }
+
                 try
                 {
                     _launcher.Instances.RecordPlaytime(instance, elapsed);
@@ -596,8 +615,23 @@ public partial class MainWindowViewModel
 
                 if (ReferenceEquals(_lastGameSession, session))
                 {
-                    HasGameSession = false;
-                    GameLogStatusText = string.Format(Loc.Current.Get("log.status.exited"), code);
+                    if (_activeSessions.Values.LastOrDefault(v => !v.Session.HasExited) is { Session: { } nextSession, Instance: { } nextInstance })
+                    {
+                        SwitchLogSession(nextSession, nextInstance);
+                    }
+                    else
+                    {
+                        HasGameSession = false;
+                        GameLogStatusText = string.Format(Loc.Current.Get("log.status.exited"), code);
+                    }
+                }
+                else
+                {
+                    HasGameSession = _activeSessions.Count > 0
+#if DEBUG
+                                     || _debugFakeRunningIds.Count > 0
+#endif
+                        ;
                 }
             });
         };
@@ -1051,7 +1085,15 @@ public partial class MainWindowViewModel
     }
 
     [RelayCommand]
-    private void OpenGameLog() => RequestOpenGameLogWindow?.Invoke();
+    private void OpenGameLog(InstanceModel? target = null)
+    {
+        if (target is not null &&
+            _activeSessions.TryGetValue(target.Source.Id, out var pair))
+        {
+            SwitchLogSession(pair.Session, pair.Instance);
+        }
+        RequestOpenGameLogWindow?.Invoke();
+    }
 
     [RelayCommand]
     private void SetGameLogFilter(string level)
@@ -1097,13 +1139,59 @@ public partial class MainWindowViewModel
     }
 
     [RelayCommand]
-    private void KillRunningGame()
+    private void KillRunningGame(InstanceModel? target = null)
     {
+        if (target is not null)
+        {
+            if (_activeSessions.TryGetValue(target.Source.Id, out var pair) && !pair.Session.HasExited)
+            {
+                pair.Session.Kill();
+                ShowBanner(Loc.Current.Get("log.killed"));
+                return;
+            }
+#if DEBUG
+            if (_debugFakeRunningIds.Remove(target.Source.Id))
+            {
+                InstanceModel? nextRunning = null;
+                if (!_launcher.IsInstanceRunning(target.Source.Id))
+                {
+                    nextRunning = MarkInstanceStoppedAndGetNext(target.Source.Id);
+                }
+                IsGameRunning = _launcher.IsGameRunning || _runningInstanceIds.Count > 0;
+                HasGameSession = _activeSessions.Count > 0 || _debugFakeRunningIds.Count > 0;
+                SyncRunningInstanceFlags();
+                ApplyStoppedNextSelection(nextRunning);
+                ShowBanner($"已结束模拟运行「{target.Name}」");
+                return;
+            }
+#endif
+            return;
+        }
+
         if (_lastGameSession is { HasExited: false } session)
         {
             session.Kill();
             ShowBanner(Loc.Current.Get("log.killed"));
         }
+#if DEBUG
+        else if (_debugFakeRunningIds.Count > 0)
+        {
+            var fakeId = CurrentInstance is { } cur && _debugFakeRunningIds.Contains(cur.Source.Id)
+                ? cur.Source.Id
+                : _runningLaunchOrder.FirstOrDefault(id => _debugFakeRunningIds.Contains(id)) ?? _debugFakeRunningIds.Last();
+            _debugFakeRunningIds.Remove(fakeId);
+            InstanceModel? nextRunning = null;
+            if (!_launcher.IsInstanceRunning(fakeId))
+            {
+                nextRunning = MarkInstanceStoppedAndGetNext(fakeId);
+            }
+            IsGameRunning = _launcher.IsGameRunning || _runningInstanceIds.Count > 0;
+            HasGameSession = _activeSessions.Count > 0 || _debugFakeRunningIds.Count > 0;
+            SyncRunningInstanceFlags();
+            ApplyStoppedNextSelection(nextRunning);
+            ShowBanner("已结束模拟运行");
+        }
+#endif
     }
 
     [RelayCommand]
@@ -1203,6 +1291,79 @@ public partial class MainWindowViewModel
 
 #if DEBUG
     public bool IsDebugBuild => true;
+
+    private readonly HashSet<string> _debugFakeRunningIds = new(StringComparer.OrdinalIgnoreCase);
+    private bool _isDebugFakeLaunchMode;
+
+    public bool IsDebugFakeLaunchMode
+    {
+        get => _isDebugFakeLaunchMode;
+        set
+        {
+            if (_isDebugFakeLaunchMode == value) return;
+            _isDebugFakeLaunchMode = value;
+            if (value)
+            {
+                ShowBanner("已开启假启动模式：之后点击启动仅模拟运行。");
+            }
+            else if (_debugFakeRunningIds.Count > 0)
+            {
+                InstanceModel? nextRunning = null;
+                foreach (var fakeId in _debugFakeRunningIds.ToArray())
+                {
+                    if (!_launcher.IsInstanceRunning(fakeId))
+                    {
+                        nextRunning ??= MarkInstanceStoppedAndGetNext(fakeId);
+                    }
+                }
+                _debugFakeRunningIds.Clear();
+                IsGameRunning = _launcher.IsGameRunning || _runningInstanceIds.Count > 0;
+                HasGameSession = _activeSessions.Count > 0;
+                SyncRunningInstanceFlags();
+                ApplyStoppedNextSelection(nextRunning);
+            }
+            OnPropertyChanged();
+        }
+    }
+
+    private async Task RunFakeLaunchAsync(InstanceModel instance, CancellationToken ct)
+    {
+        _activeLaunchCount++;
+        IsLaunching = true;
+        CurrentPage = "home";
+        LaunchProgress = 25;
+        LaunchPctText = "25%";
+        LaunchStepText = "模拟启动中…";
+        LaunchBtnText = Loc.Current.Get("home.launch.launching");
+
+        try
+        {
+            await Task.Delay(300, ct);
+            LaunchProgress = 75;
+            LaunchPctText = "75%";
+            await Task.Delay(250, ct);
+            LaunchProgress = 100;
+            LaunchPctText = "100%";
+
+            _debugFakeRunningIds.Add(instance.Source.Id);
+            MarkInstanceRunning(instance.Source.Id);
+            IsGameRunning = true;
+            HasGameSession = true;
+            GameLogInstanceName = instance.Name;
+            GameLogStatusText = string.Format(Loc.Current.Get("log.status.running"), 12345);
+            ShowBanner($"已模拟启动「{instance.Name}」");
+        }
+        catch (OperationCanceledException)
+        {
+            ShowBanner("已取消模拟启动");
+        }
+        finally
+        {
+            if (_activeLaunchCount > 0) _activeLaunchCount--;
+            IsLaunching = _activeLaunchCount > 0;
+            SyncRunningInstanceFlags();
+        }
+    }
 
     public sealed record LauncherLogFinding(
         string Severity,

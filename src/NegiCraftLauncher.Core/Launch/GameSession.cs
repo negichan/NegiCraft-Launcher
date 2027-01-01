@@ -315,6 +315,20 @@ public sealed class GameSession : IDisposable
     public string PlayerName { get; }
     public int ProcessId => _process.Id;
     public bool HasExited => _process.HasExited;
+    public int? ExitCode
+    {
+        get
+        {
+            try
+            {
+                return _process.HasExited ? _process.ExitCode : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+    }
     public DateTime StartedAt { get; } = DateTime.Now;
 
     public event Action<string>? OutputReceived;
